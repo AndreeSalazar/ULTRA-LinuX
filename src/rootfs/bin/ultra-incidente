@@ -8,6 +8,7 @@ No copia cuentas, registros de conexion, variables de entorno ni lineas de coman
 tapa correos y valores con forma de token. Revisar antes de compartir.
 """
 import json
+import fcntl
 import os
 from pathlib import Path
 import re
@@ -69,7 +70,7 @@ def eventos_kernel():
         return dict(estado='no_disponible', eventos=[])
     salida = []
     for e in datos.get('events', [])[-64:]:
-        if e.get('type') not in ('nvidia_xid', 'seccomp_audit', 'oom', 'storage_error'): continue
+        if e.get('type') not in ('nvidia_xid', 'seccomp_audit', 'oom', 'storage_error', 'kernel_fault'): continue
         fila = dict(tipo=e['type'])
         for clave in ('kernel_s', 'pid', 'code'):
             if isinstance(e.get(clave), (int, float)): fila[clave] = e[clave]
@@ -93,12 +94,15 @@ def memoria():
     return datos
 
 
-def presion():
+def presion(campo='avg10'):
     datos = {}
     for recurso in ('cpu', 'memory', 'io'):
         try:
-            for tipo, media in re.findall(r'^(some|full) avg10=([0-9.]+)', leer(PROC / 'pressure' / recurso), re.M):
-                datos[f'{recurso}.{tipo}.avg10'] = float(media)
+            for linea in leer(PROC / 'pressure' / recurso).splitlines():
+                tipo, *campos = linea.split()
+                valores = dict(campo.split('=', 1) for campo in campos)
+                if tipo in ('some', 'full') and campo in valores:
+                    datos[f'{recurso}.{tipo}'] = float(valores[campo]) if campo == 'avg10' else int(valores[campo])
         except (OSError, ValueError): pass
     return datos
 
@@ -131,7 +135,7 @@ def espacio():
     return datos
 
 
-def procesos():
+def procesos(*, medir_io=False):
     """Los 12 procesos propios con mas memoria: nombre, estado y RSS. Sin lineas de comando."""
     filas = []
     for path in PROC.iterdir():
@@ -141,18 +145,34 @@ def procesos():
             crudo = leer(path / 'stat', 8192); fin = crudo.rindex(')')
             nombre = ''.join(c for c in crudo[crudo.index('(') + 1:fin] if c.isprintable())[:32]
             valores = crudo[fin + 2:].split()
-            filas.append(dict(pid=int(path.name), nombre=nombre, estado=valores[0],
-                              rss_MiB=round(int(valores[21]) * os.sysconf('SC_PAGE_SIZE') / 2**20)))
+            fila = dict(pid=int(path.name), nombre=nombre, estado=valores[0],
+                        rss_MiB=round(int(valores[21]) * os.sysconf('SC_PAGE_SIZE') / 2**20))
+            if medir_io:
+                fila['inicio_ticks'] = int(valores[19])
+                fila['cpu_ticks'] = int(valores[11]) + int(valores[12])
+                try:
+                    fila['io'] = {clave: int(valor) for clave, valor in
+                                  (linea.split(':', 1) for linea in leer(path / 'io', 4096).splitlines())
+                                  if clave in ('read_bytes', 'write_bytes')}
+                except (OSError, ValueError):
+                    fila['io'] = {}
+            filas.append(fila)
         except (OSError, ValueError, IndexError): continue
+    if medir_io: return filas
     return sorted(filas, key=lambda f: f['rss_MiB'], reverse=True)[:12]
 
 
-def escribir(path, texto):
+def escribir(path, texto, *, duradero=False):
     fd, nombre = tempfile.mkstemp(prefix='.incidente-', dir=path.parent)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             os.fchmod(f.fileno(), 0o600); f.write(texto)
+            if duradero:
+                f.flush()
+                os.fsync(f.fileno())
         os.replace(nombre, path)
+        if duradero:
+            sincronizar_carpeta(path.parent)
     finally:
         if os.path.exists(nombre): os.unlink(nombre)
 
@@ -161,6 +181,14 @@ def carpeta_segura(path):
     path.mkdir(parents=True, exist_ok=True, mode=0o700)
     if path.is_symlink() or path.resolve() != path or path.stat().st_uid != os.geteuid():
         raise ValueError('carpeta de incidentes redirigida')
+
+
+def sincronizar_carpeta(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def guardar(nota=''):
@@ -180,11 +208,50 @@ def guardar(nota=''):
     try: uptime = float(leer(PROC / 'uptime').split()[0])
     except (OSError, ValueError, IndexError): uptime = None
     resumen = dict(schema=1, utc=marca, uptime_s=uptime, nota=nota[:500], kernel=eventos_kernel(),
-                   memoria=memoria(), presion_avg10=presion(), espacio=espacio(), montajes=montajes(),
+                   memoria=memoria(), presion_avg10={f'{k}.avg10': v for k, v in presion().items()},
+                   espacio=espacio(), montajes=montajes(),
                    procesos=procesos(), registros=dict(guardados=guardados, ausentes=ausentes),
                    alcance='Foto del momento; no demuestra la causa por si sola. Registros recortados y con correos/tokens tapados.')
     escribir(destino / 'resumen.json', json.dumps(resumen, ensure_ascii=False, indent=1) + '\n')
     return destino, resumen
+
+
+def medir(destino=None):
+    """Compara contadores acumulados durante 30 intervalos de un segundo."""
+    muestras = []
+    anterior = None
+    comienzo = reloj = time.monotonic()
+    psi_anterior = {}
+    ticks_por_segundo = os.sysconf('SC_CLK_TCK')
+    for indice in range(31):
+        ahora = time.monotonic()
+        psi = presion('total')
+        actuales = {(fila['pid'], fila['inicio_ticks']): fila for fila in procesos(medir_io=True)}
+        intervalo = ahora - reloj
+        if anterior is not None and intervalo > 0:
+            filas = []
+            for identidad, fila in actuales.items():
+                previa = anterior.get(identidad)
+                if previa is None: continue
+                cpu = round(100 * (fila['cpu_ticks'] - previa['cpu_ticks']) / ticks_por_segundo / intervalo, 1)
+                io = {k: fila['io'][k] - previa['io'][k] for k in fila['io'].keys() & previa['io'].keys()
+                      if fila['io'][k] >= previa['io'][k]}
+                filas.append(dict(pid=fila['pid'], nombre=fila['nombre'], estado=fila['estado'], cpu_pct=cpu, io_bytes=io))
+            muestras.append(dict(segundo=round(ahora - comienzo, 3), intervalo_s=round(intervalo, 3),
+                                 presion_us={k: psi[k] - psi_anterior[k] for k in psi.keys() & psi_anterior.keys()
+                                             if psi[k] >= psi_anterior[k]},
+                                 mayor_cpu=sorted(filas, key=lambda f: f['cpu_pct'], reverse=True)[:5],
+                                 mayor_io=sorted((f for f in filas if sum(f['io_bytes'].values()) > 0),
+                                                 key=lambda f: sum(f['io_bytes'].values()), reverse=True)[:5],
+                                 espera_no_interrumpible=[f for f in filas if f['estado'] == 'D'][:10]))
+        anterior, psi_anterior, reloj = actuales, psi, ahora
+        if destino is not None and (indice == 0 or indice == 1 or indice % 3 == 0):
+            carga = dict(schema=1, completa=indice == 30, muestras=muestras, kernel=eventos_kernel())
+            escribir(destino / 'carga.json', json.dumps(carga, ensure_ascii=False, indent=1) + '\n',
+                     duradero=True)
+        if indice < 30:
+            time.sleep(1)
+    return dict(schema=1, muestras=muestras)
 
 
 def avisar(titulo, texto, critico=False):
@@ -198,8 +265,17 @@ def main():
     if os.geteuid() != 1000: raise ValueError('abrir como usuario del escritorio')
     os.umask(0o077)
     accion = sys.argv[1] if len(sys.argv) > 1 else 'guardar'
-    if accion == 'guardar':
-        destino, resumen = guardar(' '.join(sys.argv[2:]))
+    if accion in ('guardar', 'medir'):
+        if accion == 'medir':
+            carpeta_segura(CARPETA)
+            with (CARPETA / '.medir.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                destino, resumen = guardar(' '.join(sys.argv[2:]))
+                sincronizar_carpeta(CARPETA)
+                avisar('Medición de carga', 'Inicia la descarga, verificación o arranque. Se medirán 30 segundos.')
+                medir(destino)
+        else:
+            destino, resumen = guardar(' '.join(sys.argv[2:]))
         eventos = resumen['kernel']['eventos']
         tipos = sorted({e['tipo'] for e in eventos})
         avisar('Incidente guardado', f'{destino.name}: {len(eventos)} eventos del kernel'
@@ -208,7 +284,7 @@ def main():
     elif accion == 'abrir':
         carpeta_segura(CARPETA); subprocess.Popen(['thunar', str(CARPETA)])
     else:
-        raise ValueError('uso: ultra-incidente [guardar [nota]]|abrir')
+        raise ValueError('uso: ultra-incidente [guardar [nota]]|medir [nota]|abrir')
 
 
 if __name__ == '__main__':

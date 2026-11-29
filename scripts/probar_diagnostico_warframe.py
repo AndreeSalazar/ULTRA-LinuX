@@ -75,6 +75,10 @@ class Diagnostic(unittest.TestCase):
     def test_kernel_events_do_not_export_text_or_addresses(self):
         row=kernel.event('[ 12.50] NVRM: Xid (PCI:0000:29:00): 109, pid=42, name=SECRET, channel 0xabc')
         self.assertEqual(row,dict(kernel_s=12.5,type='nvidia_xid',pid=42,code=109))
+        self.assertEqual(kernel.event('[ 13.50] NVRM: Xid (PCI:0000:29:00): 31, channel 0xabc'),
+                         dict(kernel_s=13.5,type='nvidia_xid',pid=None,code=31))
+        self.assertEqual(kernel.event('[ 14.50] BUG: unable to handle page fault for address: ffff0000'),
+                         dict(kernel_s=14.5,type='kernel_fault',pid=None,code=None))
         self.assertNotIn('SECRET',json.dumps(row)); self.assertNotIn('PCI',json.dumps(row))
         self.assertIsNone(kernel.event('[ 1.0] normal message SECRET'))
         self.assertEqual(kernel.event('[ 2.0] audit: type=1326 pid=42 syscall=16 args=SECRET')['type'],'seccomp_audit')

@@ -2,16 +2,53 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Prueba ultra-incidente en un HOME temporal con eventos del kernel y registros falsos."""
 import json
+import importlib.machinery
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 RAIZ = Path(__file__).resolve().parents[1]
 
 
+def probar_medicion():
+    ruta = RAIZ / 'src/rootfs/bin/ultra-incidente'
+    loader = importlib.machinery.SourceFileLoader('incidente', str(ruta))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    app = importlib.util.module_from_spec(spec)
+    loader.exec_module(app)
+    inicial = dict(pid=42, inicio_ticks=10, nombre='launcher.exe', estado='S', cpu_ticks=20,
+                   io={'read_bytes': 1024, 'write_bytes': 0})
+    luego = dict(inicial, estado='D', cpu_ticks=70, io={'read_bytes': 5120, 'write_bytes': 0})
+    reciclado = dict(luego, inicio_ticks=99)
+    checkpoints = []
+    def checkpoint(path, content, *, duradero):
+        assert path.name == 'carga.json' and duradero
+        checkpoints.append(json.loads(content))
+    with (patch.object(app.time, 'monotonic', side_effect=range(32)),
+          patch.object(app.time, 'sleep'),
+          patch.object(app.os, 'sysconf', return_value=100, create=True),
+          patch.object(app, 'presion', side_effect=({'io.full': i * 25000} for i in range(31))),
+          patch.object(app, 'procesos', side_effect=[[inicial], [luego]] + [[reciclado]] * 29),
+          patch.object(app, 'eventos_kernel', return_value={'eventos': []}),
+          patch.object(app, 'escribir', side_effect=checkpoint)):
+        muestras = app.medir(Path('/fixture'))['muestras']
+    assert len(muestras) == 30
+    primera = muestras[0]
+    assert primera['presion_us'] == {'io.full': 25000}
+    assert primera['mayor_io'][0]['io_bytes']['read_bytes'] == 4096
+    assert primera['mayor_cpu'][0]['cpu_pct'] == 50.0
+    assert primera['espera_no_interrumpible'][0]['pid'] == 42
+    assert muestras[1]['mayor_io'] == [] and muestras[1]['mayor_cpu'] == []
+    assert len(checkpoints[1]['muestras']) == 1 and not checkpoints[1]['completa']
+    assert checkpoints[-1]['muestras'] == muestras and checkpoints[-1]['completa']
+
+
 def main():
+    probar_medicion()
     fuente = (RAIZ / 'src/rootfs/bin/ultra-incidente').read_text()
     with tempfile.TemporaryDirectory(prefix='ultra-incidente-') as tmp:
         tmp = Path(tmp); home = tmp / 'home'; bin_ = tmp / 'bin'; bin_.mkdir()

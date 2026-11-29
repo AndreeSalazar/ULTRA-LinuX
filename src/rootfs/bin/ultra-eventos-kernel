@@ -18,9 +18,12 @@ def event(line):
     stamp=re.match(r'^\[\s*([0-9]+(?:\.[0-9]+)?)\]',line)
     if not stamp: return None
     result=dict(kernel_s=float(stamp[1]),type=None,pid=None,code=None)
-    xid=re.search(r'\bNVRM: Xid .*?:\s*([0-9]+),\s*pid=([0-9]+)',line)
+    xid=re.search(r'\bNVRM: Xid \(PCI:[^)]+\):\s*([0-9]+)\b',line)
     if xid:
-        result.update(type='nvidia_xid',code=int(xid[1]),pid=int(xid[2]))
+        pid=re.search(r'\bpid=([0-9]+)',line[xid.end():])
+        result.update(type='nvidia_xid',code=int(xid[1]),pid=int(pid[1]) if pid else None)
+    elif re.search(r'\bBUG: unable to handle (?:kernel (?:NULL pointer dereference|paging request)|page fault)\b',line,re.I):
+        result['type']='kernel_fault'
     elif re.search(r'\btype=1326\b',line):
         result['type']='seccomp_audit'
         for key in ('pid','syscall'):
