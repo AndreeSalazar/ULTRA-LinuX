@@ -59,6 +59,34 @@ class BuscarArchivos(unittest.TestCase):
         self.assertEqual(read_text(self.doc, 100, preview=True), ('aéz', False))
         self.assertEqual(label('uno\ndos\ttres'), r'uno\ndos\ttres')
 
+    def test_utf16_de_windows_se_puede_leer_y_buscar(self):
+        self.doc.write_bytes('Texto de Windows á'.encode('utf-16'))
+        self.assertEqual(read_text(self.doc, 100, preview=True), ('Texto de Windows á', False))
+        self.assertEqual(search(self.root, 'WINDOWS á', content=True)[0], [self.doc])
+
+    def test_mayores_archivos_se_ordenan_por_bloques_asignados(self):
+        short = self.root / 'pequeño'
+        long = self.root / 'grande'
+        sparse = self.root / 'hueco'
+        short.write_bytes(bytes(8192))
+        long.write_bytes(bytes(32768))
+        with sparse.open('wb') as stream:
+            stream.truncate(1024**3)
+        with patch.dict(search.__globals__, LARGE_FILE=4096, MAX_RESULTS=2):
+            self.assertEqual(search(self.root, '', large=True)[0], [long, short])
+
+    def test_papelera_excluye_respaldos_y_enlaces(self):
+        check = app['personal_file']
+        backup = self.root / 'respaldos/antiguo.tar'
+        backup.parent.mkdir()
+        backup.touch()
+        link = self.doc.with_name('enlace')
+        link.symlink_to(self.doc)
+        with patch.dict(check.__globals__, PERSONAL=self.root):
+            self.assertTrue(check(self.doc))
+            self.assertFalse(check(backup))
+            self.assertFalse(check(link))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

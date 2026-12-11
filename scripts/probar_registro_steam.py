@@ -26,6 +26,8 @@ with tempfile.TemporaryDirectory() as temp:
     manifest.write_text(m.write_vdf({'AppState':{'appid':'123','name':'Juego Ω','StateFlags':'4',
                                               'SizeOnDisk':'9000','installdir':'Juego'}}), encoding='utf-8')
     original_manifest = manifest.read_bytes()
+    broken = apps/'appmanifest_789.acf'
+    broken.write_text('"AppState" {')
     m.CATALOG.write_text(json.dumps({'folders':[{**item,'path':str(library),'status':'activa'}]}))
     path = m.HOME/'.local/share/Steam/steamapps/libraryfolders.vdf'
     path.parent.mkdir(parents=True)
@@ -42,6 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
         canonical = m.HOME/'.local/share/Steam/config/libraryfolders.vdf'
         assert m.read_vdf(canonical) == m.read_vdf(path)
         assert manifest.read_bytes() == original_manifest
+        assert broken.read_text() == '"AppState" {'
         first = path.read_bytes()
         m.register_steam()
         assert path.read_bytes() == first and len(m.read_vdf(path)['libraryfolders']) == 3

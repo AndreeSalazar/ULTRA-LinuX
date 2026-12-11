@@ -80,7 +80,15 @@ try:
     for path in (mod.PRIVATE, mod.TARGETS, mod.LOWERS): mod.checked_dir(path)
     item = mod.selection({'uuid':'1111-ABCD', 'relative':folder.name, 'kind':'steam'})
     volume = {'path': str(source)}
+    incomplete = mod.PRIVATE/item['id']
+    mod.checked_dir(incomplete, 0o700)
+    (incomplete/'upper').mkdir()
+    (incomplete/'upper/partida.dat').write_text('RECUPERABLE')
     target = Path(mod.prepare_folder(item, volume))
+    (saved,) = mod.PRIVATE.glob(item['id']+'.sin-metadatos-*')
+    assert (saved/'upper/partida.dat').read_text() == 'RECUPERABLE'
+    assert (incomplete/'source.json').is_file() and not (target/'partida.dat').exists()
+    passed('capa sin source.json se conserva completa y se activa una vista nueva')
     passed('FD fijado y alias permiten espacio, coma y Unicode sin inyectar opciones')
     assert not (target/'steamapps/compatdata/windows.txt').exists()
     assert not (target/'steamapps/shadercache/windows.txt').exists()

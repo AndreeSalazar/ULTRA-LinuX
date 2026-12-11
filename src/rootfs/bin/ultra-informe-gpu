@@ -48,9 +48,11 @@ tmp=$out.$$
     done
     mountpoint -q /juegos && df -h /juegos || true
     printf '\n[REGISTRO DE BIBLIOTECAS STEAM: sin cuentas o sesiones]\n'
-    setpriv --reuid=1000 --regid=1000 --init-groups --no-new-privs \
-        --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
-        timeout -k 1 2 head -c 16384 /juegos/usuarios/ultra/.cache/ultra/steam-bibliotecas.log 2>/dev/null || true
+    for steam_log in steam-bibliotecas.log steam-bibliotecas-cliente.log; do
+        setpriv --reuid=1000 --regid=1000 --init-groups --no-new-privs \
+            --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
+            timeout -k 1 2 head -c 8192 "/juegos/usuarios/ultra/.cache/ultra/$steam_log" 2>/dev/null || true
+    done
     printf '\n[MEDICION DURANTE LA SESION: no es consumo posterior al cierre]\n'
     printf '\n[HERONITE: ultimo inicio, sin cuentas ni configuracion personal]\n'
     setpriv --reuid=1000 --regid=1000 --init-groups --no-new-privs \

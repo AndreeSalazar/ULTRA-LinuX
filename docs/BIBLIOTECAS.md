@@ -4,6 +4,11 @@ Super+J > **Elegir carpetas y discos** abre el gestor general. No esta limitado
 a Warframe ni a una ruta fija de Windows. Admite hasta 32 carpetas elegidas,
 identificadas por UUID del volumen y ruta relativa, no por letras C:/D:.
 
+**Super+J → Detectar bibliotecas de Steam** busca ubicaciones habituales y lee
+las rutas declaradas en `libraryfolders.vdf`. Cuando una ruta coincide en más de
+un disco, muestra las coincidencias con su volumen y UUID para que puedas
+elegir. Las rutas fuera de esos casos siguen disponibles con el selector manual.
+
 El [panel de discos](DISCOS-PANEL.md), tambien disponible desde Super+Espacio > Discos y bibliotecas > Panel,
 muestra estado y espacio en tiempo real y una revision automatica de un minuto.
 Pulsa 1 para abrir el selector de carpetas. Recuerda la ultima ruta visitada.
@@ -25,6 +30,12 @@ Pulsa 1 para abrir el selector de carpetas. Recuerda la ultima ruta visitada.
 6. En Steam, selecciona Proton para las instalaciones Windows y verifica sus
    archivos antes de jugar. El registro no obliga al cliente a declarar un juego
    compatible ni completo: puede necesitar actualizaciones, runtimes o espacio.
+
+Si una capa incompleta perdió `source.json`, Ultra conserva la carpeta original
+en `/juegos/.ultra-bibliotecas/<identificador>.sin-metadatos-<marca>` y prepara
+una vista nueva a partir del volumen de solo lectura. La selección vuelve a
+prepararse al abrir el escritorio. Antes de iniciar un Steam cerrado, el
+lanzador nativo vuelve a revisar el registro de bibliotecas.
 
 **Registros de juegos** muestra las bibliotecas y juegos encontrados. El informe
 GPU tambien incluye ese resumen, sin sesiones ni cuentas. ULTRA conserva los

@@ -13,6 +13,22 @@ spec.loader.exec_module(lib)
 
 
 class Discovery(unittest.TestCase):
+    def test_windows_index_discovers_second_readonly_disk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            primary = root/'C/Program Files (x86)/Steam/steamapps'
+            secondary = root/'otro/Personal/Juegos/steamapps'
+            for folder in (primary, secondary):
+                folder.mkdir(parents=True)
+                (folder/'appmanifest_22.acf').touch()
+            (primary/'libraryfolders.vdf').write_text(lib.write_vdf(
+                {'libraryfolders': {'1': {'path': r'D:\Personal\Juegos'}}}))
+            volumes = [dict(uuid='1234-ABCD', path=str(root/'C'), status='lectura', label='Windows'),
+                       dict(uuid='5678-ABCD', path=str(root/'otro'), status='lectura', label='Juegos')]
+            found = list(lib.steam_locations(volumes))
+            self.assertEqual({(label, item['relative']) for label, item in found},
+                             {('Windows', 'Program Files (x86)/Steam'), ('Juegos', 'Personal/Juegos')})
+
     def test_cyberpunk_import_does_not_require_manual_personal_selection(self):
         with patch.object(lib,'user_config',return_value=[]), \
                 patch.object(lib,'read_json',return_value=dict(folders=[])), \

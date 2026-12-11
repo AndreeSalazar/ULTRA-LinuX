@@ -4,4 +4,15 @@
 # Restore ULTRA's explicit preference at the native client boundary. Keep the
 # packaged launcher, its arguments and Steam's runtime; never wrap recursively.
 if [[ ${TMPDIR:-} == "$HOME/.cache/ultra/heronite-extract" ]]; then unset TMPDIR; fi
+if [[ $(id -u) == 1000 && $HOME == /juegos/usuarios/ultra && -r /run/ultra-bibliotecas.json ]]; then
+    mkdir -p "$HOME/.cache/ultra"
+    registro_rc=0
+    ultra-bibliotecas registrar-steam > "$HOME/.cache/ultra/steam-bibliotecas-cliente.log" 2>&1 || registro_rc=$?
+    if (( registro_rc == 75 )); then
+        notify-send 'Steam: revisión en curso' 'Espera a que termine el registro de bibliotecas y vuelve a abrir Steam.' || true
+        exit 75
+    elif (( registro_rc != 0 )); then
+        notify-send 'Steam: revisar bibliotecas' 'Consulta Juegos → Registros de juegos.' || true
+    fi
+fi
 exec /usr/local/bin/ultra-hud ejecutar /usr/bin/steam "$@"

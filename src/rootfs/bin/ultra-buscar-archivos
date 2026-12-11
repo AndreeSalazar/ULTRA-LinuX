@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Búsqueda local y vista previa de solo lectura para el escritorio."""
+"""Búsqueda, lectura y revisión de archivos para el escritorio."""
 import argparse
 import codecs
+import heapq
 import os
 from pathlib import Path
 import stat
@@ -15,6 +16,10 @@ MAX_ENTRIES = 50_000
 MAX_SECONDS = 8
 MAX_TEXT = 1024 * 1024
 MAX_PREVIEW = 64 * 1024
+LARGE_FILE = 100 * 1024 * 1024
+PERSONAL = Path('/personal/ultra')
+LIBRARY_DIRS = ('Documentos', 'Descargas', 'Imágenes', 'Música', 'Vídeos', 'Videos',
+                'Documents', 'Downloads', 'Pictures', 'Music', 'Escritorio', 'Desktop')
 
 
 def search_key(text):
@@ -39,13 +44,15 @@ def read_text(path, limit, *, preview=False):
     if truncated and not preview:
         raise ValueError('El archivo supera el límite de búsqueda.')
     data = data[:limit]
-    if b'\0' in data:
+    encoding = 'utf-16' if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else 'utf-8-sig'
+    decoder = codecs.getincrementaldecoder(encoding)()
+    text = decoder.decode(data, final=not truncated)
+    if '\0' in text:
         raise ValueError('El archivo contiene datos binarios.')
-    decoder = codecs.getincrementaldecoder('utf-8-sig')()
-    return decoder.decode(data, final=not truncated), truncated
+    return text, truncated
 
 
-def search(root, query, *, content=False, hidden=False):
+def search(root, query, *, content=False, hidden=False, large=False):
     needle = search_key(query)
     pending = [root]
     results = []
@@ -53,15 +60,22 @@ def search(root, query, *, content=False, hidden=False):
     visited = 0
     deadline = time.monotonic() + MAX_SECONDS
     device = root.stat().st_dev
+    largest = []
+
+    def finish(partial):
+        if large:
+            return [path for _, path in sorted(largest, reverse=True)], skipped, partial
+        return results, skipped, partial
+
     while pending:
         folder = pending.pop()
         if time.monotonic() >= deadline:
-            return results, skipped, True
+            return finish(True)
         try:
             with os.scandir(folder) as entries:
                 for entry in entries:
                     if visited >= MAX_ENTRIES or time.monotonic() >= deadline:
-                        return results, skipped, True
+                        return finish(True)
                     visited += 1
                     if not hidden and entry.name.startswith('.'):
                         continue
@@ -73,16 +87,26 @@ def search(root, query, *, content=False, hidden=False):
                             else:
                                 skipped += 1
                         elif entry.is_file(follow_symlinks=False):
+                            if large:
+                                info = entry.stat(follow_symlinks=False)
+                                size = info.st_blocks * 512
+                                if size >= LARGE_FILE:
+                                    item = size, path
+                                    if len(largest) < MAX_RESULTS:
+                                        heapq.heappush(largest, item)
+                                    else:
+                                        heapq.heappushpop(largest, item)
+                                continue
                             text = read_text(path, MAX_TEXT)[0] if content else entry.name
                             if needle in search_key(text):
                                 if len(results) == MAX_RESULTS:
-                                    return results, skipped, True
+                                    return finish(True)
                                 results.append(path)
                     except (OSError, ValueError):
                         skipped += 1
         except OSError:
             skipped += 1
-    return results, skipped, False
+    return finish(False)
 
 
 def choose(prompt, rows):
@@ -125,7 +149,7 @@ def preview(path):
     try:
         text, truncated = read_text(path, MAX_PREVIEW, preview=True)
     except UnicodeError:
-        dialog('--warning', '--no-markup', '--text=La vista previa requiere texto UTF-8.')
+        dialog('--warning', '--no-markup', '--text=La vista previa admite UTF-8 y UTF-16 con marca Unicode.')
         return
     except (OSError, ValueError) as error:
         dialog('--warning', '--no-markup', '--text=' + label(str(error)))
@@ -135,9 +159,35 @@ def preview(path):
            '--title=' + title, text=text)
 
 
-def show_results(root, query, content, hidden):
-    paths, skipped, limited = search(root, query, content=content, hidden=hidden)
-    summary = f'{len(paths)} coincidencias'
+def personal_file(path):
+    try:
+        if path.resolve() != path or os.statvfs(path).f_flag & os.ST_RDONLY:
+            return False
+        if not stat.S_ISREG(path.lstat().st_mode):
+            return False
+        return any((root / name) in path.parents for root in (Path.home().resolve(), PERSONAL)
+                   for name in LIBRARY_DIRS)
+    except (OSError, RuntimeError):
+        return False
+
+
+def trash(path):
+    before = path.lstat()
+    confirm = dialog('--question', '--default-cancel', '--no-markup', '--ok-label=Enviar a la papelera',
+                     '--text=' + label(str(path)) + '\nPuedes restaurarlo desde la papelera de Thunar.')
+    if confirm is None:
+        return
+    if not personal_file(path) or path.lstat() != before:
+        dialog('--warning', '--no-markup', '--text=La ruta o el archivo cambió. Vuelve a buscarlo.')
+        return
+    result = subprocess.run(['gio', 'trash', str(path)], check=False, capture_output=True, text=True)
+    if result.returncode:
+        dialog('--warning', '--no-markup', '--text=No se pudo enviar a la papelera. ' + label(result.stderr.strip()))
+
+
+def show_results(root, query, content, hidden, *, large=False):
+    paths, skipped, limited = search(root, query, content=content, hidden=hidden, large=large)
+    summary = f'{len(paths)} coincidencias' if not large else f'{len(paths)} de los mayores archivos (desde 100 MiB)'
     if skipped:
         summary += f', {skipped} omitidos'
     if limited:
@@ -145,32 +195,62 @@ def show_results(root, query, content, hidden):
     if not paths:
         dialog('--info', '--no-markup', '--text=' + summary)
         return False
-    paths.sort(key=lambda path: search_key(str(path.relative_to(root))))
-    rows = [label(str(path.relative_to(root))) for path in paths]
-    while (index := choose(summary, rows)) is not None:
+    if not large:
+        paths.sort(key=lambda path: search_key(str(path.relative_to(root))))
+    while paths:
+        rows = []
+        for path in paths:
+            name = label(str(path.relative_to(root)))
+            try:
+                if large:
+                    name = f'{path.stat().st_blocks / 2048:,.1f} MiB · {name}'
+            except OSError:
+                pass
+            rows.append(name)
+        index = choose(summary, rows)
+        if index is None:
+            return False
         path = paths[index]
-        action = choose(label(path.name), ['Leer texto', 'Mostrar en Thunar'])
+        actions = ['Leer texto', 'Mostrar en Thunar']
+        if personal_file(path):
+            actions.append('Enviar a la papelera')
+        action = choose(label(path.name), actions)
         if action == 0:
             preview(path)
         elif action == 1:
             browse(path, select=True)
             return True
+        elif action == 2:
+            trash(path)
+            if not path.exists():
+                paths.pop(index)
     return False
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('carpeta', type=Path, nargs='?', default=Path.home())
+    parser.add_argument('carpeta', type=Path, nargs='?')
+    parser.add_argument('--grandes', action='store_true')
     args = parser.parse_args()
-    root = args.carpeta.resolve()
+    root = (args.carpeta or Path.home()).resolve()
+    if args.grandes and args.carpeta is None:
+        selected = dialog('--file-selection', '--directory', '--title=Carpeta para revisar por tamaño',
+                          '--filename=' + os.path.join(root, ''))
+        if selected is None:
+            return 0
+        root = Path(selected).resolve()
     if not root.is_dir():
         dialog('--error', '--no-markup', '--text=La carpeta indicada no existe.')
         return 1
+    if args.grandes:
+        show_results(root, '', False, False, large=True)
+        return 0
     hidden = False
     while True:
         action = choose('Buscar en ' + label(str(root)), [
             'Buscar por nombre', 'Buscar texto dentro de archivos', 'Cambiar carpeta',
             'Abrir carpeta en Thunar', 'Excluir archivos ocultos' if hidden else 'Incluir archivos ocultos',
+            'Revisar archivos grandes', 'Buscar en archivos de Windows',
         ])
         if action is None:
             return 0
@@ -188,8 +268,17 @@ def main():
         elif action == 3:
             browse(root)
             return 0
-        else:
+        elif action == 4:
             hidden = not hidden
+        elif action == 5:
+            if show_results(root, '', False, hidden, large=True):
+                return 0
+        else:
+            windows = Path('/windows')
+            if windows.is_mount():
+                root = windows
+            else:
+                dialog('--warning', '--no-markup', '--text=El volumen de Windows no está montado.')
 
 
 if __name__ == '__main__':

@@ -7,6 +7,13 @@ la reserva del volumen. Si el home está en `/juegos`, ese volumen se cuenta una
 Con PERSONAL montado, el panel indica cuánto espacio ocupan los respaldos
 y abre su carpeta en Thunar. También da acceso a la papelera y a la revisión de registros.
 
+**Revisar archivos grandes** ordena los archivos desde 100 MiB por espacio
+asignado dentro de una carpeta elegida. Super+F también permite buscar en
+`/windows` cuando está montado y leer texto UTF‑8 o UTF‑16 con marca Unicode.
+En las carpetas personales compatibles puedes revisar un resultado y enviarlo
+a la papelera con confirmación. Usa **Mostrar en Thunar** para abrirlo con su
+aplicación o copiarlo a la biblioteca de PERSONAL.
+
 En el informe del PC del 9 de diciembre de 2026, `/juegos` era un ext4 en
 `/dev/sda3`. PERSONAL era exFAT en `/dev/sdb1`. Windows mostró 102,6 GiB
 disponibles de 111,8 GiB en D:. Las cuatro copias comprimidas ocupaban juntas

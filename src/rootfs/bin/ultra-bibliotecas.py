@@ -209,7 +209,23 @@ def rotate_changed_store(store, identity):
     if not (store.exists() or store.is_symlink()):
         return
     checked_dir(store, 0o700)
-    state = read_json(store/'source.json')
+    metadata = store/'source.json'
+    try:
+        info = metadata.lstat()
+    except FileNotFoundError:
+        # An interrupted setup can leave a partial store. Its origin is unknown,
+        # so preserve it whole and keep it outside normal generation retention.
+        if any(point == store or store in point.parents for point in mount_points()):
+            raise ValueError('capa incompleta montada; se conserva')
+        archive = store.with_name(store.name+'.sin-metadatos-'+str(time.time_ns()))
+        store.rename(archive)
+        print('CAPA INCOMPLETA CONSERVADA:', archive.name, '; se prepara una vista nueva')
+        return
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError('metadatos de origen inseguros; se conserva la capa')
+    state = read_json(metadata)
+    if not isinstance(state, dict):
+        raise ValueError('metadatos de origen inválidos; se conserva la capa')
     if state == identity:
         return
     if ({k: v for k, v in state.items() if k != 'version'} !=
@@ -777,9 +793,13 @@ def register_steam_file(path, fallback, root, catalog):
         for manifest in manifests:
             if manifest.is_symlink():
                 continue
-            state = read_vdf(manifest).get('AppState', {})
-            if not isinstance(state, dict):
-                raise ValueError('manifiesto Steam invalido')
+            try:
+                state = read_vdf(manifest).get('AppState', {})
+                if not isinstance(state, dict):
+                    raise ValueError('manifiesto Steam inválido')
+            except (OSError, ValueError) as error:
+                print(f'STEAM: se omitió {manifest.name}: {error}', file=sys.stderr)
+                continue
             appid, size = state.get('appid', ''), state.get('SizeOnDisk', '')
             if (not isinstance(appid, str) or not isinstance(size, str) or not appid.isdecimal()
                     or manifest.name != f'appmanifest_{appid}.acf' or not size.isdecimal()
@@ -902,17 +922,64 @@ def status():
         print('AVISO:', catalog['error'])
 
 
-def ui():
+STEAM_LOCATIONS = ('Program Files (x86)/Steam', 'Program Files/Steam', 'SteamLibrary',
+                   'Steam', 'Games/SteamLibrary', 'Juegos/SteamLibrary')
+
+
+def steam_locations(volumes):
+    volumes = [v for v in volumes if v['status'] == 'lectura']
+    paths = dict.fromkeys(STEAM_LOCATIONS)
+    for volume in volumes:
+        for relative in STEAM_LOCATIONS:
+            index = Path(volume['path'])/relative/'steamapps/libraryfolders.vdf'
+            try:
+                if index.resolve() != index or not index.is_file():
+                    continue
+                entries = read_vdf(index).get('libraryfolders')
+                if not isinstance(entries, dict):
+                    continue
+                for entry in list(entries.values())[:32]:
+                    value = entry.get('path') if isinstance(entry, dict) else entry
+                    if isinstance(value, str) and re.fullmatch(r'[A-Za-z]:[\\/][^:]+', value):
+                        paths[value[3:].replace('\\', '/').rstrip('/')] = None
+            except (OSError, ValueError, RuntimeError):
+                continue
+    for volume in volumes:
+        for relative in list(paths)[:128]:
+            try:
+                item = selection(dict(uuid=volume['uuid'], relative=relative, kind='steam'))
+                apps = Path(volume['path'])/relative/'steamapps'
+                if apps.resolve() == apps and apps.is_dir() and any(
+                        path.is_file() and not path.is_symlink() for path in apps.glob('appmanifest_*.acf')):
+                    yield volume['label'], item
+            except (OSError, ValueError, RuntimeError):
+                continue
+
+
+def ui(action=None):
     config = user_config()
     catalog = read_json(CATALOG)
-    action = choose('Bibliotecas', [('Agregar carpeta de cualquier disco', 'add'),
+    action = action or choose('Bibliotecas', [('Detectar bibliotecas de Steam', 'detect'),
+                                  ('Agregar carpeta de cualquier disco', 'add'),
                                   ('Ver carpetas y estado', 'status'),
                                   ('Abrir carpeta preparada', 'open'),
                                   ('Jugar EXE con UMU / Proton', 'play'),
                                   ('Quitar seleccion (conservar archivos)', 'remove')])
-    if action == 'add':
-        item = pick_folder(catalog)
-        if item is None or item['id'] in {v['id'] for v in config}:
+    if action in ('add', 'detect'):
+        if action == 'detect':
+            rows = [(f'{label} [{item["uuid"]}] · {item["relative"]}', item)
+                    for label, item in steam_locations(catalog.get('volumes', []))]
+            if not rows:
+                raise ValueError('no hay bibliotecas con manifiestos Steam en los discos visibles')
+            item = choose('Bibliotecas Steam detectadas', rows)
+        else:
+            item = pick_folder(catalog)
+        if item is None:
+            return
+        if item['id'] in {v['id'] for v in config}:
+            state = next((record['status'] for record in catalog.get('folders', [])
+                          if record.get('id') == item['id']), 'pendiente de montar')
+            run('/usr/bin/notify-send', 'Biblioteca ya seleccionada', state)
             return
         if len(config) >= 32:
             raise ValueError('limite de 32 carpetas alcanzado')
@@ -1015,6 +1082,8 @@ def main():
         status()
     elif action == 'menu':
         ui()
+    elif action == 'detectar-steam':
+        ui('detect')
     elif action == 'registrar-steam':
         register_steam()
     elif action == 'importar-gog':

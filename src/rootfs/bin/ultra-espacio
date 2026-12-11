@@ -153,7 +153,7 @@ def review_logs():
 
 def panel():
     while True:
-        buttons = ['Revisar registros', 'Papelera']
+        buttons = ['Revisar archivos grandes', 'Revisar registros', 'Papelera']
         if os.path.ismount(PERSONAL) and BACKUPS.is_dir():
             buttons.append('Ver respaldos')
         result = dialog('--text-info', '--filename=/dev/stdin', '--title=Almacenamiento ULTRA',
@@ -162,6 +162,8 @@ def panel():
         action = result.stdout.strip()
         if action == 'Revisar registros':
             review_logs()
+        elif action == 'Revisar archivos grandes':
+            subprocess.run(['ultra-buscar-archivos', '--grandes'], check=False)
         elif action == 'Papelera':
             subprocess.Popen(['thunar', 'trash:///'], start_new_session=True)
             return
