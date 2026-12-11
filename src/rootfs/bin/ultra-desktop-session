@@ -4,6 +4,13 @@ set -uo pipefail
 [[ $(id -u) == 1000 ]] || exit 1
 umask 077
 mkdir -p "$HOME/.cache/ultra"
+user_dirs="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+if [[ ! -e $user_dirs && ! -L $user_dirs ]]; then
+    LC_ALL=es_PE.UTF-8 xdg-user-dirs-update || echo 'AMARILLO: no se pudieron preparar las carpetas de usuario'
+fi
+if mountpoint -q /personal && [[ ! -e $HOME/Personal && ! -L $HOME/Personal && -d /personal/ultra && -O /personal/ultra ]]; then
+    ln -s /personal/ultra "$HOME/Personal"
+fi
 keyrings="${XDG_DATA_HOME:-$HOME/.local/share}/keyrings"
 mkdir -p "$keyrings"
 chmod 0700 "$keyrings"
@@ -26,8 +33,6 @@ pipewire > "$HOME/.cache/ultra/pipewire.log" 2>&1 & children+=("$!")
 pipewire-pulse > "$HOME/.cache/ultra/pipewire-pulse.log" 2>&1 & children+=("$!")
 wireplumber > "$HOME/.cache/ultra/wireplumber.log" 2>&1 & children+=("$!")
 if [[ $HOME == /juegos/usuarios/ultra ]]; then
-    # Acceso directo al disco Personal (ext4 en el antiguo D:) cuando esta montado.
-    [[ -e $HOME/Personal || -L $HOME/Personal || ! -d /personal/ultra || ! -O /personal/ultra ]] || ln -s /personal/ultra "$HOME/Personal"
     ultra-juegos-vivo vigilar > "$HOME/.cache/ultra/juegos-vivo.log" 2>&1 & children+=("$!")
     # Daily local backup of settings and saves, idle I/O priority, after login settles.
     (sleep 180; exec nice -n 19 ionice -c 3 ultra-respaldo crear --auto) \

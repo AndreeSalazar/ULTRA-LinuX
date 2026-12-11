@@ -3,7 +3,7 @@
 """Disco Personal (D: de Windows, exFAT "PERSONAL") para archivos y respaldos.
 
     ultra-personal montar | desmontar       lo usa ultra-sesion (root)
-    ultra-personal estado
+    ultra-personal estado | abrir
 
 D: se formateo desde Windows como exFAT con etiqueta PERSONAL (2026-11-02):
 Windows y ULTRA leen y escriben lo mismo, sin limite de 4 GB por archivo.
@@ -19,6 +19,7 @@ import sys
 TARGET = Path('/personal')
 USER_DIR = TARGET/'ultra'
 VOLUMES = {('exfat', 'PERSONAL'), ('ext4', 'ULTRA-PERSONAL')}
+LIBRARY = ('Documentos', 'Descargas', 'Imágenes', 'Música', 'Vídeos')
 # exFAT has no owners: the mount gives every file to the desktop user, privately.
 EXFAT_OPTIONS = 'rw,nosuid,nodev,noexec,noatime,uid=1000,gid=1000,dmask=0077,fmask=0177,iocharset=utf8'
 EXT4_OPTIONS = 'rw,nosuid,nodev,noatime'
@@ -65,9 +66,25 @@ def mount_personal():
     USER_DIR.mkdir(mode=0o700, exist_ok=True)
     if not exfat:
         os.chown(USER_DIR, 1000, 1000); os.chmod(USER_DIR, 0o700)
-    free = os.statvfs(TARGET); gb = free.f_bavail*free.f_frsize/10**9
-    print(f'VERDE [PERSONAL]: {part["name"]} ({part["fstype"]}) en /personal; libres {gb:.0f} GB')
+    free = os.statvfs(TARGET)
+    gib = free.f_bavail * free.f_frsize / 2**30
+    print(f'VERDE [PERSONAL]: {part["name"]} ({part["fstype"]}) en /personal; disponibles {gib:.2f} GiB')
     return 0
+
+
+def open_library():
+    if not os.path.ismount(TARGET) or USER_DIR.is_symlink() or not USER_DIR.is_dir():
+        subprocess.run(['zenity', '--warning', '--text=PERSONAL no está disponible en /personal.'],
+                       check=False)
+        return 1
+    if os.access(USER_DIR, os.W_OK | os.X_OK):
+        for name in LIBRARY:
+            try:
+                (USER_DIR / name).mkdir(exist_ok=True)
+            except (FileExistsError, PermissionError):
+                # Thunar can still show the volume if a name is already in use.
+                continue
+    os.execvp('thunar', ['thunar', str(USER_DIR)])
 
 
 def main():
@@ -77,12 +94,16 @@ def main():
         print(json.dumps({'disco': part['name'] if part else None, 'sistema': part['fstype'] if part else None,
                           'montado': os.path.ismount(TARGET)}))
         return 0
+    if action == 'abrir':
+        if os.geteuid() == 0:
+            raise ValueError('abre la biblioteca desde el escritorio')
+        return open_library()
     if os.geteuid() != 0: raise ValueError('montar y desmontar requieren root (ultra-sesion)')
     if action == 'montar': return mount_personal()
     if action == 'desmontar':
         if os.path.ismount(TARGET): os.sync(); run('/usr/bin/umount', str(TARGET))
         return 0
-    raise ValueError('Uso: ultra-personal montar|desmontar|estado')
+    raise ValueError('Uso: ultra-personal montar|desmontar|estado|abrir')
 
 
 if __name__ == '__main__':

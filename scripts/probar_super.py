@@ -4,6 +4,7 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -45,6 +46,19 @@ class Super(unittest.TestCase):
     def test_workspace_menu_covers_nine_numbered_desktops(self):
         rows=app.MENUS['escritorios'][2]
         self.assertEqual([row[3] for row in rows],[['ultra-escritorio-ir',str(i)] for i in range(1,10)])
+
+    def test_recent_applications_are_unique_and_ordered(self):
+        with tempfile.TemporaryDirectory() as state, patch.dict(app.os.environ, XDG_STATE_HOME=state):
+            self.assertEqual(app.history(), [])
+            app.history('thunar.desktop')
+            app.history('mousepad.desktop')
+            app.history('thunar.desktop')
+            self.assertEqual(app.history(), ['thunar.desktop', 'mousepad.desktop'])
+
+    def test_common_shortcuts_are_shown_first(self):
+        common = app.MENUS['atajos'][2]
+        self.assertEqual(common[0][2], 'Alt+Tab / Alt+Shift+Tab')
+        self.assertEqual(common[-1][3], ['ultra-super', 'atajos-ultra'])
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

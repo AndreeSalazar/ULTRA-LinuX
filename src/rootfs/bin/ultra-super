@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Compact keyboard menus. Fixed argv only; labels and search never become commands."""
 import json
+import fcntl
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
+import tempfile
 import time
 
 MENUS = {
@@ -13,6 +16,12 @@ MENUS = {
         ('', 'Brave', 'Super+B', ['ultra-brave']),
         ('', 'Archivos', 'Super+E', ['thunar']),
         ('', 'Terminal', 'Super+Enter', ['foot']),
+        ('', 'Buscar archivos', 'Super+F', ['ultra-buscar-archivos']),
+        ('', 'Biblioteca PERSONAL', 'Super+Shift+F', ['ultra-personal','abrir']),
+        ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
+        ('', 'Verificar escritorio', '', ['foot','--hold','ultra-verificar-escritorio']),
+        ('', 'Ver imágenes', '', ['ristretto']),
+        ('', 'Escuchar música', '', ['pragha']),
         ('', 'Juegos', 'Super+J', ['ultra-juegos','menu']),
         ('', 'Capturar', 'Super+S', ['ultra-super','captura']),
         ('', 'Portapapeles y pines', 'Super+V', ['ultra-portapapeles','menu']),
@@ -21,6 +30,7 @@ MENUS = {
         ('', 'VIGILANTE', 'Super+F10', ['ultra-vigilante','panel']),
         ('', 'Atajos', 'Super+F1', ['ultra-super','atajos']),
         ('', 'Categorias', 'Super+Shift+Espacio', ['ultra-ambiente','menu']),
+        ('', 'Aplicaciones recientes', 'Super+Shift+R', ['ultra-super','historial']),
         ('', 'Personalizar', 'Super+Shift+P', ['ultra-personalizar','menu']),
         ('', 'Discord', 'Super+D', ['ultra-discord']),
         ('', 'USB: abrir, respaldar, expulsar', 'Super+U', ['ultra-usb','menu']),
@@ -34,10 +44,26 @@ MENUS = {
         ('', 'Abrir capturas', '', ['ultra-captura','abrir']),
         ('', 'Ultimo resultado', '', ['ultra-super','estado-captura']),
     ]),
-    'atajos': ('BMO-X // ATAJOS', '00f0ffff', [
+    'atajos': ('Atajos del escritorio', '00f0ffff', [
+        ('', 'Cambiar de ventana', 'Alt+Tab / Alt+Shift+Tab', None),
+        ('', 'Cerrar ventana', 'Alt+F4', None),
+        ('', 'Abrir terminal', 'Ctrl+Alt+T', ['foot']),
+        ('', 'Abrir archivos', 'Super+E', ['thunar']),
+        ('', 'Copiar, cortar y pegar', 'Ctrl+C / Ctrl+X / Ctrl+V', None),
+        ('', 'Renombrar en Thunar', 'F2', None),
+        ('', 'Escribir ruta en Thunar', 'Ctrl+L', None),
+        ('', 'Enviar a la papelera en Thunar', 'Supr', None),
+        ('', 'Capturar pantalla', 'Impr Pant', ['ultra-captura','pantalla']),
+        ('', 'Atajos de Ultra LinuX', '', ['ultra-super','atajos-ultra']),
+    ]),
+    'atajos-ultra': ('Atajos de Ultra LinuX', '00f0ffff', [
         ('', 'Centro SUPER', 'Super+Espacio', ['ultra-super','menu']),
         ('', 'Escritorios y ventanas', 'Super+Tab', ['ultra-super','escritorios']),
         ('', 'Buscar aplicaciones', 'Super+R', ['ultra-personalizar','lanzador']),
+        ('', 'Aplicaciones recientes', 'Super+Shift+R', ['ultra-super','historial']),
+        ('', 'Buscar archivos', 'Super+F', ['ultra-buscar-archivos']),
+        ('', 'Biblioteca PERSONAL', 'Super+Shift+F', ['ultra-personal','abrir']),
+        ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
         ('', 'Archivos', 'Super+E', ['thunar']),
         ('', 'Navegador', 'Super+B', ['ultra-brave']),
         ('', 'Terminal', 'Super+Enter', ['foot']),
@@ -63,8 +89,8 @@ MENUS['escritorios'] = ('BMO-X // ESCRITORIOS', '3dff9aff', [
 ])
 
 
-def selected(action):
-    title, color, rows = MENUS[action]
+def selected(action, menu=None):
+    title, color, rows = MENUS[action] if menu is None else menu
     text = '\n'.join(f'{icon}  {name:<23} {key}' for icon,name,key,_ in rows)+'\n'
     result = subprocess.run(['fuzzel','--dmenu','--index','--only-match','--no-sort',
         '--namespace=ultra-super-'+action, '--width=56', '--lines='+str(min(10,len(rows))),
@@ -77,6 +103,48 @@ def selected(action):
     if not value.isascii() or not value.isdecimal() or len(value)>3 or int(value)>=len(rows):
         raise ValueError('seleccion fuera del menu')
     return rows[int(value)][3]
+
+
+DESKTOP_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._+-]{0,240}\.desktop')
+
+
+def history(desktop_id=None):
+    folder = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'ultra'
+    path = folder / 'aplicaciones-recientes.json'
+    if desktop_id is None:
+        return read_history(path)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / 'aplicaciones-recientes.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        ids = [desktop_id, *(item for item in read_history(path) if item != desktop_id)][:30]
+        with tempfile.NamedTemporaryFile(mode='w', dir=folder, delete=False) as stream:
+            draft = Path(stream.name)
+            try:
+                json.dump(ids, stream)
+                stream.flush()
+                os.replace(draft, path)
+            finally:
+                draft.unlink(missing_ok=True)
+    return ids
+
+
+def read_history(path):
+    try:
+        with path.open() as stream:
+            ids = json.loads(stream.read(12_000))
+    except (OSError, ValueError):
+        return []
+    return [item for item in ids if isinstance(item, str) and DESKTOP_ID.fullmatch(item)][:30] if isinstance(ids, list) else []
+
+
+def recent():
+    rows = [('', 'Buscar aplicaciones', 'Super+R', ['ultra-personalizar','lanzador'])]
+    data_dirs = [os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share'),
+                 *((os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':'))]
+    for desktop_id in history():
+        if any((Path(folder) / 'applications' / desktop_id).is_file() for folder in data_dirs):
+            rows.append(('', desktop_id.removesuffix('.desktop'), '', ['ultra-super','reabrir',desktop_id]))
+    return selected('historial', ('Aplicaciones recientes', '00f0ffff', rows))
 
 
 def status():
@@ -92,9 +160,22 @@ def status():
 def main():
     if os.geteuid()!=1000: raise ValueError('Abrir como usuario del escritorio')
     action=sys.argv[1] if len(sys.argv)>1 else 'menu'
+    if action == 'registrar' and len(sys.argv) > 2:
+        desktop_id = os.getenv('DESKTOP_ENTRY_ID') or os.getenv('FUZZEL_DESKTOP_FILE_ID', '')
+        if DESKTOP_ID.fullmatch(desktop_id):
+            try:
+                history(desktop_id)
+            except OSError as error:
+                print('Historial:', error, file=sys.stderr)
+        os.execvp(sys.argv[2], sys.argv[2:])
+    if action == 'reabrir' and len(sys.argv) == 3 and DESKTOP_ID.fullmatch(sys.argv[2]):
+        result = subprocess.run(['gtk-launch', sys.argv[2]], check=False)
+        if result.returncode == 0:
+            history(sys.argv[2])
+        return
     if action=='estado-captura': return status()
-    if action not in MENUS: raise ValueError('Uso: ultra-super menu|captura|atajos')
-    command=selected(action)
+    if action not in MENUS and action != 'historial': raise ValueError('Uso: ultra-super menu|captura|atajos|historial')
+    command=recent() if action == 'historial' else selected(action)
     if command:
         if action=='captura': time.sleep(.2) # Release the menu grab before selecting/capturing.
         if command[0]=='ultra-vigilante': command=['foot','--title=ULTRA / VIGILANTE',*command]

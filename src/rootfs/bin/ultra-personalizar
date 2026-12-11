@@ -703,8 +703,10 @@ def main():
     elif accion == 'lanzador':
         config = TEMA / 'fuzzel.ini'
         _, existe = leer_estado()
-        if existe and config.is_file() and not config.is_symlink(): os.execvp('fuzzel', ['fuzzel', f'--config={config}'])
-        os.execvp('fuzzel', ['fuzzel'])
+        cmd = ['fuzzel', '--launch-prefix=/usr/local/bin/ultra-super registrar']
+        if existe and config.is_file() and not config.is_symlink():
+            cmd.append(f'--config={config}')
+        os.execvp(cmd[0], cmd)
     elif accion == 'poner' and len(sys.argv) == 4:
         aplicar(poner(sys.argv[2], sys.argv[3]))
     elif accion == 'restablecer': restablecer()

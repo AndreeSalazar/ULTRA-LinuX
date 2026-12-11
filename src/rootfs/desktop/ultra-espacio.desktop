@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Almacenamiento ULTRA
+Exec=/usr/local/bin/ultra-espacio panel
+Icon=drive-harddisk
+Terminal=false
+Categories=Utility;FileTools;

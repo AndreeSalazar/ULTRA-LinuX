@@ -1,0 +1,12 @@
+[Default Applications]
+image/jpeg=org.xfce.ristretto.desktop;
+image/png=org.xfce.ristretto.desktop;
+image/gif=org.xfce.ristretto.desktop;
+image/webp=org.xfce.ristretto.desktop;
+image/bmp=org.xfce.ristretto.desktop;
+image/tiff=org.xfce.ristretto.desktop;
+audio/mpeg=pragha.desktop;
+audio/flac=pragha.desktop;
+audio/ogg=pragha.desktop;
+audio/wav=pragha.desktop;
+audio/x-wav=pragha.desktop;

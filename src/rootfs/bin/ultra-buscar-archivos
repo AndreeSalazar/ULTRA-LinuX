@@ -1,0 +1,200 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Búsqueda local y vista previa de solo lectura para el escritorio."""
+import argparse
+import codecs
+import os
+from pathlib import Path
+import stat
+import subprocess
+import time
+import unicodedata
+
+MAX_RESULTS = 200
+MAX_ENTRIES = 50_000
+MAX_SECONDS = 8
+MAX_TEXT = 1024 * 1024
+MAX_PREVIEW = 64 * 1024
+
+
+def search_key(text):
+    return unicodedata.normalize('NFC', text.casefold())
+
+
+def label(text):
+    # Cada ruta ocupa exactamente una fila de Fuzzel.
+    return ''.join(char if char.isprintable() else ascii(char)[1:-1] for char in text)
+
+
+def read_text(path, limit, *, preview=False):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    with os.fdopen(os.open(path, flags), 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError('La vista previa requiere un archivo regular.')
+        if not preview and info.st_size > limit:
+            raise ValueError('El archivo supera el límite de búsqueda.')
+        data = stream.read(limit + 1)
+    truncated = len(data) > limit
+    if truncated and not preview:
+        raise ValueError('El archivo supera el límite de búsqueda.')
+    data = data[:limit]
+    if b'\0' in data:
+        raise ValueError('El archivo contiene datos binarios.')
+    decoder = codecs.getincrementaldecoder('utf-8-sig')()
+    return decoder.decode(data, final=not truncated), truncated
+
+
+def search(root, query, *, content=False, hidden=False):
+    needle = search_key(query)
+    pending = [root]
+    results = []
+    skipped = 0
+    visited = 0
+    deadline = time.monotonic() + MAX_SECONDS
+    device = root.stat().st_dev
+    while pending:
+        folder = pending.pop()
+        if time.monotonic() >= deadline:
+            return results, skipped, True
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if visited >= MAX_ENTRIES or time.monotonic() >= deadline:
+                        return results, skipped, True
+                    visited += 1
+                    if not hidden and entry.name.startswith('.'):
+                        continue
+                    path = Path(entry.path)
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if entry.stat(follow_symlinks=False).st_dev == device:
+                                pending.append(path)
+                            else:
+                                skipped += 1
+                        elif entry.is_file(follow_symlinks=False):
+                            text = read_text(path, MAX_TEXT)[0] if content else entry.name
+                            if needle in search_key(text):
+                                if len(results) == MAX_RESULTS:
+                                    return results, skipped, True
+                                results.append(path)
+                    except (OSError, ValueError):
+                        skipped += 1
+        except OSError:
+            skipped += 1
+    return results, skipped, False
+
+
+def choose(prompt, rows):
+    result = subprocess.run(
+        ['fuzzel', '--dmenu', '--index', '--only-match', '--no-sort',
+         '--namespace=ultra-buscar-archivos', '--width=75', f'--lines={min(12, len(rows))}',
+         '--prompt=' + prompt + ' / '],
+        input='\n'.join(rows) + '\n', text=True, stdout=subprocess.PIPE, check=False,
+    )
+    value = result.stdout.strip()
+    if result.returncode == 0 and value.isascii() and value.isdecimal() and len(value) <= 3:
+        index = int(value)
+        if index < len(rows):
+            return index
+    return None
+
+
+def dialog(*args, text=None):
+    result = subprocess.run(['zenity', *args], input=text, text=True,
+                            stdout=subprocess.PIPE, check=False)
+    return result.stdout.removesuffix('\n') if result.returncode == 0 else None
+
+
+def browse(path, *, select=False):
+    if select:
+        result = subprocess.run(
+            ['gdbus', 'call', '--session', '--dest', 'org.freedesktop.FileManager1',
+             '--object-path', '/org/freedesktop/FileManager1',
+             '--method', 'org.freedesktop.FileManager1.ShowItems', '--timeout', '5',
+             repr([path.as_uri()]), "''"],
+            capture_output=True, check=False,
+        )
+        if result.returncode == 0:
+            return
+        path = path.parent
+    subprocess.Popen(['thunar', str(path)], start_new_session=True)
+
+
+def preview(path):
+    try:
+        text, truncated = read_text(path, MAX_PREVIEW, preview=True)
+    except UnicodeError:
+        dialog('--warning', '--no-markup', '--text=La vista previa requiere texto UTF-8.')
+        return
+    except (OSError, ValueError) as error:
+        dialog('--warning', '--no-markup', '--text=' + label(str(error)))
+        return
+    title = label(path.name) + (' (primeros 64 KiB)' if truncated else '')
+    dialog('--text-info', '--filename=/dev/stdin', '--width=850', '--height=550',
+           '--title=' + title, text=text)
+
+
+def show_results(root, query, content, hidden):
+    paths, skipped, limited = search(root, query, content=content, hidden=hidden)
+    summary = f'{len(paths)} coincidencias'
+    if skipped:
+        summary += f', {skipped} omitidos'
+    if limited:
+        summary += ' (búsqueda parcial)'
+    if not paths:
+        dialog('--info', '--no-markup', '--text=' + summary)
+        return False
+    paths.sort(key=lambda path: search_key(str(path.relative_to(root))))
+    rows = [label(str(path.relative_to(root))) for path in paths]
+    while (index := choose(summary, rows)) is not None:
+        path = paths[index]
+        action = choose(label(path.name), ['Leer texto', 'Mostrar en Thunar'])
+        if action == 0:
+            preview(path)
+        elif action == 1:
+            browse(path, select=True)
+            return True
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('carpeta', type=Path, nargs='?', default=Path.home())
+    args = parser.parse_args()
+    root = args.carpeta.resolve()
+    if not root.is_dir():
+        dialog('--error', '--no-markup', '--text=La carpeta indicada no existe.')
+        return 1
+    hidden = False
+    while True:
+        action = choose('Buscar en ' + label(str(root)), [
+            'Buscar por nombre', 'Buscar texto dentro de archivos', 'Cambiar carpeta',
+            'Abrir carpeta en Thunar', 'Excluir archivos ocultos' if hidden else 'Incluir archivos ocultos',
+        ])
+        if action is None:
+            return 0
+        if action in (0, 1):
+            query = dialog('--entry', '--title=Buscar archivos',
+                           '--text=' + ('Texto a buscar:' if action == 1 else 'Parte del nombre:'))
+            if query and query.strip():
+                if show_results(root, query, action == 1, hidden):
+                    return 0
+        elif action == 2:
+            selected = dialog('--file-selection', '--directory', '--title=Carpeta de búsqueda',
+                              '--filename=' + os.path.join(root, ''))
+            if selected:
+                root = Path(selected).resolve()
+        elif action == 3:
+            browse(root)
+            return 0
+        else:
+            hidden = not hidden
+
+
+if __name__ == '__main__':
+    try:
+        raise SystemExit(main())
+    except (OSError, subprocess.CalledProcessError) as error:
+        dialog('--error', '--no-markup', '--text=' + label(str(error)))
+        raise SystemExit(1)

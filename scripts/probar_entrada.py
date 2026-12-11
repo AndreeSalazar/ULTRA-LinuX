@@ -34,6 +34,7 @@ class Input(unittest.TestCase):
         self.assertIn('follow_mouse=2', args[2])
         self.assertIn('},cursor={hide_on_key_press=true}})', args[2])
         self.assertIn('accel_profile="adaptive"', args[2])
+        self.assertIn('force_no_accel=false', args[2])
     def test_snapshot_requires_all_fields(self):
         def run(args):
             k=args[-1].split(':')[1];v=app.DEFAULT[k]
@@ -49,6 +50,7 @@ class Input(unittest.TestCase):
         active = {**app.DEFAULT, 'follow_mouse': 2, 'hide_on_key_press': True}
         restored = {**active, **legacy, 'accel_profile': 'adaptive'}
         with (patch.object(app, 'snapshot', side_effect=[active, restored]),
+              patch.object(app, 'force_raw_motion', return_value=False),
               patch.object(app, 'apply') as apply):
             self.assertEqual(app.commit(Path('/no-write'), legacy, False), restored)
         apply.assert_called_once_with(restored)
@@ -65,15 +67,16 @@ class Input(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=app.folder(Path(tmp).resolve())/'entrada.json'
             new={**app.DEFAULT,'sensitivity':.6,'accel_profile':'flat'}
-            with patch.object(app,'snapshot',side_effect=[app.DEFAULT,new]),patch.object(app,'apply'):
+            with patch.object(app,'snapshot',side_effect=[app.DEFAULT,new]),patch.object(app,'apply'),patch.object(app,'force_raw_motion',return_value=False):
                 app.commit(path,new,True)
             before=path.read_bytes();self.assertEqual(app.read(path),new)
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
-            with patch.object(app,'snapshot',side_effect=[new,new]),patch.object(app,'apply') as apply:
+            with patch.object(app,'snapshot',side_effect=[new,new]),patch.object(app,'apply') as apply,patch.object(app,'force_raw_motion',side_effect=[True,False]):
                 with self.assertRaises(ValueError):app.commit(path,app.DEFAULT,True)
             self.assertEqual(apply.call_args_list[-1].args[0],new)
+            self.assertEqual(apply.call_args_list[-1].kwargs, {'force_raw': True})
             self.assertEqual(path.read_bytes(),before)
-            with patch.object(app,'snapshot',side_effect=[new,app.DEFAULT]),patch.object(app,'apply') as apply,patch.object(app,'save',side_effect=OSError('disk full')):
+            with patch.object(app,'snapshot',side_effect=[new,app.DEFAULT]),patch.object(app,'apply') as apply,patch.object(app,'save',side_effect=OSError('disk full')),patch.object(app,'force_raw_motion',return_value=False):
                 with self.assertRaises(OSError):app.commit(path,app.DEFAULT,True)
             self.assertEqual(apply.call_args_list[-1].args[0],new)
             self.assertEqual(path.read_bytes(),before)

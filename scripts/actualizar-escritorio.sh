@@ -23,7 +23,8 @@ kernel_before=$(sha256sum bzImage-tiny64)
 rm -f build-complete
 if [[ $modo == completo ]]; then
 sudo pacman --config "$art/pacman-sistema.conf" --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" \
-    -S --needed --noconfirm papirus-icon-theme otf-font-awesome ttf-jetbrains-mono rustup gcc git pkgconf grim slurp wl-clipboard cliphist python-pillow gtk3 gtk-layer-shell libdbusmenu-gtk3 mako libnotify gawk procps-ng lib32-libxtst lib32-libxrandr mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret
+        -S --needed --noconfirm papirus-icon-theme otf-font-awesome ttf-jetbrains-mono rustup gcc git pkgconf grim slurp wl-clipboard cliphist python-pillow gtk3 gtk-layer-shell libdbusmenu-gtk3 mako libnotify gawk procps-ng lib32-libxtst lib32-libxrandr mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret \
+        gvfs xdg-user-dirs ristretto pragha
 bash "$lab/instalar-eww.sh" "$art/sistema-a" "$art" "$base"
 bash "$lab/instalar-carpetas.sh" "$art/sistema-a" "$art" "$base"
 for motor in awww swww; do
@@ -55,6 +56,8 @@ for helper in "$lab/rootfs/bin/"*; do
     done
 done
 sudo install -m 0644 "$lab/rootfs/desktop/"*.desktop "$art/sistema-a/usr/share/applications/"
+sudo install -m 0644 "$lab/rootfs/desktop/hyprland-mimeapps.list" "$art/sistema-a/usr/share/applications/"
+sudo install -m 0755 "$lab/rootfs/bin/"{ultra-buscar-archivos,ultra-verificar-escritorio} "$art/sistema-a/usr/local/bin/"
 # Tema Neon: fuentes OFL del proyecto, iconos y cursores recoloreados, cache de fuentes.
 sudo install -d -m 0755 "$art/sistema-a/usr/share/fonts/ultra-neon" "$art/sistema-a/usr/share/licenses/ultra-neon"
 sudo install -m 0644 "$lab/rootfs/fuentes/"*.ttf "$art/sistema-a/usr/share/fonts/ultra-neon/"

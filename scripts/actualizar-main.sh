@@ -16,7 +16,8 @@ export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
 sudo pacman --root "$stage" --dbpath "$stage/var/lib/pacman" -Q nvidia-utils lib32-nvidia-utils > "$art/main-nvidia-antes.txt" 2>/dev/null || [[ $perfil != pc ]]
 # Los proyectos C/C++ necesitan las cabeceras que la imagen reducida omitía.
 sed 's@usr/include/\*@@g' "$art/pacman-sistema.conf" > "$art/pacman-main.conf"
-runtime=(rustup gcc clang bubblewrap git pkgconf gtk3 gtk-layer-shell libdbusmenu-gtk3 python-pillow vulkan-swrast perf webkit2gtk-4.1 libxkbcommon-x11)
+runtime=(rustup gcc clang bubblewrap git pkgconf gtk3 gtk-layer-shell libdbusmenu-gtk3 python-pillow vulkan-swrast perf webkit2gtk-4.1 libxkbcommon-x11
+    gvfs xdg-user-dirs ristretto pragha)
 sudo pacman --config "$art/pacman-main.conf" --root "$stage" --dbpath "$stage/var/lib/pacman" \
     -S --needed --noconfirm --ignore nvidia-utils,lib32-nvidia-utils "${runtime[@]}" > "$art/main-runtime.log" 2>&1
 sudo pacman --config "$art/pacman-main.conf" --root "$stage" --dbpath "$stage/var/lib/pacman" \
@@ -46,13 +47,14 @@ bash "$lab/instalar-heronite.sh" "$stage" "$art" "$base"
 sudo install -d "$stage/etc/ultra" "$stage/usr/share/applications"
 find "$lab/rootfs/desktop" -maxdepth 1 -type f -exec sudo install -m 0644 -t "$stage/etc/ultra" {} +
 find "$lab/rootfs/desktop" -maxdepth 1 -name '*.desktop' -type f -exec sudo install -m 0644 -t "$stage/usr/share/applications" {} +
+sudo install -m 0644 "$lab/rootfs/desktop/hyprland-mimeapps.list" "$stage/usr/share/applications/"
 for source in "$lab/rootfs/bin/"*; do
     name=${source##*/}
     for directory in usr/local/bin usr/local/libexec; do
         [[ ! -f $stage/$directory/$name ]] || sudo install -m 0755 "$source" "$stage/$directory/$name"
     done
 done
-for helper in ultra-fondo-vivo ultra-tarjetas ultra-heronite ultra-hud-heronite ultra-puntero-red; do
+for helper in ultra-fondo-vivo ultra-tarjetas ultra-heronite ultra-hud-heronite ultra-puntero-red ultra-buscar-archivos ultra-verificar-escritorio; do
     sudo install -m 0755 "$lab/rootfs/bin/$helper" "$stage/usr/local/bin/$helper"
 done
 sudo install -m 0755 "$lab/rootfs/bin/ultra-energia" "$stage/usr/local/bin/ultra-energia"
@@ -75,6 +77,8 @@ for test in probar_personalizar probar_modo_juego probar_fondo_vivo probar_tarje
     python "$lab/$test.py" > "$art/main-$test.log" 2>&1
 done
 python "$lab/probar_energia_cpu.py" > "$art/main-probar_energia_cpu.log" 2>&1
+python "$lab/probar_buscar_archivos.py" > "$art/main-probar_buscar_archivos.log" 2>&1
+python "$lab/probar_espacio.py" > "$art/main-probar_espacio.log" 2>&1
 { find "$lab/rootfs" "$base/src/apps" -type f ! -path '*/target/*' ! -path '*/__pycache__/*' -print0 | sort -z | xargs -0 sha256sum;
   sha256sum "$lab/actualizar-main.sh" "$lab/instalar-eww.sh" "$lab/instalar-carpetas.sh" "$lab/instalar-heronite.sh"; } > "$art/main-integracion-fuentes.sha256"
 sudo install -m 0644 "$art/main-integracion-fuentes.sha256" "$stage/etc/ultra/main-integracion-fuentes.sha256"

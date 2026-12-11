@@ -1,5 +1,28 @@
 # Espacio y administrador de aplicaciones
 
+## Almacenamiento y biblioteca PERSONAL
+
+**Super+F7** muestra el sistema de archivos, los GiB usados, los disponibles y
+la reserva del volumen. Si el home está en `/juegos`, ese volumen se cuenta una vez.
+Con PERSONAL montado, el panel indica cuánto espacio ocupan los respaldos
+y abre su carpeta en Thunar. También da acceso a la papelera y a la revisión de registros.
+
+En el informe del PC del 9 de diciembre de 2026, `/juegos` era un ext4 en
+`/dev/sda3`. PERSONAL era exFAT en `/dev/sdb1`. Windows mostró 102,6 GiB
+disponibles de 111,8 GiB en D:. Las cuatro copias comprimidas ocupaban juntas
+9,11 GiB y explicaban casi todo el uso de D:.
+
+**Super+Shift+F** abre la biblioteca compartida en `/personal/ultra` y prepara sus
+carpetas de documentos, descargas, imágenes, música y vídeo al abrirla por primera
+vez. Las carpetas estándar del home se inicializan con XDG si falta la configuración.
+Los archivos existentes se quedan en sus ubicaciones. El escritorio ofrece Ristretto
+para imágenes y Pragha para audio, con las asociaciones de usuario por encima
+de las predeterminadas de Hyprland.
+
+Después de actualizar el perfil PC, **Super+Espacio → Verificar escritorio**
+comprueba el montaje de PERSONAL, mueve un archivo temporal a la papelera
+y confirma los atajos registrados. También muestra el ajuste activo del mouse.
+
 ## Diagnostico del 24 de octubre de 2026
 
 El almacen ext4 personal no estaba lleno de datos fantasma: tenia 94 GiB
@@ -36,17 +59,17 @@ paso la comprobacion antes y despues del retiro.
   libres. Un cliente que ya estaba abierto aun puede descargar y llenar el disco.
 - El escritorio avisa cuando queda poco espacio. No cambia montajes a solo
   lectura ni mata juegos durante una actualizacion.
-- La limpieza automatica solo retira nombres conocidos de logs de ULTRA de
+- La limpieza manual retira nombres conocidos de logs de ULTRA de
   mas de siete dias y mas de 1 MiB, tras comprobar descriptores abiertos del
   usuario. No recorre ni borra partidas, juegos, prefijos, shaders, cuentas o
   configuraciones. La comprobacion de uso es instantanea, no una prueba de
   que cualquier archivo no abierto sea prescindible.
 
-La retencion automatica se ejecuta al iniciar el escritorio. El aviso de
-espacio se revisa cada minuto; la accion manual usa la misma politica.
+El aviso de espacio se revisa cada minuto. La limpieza gráfica muestra los
+registros candidatos y pide confirmación antes de retirarlos.
 
-En **Super+Space > Sistema y ayuda > Limpiar registros ULTRA antiguos** se
-puede ejecutar la misma politica. Los grupos de recursos vacios del
+En **Super+Shift+Space > Sistema y ayuda > Limpiar registros ULTRA antiguos** se
+puede abrir la misma revisión. Los grupos de recursos vacíos del
 administrador se retiran sin terminar procesos activos.
 
 ## RAM y limites reales

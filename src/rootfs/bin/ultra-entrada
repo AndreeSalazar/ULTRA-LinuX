@@ -74,11 +74,19 @@ def snapshot():
     return valid(values)
 
 
-def apply(data):
+def force_raw_motion():
+    row = json.loads(run(['hyprctl', '-j', 'getoption', 'input:force_no_accel']))
+    value = row.get('bool') if isinstance(row, dict) else None
+    if type(value) not in (bool, int) or value not in (0, 1):
+        raise ValueError('No se pudo leer el modo de movimiento del puntero')
+    return bool(value)
+
+
+def apply(data, *, force_raw=False):
     data = valid(data)
     hide_on_key_press = data.pop('hide_on_key_press')
     inputs = ','.join(key+'='+json.dumps(value) for key, value in data.items())
-    lua = ('hl.config({input={'+inputs+'},cursor={hide_on_key_press='
+    lua = ('hl.config({input={force_no_accel='+json.dumps(force_raw)+','+inputs+'},cursor={hide_on_key_press='
            +json.dumps(hide_on_key_press)+'}})')
     out = run(['hyprctl', 'eval', lua])
     if 'error' in out.lower(): raise ValueError('Hyprland rechazo los ajustes')
@@ -130,13 +138,15 @@ def commit(path, settings, persist):
     settings = valid(settings, legacy=legacy)
     if path.is_symlink(): raise ValueError('Perfil redirigido')
     before = snapshot()
+    previous_raw = force_raw_motion()
     settings = {**before, **settings}
     try:
         apply(settings)
-        if not matches(settings, snapshot()): raise ValueError('No se confirmaron todos los ajustes')
+        if force_raw_motion() or not matches(settings, snapshot()):
+            raise ValueError('No se confirmaron todos los ajustes')
         if persist: save(path, settings)
     except Exception as error:
-        try: apply(before)
+        try: apply(before, force_raw=previous_raw)
         except Exception: raise ValueError('Fallo al aplicar y al recuperar; abre Entrada y restaura los ajustes') from error
         raise
     return settings

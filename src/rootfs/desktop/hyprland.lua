@@ -33,6 +33,12 @@ hl.window_rule({
 })
 hl.window_rule({ name = "ultra-entrada", match = { class = "^ultra-entrada$" }, float = true, center = true })
 hl.window_rule({ name = "ultra-portapapeles", match = { class = "^ultra-portapapeles$" }, float = true, center = true })
+hl.window_rule({
+    name = "ultra-almacenamiento",
+    match = { class = "^zenity$", title = "^(Almacenamiento ULTRA|Revisar registros)$" },
+    float = true,
+    center = true,
+})
 hl.curve("ultraEase", { type = "bezier", points = { {0.16, 1}, {0.3, 1} } })
 hl.curve("lineal", { type = "bezier", points = { {0, 0}, {1, 1} } })
 hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "ultraEase", style = "popin 90%" })
@@ -63,7 +69,11 @@ end)
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("foot"))
 hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd("ultra-entrada"))
 hl.bind("SUPER + R", hl.dsp.exec_cmd("ultra-personalizar lanzador"))
+hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("ultra-super historial"))
 hl.bind("SUPER + E", hl.dsp.exec_cmd("thunar"))
+hl.bind("SUPER + F", hl.dsp.exec_cmd("ultra-buscar-archivos"))
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("ultra-personal abrir"))
+hl.bind("SUPER + F7", hl.dsp.exec_cmd("ultra-espacio panel"))
 hl.bind("SUPER + CTRL + E", hl.dsp.exec_cmd("ultra-carpetas"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd("mousepad"))
 hl.bind("SUPER + B", hl.dsp.exec_cmd("ultra-brave"))
@@ -104,6 +114,10 @@ hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("ultra-audio subir"), { repeatin
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("ultra-audio bajar"), { repeating = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("ultra-audio silencio"))
 hl.bind("SUPER + Q", hl.dsp.window.close())
+hl.bind("ALT + F4", hl.dsp.window.close())
+hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
+hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))
+hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd("foot"))
 hl.bind("SUPER + CTRL + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + SHIFT + M", hl.dsp.exit())
 for _, direction in ipairs({"left", "right", "up", "down"}) do

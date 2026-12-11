@@ -15,6 +15,9 @@ mientras espera una consulta.
   interpreta como adaptativo al cargarlo.
 - Los ajustes predefinidos Lento (-0,50), Normal (0) y Rápido (+0,60) usan
   aceleración plana.
+- Aplicar o recuperar la velocidad desactiva `input:force_no_accel`. Hyprland
+  usa así el movimiento procesado por libinput, también con el perfil plano.
+  Si falla el guardado se restaura el modo anterior junto con los demás ajustes.
 - Desplazamiento: dirección estándar o invertida, multiplicador de la rueda
   de 0,1 a 5 y modos de enfoque de Hyprland. **Rueda sobre la inactiva**
   separa el foco del puntero del teclado, con el comportamiento propio de las

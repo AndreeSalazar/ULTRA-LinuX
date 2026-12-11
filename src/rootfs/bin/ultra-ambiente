@@ -30,7 +30,7 @@ if [[ $mode == menu ]]; then
             apps) title='Aplicaciones / ACENTO'; accent=$personal
                 rows=('Buscar aplicaciones' 'Navegador Brave' 'Archivos' 'Carpetas BMO-X' 'Terminal' 'Editor' 'Volver a categorias');;
             discos) title='Discos / CYAN'; accent=00f0ffff
-                rows=('Panel de discos y preparacion' 'Carpetas guardadas' 'Windows NVMe (solo lectura)' 'Explorar discos (solo lectura)' 'Volver a categorias');;
+                rows=('Panel de discos y preparacion' 'Biblioteca PERSONAL' 'Almacenamiento' 'Carpetas guardadas' 'Windows NVMe (solo lectura)' 'Explorar discos (solo lectura)' 'Volver a categorias');;
             juegos) title='Juegos / ROJO'; accent=ff2a4fff
                 rows=('Heronite / Steam y GOG' 'Importar juegos GOG' 'Warframe / Steam' 'Cyberpunk 2077' 'Cyberpunk / recuperacion y diagnostico' 'Revisar bibliotecas de juegos' 'Juegos y consumo en vivo' 'FPS y HUD' 'Espacio y estado de juegos' 'Volver a categorias');;
             pantalla) title='Pantalla / VERDE'; accent=3dff9aff
@@ -67,6 +67,8 @@ if [[ $mode == menu ]]; then
         Archivos) exec thunar;;
         'Carpetas BMO-X') exec ultra-carpetas;;
         'Panel de discos y preparacion') exec foot --fullscreen --title='ULTRA / Discos y bibliotecas' /usr/local/bin/ultra-discos panel;;
+        'Biblioteca PERSONAL') exec ultra-personal abrir;;
+        Almacenamiento) exec ultra-espacio panel;;
         'Carpetas guardadas') exec foot --hold /usr/local/bin/ultra-bibliotecas estado;;
         'Windows NVMe (solo lectura)') exec ultra-windows;;
         'Explorar discos (solo lectura)') exec thunar /discos;;
@@ -104,7 +106,7 @@ if [[ $mode == menu ]]; then
         'Ayuda y atajos') exec foot /usr/bin/less /etc/ultra/AYUDA.txt;;
         'Equipo en vivo') exec foot --title='ULTRA / Equipo en vivo' watch -n 2 ultra-equipo texto;;
         'Administrador de aplicaciones') exec foot --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones;;
-        'Limpiar registros ULTRA antiguos') exec foot --hold ultra-espacio limpiar;;
+        'Limpiar registros ULTRA antiguos') exec ultra-espacio revisar;;
         'Guardar incidente') exec ultra-incidente guardar;;
         'Abrir incidentes') exec ultra-incidente abrir;;
         *) exit 0;;

@@ -4,7 +4,7 @@
 
 Runs as the desktop user. Never deletes or changes the originals; restoring
 extracts into a new folder (~/Restaurado/<fecha>) for the user to copy back.
-Personal keeps the latest copy. Local keeps 5 and a USB stick keeps 3.
+Personal keeps 10 copies. Local keeps 5 and a USB stick keeps 3.
 """
 import fcntl
 import json
@@ -20,7 +20,7 @@ HOME = Path('/juegos/usuarios/ultra')
 LOCAL = HOME/'.local/share/ultra/respaldos'
 # Disco Personal (antiguo D:): otro SSD fisico, la copia diaria va alli si existe.
 PERSONAL = Path('/personal/ultra')
-KEEP_PERSONAL = 1
+KEEP_PERSONAL = 10
 USB_DIR = 'ULTRA-respaldos'
 PREFIX = 'ULTRA-respaldo-'
 KEEP_LOCAL, KEEP_USB = 5, 3

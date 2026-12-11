@@ -234,6 +234,7 @@ if [[ -n $cmdline ]]; then
         pipewire pipewire-audio pipewire-alsa pipewire-pulse wireplumber alsa-utils pavucontrol swh-plugins kmod
         steam umu-launcher lib32-libpulse lib32-alsa-plugins lib32-libxtst lib32-libxrandr gawk procps-ng vulkan-tools e2fsprogs
         mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret xdg-utils desktop-file-utils zenity
+        gvfs xdg-user-dirs ristretto pragha
         obs-studio xdg-desktop-portal-hyprland qt6-wayland pipewire-jack
         mangohud=0.8.4-1 lib32-mangohud=0.8.4-1
         # Rust para el usuario: rustup instala las versiones en el home persistente; gcc enlaza.
@@ -346,6 +347,8 @@ if [[ -n $cmdline ]]; then
     sudo install -d -m 0755 "$sistema/etc/wireplumber/wireplumber.conf.d"
     sudo install -m 0644 "$lab/rootfs/desktop/wireplumber-usb.conf" "$sistema/etc/wireplumber/wireplumber.conf.d/51-ultra-usb.conf"
     sudo install -m 0644 "$lab/rootfs/desktop/"*.desktop "$sistema/usr/share/applications/"
+    sudo install -m 0644 "$lab/rootfs/desktop/hyprland-mimeapps.list" "$sistema/usr/share/applications/"
+    sudo install -m 0755 "$lab/rootfs/bin/"{ultra-buscar-archivos,ultra-verificar-escritorio} "$sistema/usr/local/bin/"
     sudo chroot "$sistema" /usr/bin/update-desktop-database /usr/share/applications
     for config in foot fuzzel gtk-3.0; do sudo install -d -m 0755 "$sistema/home/ultra/.config/$config"; done
     sudo install -m 0644 "$lab/rootfs/desktop/foot.ini" "$sistema/home/ultra/.config/foot/foot.ini"

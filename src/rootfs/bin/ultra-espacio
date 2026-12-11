@@ -1,55 +1,210 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Free-space guard and narrowly scoped, closed ULTRA log retention."""
+"""Espacio por volumen y limpieza manual de registros de ULTRA."""
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import time
 
-HOME=Path(os.environ['HOME'])
-LOGS={'juegos-vivo.log','steam.log','heroic.log','heronite.log','cyberpunk.log','brave.log',
-      'pipewire.log','pipewire-pulse.log','wireplumber.log','gog-cyberpunk.log'}
+
+HOME = Path.home()
+PERSONAL = Path('/personal')
+BACKUPS = PERSONAL / 'ultra/respaldos'
+LOGS = {'juegos-vivo.log', 'steam.log', 'heroic.log', 'heronite.log', 'cyberpunk.log',
+        'brave.log', 'pipewire.log', 'pipewire-pulse.log', 'wireplumber.log', 'gog-cyberpunk.log'}
+
+
+def gib(size):
+    return f'{size / 2**30:.2f} GiB'
+
+
+def file_size(size):
+    return gib(size) if size >= 2**30 else f'{size / 2**20:.2f} MiB'
+
+
 def available():
-    s=os.statvfs(HOME);return s.f_bavail*s.f_frsize
+    volume = os.statvfs(HOME)
+    return volume.f_bavail * volume.f_frsize
+
+
+def allocated(info):
+    return info.st_blocks * 512
+
+
+def describe(name, path):
+    volume = os.statvfs(path)
+    unit = volume.f_frsize
+    used = (volume.f_blocks - volume.f_bfree) * unit
+    free = volume.f_bavail * unit
+    reserve = max(0, volume.f_bfree * unit - free)
+    mount = subprocess.run(['findmnt', '-n', '-T', str(path), '-o', 'TARGET,SOURCE,FSTYPE'],
+                           capture_output=True, text=True, check=False).stdout.strip()
+    line = f'{name}\n  {mount}\n  {gib(used)} usados · {gib(free)} disponibles · {gib(volume.f_blocks * unit)} en total'
+    if reserve:
+        line += f' · {gib(reserve)} de reserva'
+    return line
+
+
+def backup_size():
+    if not BACKUPS.is_dir() or BACKUPS.is_symlink() or BACKUPS.resolve() != BACKUPS:
+        return 0, 0
+    count = size = 0
+    for entry in BACKUPS.glob('ULTRA-respaldo-*.tar.*'):
+        if entry.suffix not in {'.zst', '.gz'}:
+            continue
+        try:
+            info = entry.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode):
+            count += 1
+            size += allocated(info)
+    return count, size
+
+
+def summary():
+    rows = [describe('Carpeta de usuario', HOME)]
+    seen = {HOME.stat().st_dev}
+    for name, mount in [('Juegos ext4', Path('/juegos')), ('Datos del sistema', Path('/datos')),
+                        ('PERSONAL', PERSONAL)]:
+        if not os.path.ismount(mount):
+            rows.append(f'{name} · sin montar')
+            continue
+        device = mount.stat().st_dev
+        if device in seen:
+            rows.append(f'{name} · volumen ya indicado arriba ({mount})')
+        else:
+            rows.append(describe(name, mount))
+        seen.add(device)
+        if mount == PERSONAL:
+            count, size = backup_size()
+            copies = '1 copia' if count == 1 else f'{count} copias'
+            rows.append(f'Respaldos ULTRA en PERSONAL · {copies} · {file_size(size)} asignados')
+    return '\n\n'.join(rows)
+
+
 def opened():
-    names=set()
-    for p in Path('/proc').iterdir():
+    names = set()
+    for proc in Path('/proc').iterdir():
         try:
-            if not p.name.isdecimal() or p.stat().st_uid!=os.geteuid():continue
-            for fd in (p/'fd').iterdir():
-                try:names.add(os.readlink(fd))
-                except OSError:pass
-        except OSError:pass
+            if not proc.name.isdecimal() or proc.stat().st_uid != os.geteuid():
+                continue
+            for fd in (proc / 'fd').iterdir():
+                try:
+                    names.add(os.readlink(fd))
+                except OSError:
+                    pass
+        except OSError:
+            pass
     return names
-def clean():
-    cache=HOME/'.cache/ultra';busy=opened();removed=0
-    if cache.resolve()!=cache:return 0
-    for name in LOGS:
-        path=cache/name
+
+
+def log_candidates():
+    cache = HOME / '.cache/ultra'
+    if cache.resolve() != cache:
+        return {}
+    busy = opened()
+    cutoff = time.time() - 7 * 86400
+    candidates = {}
+    for name in sorted(LOGS):
+        path = cache / name
         try:
-            s=path.lstat()
-            if path.is_symlink() or not path.is_file() or s.st_uid!=os.geteuid():continue
-            if str(path) not in busy and time.time()-s.st_mtime>7*86400 and s.st_size>1024**2:
-                path.unlink();removed+=s.st_size
-        except OSError:pass
+            info = path.lstat()
+        except OSError:
+            continue
+        if (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and str(path) not in busy and info.st_mtime < cutoff and info.st_size > 1024**2):
+            candidates[path] = info
+    return candidates
+
+
+def clean(planned):
+    removed = 0
+    for path, info in log_candidates().items():
+        if planned.get(path) != info:
+            continue
+        try:
+            path.unlink()
+            removed += allocated(info)
+        except OSError:
+            pass
     return removed
+
+
+def dialog(*args, body=None):
+    return subprocess.run(['zenity', *args], input=body, text=True,
+                          stdout=subprocess.PIPE, check=False)
+
+
+def review_logs():
+    planned = log_candidates()
+    if not planned:
+        dialog('--info', '--text=No hay registros antiguos de ULTRA que puedan retirarse.')
+        return
+    detail = '\n'.join(f'{path.name}   {file_size(allocated(info))}' for path, info in planned.items())
+    result = dialog('--question', '--default-cancel', '--no-markup', '--title=Revisar registros',
+                    '--ok-label=Eliminar registros', '--cancel-label=Cancelar',
+                    '--text=Registros de ULTRA cerrados, de más de siete días.\n\n' + detail)
+    if result.returncode == 0:
+        dialog('--info', '--text=Espacio retirado: ' + file_size(clean(planned)))
+
+
+def panel():
+    while True:
+        buttons = ['Revisar registros', 'Papelera']
+        if os.path.ismount(PERSONAL) and BACKUPS.is_dir():
+            buttons.append('Ver respaldos')
+        result = dialog('--text-info', '--filename=/dev/stdin', '--title=Almacenamiento ULTRA',
+                        '--width=760', '--height=560', '--ok-label=Cerrar', '--cancel-label=Volver',
+                        *('--extra-button=' + button for button in buttons), body=summary())
+        action = result.stdout.strip()
+        if action == 'Revisar registros':
+            review_logs()
+        elif action == 'Papelera':
+            subprocess.Popen(['thunar', 'trash:///'], start_new_session=True)
+            return
+        elif action == 'Ver respaldos' and os.path.ismount(PERSONAL) and BACKUPS.is_dir():
+            subprocess.Popen(['thunar', str(BACKUPS)], start_new_session=True)
+            return
+        else:
+            return
+
+
 def notify(text):
-    subprocess.run(['notify-send','--urgency=critical','ULTRA / espacio',text],timeout=5,check=False)
-if __name__=='__main__':
-    if os.geteuid()!=1000:raise SystemExit('Requiere usuario ultra')
-    action=sys.argv[1] if len(sys.argv)>1 else 'estado'
-    if action=='limpiar':print('Bytes retirados de registros ULTRA cerrados y antiguos:',clean())
-    elif action=='vigilar':
-        clean();previous=None
+    subprocess.run(['notify-send', '--urgency=critical', 'ULTRA / espacio', text],
+                   timeout=5, check=False)
+
+
+def main():
+    if os.geteuid() != 1000:
+        raise SystemExit('Requiere usuario ultra')
+    action = sys.argv[1] if len(sys.argv) > 1 else 'estado'
+    if action == 'panel':
+        panel()
+    elif action == 'revisar':
+        review_logs()
+    elif action == 'limpiar':
+        print('Espacio retirado de registros ULTRA antiguos:', file_size(clean(log_candidates())))
+    elif action == 'vigilar':
+        previous = None
         while True:
-            low=available()<4*1024**3
-            if low and low!=previous:notify('Quedan menos de 4 GiB. No se borran juegos ni partidas; revisa Estado y espacio antes de descargar.')
-            previous=low;time.sleep(60)
-    elif action=='permitir-juegos':
-        if available()<4*1024**3:
-            notify('Se bloquea este nuevo lanzamiento: menos de 4 GiB para actualizaciones y prefijos. Libera espacio primero.');raise SystemExit(1)
+            low = available() < 4 * 1024**3
+            if low and low != previous:
+                notify('Quedan menos de 4 GiB en la carpeta de usuario. Revisa Almacenamiento con Super+F7.')
+            previous = low
+            time.sleep(60)
+    elif action == 'permitir-juegos':
+        if available() < 4 * 1024**3:
+            notify('Se necesitan 4 GiB para iniciar juegos. Revisa Almacenamiento con Super+F7.')
+            return 1
+    elif action == 'estado':
+        print(summary())
     else:
-        s=os.statvfs(HOME)
-        print(f'Linux: disponibles {s.f_bavail*s.f_frsize/2**30:.2f} GiB; libres incluyendo reserva {s.f_bfree*s.f_frsize/2**30:.2f} GiB')
-        print('El archivo ext4 de Windows conserva su tamano fijo aunque borres archivos dentro. Cache RAM no equivale a fuga.')
+        raise SystemExit('Uso: ultra-espacio estado|panel|revisar|limpiar|vigilar|permitir-juegos')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

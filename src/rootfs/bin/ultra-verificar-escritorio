@@ -1,0 +1,39 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Comprobación local sin cambiar preferencias ni usar archivos del usuario.
+set -uo pipefail
+[[ $(id -u) == 1000 ]] || exit 1
+failures=0
+if personal=$(findmnt -n -M /personal -o SOURCE,FSTYPE) && [[ -r /personal/ultra && -x /personal/ultra ]]; then
+    printf 'VERDE  PERSONAL montado y accesible (%s)\n' "$personal"
+else
+    echo 'ROJO   PERSONAL no está accesible'
+    ((failures+=1))
+fi
+if probe=$(mktemp "$HOME/.ultra-papelera-XXXXXXXX"); then
+    trap 'rm -f -- "$probe"' EXIT
+    uri="trash:///${probe##*/}"
+    if gio trash "$probe" && [[ ! -e $probe ]] && gio info "$uri" >/dev/null; then
+        echo 'VERDE  Papelera: archivo de prueba recibido'
+        gio remove "$uri" || echo 'El archivo de prueba quedó en la papelera.'
+    else
+        echo 'ROJO   La papelera no recibió el archivo de prueba'
+        ((failures+=1))
+    fi
+else
+    echo 'ROJO   No se pudo crear el archivo de prueba'
+    ((failures+=1))
+fi
+if hyprctl -j binds | python3 -c '
+import json, sys
+bindings = {(row["modmask"], row["key"].lower()) for row in json.load(sys.stdin)}
+raise SystemExit(not {(8, "tab"), (8, "f4"), (12, "t"), (64, "f1"), (64, "f7"), (65, "f")} <= bindings)
+'; then
+    echo 'VERDE  Atajos registrados por Hyprland'
+else
+    echo 'ROJO   Faltan atajos del escritorio'
+    ((failures+=1))
+fi
+hyprctl getoption input:sensitivity
+hyprctl getoption input:force_no_accel
+exit "$failures"

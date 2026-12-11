@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Buscar archivos
+Comment=Busca por nombre o contenido y previsualiza texto
+Exec=/usr/local/bin/ultra-buscar-archivos
+Icon=system-search
+Terminal=false
+Categories=Utility;FileTools;

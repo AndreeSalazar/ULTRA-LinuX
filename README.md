@@ -144,6 +144,18 @@ Diseño y autoría: <b>Eddi Salazar</b>.</p>
   Las coincidencias del museo son indicios para investigar: no demuestran por sí solas UB,
   su causa ni aislamiento de memoria. La medición sobre Chromium pertenece al estudio del
   organizador; no es un benchmark nuevo de esta imagen.
+- **Buscar archivos** (Super+F) busca por nombre o por contenido UTF-8 en la carpeta
+  elegida. Desde el resultado puedes leer una vista previa o localizarlo en Thunar
+  para copiarlo, moverlo o renombrarlo. La búsqueda de contenido lee archivos de
+  hasta 1 MiB y avisa al alcanzar sus límites. Super+E abre Thunar directamente.
+- **Biblioteca PERSONAL** (Super+Shift+F) abre documentos, descargas, imágenes,
+  música y vídeo en el disco compartido. **Almacenamiento** (Super+F7) muestra
+  el espacio por volumen y permite revisar registros, respaldos y la papelera.
+  [Detalles y diagnóstico del PC](docs/ESPACIO-Y-APLICACIONES.md).
+- **Atajos** (Super+F1) abre la guía del escritorio con Alt+Tab, Alt+F4, Ctrl+Alt+T
+  y los controles de Thunar. Desde esa guía se abren también los accesos de Ultra.
+  **Aplicaciones recientes** (Super+Shift+R) permite reabrir las últimas aplicaciones
+  iniciadas desde el lanzador Super+R.
 - **Tarjetas de equipo con eww** (Super+F9): CPU por núcleo, RAM, GPU, red, discos y
   temperatura, con anillos y gráficas en vivo ([captura de esta compilación](evidencias/main-integrado/2026-10-25/equipo.png)).
   La terminal sigue tu acento. **Modo juego automático**: con un juego en pantalla completa

@@ -5,6 +5,13 @@ SUPER es la tecla Windows.
 SUPER + Enter       Nueva terminal
 SUPER + R           Buscar aplicaciones (flechas y Enter)
 SUPER + E           Archivos (Thunar)
+SUPER + F           Buscar archivos por nombre o texto, leer y localizar en Thunar
+SUPER + Shift + F   Biblioteca PERSONAL (Documentos, Descargas, Imágenes, Música y Vídeos)
+SUPER + F7          Almacenamiento por volumen, revisar registros, papelera y respaldos
+Ctrl + Alt + T      Nueva terminal
+Alt + F4            Cerrar la ventana activa
+Alt + Tab           Cambiar de ventana (Mayús invierte el orden)
+SUPER + Shift + R   Aplicaciones recientes abiertas desde el lanzador
 SUPER + Ctrl + E    Carpetas BMO-X: iconos donde quieras (G rejilla, L candado, Ctrl+Z)
 SUPER + N           Editor de texto (Mousepad)
 SUPER + B           Brave y pagina local de pruebas
@@ -15,7 +22,7 @@ SUPER + Shift + E   Abrir Windows NVMe en solo lectura (/windows)
 SUPER + H           Esta ayuda
 SUPER + Space       Centro SUPER: accesos rapidos con iconos
 SUPER + Shift+Space Categorias completas
-SUPER + F1          Atajos con iconos
+SUPER + F1          Atajos habituales del escritorio y acceso a los de ULTRA
 SUPER + S           Menu de capturas y ultimo resultado
 SUPER + Shift + A   Alternar efectos vivos / reducidos
 SUPER + Shift + P   Personalizar: colores, fondo, ventanas, barra, dock, avisos y letra
@@ -100,8 +107,11 @@ Sonido: Super+A abre ULTRA Sonido: volumen, graves, ecualizador de 5 bandas,
   Funciona en cualquier salida y evita la saturacion. Super+Alt+A: menu clasico.
 USB: Super+U abre, respalda o expulsa pendrives y discos USB (vfat, exFAT, NTFS, ext4).
   Se montan solos en /run/media/ultra; expulsa siempre antes de retirarlos.
-Disco Personal: D: es exFAT "PERSONAL" (112 GB), compartido con Windows. ULTRA lo
-  monta solo en /personal (acceso ~/Personal); tus respaldos van en /personal/ultra.
+Disco Personal: D: es exFAT "PERSONAL", compartido con Windows. ULTRA lo
+  monta en /personal (acceso ~/Personal). /juegos es el volumen ext4 del home persistente.
+  En Thunar: Ctrl+L escribe una ruta, Ctrl+C copia, Ctrl+X corta, Ctrl+V pega,
+  F2 renombra y Supr envía a la papelera cuando el volumen lo admite.
+  Abre imágenes con Ristretto y audio con Pragha desde Thunar o el centro SUPER.
 Respaldo: cada dia se guarda configuracion, llavero y partidas en /personal/ultra/respaldos
   (otro SSD, ultimos 10) o, sin disco Personal, en ~/.local/share/ultra/respaldos
   (ultimos 5). 'ultra-respaldo restaurar ARCHIVO'
