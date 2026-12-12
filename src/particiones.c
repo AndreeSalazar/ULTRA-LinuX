@@ -6,7 +6,7 @@
  *   USB or whole disk: GPT partitions named ULTRA-SISTEMA-A and ULTRA-DATOS
  *   (PARTNAME in /sys/class/block/<x>/uevent).
  *
- *   Files on a FAT32 partition labelled BMO (A:\ on Windows), for a PC with
+ *   Files on a FAT32 partition labelled BMO or BMO-X2 (A:\ on Windows), for a PC with
  *   no spare disk: BMO\ULTRA\sistema-<uname -r>.erofs (or sistema-a.erofs)
  *   and BMO\ULTRA\datos.ext4 are attached as loop devices. The label is read from the raw root directory,
  *   because Windows leaves "NO NAME" in the boot sector.
@@ -32,7 +32,7 @@
 /* SATA and USB disks appear a few seconds after the kernel starts init. */
 enum { WAIT_MS = 10000, STEP_MS = 100, MAX_MOUNTS = 4 };
 
-#define FAT_LABEL "BMO"
+#define FAT_LABEL "BMO o BMO-X2"
 #define FAT_TARGET "/bmo"
 #define FAT_DIR FAT_TARGET "/ULTRA"
 
@@ -47,7 +47,7 @@ static struct partition parts[] = {
     {"ULTRA-SISTEMA-A", "/sistema", "erofs", FAT_DIR "/sistema-a.erofs", MS_RDONLY | MS_NODEV | MS_NOSUID, "", 0},
     {"ULTRA-DATOS", "/datos", "ext4", FAT_DIR "/datos.ext4", MS_NODEV | MS_NOSUID, "", 0},
 };
-/* The FAT32 partition labelled BMO, if any. */
+/* Both labels share the same ambiguity check and ULTRA subdirectory. */
 static char fat_dev[300];
 static int fat_found;
 /* Block devices of any kind seen in the last scan: none means a kernel without disks. */
@@ -93,7 +93,7 @@ static uint32_t le32(const unsigned char *p) { return le16(p) | le16(p + 2) << 1
  * Read-only and without mounting: a raw read of the boot sector and of the
  * first 4 KiB of the root directory.
  */
-static bool fat32_labelled(const char *dev, const char *label) {
+static bool fat32_labelled(const char *dev) {
     unsigned char boot[512], root[4096];
     int fd = open(dev, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return false;
@@ -115,11 +115,6 @@ static bool fat32_labelled(const char *dev, const char *label) {
     }
     close(fd);
     if (!ok) return false;
-    char want[11];
-    memset(want, ' ', sizeof(want));
-    size_t n = strlen(label);
-    if (n > sizeof(want)) return false;
-    memcpy(want, label, n);
     /* Only the first cluster belongs to the root directory for sure. */
     size_t limit = (size_t)bps * spc < sizeof(root) ? (size_t)bps * spc : sizeof(root);
     for (size_t e = 0; e + 32 <= limit; e += 32) {
@@ -127,7 +122,8 @@ static bool fat32_labelled(const char *dev, const char *label) {
         if (entry[0] == 0) break;
         /* Deleted entries and long-name pieces are not the label. */
         if (entry[0] == 0xE5 || entry[11] == 0x0F) continue;
-        if ((entry[11] & 0x08) && memcmp(entry, want, sizeof(want)) == 0) return true;
+        if ((entry[11] & 0x08) && (memcmp(entry, "BMO        ", 11) == 0 ||
+                                  memcmp(entry, "BMO-X2     ", 11) == 0)) return true;
     }
     return false;
 }
@@ -155,7 +151,7 @@ static bool scan(void) {
             for (size_t i = 0; i < ULTRA_LEN(parts); i++)
                 if (strcmp(name, parts[i].name) == 0) record(parts[i].dev, sizeof(parts[i].dev), &parts[i].found, e->d_name);
         int len = snprintf(dev, sizeof(dev), "/dev/%s", e->d_name);
-        if (len > 0 && (size_t)len < sizeof(dev) && fat32_labelled(dev, FAT_LABEL))
+        if (len > 0 && (size_t)len < sizeof(dev) && fat32_labelled(dev))
             record(fat_dev, sizeof(fat_dev), &fat_found, e->d_name);
     }
     closedir(dir);

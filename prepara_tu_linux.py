@@ -56,6 +56,36 @@ def session(report):
     return registered and field("salida") == "0"
 
 
+def check_boot(drive):
+    import ctypes
+    label = ctypes.create_unicode_buffer(261)
+    fs = ctypes.create_unicode_buffer(261)
+    if not ctypes.windll.kernel32.GetVolumeInformationW(
+            str(drive), label, len(label), None, None, None, fs, len(fs)):
+        print("No se pudo leer la etiqueta de", drive)
+        return False
+    print("Unidad de arranque", drive, label.value, fs.value)
+    ok = fs.value == "FAT32" and label.value in ("BMO", "BMO-X2")
+    if not ok:
+        print("ULTRA requiere FAT32 con etiqueta BMO o BMO-X2.")
+    if label.value == "BMO-X2":
+        with (drive / "EFI/ULTRA/ULTRA-PC.EFI").open("rb") as kernel:
+            if hashlib.file_digest(kernel, "sha256").hexdigest() == (
+                    "7d867423d8c53f5df1ed03fb720fc8e993433fabb6aed40d5cde8e8a4b6f8a66"):
+                print("El arranque PC anterior solo reconoce BMO. Actualiza ULTRA.")
+                ok = False
+    data = drive / "ULTRA/datos.ext4"
+    if not data.is_file():
+        print("Falta", data)
+        return False
+    with data.open("rb") as stream:
+        stream.seek(1024 + 56)
+        if stream.read(2) != b"\x53\xef":
+            print("Revisar la cabecera ext4 de", data)
+            return False
+    return ok
+
+
 def windows():
     read = runpy.run_path(str(Path(__file__).resolve().parent /
                               "src/rootfs/bin/ultra-bibliotecas.py"))["read_vdf"]
@@ -71,6 +101,7 @@ def windows():
             with image.open("rb") as stream:
                 ok = hashlib.file_digest(stream, "sha256").hexdigest() == SHA256
         print("Imagen PC verificada" if ok else "Revisar versión o huella de la imagen PC")
+        ok = check_boot(candidates[0]) and ok
         report = base / "informe" / ("gpu-" + Path(IMAGE).stem[8:] + ".txt")
         if report.is_file():
             if image.exists() and report.stat().st_mtime < image.stat().st_mtime:
@@ -78,10 +109,11 @@ def windows():
                 ok = False
             ok = session(report.read_text(encoding="utf-8", errors="replace")) and ok
         else:
-            print("Falta el informe de la sesión PC.")
-            ok = False
+            print("Sin informe de sesión. Pendiente confirmar el arranque real con F11 y ULTRA LinuX PC (Zen 3).")
+    elif not candidates:
+        print("No se encontró EFI/ULTRA/ULTRA-PC.EFI en las unidades visibles. Revisa la instalación de ULTRA.")
     else:
-        print("No se identificó una única unidad ULTRA PC.")
+        print("Se encontraron varias unidades ULTRA PC:", *candidates)
     library = Path(os.environ["ProgramFiles(x86)"]) / "Steam"
     for app, (name, _) in GAMES.items():
         try:
