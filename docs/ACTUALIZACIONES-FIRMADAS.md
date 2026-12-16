@@ -1,0 +1,105 @@
+# Canal de versiones firmadas
+
+ULTRA ya puede preparar y validar paquetes de sistema firmados por Ed25519. El
+descargador consulta los GitHub Releases del repositorio oficial y deja el
+kernel y la imagen EROFS en una carpeta de staging solo después de validar la
+firma y sus SHA-256. **Todavía no instala la imagen:** el arranque actual no
+tiene ranuras A/B ni reversión automática, así que escribirla sobre el sistema
+en uso podría dejar el PC sin arranque.
+
+## Qué queda registrado
+
+Cada paquete lleva `ultra-release.json` y su firma binaria
+`ultra-release.json.sig`. El manifiesto enlaza la versión, canal, perfil,
+versión del kernel, commit fuente limpio y hashes/tamaños de los artefactos.
+Incluye también el paquete de fuentes exacto y el inventario de paquetes y
+guardianes. La firma cubre esos metadatos y todos los hashes. Los únicos
+archivos marcados como instalables son `bzImage-tiny64` y `sistema-a.erofs`.
+
+`construir-kernel.ps1` registra el commit y si el árbol de fuentes tenía cambios
+al compilar, incorpora el paquete de fuentes en los artefactos y comprueba los
+hashes de cada descarga. El publicador rechaza una compilación con cambios sin
+confirmar. Los hashes detectan corrupción accidental; la firma Ed25519 y la
+clave pública fijada por ULTRA autentican quién autorizó esa versión.
+
+## Preparar una clave del dueño
+
+Crear la clave privada una sola vez en un medio cifrado y guardado fuera del
+repositorio; idealmente mantenerla desconectada salvo al firmar. **No subirla a
+GitHub, al taller QEMU ni al PC que recibe actualizaciones.** La clave pública
+se distribuirá dentro de una futura imagen oficial:
+
+```sh
+openssl genpkey -algorithm ED25519 -out /ruta/cifrada/ultra-release-ed25519-private.pem
+openssl pkey -in /ruta/cifrada/ultra-release-ed25519-private.pem -pubout -out /ruta/cifrada/update-ed25519.pub
+```
+
+La imagen instalada todavía no incluye una clave pública ULTRA. Hasta fijar y
+publicar esa clave, `fetch` y `verify` exigen que se indique explícitamente una
+clave pública de confianza.
+
+## Firmar una versión
+
+Después de compilar y descargar un perfil limpio `generico` o `pc`, desde la
+raíz del repositorio:
+
+```sh
+python3 scripts/ultra-release.py prepare \
+  --artifacts build/pc \
+  --version v1.0.0 \
+  --channel stable \
+  --profile pc \
+  --signing-key /ruta/cifrada/ultra-release-ed25519-private.pem \
+  --output build/releases/v1.0.0
+```
+
+El comando firma y prepara los archivos; **no crea ni publica** el GitHub
+Release. Revisar notas, lista de paquetes y perfil, y luego subir todos los
+archivos de la carpeta de salida como assets del Release con la misma etiqueta.
+Una versión de pruebas usa `--channel testing`, una etiqueta preliminar y un
+GitHub Release marcado como *pre-release*.
+
+## Descargar y verificar
+
+Con OpenSSL disponible y la clave pública oficial ya distribuida:
+
+```sh
+python3 scripts/ultra-release.py fetch \
+  --profile pc \
+  --channel stable \
+  --public-key /etc/ultra/update-ed25519.pub \
+  --output /var/lib/ultra/updates
+```
+
+Sin `--version`, busca la última versión estable del repositorio. Para fijar una
+versión, añade `--version v1.0.0`. El resultado queda en una carpeta nueva,
+como `/var/lib/ultra/updates/ultra-v1.0.0-pc`, con el manifiesto, la firma, el
+kernel y el sistema. No reemplaza archivos existentes ni toca particiones.
+
+Un paquete completo local se puede verificar antes de publicarlo con:
+
+```sh
+python3 scripts/ultra-release.py verify \
+  --directory build/releases/v1.0.0 \
+  --public-key /ruta/update-ed25519.pub
+```
+
+`verify --install-only` revisa solo el kernel y la imagen; se usa en staging,
+donde no se descargan fuentes ni metadatos no necesarios para arrancar.
+
+## Pendiente antes de actualizar el PC
+
+1. Crear y respaldar la clave del dueño fuera del repositorio; revisar la clave
+   pública en persona y fijarla en una imagen ULTRA.
+2. Añadir al repositorio un GitHub Release oficial con manifiesto, firma y
+   assets; aún no hay una versión publicada que `fetch` pueda descargar.
+3. Diseñar las particiones/archivos A y B y la selección EFI de arranque.
+4. Añadir una acción administrativa concreta que escriba únicamente la ranura
+   inactiva, compruebe espacio/salud, valide de nuevo los hashes y conserve la
+   ranura anterior.
+5. Probar en QEMU los fallos de red, disco lleno, firma errónea, corte de
+   energía y primer arranque; después, confirmar recuperación en hardware.
+6. Integrar descarga desde la interfaz ULTRA con confirmación y progreso.
+
+Hasta cerrar esos pasos, usa este comando para **descargar/verificar** cuando se
+publique un release; no hay todavía un comando seguro para aplicarlo al PC.

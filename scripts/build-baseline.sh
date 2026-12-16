@@ -199,7 +199,10 @@ cp "$out/.config" "$art/tiny64.config"
 cp "$user/guardianes.txt" "$art/guardianes.txt"
 cp "$user/elf-produccion.tar.gz" "$art/elf-produccion.tar.gz"
 make -s -C "$src" O="$out" ARCH=x86_64 kernelrelease > "$art/kernelrelease.txt"
-sums=("$art/bzImage-tiny64" "$user/init" "$user/caja" "$user/ultra-raiz" "$user/ultra-red-contadores" "$user/ultra-recursos-contadores" "$user/minas" "$art/elf-produccion.tar.gz")
+[[ -s "$art/source-info.json" && -s "$art/source-bundle.tar.gz" ]] ||
+    { echo 'ROJO: falta la procedencia de fuentes empaquetada por construir-kernel.ps1'; exit 1; }
+sums=("$art/bzImage-tiny64" "$user/init" "$user/caja" "$user/ultra-raiz" "$user/ultra-red-contadores" "$user/ultra-recursos-contadores" "$user/minas" "$art/elf-produccion.tar.gz" "$art/kernelrelease.txt" "$art/guardianes.txt" "$art/source-info.json" "$art/source-bundle.tar.gz")
+if [[ -n $cmdline ]]; then sums+=("$art/sistema-paquetes.txt"); fi
 if [[ -n $cmdline ]]; then
     grep -qx 'CONFIG_CMDLINE_BOOL=y' "$out/.config" || { echo 'ROJO: falta la linea de comandos integrada'; exit 1; }
     grep -qx 'CONFIG_CMDLINE_OVERRIDE=y' "$out/.config" || { echo 'ROJO: el firmware podria anadir argumentos al kernel'; exit 1; }

@@ -30,6 +30,11 @@ convertir la sesión de escritorio en administrador permanente.
   trabajo futuro en `docs/ARRANQUE-SIN-GRUB.md`.
 - No encontré en los componentes revisados un actualizador del sistema desde el
   escritorio. La reparación ext4 tampoco debe hacerse desde la sesión montada.
+- Se añadió `scripts/ultra-release.py` para preparar manifiestos Ed25519 y
+  descargar/verificar los assets de un GitHub Release. La compilación registra
+  commit, limpieza de fuentes y el paquete de fuentes. Aún faltan la clave
+  pública oficial dentro de ULTRA, un Release publicado y el instalador A/B; el
+  comando solo deja los archivos verificados en staging.
 - El código fuente ahora consulta el estado ext4 antes de montar `/juegos` para
   escritura y rechaza el montaje cuando registra errores; si aparecen errores
   nuevos mientras está montado, pide remontar en solo lectura y el lanzador de
@@ -177,8 +182,10 @@ temporal.
    juegos o hay archivos abiertos.
 
 El instalador actual ya comprueba espacio y hashes y guarda una imagen anterior
-durante ciertas copias; A/B, firma de publicación, comprobación posterior al
-arranque y reversión automática son las piezas pendientes. Arch solo admite
+durante ciertas copias. La firma Ed25519, la descarga de GitHub y la validación
+de manifiesto ya están implementadas en una herramienta de publicación/staging;
+la clave oficial, el canal publicado, A/B, la comprobación posterior al
+arranque y la reversión automática siguen pendientes. Arch solo admite
 actualizaciones completas: el actualizador no debe hacer `pacman -Sy` y dejar
 los paquetes a medias; debe sincronizar y actualizar todo el conjunto, como
 explica la [guía de mantenimiento de Arch](https://wiki.archlinux.org/title/System_maintenance).
@@ -274,7 +281,9 @@ actualizaciones nativas parciales: Arch requiere actualizar el conjunto entero.
    Heroic cuando el almacenamiento esté sano.
 3. Definir y construir el canal estable con kernel no `-rc` y una ruta de
    recuperación probada.
-4. Añadir manifiesto firmado, actualizador, ranuras A/B y reversión de arranque.
+4. Fijar la clave pública oficial, publicar el primer Release firmado y añadir
+   ranuras A/B con reversión de arranque. El estado del paquete y los comandos
+   de publicación/descarga están en [ACTUALIZACIONES-FIRMADAS.md](ACTUALIZACIONES-FIRMADAS.md).
 5. Elegir autenticación de tareas administrativas y entregar la experiencia de
    instalar aplicaciones de usuario sin privilegios.
 6. Automatizar copias, salud, informes, prueba de restauración y USB de rescate.

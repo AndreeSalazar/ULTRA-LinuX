@@ -50,9 +50,18 @@ if($Accion -eq 'Compilar'){
     $sourceList=Join-Path $project 'build/revision-fuentes-lista.txt'
     $sourceArchive=Join-Path $project 'build/revision-fuentes.tar.gz'
     New-Item -ItemType Directory -Force (Split-Path $sourceList) | Out-Null
+    $sourceInfoPath=Join-Path $project 'build/revision-fuentes.json'
+    $sourceCommit=(& git rev-parse HEAD).Trim()
+    if($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40,64}$'){throw 'ROJO: no se pudo identificar el commit de las fuentes.'}
+    $sourceChanges=@(& git status --porcelain --untracked-files=all -- src CASM scripts Museo docs/museo-ub.json)
+    if($LASTEXITCODE -ne 0){throw 'ROJO: no se pudo revisar el estado de las fuentes.'}
+    $sourceInfo=[ordered]@{schema_version=1;source_commit=$sourceCommit;dirty_worktree=($sourceChanges.Count -ne 0);captured_utc=[DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")}
+    $sourceInfoJson=($sourceInfo | ConvertTo-Json -Compress)+"`n"
+    [IO.File]::WriteAllText($sourceInfoPath,$sourceInfoJson,(New-Object Text.UTF8Encoding $false))
     # Museo/ and docs/museo-ub.json: the folder core's tests compare its rules with them.
     $sourceNames=@(& git ls-files --cached --others --exclude-standard -- src CASM scripts Museo docs/museo-ub.json | Sort-Object -Unique)
     if($LASTEXITCODE -ne 0 -or $sourceNames.Count -eq 0){throw 'ROJO: inventario de fuentes vacio'}
+    $sourceNames=@($sourceNames+'build/revision-fuentes.json' | Sort-Object -Unique)
     [IO.File]::WriteAllLines($sourceList,$sourceNames,(New-Object Text.UTF8Encoding $false))
     & tar.exe -czf $sourceArchive -C $project -T $sourceList
     if($LASTEXITCODE -ne 0){throw 'ROJO: no se pudo empaquetar el arbol de fuentes'}
@@ -61,6 +70,7 @@ if($Accion -eq 'Compilar'){
     # -m: extraction time as mtime. Windows checkouts keep old dates, and Cargo would
     # otherwise reuse a cached test binary built from an older include_str! file.
     Invoke-Guest 'mkdir -p /home/builder/linux-reconstruido/lab/rootfs && tar xzmf /var/tmp/revision-fuentes.tar.gz -C /home/builder/linux-reconstruido'
+    Invoke-Guest ('mkdir -p /home/builder/linux-reconstruido/artifacts/'+$Perfil+' && cp /var/tmp/revision-fuentes.tar.gz /home/builder/linux-reconstruido/artifacts/'+$Perfil+'/source-bundle.tar.gz && cp /home/builder/linux-reconstruido/build/revision-fuentes.json /home/builder/linux-reconstruido/artifacts/'+$Perfil+'/source-info.json')
     # Every installer the build calls from lab/ comes from this tree, never from a
     # copy left over in the workshop by an earlier manual transfer.
     Invoke-Guest 'cd /home/builder/linux-reconstruido && cp -f scripts/instalar-*.sh scripts/*.py lab/'
@@ -92,17 +102,24 @@ if($Accion -eq 'Compilar'){
     if($ready -ne 'listo'){throw "ROJO [SIN-KERNEL]: no hay kernel $Perfil completo; la ultima compilacion fallo o no se lanzo. Revisar con -Accion Estado -Perfil $Perfil."}
     $out=Join-Path $project ('build/'+$local[$Perfil])
     New-Item -ItemType Directory -Force $out | Out-Null
-    $files=@('bzImage-tiny64','tiny64.config','kernelrelease.txt','guardianes.txt','SHA256SUMS','elf-produccion.tar.gz')
-    if($Perfil -in @('generico','pc')){$files+=@('modulos.tar.gz','ultra-esp.img','disco-bmo.img','sistema-a.erofs','datos.ext4','brave-origen.txt','brave-bibliotecas.txt','heroic-origen.txt','heroic-bibliotecas.txt','sistema-paquetes.txt'); if($Perfil -eq 'pc'){$files+='disco-bmo-doble.img'}}
+    $files=@('bzImage-tiny64','tiny64.config','kernelrelease.txt','guardianes.txt','SHA256SUMS','elf-produccion.tar.gz','source-info.json')
+    if($Perfil -in @('generico','pc')){$files+=@('modulos.tar.gz','ultra-esp.img','disco-bmo.img','sistema-a.erofs','datos.ext4','brave-origen.txt','brave-bibliotecas.txt','heroic-origen.txt','heroic-bibliotecas.txt','sistema-paquetes.txt','source-bundle.tar.gz'); if($Perfil -eq 'pc'){$files+='disco-bmo-doble.img'}}
     foreach($file in $files){
         & scp.exe -i $key -P 12222 -o BatchMode=yes -o KexAlgorithms=curve25519-sha256 -o $known ('builder@127.0.0.1:/home/builder/linux-reconstruido/artifacts/'+$Perfil+'/'+$file) $out
         if($LASTEXITCODE -ne 0){throw "ROJO: falta descargar $file"}
     }
-    $expected=((Get-Content (Join-Path $out 'SHA256SUMS') -First 1) -split '\s+')[0]
-    if((Get-FileHash (Join-Path $out 'bzImage-tiny64')).Hash -ine $expected){throw 'ROJO: hash del kernel descargado incorrecto.'}
-    $auditLine=Get-Content (Join-Path $out 'SHA256SUMS') | Where-Object { $_ -match '/elf-produccion\.tar\.gz$' }
-    if(@($auditLine).Count -ne 1 -or (Get-FileHash (Join-Path $out 'elf-produccion.tar.gz')).Hash -ine ($auditLine -split '\s+')[0]){throw 'ROJO: archivo de auditoria ELF no coincide con el manifiesto.'}
-    Write-Host 'VERDE: kernel descargado y hash verificado. Arranque todavia pendiente.'
+    $sumEntries=@{}
+    foreach($line in Get-Content (Join-Path $out 'SHA256SUMS')){
+        if($line -notmatch '^([0-9a-fA-F]{64})  (.+)$'){throw 'ROJO: formato desconocido en SHA256SUMS.'}
+        $name=[IO.Path]::GetFileName($Matches[2])
+        if($sumEntries.ContainsKey($name)){throw "ROJO: entrada duplicada en SHA256SUMS para $name."}
+        $sumEntries[$name]=$Matches[1]
+    }
+    foreach($file in $files | Where-Object {$_ -ne 'SHA256SUMS'}){
+        if(-not $sumEntries.ContainsKey($file)){throw "ROJO: SHA256SUMS no registra $file."}
+        if((Get-FileHash (Join-Path $out $file)).Hash -ine $sumEntries[$file]){throw "ROJO: hash incorrecto en el archivo descargado $file."}
+    }
+    Write-Host 'VERDE: artefactos descargados y hashes verificados. Arranque todavia pendiente.'
 }elseif($Accion -eq 'Ver'){
     $kernel=Join-Path $project ('build/'+$local[$Perfil]+'/bzImage-tiny64')
     if(-not(Test-Path -LiteralPath $kernel)){throw 'AMARILLO: primero completar Compilar y Descargar; aun no hay kernel listo para mostrar.'}
