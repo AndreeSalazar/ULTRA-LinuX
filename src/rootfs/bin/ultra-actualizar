@@ -1,0 +1,57 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+umask 077
+
+if [[ $(id -u) != 1000 || ${HOME:-} != /juegos/usuarios/ultra ]]; then
+    echo 'ROJO [ACTUALIZADOR]: abrir como usuario del escritorio ULTRA.' >&2
+    exit 2
+fi
+
+key=/etc/ultra/update-ed25519.pub
+if [[ ! -f $key || -L $key || ! -r $key || -w $key || $(stat -c '%u' "$key" 2>/dev/null || echo x) != 0 ]]; then
+    echo 'AMARILLO [ACTUALIZADOR]: falta la clave pública oficial en esta imagen ULTRA.' >&2
+    echo 'No descargué ni acepté ningún archivo. La clave debe incluirse al construir una versión oficial.' >&2
+    exit 2
+fi
+
+if ! /usr/bin/mountpoint -q /juegos; then
+    echo 'ROJO [ACTUALIZADOR]: /juegos no está montado; no usaré un home temporal para descargar el sistema.' >&2
+    exit 2
+fi
+mount_target=$(/usr/bin/findmnt -n -o TARGET --target "$HOME" 2>/dev/null || true)
+mount_type=$(/usr/bin/findmnt -n -o FSTYPE --mountpoint /juegos 2>/dev/null || true)
+mount_options=$(/usr/bin/findmnt -n -o OPTIONS --mountpoint /juegos 2>/dev/null || true)
+case ",$mount_options," in
+    *,rw,*) ;;
+    *) echo 'ROJO [ACTUALIZADOR]: /juegos está en solo lectura.' >&2; exit 2 ;;
+esac
+if [[ $mount_target != /juegos || $mount_type != ext4 ]]; then
+    echo 'ROJO [ACTUALIZADOR]: el home no está en el ext4 esperado de /juegos.' >&2
+    exit 2
+fi
+
+health=$(/usr/bin/python3 -I /usr/local/libexec/ultra-comprobar-datos) || {
+    echo 'ROJO [ACTUALIZADOR]: no pude comprobar la salud del almacenamiento.' >&2
+    exit 2
+}
+if ! /usr/bin/python3 -I -c 'import json,sys
+rows=json.load(sys.stdin)
+disk=next((x for x in rows if x.get("punto")=="/juegos"),None)
+if not disk or disk.get("montado") is not True or disk.get("sistema")!="ext4" or disk.get("estado")!="clean" or disk.get("errores",0)!=0:
+    print("ROJO [ACTUALIZADOR]: /juegos tiene errores o su estado no se puede confirmar.",file=sys.stderr)
+    raise SystemExit(2)' <<< "$health"; then
+    echo 'Apaga ULTRA y repara el disco fuera de línea antes de actualizar.' >&2
+    exit 2
+fi
+
+updates="$HOME/.local/share/ultra/updates"
+if ! mkdir -p -- "$updates"; then
+    echo 'ROJO [ACTUALIZADOR]: no pude preparar el espacio persistente de descarga.' >&2
+    exit 2
+fi
+exec /usr/bin/python3 -I /usr/local/libexec/ultra-release.py fetch \
+    --profile pc \
+    --channel stable \
+    --public-key "$key" \
+    --output "$updates"

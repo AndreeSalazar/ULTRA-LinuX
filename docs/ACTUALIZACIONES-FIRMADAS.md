@@ -38,6 +38,11 @@ La imagen instalada todavía no incluye una clave pública ULTRA. Hasta fijar y
 publicar esa clave, `fetch` y `verify` exigen que se indique explícitamente una
 clave pública de confianza.
 
+Al construir la siguiente imagen, el propietario puede instalar la clave
+pública revisada en `src/rootfs/keys/update-ed25519.pub`. El constructor valida
+que sea Ed25519 y la copia a `/etc/ultra/update-ed25519.pub`; si no está, deja
+un aviso en el registro y mantiene el comando cerrado.
+
 ## Firmar una versión
 
 Después de compilar y descargar un perfil limpio `generico` o `pc`, desde la
@@ -87,10 +92,18 @@ python3 scripts/ultra-release.py verify \
 `verify --install-only` revisa solo el kernel y la imagen; se usa en staging,
 donde no se descargan fuentes ni metadatos no necesarios para arrancar.
 
+La próxima imagen también ofrecerá `ultra-actualizar` y un acceso en el menú.
+No requiere `sudo`: consulta la salud de `/juegos`, exige ext4 limpio, montado y
+escribible, y guarda los archivos verificados en
+`/juegos/usuarios/ultra/.local/share/ultra/updates`. Está fijado al perfil `pc`
+y al canal estable. La imagen ULTRA que ya está instalada no recibe este
+comando hasta que se construya y se instale otra imagen.
+
 ## Pendiente antes de actualizar el PC
 
 1. Crear y respaldar la clave del dueño fuera del repositorio; revisar la clave
-   pública en persona y fijarla en una imagen ULTRA.
+   pública en persona, guardarla en `src/rootfs/keys/update-ed25519.pub` y
+   fijarla en una imagen ULTRA.
 2. Añadir al repositorio un GitHub Release oficial con manifiesto, firma y
    assets; aún no hay una versión publicada que `fetch` pueda descargar.
 3. Diseñar las particiones/archivos A y B y la selección EFI de arranque.
@@ -99,7 +112,8 @@ donde no se descargan fuentes ni metadatos no necesarios para arrancar.
    ranura anterior.
 5. Probar en QEMU los fallos de red, disco lleno, firma errónea, corte de
    energía y primer arranque; después, confirmar recuperación en hardware.
-6. Integrar descarga desde la interfaz ULTRA con confirmación y progreso.
+6. Probar el comando `ultra-actualizar` y su acceso gráfico; después integrar
+   confirmación, progreso y la acción A/B en la interfaz ULTRA.
 
 Hasta cerrar esos pasos, usa este comando para **descargar/verificar** cuando se
 publique un release; no hay todavía un comando seguro para aplicarlo al PC.

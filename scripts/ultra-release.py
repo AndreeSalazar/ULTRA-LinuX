@@ -439,15 +439,7 @@ def command_fetch(args: argparse.Namespace) -> None:
         fail("el canal estable no acepta versiones preliminares")
     if args.channel == "testing" and release.get("prerelease") is not True:
         fail("el canal de pruebas requiere una version marcada como preliminar")
-    raw_assets = release.get("assets")
-    if not isinstance(raw_assets, list):
-        fail("la version no contiene assets descargables")
-    by_name: dict[str, dict[str, Any]] = {}
-    for asset in raw_assets:
-        if isinstance(asset, dict) and isinstance(asset.get("name"), str):
-            if asset["name"] in by_name:
-                fail(f"asset duplicado en GitHub: {asset['name']}")
-            by_name[asset["name"]] = asset
+    by_name = release_assets(release)
     for name in (MANIFEST, SIGNATURE):
         if name not in by_name:
             fail(f"la version oficial todavia no publica {name}")
@@ -461,8 +453,9 @@ def command_fetch(args: argparse.Namespace) -> None:
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     stage_name = f"ultra-{tag}-{args.profile or 'release'}"
-    if not SAFE_NAME.fullmatch(stage_name) or (output / stage_name).exists():
-        fail(f"la carpeta de destino ya existe o no es valida: {output / stage_name}")
+    stage_dir = output / stage_name
+    if not SAFE_NAME.fullmatch(stage_name) or stage_dir.is_symlink():
+        fail(f"la carpeta de destino no es valida: {stage_dir}")
     temp = Path(tempfile.mkdtemp(prefix=".ultra-release-", dir=output))
     try:
         if control_data is not None:
@@ -478,6 +471,17 @@ def command_fetch(args: argparse.Namespace) -> None:
             fail(f"la version publicada es para {manifest.get('profile')}, no para {args.profile}")
         if manifest.get("channel") != args.channel:
             fail("el canal de GitHub no coincide con el canal firmado")
+        if stage_dir.exists():
+            existing = verify_files(
+                stage_dir / MANIFEST, stage_dir / SIGNATURE, args.public_key.resolve(),
+                stage_dir, args.openssl, install_only=True, release_tag=tag,
+            )
+            if existing.get("profile") != args.profile or existing.get("channel") != args.channel:
+                fail("la carpeta existente pertenece a otro perfil/canal")
+            shutil.rmtree(temp, ignore_errors=True)
+            print(f"La version ya esta descargada y verificada: {stage_dir}")
+            print("No se instalo ni se escribio ningun disco; falta aplicar con una ranura A/B recuperable.")
+            return
         needed = [asset for asset in assets if asset["install"]]
         required_bytes = sum(asset["size"] for asset in needed)
         if shutil.disk_usage(output).free < required_bytes + 32 * 1024 * 1024:
@@ -493,11 +497,13 @@ def command_fetch(args: argparse.Namespace) -> None:
                 fail(f"el tamano anunciado por GitHub no coincide para {asset['name']}")
             fetch_asset(url, temp / asset["name"], asset["size"])
         verify_files(temp / MANIFEST, temp / SIGNATURE, args.public_key.resolve(), temp, args.openssl, install_only=True, release_tag=tag)
-        os.replace(temp, output / stage_name)
+        if stage_dir.exists() or stage_dir.is_symlink():
+            fail(f"la carpeta de destino aparecio durante la descarga: {stage_dir}")
+        os.replace(temp, stage_dir)
     except Exception:
         shutil.rmtree(temp, ignore_errors=True)
         raise
-    print(f"Descarga oficial verificada y preparada en: {output / stage_name}")
+    print(f"Descarga oficial verificada y preparada en: {stage_dir}")
     print("No se instalo ni se escribio ningun disco; falta aplicar con una ranura A/B recuperable.")
 
 

@@ -34,7 +34,8 @@ convertir la sesión de escritorio en administrador permanente.
   descargar/verificar los assets de un GitHub Release. La compilación registra
   commit, limpieza de fuentes y el paquete de fuentes. Aún faltan la clave
   pública oficial dentro de ULTRA, un Release publicado y el instalador A/B; el
-  comando solo deja los archivos verificados en staging.
+  comando de escritorio `ultra-actualizar` solo deja los archivos verificados
+  en el home persistente y se detiene si `/juegos` no está sano.
 - El código fuente ahora consulta el estado ext4 antes de montar `/juegos` para
   escritura y rechaza el montaje cuando registra errores; si aparecen errores
   nuevos mientras está montado, pide remontar en solo lectura y el lanzador de
@@ -184,8 +185,9 @@ temporal.
 El instalador actual ya comprueba espacio y hashes y guarda una imagen anterior
 durante ciertas copias. La firma Ed25519, la descarga de GitHub y la validación
 de manifiesto ya están implementadas en una herramienta de publicación/staging;
-la clave oficial, el canal publicado, A/B, la comprobación posterior al
-arranque y la reversión automática siguen pendientes. Arch solo admite
+el comando del sistema también protege el almacenamiento y prepara el staging.
+La clave oficial, el canal publicado, A/B, la comprobación posterior al arranque
+y la reversión automática siguen pendientes. Arch solo admite
 actualizaciones completas: el actualizador no debe hacer `pacman -Sy` y dejar
 los paquetes a medias; debe sincronizar y actualizar todo el conjunto, como
 explica la [guía de mantenimiento de Arch](https://wiki.archlinux.org/title/System_maintenance).

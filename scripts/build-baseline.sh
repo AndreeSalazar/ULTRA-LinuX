@@ -232,7 +232,7 @@ if [[ -n $cmdline ]]; then
     # (session), systemd only for its udevd (devices for libinput), and a font.
     arch_pkgs=(filesystem glibc bash coreutils grep sed less cage foot seatd systemd ttf-dejavu ttf-jetbrains-mono util-linux shadow perf
         hyprland=SERIE fuzzel waybar thunar mousepad dbus tzdata chrony swaybg librsvg
-        nss alsa-lib libcups libxcomposite libxdamage libxrandr ca-certificates curl iproute2 dhcpcd
+        nss alsa-lib libcups libxcomposite libxdamage libxrandr ca-certificates curl openssl python iproute2 dhcpcd
         ethtool linux-firmware-realtek papirus-icon-theme otf-font-awesome mako libnotify
         pipewire pipewire-audio pipewire-alsa pipewire-pulse wireplumber alsa-utils pavucontrol swh-plugins kmod
         steam umu-launcher lib32-libpulse lib32-alsa-plugins lib32-libxtst lib32-libxrandr gawk procps-ng vulkan-tools e2fsprogs
@@ -306,9 +306,18 @@ if [[ -n $cmdline ]]; then
         printf 'ROJO: finales de linea CRLF en %s\n' $crlf; exit 1
     fi
     sudo install -d -m 0755 "$sistema/usr/local/libexec"
-    for helper in ultra-sesion ultra-cliente ultra-menu ultra-hyprland ultra-preparar-nvidia ultra-informe-gpu ultra-medir-sesion ultra-medir-recursos ultra-preparar-red ultra-preparar-hora ultra-informe-red ultra-desktop-session ultra-preparar-juegos ultra-preparar-windows ultra-preparar-warframe ultra-preparar-bibliotecas ultra-bibliotecas.py ultra-iniciar-escritorio ultra-eventos-kernel ultra-preparar-limites ultra-crear-fondo ultra-salud ultra-comprobar-datos ultra-personal; do
+    for helper in ultra-sesion ultra-cliente ultra-menu ultra-hyprland ultra-preparar-nvidia ultra-informe-gpu ultra-medir-sesion ultra-medir-recursos ultra-preparar-red ultra-preparar-hora ultra-informe-red ultra-desktop-session ultra-preparar-juegos ultra-preparar-windows ultra-preparar-warframe ultra-preparar-bibliotecas ultra-bibliotecas.py ultra-iniciar-escritorio ultra-eventos-kernel ultra-preparar-limites ultra-crear-fondo ultra-salud ultra-comprobar-datos ultra-personal ultra-actualizar; do
         sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/libexec/$helper"
     done
+    sudo install -m 0644 "$lab/ultra-release.py" "$sistema/usr/local/libexec/ultra-release.py"
+    if [[ -f "$lab/rootfs/keys/update-ed25519.pub" ]]; then
+        sudo install -D -m 0644 "$lab/rootfs/keys/update-ed25519.pub" "$sistema/etc/ultra/update-ed25519.pub"
+        sudo chroot "$sistema" /usr/bin/openssl pkey -pubin -in /etc/ultra/update-ed25519.pub -text_pub -noout |
+            grep -q 'ED25519 Public-Key' || { echo 'ROJO: la clave publica de actualizacion no es Ed25519'; exit 1; }
+        echo 'VERDE [ACTUALIZADOR]: clave publica Ed25519 incluida en la imagen.'
+    else
+        echo 'AMARILLO [ACTUALIZADOR]: aun no existe src/rootfs/keys/update-ed25519.pub; el comando descargador se negara a continuar.'
+    fi
     sudo install -m 0755 "$user/ultra-red-contadores" "$sistema/usr/local/libexec/ultra-red-contadores"
     sudo install -m 0755 "$user/ultra-recursos-contadores" "$sistema/usr/local/libexec/ultra-recursos-contadores"
     # These kernels have FW_LOADER_COMPRESS disabled. Ship plain Realtek NIC
@@ -340,7 +349,7 @@ if [[ -n $cmdline ]]; then
     sudo install -m 0755 "$lab/rootfs/bin/ultra-ambiente" "$sistema/usr/local/bin/ultra-ambiente"
     for helper in ultra-audio ultra-juegos ultra-heronite ultra-bibliotecas ultra-steam-warframe ultra-graficos ultra-windows ultra-hora ultra-pantallas ultra-discos ultra-hud ultra-juegos-vivo ultra-vigilante ultra-gog-cyberpunk ultra-diagnostico-juego ultra-equipo ultra-tema ultra-aplicaciones ultra-espacio ultra-personalizar ultra-incidente ultra-captura ultra-super ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/bin/$helper"; done
     sudo install -m 0755 "$lab/rootfs/bin/ultra-energia" "$sistema/usr/local/bin/ultra-energia"
-    for helper in steam ultra-entrada ultra-escritorio-ir ultra-hud-heronite ultra-puntero-red ultra-steam-protocolo ultra-discord ultra-sesion-control ultra-usb ultra-respaldo ultra-sonido ultra-personal; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/bin/$helper"; done
+    for helper in steam ultra-entrada ultra-escritorio-ir ultra-hud-heronite ultra-puntero-red ultra-steam-protocolo ultra-discord ultra-sesion-control ultra-usb ultra-respaldo ultra-sonido ultra-personal ultra-actualizar; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/bin/$helper"; done
     for helper in ultra-cpu-control ultra_termica.py; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/libexec/$helper"; done
     sudo ln -sfn /usr/share/zoneinfo/America/Lima "$sistema/etc/localtime"
     printf 'America/Lima\n' | sudo tee "$sistema/etc/timezone" > /dev/null
