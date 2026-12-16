@@ -291,6 +291,13 @@ integración propias; no un kernel escrito desde cero. Todavía no tiene el proc
 de publicaciones, mantenimiento y soporte de una distribución de uso general.
 El taller Arch que compila las imágenes es distinto del sistema ULTRA que arranca.
 
+La meta de largo plazo es que la imagen publicada deje de depender de paquetes,
+repositorios o actualizaciones Arch: construir la base propia desde fuentes
+upstream verificadas, con recetas, catálogo de aplicaciones, actualizaciones
+recuperables y pruebas de rendimiento. El detalle y las etapas están en el
+[plan de madurez](docs/PLAN-MADUREZ-ULTRA.md). Esto es una meta, no el estado
+actual del sistema.
+
 ## Qué funciona y qué queda por confirmar
 
 La primera comparacion del [lector C con Custodia](docs/RECURSOS-C-PRODUCCION.md)

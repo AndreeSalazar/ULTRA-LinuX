@@ -31,6 +31,90 @@ convertir la sesión de escritorio en administrador permanente.
 - No encontré en los componentes revisados un actualizador del sistema desde el
   escritorio. La reparación ext4 tampoco debe hacerse desde la sesión montada.
 
+## Meta más ambiciosa: base propia, sin depender de Arch
+
+Hoy ULTRA es una distribución propia en integración y comportamiento, con
+kernel/configuración, init, arranque, capas, herramientas y escritorio propios;
+su espacio de usuario todavía se construye con paquetes binarios de Arch y
+`pacman`. La meta de independencia es retirar Arch del sistema que arranca y
+del proceso de publicación. El taller Arch puede seguir siendo una herramienta
+temporal mientras se construye un taller propio.
+
+“Desde cero” no exige volver a escribir Linux, glibc, Wayland, drivers o Wine.
+Significa escoger componentes upstream, fijar sus fuentes y versiones,
+construirlos en un entorno controlado, integrarlos con recetas ULTRA y mantener
+sus dependencias y actualizaciones. Linux From Scratch enseña a construir una
+base, pero deja abierta la decisión del gestor de paquetes; BLFS añade piezas
+como redes, escritorio, sonido y aplicaciones. Eso implica que ULTRA debe
+definir y mantener su propio ciclo de paquetes y seguridad. [LFS](https://www.linuxfromscratch.org/lfs/view/stable/),
+[gestión de paquetes en LFS](https://www.linuxfromscratch.org/lfs/view/development/chapter08/pkgmgt.html),
+[BLFS](https://www.linuxfromscratch.org/blfs/).
+
+### Etapas de independencia
+
+1. **Inventario y repetibilidad.** Separar dependencias del taller de las del
+   sistema instalado. Para cada componente del sistema, registrar origen,
+   versión, licencia, hash/firma, opciones de compilación, dependencias,
+   parche ULTRA y pruebas. La misma receta debe producir una imagen identificada
+   por su manifiesto.
+2. **Arranque propio mínimo.** Construir toolchain cruzado, libc, shell,
+   coreutils, util-linux, kmod, herramientas de almacenamiento/red y las
+   bibliotecas que necesita el init actual. Empaquetar una raíz EROFS mínima y
+   arrancarla en QEMU sin `/usr` de Arch ni `pacman`.
+3. **Escritorio completo.** Añadir por capas DBus, Wayland/compositor, entrada,
+   PipeWire, portales, navegador, Vulkan y multimedia. Para el objetivo actual
+   de juegos hay que resolver además multilib, NVIDIA/Vulkan de 32 y 64 bits,
+   Wine/Proton, Heroic y runtimes de juegos; LFS base por sí solo no trae ese
+   ecosistema.
+4. **Paquetes y aplicaciones.** Mantener la base como imagen completa e
+   inmutable, con A/B. Para aplicaciones de usuario, empezar con Flatpak por
+   usuario o un formato portable revisado. Si ULTRA administra paquetes nativos,
+   definir recetas, dependencias, versiones ABI, firmas, conflictos,
+   desinstalación, configuración, actualizaciones y reversión antes de
+   desplegar un catálogo. LFS no elige ese gestor por nosotros.
+5. **Constructor independiente.** Construir las imágenes desde un taller
+   aislado con fuentes verificadas y cachés. Después, intentar reconstruir la
+   siguiente generación desde una versión ya arrancable de ULTRA. Mantener una
+   máquina virtual de taller como recuperación para no bloquear el sistema
+   personal si una receta falla.
+6. **Salida gradual de Arch.** Retirar del rootfs sus paquetes uno por uno,
+   generar comparación de ABI y contenido, y promover la nueva base solo cuando
+   haya arrancado y pasado la matriz funcional. Arch deja de ser dependencia del
+   producto al no quedar paquetes, scripts de repositorio ni actualizaciones
+   Arch en la imagen publicada.
+
+No conviene empezar escribiendo un gestor de paquetes completo. La base
+inmutable con actualizaciones A/B y un manifiesto firmado resuelve las
+actualizaciones de sistema. El catálogo de aplicaciones de usuario puede
+desarrollarse como una pieza separada. Esto reduce el trabajo privilegiado y
+evita que una instalación o dependencia rota destruya la base.
+
+### Rendimiento: exprimir con mediciones
+
+Un sistema construido desde fuentes no es automáticamente más rápido. Cada
+cambio debe comparar la misma máquina, versión, energía, temperatura y tarea.
+Registrar al menos:
+
+- tiempo desde encendido hasta escritorio utilizable;
+- RAM libre y memoria de la sesión en reposo y bajo carga;
+- tiempo de apertura de Heroic y carga de un juego;
+- FPS promedio y percentiles bajos/tiempos de cuadro en Cyberpunk;
+- velocidad de descarga y de escritura/descompresión en `/juegos`;
+- consumo, temperaturas, errores y tiempo de recuperación tras una actualización.
+
+Optimizar primero el cuello medido: ahora hay que reparar `/juegos` y corregir
+Ethernet a 1 Gb/s antes de valorar I/O o descargas. Después medir kernel,
+configuración de CPU, cgroups, zram, compresión EROFS, compilación y cachés por
+separado. `perf` y las herramientas PSI del kernel ayudan a encontrar el coste
+real; [guía de perfilado del kernel](https://docs.kernel.org/admin-guide/workload-tracing.html),
+[zram](https://docs.kernel.org/admin-guide/blockdev/zram.html).
+
+Evitar activar `-O3`, `-march=native`, zram, ajustes de scheduler y cambios de
+swappiness como un paquete de “máxima velocidad”. Pueden perjudicar estabilidad,
+compatibilidad o latencia. Mantener una imagen genérica de rescate y aceptar una
+optimización solo si mejora una métrica acordada sin romper los juegos,
+actualizaciones ni recuperación.
+
 ## Prioridad 0: proteger `/juegos`
 
 1. Apagar ULTRA normalmente. No instalar ni actualizar nada en `/juegos` hasta
@@ -171,6 +255,12 @@ actualizaciones nativas parciales: Arch requiere actualizar el conjunto entero.
   QEMU y en el PC real.
 - Cada versión tiene notas, hashes/firma, lista de paquetes y una guía para
   resolver fallos sin depender de un tercero.
+- La imagen publicada se puede compilar desde recetas y fuentes aprobadas sin
+  usar repositorios, paquetes ni herramientas de actualización de Arch.
+- Una generación ya publicada puede reconstruir de forma repetible la siguiente
+  desde el taller ULTRA; el proceso de bootstrap y sus límites están anotados.
+- Las mejoras de velocidad se comparan con una medición base y conservan un
+  kernel/imagen de recuperación.
 
 ## Orden recomendado de trabajo
 
@@ -186,3 +276,5 @@ actualizaciones nativas parciales: Arch requiere actualizar el conjunto entero.
 7. Validar toda la ruta en la máquina real antes de activar actualizaciones
    automáticas. Empezar con descarga automática y confirmación para aplicar;
    considerar aplicación sin intervención solo después de probar rollback.
+8. Cuando disco y canal estable estén resueltos, iniciar la base fuente propia
+   en una rama de laboratorio; no sustituir todavía el sistema personal.
