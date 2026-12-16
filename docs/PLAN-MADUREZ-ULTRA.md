@@ -30,6 +30,11 @@ convertir la sesión de escritorio en administrador permanente.
   trabajo futuro en `docs/ARRANQUE-SIN-GRUB.md`.
 - No encontré en los componentes revisados un actualizador del sistema desde el
   escritorio. La reparación ext4 tampoco debe hacerse desde la sesión montada.
+- El código fuente ahora consulta el estado ext4 antes de montar `/juegos` para
+  escritura y rechaza el montaje cuando registra errores; si aparecen errores
+  nuevos mientras está montado, pide remontar en solo lectura y el lanzador de
+  juegos se detiene si detecta ese modo. Esta barrera todavía no está en la
+  imagen instalada y no reemplaza la reparación offline.
 
 ## Meta más ambiciosa: base propia, sin depender de Arch
 

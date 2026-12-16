@@ -62,6 +62,10 @@ abajo son hipotesis priorizadas, no un diagnostico cerrado.
   despues de guardar los archivos importantes. La reparacion modifica el disco;
   primero hay que confirmar el dispositivo correcto y revisar la salida de una
   comprobacion sin reparaciones.
+- El codigo fuente ahora impide montar `/juegos` para escritura si `dumpe2fs`
+  reporta errores y detiene el lanzador si ext4 ya se remontó en solo lectura.
+  Tambien solicita `errors=remount-ro` al montar. Requiere reconstruir e instalar
+  una imagen para proteger el PC; no repara la particion automaticamente.
 
 ## Hipotesis que hay que separar
 

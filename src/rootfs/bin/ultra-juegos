@@ -82,6 +82,12 @@ if ! mountpoint -q /juegos || [[ $HOME != /juegos/usuarios/ultra ]]; then
     notify-send --urgency=critical 'Juegos: falta almacenamiento' 'No se montó el almacenamiento Linux persistente. Consulta Estado y espacio.' || true
     exit 1
 fi
+juegos_options=$(findmnt -n -o OPTIONS --mountpoint /juegos 2>/dev/null || true)
+case ",$juegos_options," in
+    *,ro,*)
+        notify-send --urgency=critical 'Juegos: almacenamiento protegido' 'ext4 está en solo lectura tras detectar un error. No se iniciará el juego; respalda y repara desde un USB Live.' || true
+        exit 1;;
+esac
 available_kib=$(df -Pk -- /juegos | awk 'END {print $4}')
 if [[ ! $available_kib =~ ^[0-9]+$ ]] || ((available_kib < 2097152)); then
     notify-send --urgency=critical 'Juegos: poco espacio' 'Quedan menos de 2 GiB. Las actualizaciones pueden fallar con errores de E/S. Revisa Estado y espacio.' || true

@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Privileged mounts only. Never formats, repairs NTFS, forces hibernation or scans game files.
+# Privileged mounts only. Never formats, repairs filesystems, forces hibernation or scans game files.
 set -euo pipefail
 [[ $(id -u) == 0 ]] || exit 1
 uuid=''; image_uuid=''; image_bytes=''; image_path=ULTRA-juegos.ext4; game_uuid=''; partition_uuid=''
@@ -13,6 +13,24 @@ done < /etc/ultra/juegos.conf
 storage_uuid=${partition_uuid:-$image_uuid}
 game_uuid=${game_uuid:-$uuid}
 [[ $game_uuid =~ ^[0-9A-Fa-f]{16}$ ]] || exit 2
+
+# This runs before the ext4 volume is mounted. Recorded filesystem errors make
+# writes unsafe to continue; leave it unmounted for the owner's offline rescue.
+check_ext4_clean() {
+    local source=$1 header state errors
+    if ! header=$(LC_ALL=C dumpe2fs -h "$source" 2>/dev/null); then
+        echo 'ROJO [JUEGOS]: no se pudo leer el estado ext4; no se monta para escritura'
+        return 1
+    fi
+    state=$(awk -F: '/^Filesystem state:/ {sub(/^[[:space:]]+/, "", $2); print $2; exit}' <<< "$header")
+    errors=$(awk -F: '/^Error count:/ {sub(/^[[:space:]]+/, "", $2); print $2; exit}' <<< "$header")
+    if [[ $state != clean || $errors != 0 ]]; then
+        printf 'ROJO [JUEGOS]: ext4 con estado "%s" y %s errores; no se monta para escritura. Respalda y repara fuera de linea.\n' \
+            "${state:-desconocido}" "${errors:-desconocidos}"
+        return 1
+    fi
+}
+
 private=/run/ultra-juegos
 volume=$private/volumen
 if mountpoint -q /juegos; then
@@ -34,8 +52,9 @@ if [[ -n $partition_uuid ]]; then
     (( ${#devices[@]} == 1 )) || { echo 'ROJO [JUEGOS]: particion Linux ausente o ambigua; no se abre una copia antigua'; exit 1; }
     device=${devices[0]}
     [[ -b $device && $(blkid -s TYPE -o value "$device") == ext4 ]] || exit 1
+    check_ext4_clean "$device" || exit 1
     install -d -m 0755 /juegos
-    mount -t ext4 -o rw,nosuid,nodev "$device" /juegos
+    mount -t ext4 -o rw,nosuid,nodev,errors=remount-ro "$device" /juegos
     mounted_data=1
 else
 found=$(blkid -t "UUID=${uuid^^}" -o device || true)
@@ -51,8 +70,9 @@ image=$volume/$image_path
 [[ $(realpath -e -- "$image" 2>/dev/null) == "$image" ]] || { echo 'ROJO [JUEGOS]: ruta ausente o redirigida'; exit 1; }
 [[ -f $image && ! -L $image && $(stat -c %s "$image") == "$image_bytes" ]] || { echo 'ROJO [JUEGOS]: imagen de almacenamiento ausente o tamano distinto'; exit 1; }
 [[ $(blkid -p -s TYPE -o value "$image") == ext4 && $(blkid -p -s UUID -o value "$image") == "$image_uuid" ]] || { echo 'ROJO [JUEGOS]: identidad ext4 distinta; no se formatea'; exit 1; }
+check_ext4_clean "$image" || exit 1
 install -d -m 0755 /juegos
-mount -t ext4 -o loop,rw,nosuid,nodev "$image" /juegos
+mount -t ext4 -o loop,rw,nosuid,nodev,errors=remount-ro "$image" /juegos
 mounted_data=1
 fi
 install -d -m 0755 /juegos/usuarios
