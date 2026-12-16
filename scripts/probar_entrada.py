@@ -25,7 +25,9 @@ class Input(unittest.TestCase):
                           ('hide_on_key_press',1),('extra',1)]:
             with self.subTest(key=key),self.assertRaises(ValueError):app.valid({**app.DEFAULT,key:value})
     def test_fixed_lua_no_shell(self):
-        with patch.object(app,'run',return_value='ok') as run:
+        def invoke(args):
+            return json.dumps({'mice': []}) if args[-1] == 'devices' else 'ok'
+        with patch.object(app,'run',side_effect=invoke) as run:
             app.apply({**app.DEFAULT,'kb_layout':'us,latam','kb_options':'grp:alt_shift_toggle',
                        'follow_mouse':2,'hide_on_key_press':True})
         args=run.call_args.args[0]
@@ -33,10 +35,11 @@ class Input(unittest.TestCase):
         self.assertIn('natural_scroll=false',args[2]);self.assertIn('kb_layout="us,latam"',args[2])
         self.assertIn('follow_mouse=2', args[2])
         self.assertIn('},cursor={hide_on_key_press=true}})', args[2])
-        self.assertIn('accel_profile="adaptive"', args[2])
+        self.assertIn('accel_profile="flat"', args[2])
         self.assertIn('force_no_accel=false', args[2])
     def test_snapshot_requires_all_fields(self):
         def run(args):
+            if args[-1] == 'devices': return json.dumps({'mice': []})
             k=args[-1].split(':')[1];v=app.DEFAULT[k]
             self.assertEqual(args[-1].split(':')[0], 'cursor' if k == 'hide_on_key_press' else 'input')
             t='bool' if type(v)is bool else 'int' if type(v)is int else 'float' if type(v)is float else 'str'
@@ -48,7 +51,7 @@ class Input(unittest.TestCase):
         legacy['sensitivity'] = -0.5
         legacy['accel_profile'] = ''
         active = {**app.DEFAULT, 'follow_mouse': 2, 'hide_on_key_press': True}
-        restored = {**active, **legacy, 'accel_profile': 'adaptive'}
+        restored = {**active, **legacy, 'accel_profile': 'flat'}
         with (patch.object(app, 'snapshot', side_effect=[active, restored]),
               patch.object(app, 'force_raw_motion', return_value=False),
               patch.object(app, 'apply') as apply):

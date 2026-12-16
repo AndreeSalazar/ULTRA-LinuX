@@ -14,14 +14,14 @@ struct Settings {
     layout: String, options: String, rate: i32, delay: i32,
 }
 impl Default for Settings {
-    fn default() -> Self { Self { speed: 0., scroll: 1., accel: "adaptive".into(), left: false,
+    fn default() -> Self { Self { speed: 0., scroll: 1., accel: "flat".into(), left: false,
         natural: false, follow_mouse: 1, hide_on_key_press: false,
         layout: "us".into(), options: String::new(), rate: 25, delay: 600 } }
 }
 impl Settings {
     fn decode(v: &Value) -> Option<Self> { Some(Self {
         speed: v["sensitivity"].as_f64()?, scroll: v["scroll_factor"].as_f64()?,
-        accel: v["accel_profile"].as_str()?.into(), left: v["left_handed"].as_bool()?,
+        accel: "flat".into(), left: v["left_handed"].as_bool()?,
         follow_mouse: v["follow_mouse"].as_i64().filter(|value| (0..=3).contains(value))? as i32,
         hide_on_key_press: v["hide_on_key_press"].as_bool()?,
         natural: v["natural_scroll"].as_bool()?, layout: v["kb_layout"].as_str()?.into(),
@@ -129,15 +129,8 @@ impl Panel {
                 }
             }
         });
-        setting_row(ui, "Aceleración del puntero", "La adaptativa responde a la rapidez de tu movimiento.", |ui| {
-            egui::ComboBox::from_id_salt("aceleracion").width(170.)
-                .selected_text(match self.form.accel.as_str() {
-                    "flat" => "Sin aceleración",
-                    _ => "Adaptativa",
-                }).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.form.accel, "flat".into(), "Sin aceleración");
-                    ui.selectable_value(&mut self.form.accel, "adaptive".into(), "Adaptativa");
-                });
+        setting_row(ui, "Aceleración del puntero", "Perfil fijo; no cambia según la rapidez del movimiento.", |ui| {
+            ui.label("Sin aceleración");
         });
 
         ui.add_space(5.);

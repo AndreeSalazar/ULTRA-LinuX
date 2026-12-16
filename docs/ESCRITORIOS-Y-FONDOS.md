@@ -20,7 +20,7 @@ Los nombres son una ayuda de organizacion; no trasladan aplicaciones por su cuen
 | Consultar | Super+H | Ayuda completa |
 | Copiar | Super+V | Historial y pines persistentes |
 | Capturar | Super+S / Super+Shift+S | Menu de captura / region |
-| Configurar | Super+Ctrl+M | Mouse y teclado |
+| Configurar | Super+M o Super+Ctrl+M | Mouse y teclado |
 | Configurar | Super+P | Resolucion, frecuencia y escala |
 | Configurar | Super+Shift+P | Tema, fondo y perfiles |
 | Medir | Super+F8 / Super+F10 | Energia CPU / VIGILANTE |

@@ -17,7 +17,7 @@ hl.config({
         shadow = { enabled = vivo, range = 18, render_power = 3, color = "rgba(5ad8ff40)", color_inactive = "rgba(00000099)" },
     },
     animations = { enabled = vivo },
-    input = { kb_layout = "us", follow_mouse = 1 },
+    input = { kb_layout = "us", follow_mouse = 1, accel_profile = "flat" },
     cursor = {
         enable_hyprcursor = false,
         no_hardware_cursors = cursor_compatible and 1 or 2,
@@ -67,6 +67,7 @@ hl.on("config.reloaded", function()
     hl.exec_cmd("/usr/local/bin/ultra-entrada restaurar")
 end)
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("foot"))
+hl.bind("SUPER + M", hl.dsp.exec_cmd("ultra-entrada"))
 hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd("ultra-entrada"))
 hl.bind("SUPER + R", hl.dsp.exec_cmd("ultra-personalizar lanzador"))
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("ultra-super historial"))

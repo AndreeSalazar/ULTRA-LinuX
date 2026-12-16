@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULT = dict(sensitivity=0.0, accel_profile='adaptive', scroll_factor=1.0,
+DEFAULT = dict(sensitivity=0.0, accel_profile='flat', scroll_factor=1.0,
                left_handed=False, natural_scroll=False, kb_layout='us',
                kb_options='', repeat_rate=25, repeat_delay=600,
                follow_mouse=1, hide_on_key_press=False)
@@ -44,9 +44,9 @@ def valid(data, *, legacy=False):
             raise ValueError('Modo de enfoque no admitido')
         if type(data['hide_on_key_press']) is not bool:
             raise ValueError('Valor booleano requerido: hide_on_key_press')
-    # Hyprland 0.57 reports an unset default but its runtime validator only
-    # accepts named profiles. Migrate the former "system" choice explicitly.
-    return {**data, 'accel_profile': data['accel_profile'] or DEFAULT['accel_profile']}
+    # ULTRA uses a fixed pointer profile. Old saved adaptive/system profiles
+    # migrate to flat so a restore never reintroduces pointer acceleration.
+    return {**data, 'accel_profile': 'flat'}
 
 
 def run(args):
@@ -82,12 +82,35 @@ def force_raw_motion():
     return bool(value)
 
 
+def mouse_names():
+    devices = json.loads(run(['hyprctl', '-j', 'devices']))
+    mice = devices.get('mice') if isinstance(devices, dict) else None
+    if not isinstance(mice, list) or len(mice) > 64:
+        raise ValueError('Lista de ratones de Hyprland desconocida')
+    names = set()
+    for mouse in mice:
+        name = mouse.get('name') if isinstance(mouse, dict) else None
+        if (not isinstance(name, str) or not name or '\0' in name
+                or len(name.encode('utf-8')) > 256):
+            raise ValueError('Nombre de mouse de Hyprland desconocido')
+        names.add(name)
+    return sorted(names)
+
+
+def lua_string(value):
+    # Lua decimal byte escapes keep hardware names from becoming Lua syntax.
+    return '"' + ''.join('\\%03d' % byte for byte in value.encode('utf-8')) + '"'
+
+
 def apply(data, *, force_raw=False):
     data = valid(data)
     hide_on_key_press = data.pop('hide_on_key_press')
     inputs = ','.join(key+'='+json.dumps(value) for key, value in data.items())
     lua = ('hl.config({input={force_no_accel='+json.dumps(force_raw)+','+inputs+'},cursor={hide_on_key_press='
            +json.dumps(hide_on_key_press)+'}})')
+    for name in mouse_names():
+        lua += (';hl.device({name='+lua_string(name)+',sensitivity='+json.dumps(data['sensitivity'])
+                +',accel_profile="flat"})')
     out = run(['hyprctl', 'eval', lua])
     if 'error' in out.lower(): raise ValueError('Hyprland rechazo los ajustes')
 
@@ -168,7 +191,9 @@ def main():
             saved = read(path) if path.exists() or path.is_symlink() else None
             print(json.dumps({'schema':1, 'actual':snapshot(), 'guardado':saved})); return
         if action == 'restaurar' and not (path.exists() or path.is_symlink()):
-            print(json.dumps({'sin_perfil':True})); return
+            settings = {**snapshot(), 'accel_profile': 'flat'}
+            result = commit(path, settings, False)
+            print(json.dumps({'schema':1, 'actual':result, 'guardado':None, 'sin_perfil':True})); return
         if action == 'guardar':
             raw = sys.stdin.read(8193)
             if len(raw.encode()) > 8192: raise ValueError('Ajustes demasiado grandes')

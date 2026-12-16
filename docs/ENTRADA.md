@@ -1,6 +1,6 @@
 # Entrada: mouse y teclado ULTRA
 
-Abrir con **Super+Ctrl+M**, desde SUPER > Mouse y teclado o buscando
+Abrir con **Super+M** o **Super+Ctrl+M**, desde SUPER > Mouse y teclado o buscando
 Mouse y teclado ULTRA en el lanzador de aplicaciones.
 
 Ventana nativa Rust/egui/wgpu, con las dependencias de Carpetas ya disponibles.
@@ -10,9 +10,9 @@ mientras espera una consulta.
 
 ## Controles
 
-- Puntero: botón principal izquierdo o derecho, sensibilidad de −1 a +1 y
-  aceleración plana o adaptativa. El perfil antiguo «Del sistema» se
-  interpreta como adaptativo al cargarlo.
+- Puntero: botón principal izquierdo o derecho y sensibilidad de −1 a +1.
+  La aceleración es fija y permanece desactivada; los perfiles antiguos
+  adaptativos se convierten a este ajuste al cargarlos.
 - Los ajustes predefinidos Lento (-0,50), Normal (0) y Rápido (+0,60) usan
   aceleración plana.
 - Aplicar o recuperar la velocidad desactiva `input:force_no_accel`. Hyprland
@@ -36,14 +36,16 @@ el escritorio y en el evento `config.reloaded` de Hyprland. Sin perfil, no se
 modifican los ajustes existentes. Al recuperar un perfil de versión 1, el
 enfoque y la visibilidad conservan el valor que está activo en Hyprland.
 
-El helper `ultra-entrada` consulta, valida, aplica y relee las once opciones.
-Si falla la comprobacion o la escritura, intenta recuperar el estado anterior;
+El helper `ultra-entrada` consulta, valida, aplica y relee las once opciones
+globales; además asigna la velocidad y el perfil fijo a cada mouse conectado.
+Si falla la comprobacion o la escritura, intenta recuperar los ajustes;
 un fallo de recuperacion se informa. Rangos, tipos, campos y cadenas estan
 validados; no ejecuta texto del formulario como comandos de shell. No usa root,
 acceso a `/dev/input`, macros, lectura global del teclado ni cambios de firmware.
 
-Son ajustes globales del compositor. Una configuracion explicita por dispositivo
-puede prevalecer. No equivalen exactamente a los pasos de velocidad de Windows;
+La velocidad y el perfil fijo se aplican al compositor y a cada mouse conectado,
+para que una regla propia del dispositivo no los reemplace. No equivalen
+exactamente a los pasos de velocidad de Windows;
 la entrada cruda y sensibilidad propia de un juego, el DPI y la frecuencia del
 dispositivo requieren sus controles correspondientes.
 

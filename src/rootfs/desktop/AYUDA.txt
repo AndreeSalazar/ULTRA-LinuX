@@ -100,7 +100,8 @@ Rust: la primera vez, en una terminal, "rustup default stable" (descarga unos
 300 MB al home). Con almacenamiento persistente queda guardado; con home en
 RAM se pierde al apagar. Los proyectos con rust-toolchain.toml, como BMO-X,
 eligen su propia version solos.
-SUPER + Ctrl + M     Mouse y teclado: velocidad, rueda y distribucion
+SUPER + M            Mouse y teclado: velocidad, rueda y distribucion
+SUPER + Ctrl + M     Tambien abre Mouse y teclado
 Discord oficial: Super+D. Su instalacion y sesion se conservan en el home persistente.
 Sonido: Super+A abre ULTRA Sonido: volumen, graves, ecualizador de 5 bandas,
   amplitud 3D y Auriculares 3D, con perfiles (Musica, Juegos, Cine, Voz...).
