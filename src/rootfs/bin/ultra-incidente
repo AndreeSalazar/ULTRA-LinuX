@@ -70,10 +70,11 @@ def eventos_kernel():
         return dict(estado='no_disponible', eventos=[])
     salida = []
     for e in datos.get('events', [])[-64:]:
-        if e.get('type') not in ('nvidia_xid', 'seccomp_audit', 'oom', 'storage_error', 'kernel_fault'): continue
+        if e.get('type') not in ('nvidia_xid', 'seccomp_audit', 'oom', 'storage_error', 'kernel_fault', 'system_hang', 'thermal_limit'): continue
         fila = dict(tipo=e['type'])
-        for clave in ('kernel_s', 'pid', 'code'):
+        for clave in ('kernel_s', 'pid', 'code', 'boot_id', 'observed_unix'):
             if isinstance(e.get(clave), (int, float)): fila[clave] = e[clave]
+            elif clave == 'boot_id' and isinstance(e.get(clave), str) and re.fullmatch(r'[0-9a-f-]{36}|NA', e[clave]): fila[clave] = e[clave]
         if fila['tipo'] == 'seccomp_audit' and 'code' in fila: fila['syscall'] = fila.pop('code')
         if isinstance(fila.get('pid'), int):
             try: fila['proceso'] = leer(PROC / str(fila['pid']) / 'comm', 64).strip()[:32]

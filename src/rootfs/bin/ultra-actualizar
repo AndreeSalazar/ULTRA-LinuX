@@ -31,16 +31,28 @@ if [[ $mount_target != /juegos || $mount_type != ext4 ]]; then
     exit 2
 fi
 
-health=$(/usr/bin/python3 -I /usr/local/libexec/ultra-comprobar-datos) || {
-    echo 'ROJO [ACTUALIZADOR]: no pude comprobar la salud del almacenamiento.' >&2
-    exit 2
-}
-if ! /usr/bin/python3 -I -c 'import json,sys
-rows=json.load(sys.stdin)
-disk=next((x for x in rows if x.get("punto")=="/juegos"),None)
-if not disk or disk.get("montado") is not True or disk.get("sistema")!="ext4" or disk.get("estado")!="clean" or disk.get("errores",0)!=0:
+if ! /usr/bin/python3 -I - /run/ultra-almacenamiento.json <<'PY'
+import json, os, stat, sys, time
+path=sys.argv[1]
+try:
+    fd=os.open(path,os.O_RDONLY|os.O_CLOEXEC|os.O_NOFOLLOW|os.O_NONBLOCK)
+    info=os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022 or info.st_size>4096:
+        os.close(fd)
+        raise ValueError()
+    with os.fdopen(fd,encoding='utf-8') as stream: snapshot=json.load(stream)
+    if not isinstance(snapshot,dict) or snapshot.get('schema')!=1: raise ValueError()
+    observed=snapshot.get('observed_unix')
+    if not isinstance(observed,(int,float)) or time.time()-observed>180 or observed>time.time()+5:
+        raise ValueError()
+    disk=next((x for x in snapshot.get('discos',[]) if isinstance(x,dict) and x.get('punto')=='/juegos'),None)
+    if not disk or disk.get('montado') is not True or disk.get('sistema')!='ext4' or disk.get('estado')!='clean' or type(disk.get('errores')) is not int or disk['errores']!=0:
+        raise ValueError()
+except (OSError,ValueError,TypeError,AttributeError):
     print("ROJO [ACTUALIZADOR]: /juegos tiene errores o su estado no se puede confirmar.",file=sys.stderr)
-    raise SystemExit(2)' <<< "$health"; then
+    raise SystemExit(2)
+PY
+then
     echo 'Apaga ULTRA y repara el disco fuera de línea antes de actualizar.' >&2
     exit 2
 fi

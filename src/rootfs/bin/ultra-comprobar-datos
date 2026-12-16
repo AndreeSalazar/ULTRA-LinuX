@@ -7,8 +7,11 @@ cierre brusco o errores que el kernel registro (/datos, /juegos, /personal).
 Salida: JSON, una lista; ultra-informe-gpu la copia y ultra-salud la evalua.
 """
 import json
+import os
 import subprocess
 import sys
+import tempfile
+import time
 
 TARGETS = ('/datos', '/juegos', '/personal')
 FIELDS = {'Filesystem state': 'estado', 'FS Error count': 'errores', 'Last error time': 'ultimo_error',
@@ -44,6 +47,42 @@ def check(target):
     return entry
 
 
+def publish_public(rows):
+    """Publish only fixed mount health fields; never expose block-device paths."""
+    if os.geteuid() != 0 or not os.path.isdir('/run'):
+        return
+    targets = []
+    for target in TARGETS:
+        source = next((row for row in rows if isinstance(row, dict) and row.get('punto') == target), {})
+        state = source.get('estado')
+        targets.append({
+            'punto': target,
+            'montado': source.get('montado') is True,
+            'sistema': source.get('sistema') if source.get('sistema') in ('ext4', 'exfat', 'vfat', 'btrfs', 'xfs') else None,
+            'estado': state[:48] if isinstance(state, str) else None,
+            'errores': source.get('errores') if type(source.get('errores')) is int and source['errores'] >= 0 else None,
+        })
+    payload = json.dumps({'schema': 1, 'observed_unix': time.time(), 'discos': targets},
+                         separators=(',', ':'), allow_nan=False).encode('utf-8') + b'\n'
+    fd, name = tempfile.mkstemp(prefix='.ultra-almacenamiento-', dir='/run')
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            os.fchmod(stream.fileno(), 0o644)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, '/run/ultra-almacenamiento.json')
+        directory = os.open('/run', os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try: os.fsync(directory)
+        finally: os.close(directory)
+    finally:
+        if os.path.exists(name): os.unlink(name)
+
+
 if __name__ == '__main__':
-    print(json.dumps([check(t) for t in TARGETS]))
+    rows = [check(t) for t in TARGETS]
+    if os.geteuid() == 0:
+        try: publish_public(rows)
+        except OSError: pass
+    print(json.dumps(rows))
     sys.exit(0)

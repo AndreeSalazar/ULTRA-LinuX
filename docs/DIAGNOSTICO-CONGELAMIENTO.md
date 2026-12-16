@@ -48,6 +48,13 @@ abajo son hipotesis priorizadas, no un diagnostico cerrado.
 - Los registros revisados no muestran un OOM ni un error NVIDIA Xid. El respaldo
   contiene la configuracion de Cyberpunk, pero no el registro de la instalacion
   fallida; el log de redist GOG solo indica `Nothing to do`.
+- Para el fallo de Cyberpunk en Heroic/GOG aun falta el registro de esa
+  instalacion. Heroic indica que el log de juego se abre desde la pagina del
+  juego, **Tools > Latest Log**; para la version nativa/AppImage tambien guarda
+  logs de juego bajo `~/.config/heroic/GamesConfig`. Sin ese log no se puede
+  atribuir el fallo al kernel, Wine/Proton, Heroic o al disco. Revisar y ocultar
+  datos personales del registro antes de compartirlo. [Guia oficial de
+  diagnostico Heroic](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Troubleshooting).
 - El resumen de salud marca la RAM como normal en esa sesion, pero detecta que la
   red Ethernet negocio a **100 Mb/s** aunque la tarjeta admite 1000 Mb/s. Eso
   limita las descargas a unos 12,5 MB/s como maximo teorico, antes de gastos de
@@ -66,6 +73,13 @@ abajo son hipotesis priorizadas, no un diagnostico cerrado.
   reporta errores y detiene el lanzador si ext4 ya se remontó en solo lectura.
   Tambien solicita `errors=remount-ro` al montar. Requiere reconstruir e instalar
   una imagen para proteger el PC; no repara la particion automaticamente.
+- El lector del kernel ahora reconoce bloqueos soft/hard, tareas atascadas,
+  RCU stalls, fallos del kernel, limites termicos y errores de almacenamiento.
+  Guarda un resumen acotado en `/datos` solo cuando el supervisor confirma que
+  ext4 esta limpio, y evita duplicados entre el anillo actual y eventos ya
+  guardados. La imagen instalada necesita reconstruirse para recibirlo. No puede
+  rescatar un evento si el equipo se congela antes de que Linux lo registre y lo
+  escriba; para eso se debe evaluar pstore/ramoops.
 
 ## Hipotesis que hay que separar
 

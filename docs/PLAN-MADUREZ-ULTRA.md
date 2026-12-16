@@ -36,6 +36,10 @@ convertir la sesión de escritorio en administrador permanente.
   pública oficial dentro de ULTRA, un Release publicado y el instalador A/B; el
   comando de escritorio `ultra-actualizar` solo deja los archivos verificados
   en el home persistente y se detiene si `/juegos` no está sano.
+- El código ahora refresca desde el supervisor una vista reducida y de solo
+  lectura del estado de los discos. El actualizador de usuario la acepta solo
+  si se generó en los últimos 180 segundos; no invoca comprobaciones de bloque
+  que requieren root.
 - El código fuente ahora consulta el estado ext4 antes de montar `/juegos` para
   escritura y rechaza el montaje cuando registra errores; si aparecen errores
   nuevos mientras está montado, pide remontar en solo lectura y el lanzador de

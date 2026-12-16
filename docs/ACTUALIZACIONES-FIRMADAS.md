@@ -99,6 +99,13 @@ escribible, y guarda los archivos verificados en
 y al canal estable. La imagen ULTRA que ya está instalada no recibe este
 comando hasta que se construya y se instale otra imagen.
 
+El supervisor root refresca cada 45 segundos un resumen de salud en
+`/run/ultra-almacenamiento.json`. Solo publica los tres puntos de montaje, el
+tipo de sistema, el estado ext4, el contador de errores y la hora; omite nombres
+de dispositivo. El archivo es de solo lectura para el usuario y caduca para el
+actualizador a los 180 segundos. Al cerrar la sesión se retira. Así el comando
+de escritorio no ejecuta `dumpe2fs` como usuario ni necesita `sudo`.
+
 ## Pendiente antes de actualizar el PC
 
 ### Contrato previsto para la activación A/B

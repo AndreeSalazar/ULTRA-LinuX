@@ -94,7 +94,7 @@ tmp=$out.$$
     if [[ -r /run/ultra-escritorio/medicion.log ]]; then
         cat /run/ultra-escritorio/medicion.log
     else printf 'NA: la sesion no llego a iniciar el observador\n'; fi
-    printf '\n[KERNEL: GPU y audio, ultimas 70 coincidencias]\n'
+    printf '\n[KERNEL: bloqueos, almacenamiento, GPU y audio, ultimas 90 coincidencias]\n'
     printf '\n[LIMITES DE RECURSOS: contadores globales de la sesion]\n'
     for key in memory.current memory.high memory.max memory.events pids.current pids.max; do
         file=/sys/fs/cgroup/ultra-usuario/$key
@@ -107,8 +107,8 @@ tmp=$out.$$
             /usr/bin/env HOME=/juegos/usuarios/ultra /usr/bin/timeout -k 1 12 /usr/local/bin/ultra-diagnostico-juego exportar 2>/dev/null | head -c 131072
         printf '\n'
     fi
-    printf '\n[KERNEL: GPU y audio, ultimas 70 coincidencias]\n'
-    dmesg | grep -Ei 'NVRM|nvidia|drm|snd_hda|snd_usb|snd-usb|USB Audio|usbaudio' | tail -n 70
+    printf '\n[KERNEL: bloqueos, almacenamiento, GPU y audio, ultimas 90 coincidencias]\n'
+    dmesg | grep -Ei 'soft lockup|hard LOCKUP|watchdog|blocked for more than|rcu.*stall|thermal thrott|temperature above threshold|EXT4-fs error|I/O error|nvme.*(timeout|reset)|NVRM|nvidia|drm|snd_hda|snd_usb|snd-usb|USB Audio|usbaudio' | tail -n 90
     printf '\n[DATOS Y RESPALDOS: superbloques ext4 y nombres de respaldos, sin contenido]\n'
     if [[ -r /run/ultra-escritorio/datos.json ]]; then printf 'DISCOS '; head -c 8192 /run/ultra-escritorio/datos.json; printf '\n'; fi
     [[ ! -r /run/ultra-escritorio/personal.log ]] || head -c 2048 /run/ultra-escritorio/personal.log

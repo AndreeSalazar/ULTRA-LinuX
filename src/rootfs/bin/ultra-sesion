@@ -17,8 +17,10 @@ kernel_pid=''
 energia_pid=''
 sesion_control_pid=''
 usb_pid=''
+salud_pid=''
 frames_mounted=0
 cleanup() {
+    if [[ -n $salud_pid ]]; then kill "$salud_pid" 2>/dev/null || true; wait "$salud_pid" 2>/dev/null || true; fi
     # SIGTERM lets the USB supervisor sync and unmount every stick it mounted.
     if [[ -n $usb_pid ]]; then kill "$usb_pid" 2>/dev/null || true; wait "$usb_pid" 2>/dev/null || true; fi
     if [[ -n $sesion_control_pid ]]; then kill "$sesion_control_pid" 2>/dev/null || true; wait "$sesion_control_pid" 2>/dev/null || true; fi
@@ -71,6 +73,10 @@ done
 # Disco Personal (antes D:) para archivos y respaldos, y salud de los ext4 (solo lectura).
 /usr/bin/python3 -I /usr/local/libexec/ultra-personal montar > /run/ultra-escritorio/personal.log 2>&1 9>&- || echo 'AMARILLO [PERSONAL]: disco Personal no disponible; el escritorio continua'
 /usr/bin/python3 -I /usr/local/libexec/ultra-comprobar-datos > /run/ultra-escritorio/datos.json 2>/dev/null 9>&- || true
+# Refresh the small, sanitized storage-health snapshot while this root-owned
+# session supervisor is alive. User tools can read it but cannot change it.
+/usr/bin/python3 -I /usr/local/libexec/ultra-vigilar-almacenamiento > /run/ultra-escritorio/salud-monitor.log 2>&1 9>&- &
+salud_pid=$!
 nvidia=(); software=(); cards=()
 for entry in /sys/class/drm/card*; do
     name=${entry##*/}

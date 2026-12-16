@@ -226,10 +226,12 @@ def kernel_events():
         data=json.loads(read(KERNEL,32768))
         events=[]
         for row in data.get('events',[])[-64:]:
-            if row.get('type') not in ('nvidia_xid','seccomp_audit','oom','storage_error'): continue
+            if row.get('type') not in ('nvidia_xid','seccomp_audit','oom','storage_error','kernel_fault','system_hang','thermal_limit'): continue
             stamp=row.get('kernel_s')
             if not isinstance(stamp,(int,float)) or not math.isfinite(stamp) or stamp<0: continue
             events.append(dict(type=row['type'],kernel_s=stamp,
+                boot_id=row.get('boot_id') if isinstance(row.get('boot_id'),str) and re.fullmatch(r'[0-9a-f-]{36}|NA',row.get('boot_id')) else None,
+                observed_unix=row.get('observed_unix') if isinstance(row.get('observed_unix'),(int,float)) and math.isfinite(row.get('observed_unix')) else None,
                 pid=row.get('pid') if isinstance(row.get('pid'),int) else None,
                 code=row.get('code') if isinstance(row.get('code'),int) else None))
         return dict(status=data.get('status') if data.get('status') in ('escuchando','detenido','no_disponible') else 'NA',events=events)
