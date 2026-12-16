@@ -1,0 +1,188 @@
+# Plan para madurar ULTRA como Linux personal
+
+Este plan describe lo necesario para que el dueño pueda mantener ULTRA por su
+cuenta: conservar sus archivos, instalar aplicaciones, actualizar el sistema,
+recuperarlo si una actualización falla y entender los errores. No intenta
+convertir la sesión de escritorio en administrador permanente.
+
+## Estado comprobado en el PC
+
+- El informe más reciente identifica `/juegos` como ext4 `clean with errors`,
+  con 13 errores registrados. Tiene unos 122 GiB libres. Cyberpunk escribe en
+  esa partición. El monitor de salud pide apagar ULTRA para repararla.
+- El volumen Personal tiene unos 102,5 GiB libres y es exFAT. Sirve para
+  intercambiar o guardar copias, pero los datos de juegos y el home Linux están
+  en `/juegos`.
+- La red Ethernet negoció a 100 Mb/s aunque la tarjeta admite 1000 Mb/s. La
+  velocidad máxima teórica en esa conexión es 12,5 MB/s, antes de gastos de
+  protocolo.
+- El kernel del informe es `7.3.0-rc7-pc`, un candidato previo a la versión
+  estable. Kernel.org reserva `-rc` para pruebas de desarrollo; para uso diario
+  conviene una versión estable mantenida, con otra versión recuperable.
+- La base Arch se empaqueta en EROFS de solo lectura. `/arch` recibe una capa
+  temporal en RAM: instalar allí con pacman no crea una instalación permanente
+  y puede consumir memoria. El usuario `ultra` se crea con la contraseña
+  bloqueada en `scripts/build-baseline.sh`.
+- Hay un constructor de imágenes y herramientas Windows que verifican hashes y
+  guardan una copia de la imagen anterior durante la copia. Esa copia protege
+  ante ciertos errores de transferencia, pero no revierte automáticamente un
+  sistema que se instaló y luego no arranca. El diseño A/B todavía figura como
+  trabajo futuro en `docs/ARRANQUE-SIN-GRUB.md`.
+- No encontré en los componentes revisados un actualizador del sistema desde el
+  escritorio. La reparación ext4 tampoco debe hacerse desde la sesión montada.
+
+## Prioridad 0: proteger `/juegos`
+
+1. Apagar ULTRA normalmente. No instalar ni actualizar nada en `/juegos` hasta
+   revisar el sistema de archivos.
+2. Copiar primero los archivos personales y partidas recientes a otro disco.
+   El respaldo del informe tiene alrededor de 21 horas; comprobar que incluye
+   los cambios posteriores.
+3. Arrancar desde un USB Live/Rescue. Identificar la partición por UUID y
+   confirmar que no esté montada. Revisar el estado físico SMART y los errores
+   de E/S antes de reparar. Si la unidad reporta fallos físicos, priorizar una
+   copia/imagen y recuperación de datos.
+4. Solo con respaldo y la partición desmontada, revisar ext4 y aplicar las
+   reparaciones recomendadas. Reiniciar ULTRA y comprobar que `/juegos` monta
+   limpio, que los archivos importantes abren y que el informe de salud queda
+   verde. La guía de [e2fsck(8)](https://man.archlinux.org/man/e2fsck.8.en)
+   advierte que en general no es seguro ejecutarlo sobre un sistema montado.
+
+## Prioridad 1: separar uso diario y experimentación
+
+- Mantener un canal **estable** para el PC y uno de desarrollo. El PC debe usar
+  un kernel estable mantenido; los `-rc`, sanitizadores y cambios de laboratorio
+  se prueban aparte. El kernel y sus módulos, NVIDIA y la imagen EROFS deben
+  llevar versiones compatibles entre sí.
+- Conservar una opción de arranque anterior que funcione. Si ULTRA mantiene un
+  kernel personalizado, preparar y validar también una configuración de
+  recuperación que reconozca el hardware real.
+- Publicar una versión con número, fecha, commit fuente, kernel, lista y versión
+  de paquetes, perfiles de hardware y notas de cambios. Validar la procedencia y
+  la firma de las fuentes; el SHA-256 detecta cambios, pero no identifica por
+  sí solo quién publicó una imagen.
+
+Kernel.org explica la diferencia entre versiones `-rc`, estables y de soporte
+extendido en su [página de versiones](https://www.kernel.org/releases.html).
+
+## Prioridad 2: actualizaciones que se recuperan solas
+
+La opción más coherente con EROFS es mantener la base inmutable y actualizarla
+como imagen completa, en lugar de dejar que pacman mezcle paquetes en una capa
+temporal.
+
+1. El actualizador revisa salud del almacenamiento, espacio libre, alimentación
+   y red antes de empezar. Si `/juegos` tiene errores o está ausente, detiene la
+   instalación y explica cómo recuperar.
+2. Descarga en segundo plano una versión publicada y muestra tamaño, cambios,
+   kernel, espacio necesario y reinicio requerido. Verifica la firma digital y
+   el hash antes de escribir.
+3. Escribe la nueva imagen en una ranura inactiva **A/B**, conserva la anterior
+   y no toca `/datos`, `/juegos`, perfiles ni partidas.
+4. Arranca la imagen nueva en modo de prueba. Un servicio de salud comprueba
+   montaje, red, sesión, gráficos y almacenamiento; solo entonces la declara
+   buena. Si falla el arranque o vence el plazo, el firmware vuelve a la imagen
+   anterior.
+5. Mantiene un registro legible para el dueño: qué se actualizó, cuánto tardó,
+   dónde falló y cómo volver atrás. No reinicia sin avisar mientras se usan
+   juegos o hay archivos abiertos.
+
+El instalador actual ya comprueba espacio y hashes y guarda una imagen anterior
+durante ciertas copias; A/B, firma de publicación, comprobación posterior al
+arranque y reversión automática son las piezas pendientes. Arch solo admite
+actualizaciones completas: el actualizador no debe hacer `pacman -Sy` y dejar
+los paquetes a medias; debe sincronizar y actualizar todo el conjunto, como
+explica la [guía de mantenimiento de Arch](https://wiki.archlinux.org/title/System_maintenance).
+
+## Prioridad 3: permisos y programas sin depender de sudo
+
+No tener `sudo` no impide tener un escritorio personal completo. La sesión
+normal debe seguir siendo de usuario. Hay dos rutas válidas para tareas de
+administración:
+
+- **Recomendada para ULTRA:** un servicio pequeño de sistema expone acciones
+  concretas —por ejemplo, instalar una imagen verificada, reparar un montaje o
+  cambiar una opción— y pide autenticación para esa acción. El agente gráfico
+  muestra qué se va a cambiar. No acepta shell, rutas o comandos arbitrarios.
+  Esto encaja con [polkit](https://www.freedesktop.org/software/polkit/docs/latest/polkit.8.html),
+  siempre que se instalen y arranquen el servicio, las políticas y el agente de
+  autenticación.
+- **Ruta sencilla de compatibilidad:** crear una cuenta administradora con
+  contraseña, instalar sudo y permitir únicamente a ese usuario administrar
+  con contraseña. No usar `NOPASSWD: ALL`. La cuenta `ultra` actual está
+  bloqueada, por lo que esa decisión requiere definir cómo se autentica el
+  propietario o crear una cuenta administradora recuperable.
+
+La autorización de administración por sí sola no hace persistentes los
+paquetes: hoy la capa de `/arch` vive en RAM. Para aplicaciones cotidianas se
+puede ofrecer Flatpak por usuario en el home persistente; para componentes de
+ULTRA y paquetes nativos de Arch, integrarlos en la siguiente imagen completa.
+Flatpak documenta instalaciones de sistema y por usuario en
+[Using Flatpak](https://docs.flatpak.org/en/latest/using-flatpak.html). Evitar
+actualizaciones nativas parciales: Arch requiere actualizar el conjunto entero.
+
+## Prioridad 4: almacenamiento, copias y recuperación
+
+- Separar sistema, configuración, home, bibliotecas y cachés; no guardar nada
+  importante en tmpfs ni en la capa temporal.
+- Verificar por UUID que `/juegos` está montado antes de permitir que Heroic,
+  GOG, Steam o el actualizador escriban. Un fallo de montaje debe dar error
+  claro y detener la operación, nunca crear por accidente otro home vacío en
+  RAM.
+- Hacer copias automáticas, versionadas y con comprobación de integridad; dar
+  opción de guardar partidas/configuración por separado de los juegos grandes.
+  Probar una restauración completa, no solo la creación del archivo de respaldo.
+- Mostrar SMART, errores ext4, espacio, inodos y desgaste cuando el dispositivo
+  lo soporte. Al detectar errores, bloquear nuevas escrituras de instalación y
+  ofrecer una guía de rescate.
+- Preparar un USB Live de rescate que incluya herramientas ext4, diagnóstico
+  SMART, red y una guía sencilla. Mantener copias de la imagen estable y sus
+  hashes fuera del disco que se actualiza.
+- Conservar registros del último arranque y del bloqueo. Evaluar pstore/ramoops
+  cuando firmware y kernel lo soporten.
+
+## Prioridad 5: red y tiempos de instalación
+
+1. Corregir la negociación Ethernet a 1 Gb/s: revisar puerto del router/switch,
+   cable y autonegociación; medir después la velocidad real.
+2. Registrar el mirror utilizado y medir descarga antes de cambiar ajustes.
+   Configurar descargas paralelas de pacman solo para la etapa de construcción,
+   y mantener la lista de mirrors actualizada.
+3. Mostrar progreso real en Heroic y en el actualizador: descarga, verificación,
+   extracción, escritura y tiempo restante son etapas distintas. Registrar el
+   error exacto de Heroic sin exportar contraseñas ni tokens.
+4. Medir memoria y E/S durante una instalación larga. Los topes tmpfs ya
+   cambiados en `src/init.c` y `src/sistema.c` están solo en el código fuente;
+   comprobar con instalaciones grandes que `/tmp`, `/dev/shm` y la capa Arch no
+   se queden cortos antes de desplegarlos.
+
+## Criterios para llamarlo independiente
+
+- El dueño puede revisar, descargar e instalar una actualización completa desde
+  la interfaz, con autenticación clara y sin escribir comandos de root.
+- Una descarga cortada, falta de espacio o pérdida de energía no deja el único
+  sistema inutilizable; se conserva una imagen conocida y un camino de retorno.
+- Los datos personales sobreviven a reinstalar/actualizar el sistema y se puede
+  restaurar una copia desde un USB de rescate.
+- Las instalaciones detectan disco ausente, errores ext4, poco espacio y
+  problemas de red antes de modificar el sistema.
+- La versión estable pasa pruebas de arranque, escritorio, NVIDIA, audio,
+  USB, Heroic/GOG Cyberpunk, instalación grande, actualización y rollback en
+  QEMU y en el PC real.
+- Cada versión tiene notas, hashes/firma, lista de paquetes y una guía para
+  resolver fallos sin depender de un tercero.
+
+## Orden recomendado de trabajo
+
+1. Apagar y reparar `/juegos` fuera de línea; verificar SMART y rescatar datos.
+2. Corregir la conexión Ethernet y confirmar el registro exacto del fallo de
+   Heroic cuando el almacenamiento esté sano.
+3. Definir y construir el canal estable con kernel no `-rc` y una ruta de
+   recuperación probada.
+4. Añadir manifiesto firmado, actualizador, ranuras A/B y reversión de arranque.
+5. Elegir autenticación de tareas administrativas y entregar la experiencia de
+   instalar aplicaciones de usuario sin privilegios.
+6. Automatizar copias, salud, informes, prueba de restauración y USB de rescate.
+7. Validar toda la ruta en la máquina real antes de activar actualizaciones
+   automáticas. Empezar con descarga automática y confirmación para aplicar;
+   considerar aplicación sin intervención solo después de probar rollback.

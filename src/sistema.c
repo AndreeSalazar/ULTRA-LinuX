@@ -66,7 +66,8 @@ static bool bind(const char *path) {
 void prepare_system(bool data) {
     /* An older image carries only the modules: nothing to enter. */
     if (access("/sistema/usr/bin/bash", X_OK) < 0) return;
-    if (!make_dir(LAYER) || mount("tmpfs", LAYER, "tmpfs", MS_NOSUID | MS_NODEV, "mode=0755") < 0) {
+    /* Keep the volatile Arch overlay bounded; permanent package changes belong in the EROFS build. */
+    if (!make_dir(LAYER) || mount("tmpfs", LAYER, "tmpfs", MS_NOSUID | MS_NODEV, "mode=0755,size=25%") < 0) {
         fail("capa en memoria", LAYER);
         return;
     }

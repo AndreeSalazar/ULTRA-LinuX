@@ -241,11 +241,12 @@ int main(void) {
     ultra_guard_install("init");
     mount_fs("proc", "/proc", MS_NOSUID | MS_NODEV | MS_NOEXEC);
     mount_fs("sysfs", "/sys", MS_NOSUID | MS_NODEV | MS_NOEXEC);
-    mount_fs("tmpfs", "/tmp", MS_NOSUID | MS_NODEV);
-    mount_fs("tmpfs", "/run", MS_NOSUID | MS_NODEV);
+    /* Coordinate tmpfs ceilings; an unspecified instance may grow to half of RAM. */
+    mount_fs_data("tmpfs", "/tmp", MS_NOSUID | MS_NODEV, "mode=1777,size=10%");
+    mount_fs_data("tmpfs", "/run", MS_NOSUID | MS_NODEV, "mode=0755,size=5%");
     /* Pseudo-terminals and shared memory: a terminal like foot and every Wayland client need them. */
     mount_fs_data("devpts", "/dev/pts", MS_NOSUID | MS_NOEXEC, "gid=5,mode=620,ptmxmode=666");
-    mount_fs_data("tmpfs", "/dev/shm", MS_NOSUID | MS_NODEV, "mode=1777");
+    mount_fs_data("tmpfs", "/dev/shm", MS_NOSUID | MS_NODEV, "mode=1777,size=10%");
     /* A name for the machine: without it, shells and Arch's prompt show "(none)". */
     if (sethostname("ultra", 5) < 0) report("AMARILLO", "NOMBRE", strerror(errno));
 

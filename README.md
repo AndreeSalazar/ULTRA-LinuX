@@ -266,6 +266,13 @@ discos, red, GPU y eventos del kernel. Super+F11 inicia recursos;
 Super+Ctrl+F11 abre el panel. Los tiempos de cuadro se registran aparte con
 Shift izquierdo+F2, tras abrir «Warframe / diagnóstico» en Super+J.
 
+[Congelamientos y lentitud al instalar](docs/DIAGNOSTICO-CONGELAMIENTO.md):
+estado actual de las capas temporales, hipótesis por memoria/red/disco/GPU y
+captura de una operación lenta en el PC antes de cambiar ajustes.
+
+[Plan para madurar ULTRA](docs/PLAN-MADUREZ-ULTRA.md): recuperación del disco,
+actualizaciones recuperables, permisos, aplicaciones y autonomía de mantenimiento.
+
 [Cyberpunk de Personal en Heroic](docs/GOG-CYBERPUNK-2026-10-23.md): el perfil PC
 registra sus archivos GOG ya montados al abrir GOG desde el menú, sin volver a
 descargar el juego ni depender de elegir manualmente el disco Personal.
