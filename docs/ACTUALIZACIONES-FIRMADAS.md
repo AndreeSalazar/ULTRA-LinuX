@@ -101,6 +101,39 @@ comando hasta que se construya y se instale otra imagen.
 
 ## Pendiente antes de actualizar el PC
 
+### Contrato previsto para la activación A/B
+
+El PC actual arranca desde archivos en la partición FAT32 `BMO`, no desde dos
+particiones de sistema. Por eso la primera versión A/B debe usar pares
+versionados en esa partición: el kernel EFI y `sistema-<kernel_release>.erofs`.
+El init ya busca la imagen EROFS cuyo nombre coincide con `uname -r`; los dos
+archivos anteriores deben permanecer como recuperación hasta confirmar el
+nuevo arranque. Una instalación con particiones GPT etiquetadas necesita su
+propio diseño de dos ranuras.
+
+El aplicador privilegiado que falta debe aceptar solo el paquete ya preparado,
+revisar otra vez su firma, `/juegos`, la salud/libre espacio de `BMO` y el
+perfil; copiar primero a nombres temporales; vaciar cachés de escritura; volver
+a leer y comparar hashes; y renombrar a nombres versionados. No debe reemplazar
+la imagen activa ni aceptar rutas o comandos que el usuario proporcione.
+
+Para el primer arranque de prueba, debe guardar `BootOrder`, conservar una
+entrada EFI del último kernel bueno, solicitar el kernel nuevo con `BootNext`
+y poner temporalmente la recuperación antes de otras entradas. Al volver a
+arrancar el kernel anterior, ULTRA podrá detectar que la prueba no se confirmó,
+deshacer el estado pendiente y restaurar el orden original. El nuevo sistema
+solo se promociona después de iniciar la sesión gráfica y comprobar disco,
+red, gráficos y su EROFS. La promoción debe guardar el kernel previo como otra
+entrada recuperable antes de cambiar cuál es el predeterminado. También debe
+coordinarse con `perfil.c`: el kernel genérico no puede saltar por sí solo al
+perfil PC antiguo mientras una actualización del perfil PC está en prueba.
+
+Esto no garantiza por sí solo recuperación de un kernel que se queda congelado:
+sin watchdog, el dueño tendría que reiniciar y seleccionar la entrada anterior.
+También hay que probar qué hace el firmware real si falla un arranque elegido
+con `BootNext`; no se debe suponer que todos los firmwares reaccionan igual. La
+interfaz no ofrecerá “Aplicar” hasta implementar y probar ese contrato.
+
 1. Crear y respaldar la clave del dueño fuera del repositorio; revisar la clave
    pública en persona, guardarla en `src/rootfs/keys/update-ed25519.pub` y
    fijarla en una imagen ULTRA.
