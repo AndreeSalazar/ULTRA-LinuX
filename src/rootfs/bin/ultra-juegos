@@ -79,7 +79,7 @@ if [[ $action == registros ]]; then
     exit 0
 fi
 if ! mountpoint -q /juegos || [[ $HOME != /juegos/usuarios/ultra ]]; then
-    notify-send --urgency=critical 'Juegos: falta almacenamiento' 'No se montó el almacenamiento Linux persistente. Consulta Estado y espacio.' || true
+    notify-send --urgency=critical 'Juegos: falta almacenamiento' 'No se montó /juegos. En la consola abre e y selecciona 7 para revisar el disco antes de reinstalar juegos.' || true
     exit 1
 fi
 juegos_options=$(findmnt -n -o OPTIONS --mountpoint /juegos 2>/dev/null || true)

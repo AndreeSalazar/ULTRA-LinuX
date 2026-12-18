@@ -408,6 +408,19 @@ produzca los mismos bytes usando repositorios cambiantes.
 
 Super es la tecla Windows. En la consola, `e` abre el menú con flechas y Enter.
 
+Si Steam aparece vacío y el informe indica que `/juegos` está desmontado,
+reinicia ULTRA PC. En la consola escribe `e`, pulsa Enter y elige **7** y Enter
+antes de entrar al escritorio. La opción busca la partición ext4 nativa por
+UUID y la revisa sin escribir. Si hay errores de entrada/salida o te falta
+una copia reciente, cancela con Enter y rescata los datos primero.
+
+Con una copia verificada, escribe `REPARAR` cuando lo pida para corregir los
+problemas que [e2fsck](https://man7.org/linux/man-pages/man8/e2fsck.8.html)
+puede resolver automáticamente. Si pide reiniciar, repite la revisión tras
+el reinicio. Si quedan errores, usa un USB de rescate. Cuando indique
+**Disco limpio**, abre el escritorio y elige **Juegos → Detectar bibliotecas
+de Steam** antes de descargar de nuevo.
+
 | Teclas | Acción |
 |---|---|
 | Super + Enter | Terminal |

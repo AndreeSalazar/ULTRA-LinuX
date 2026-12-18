@@ -1,0 +1,52 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+export LC_ALL=C PATH=/usr/bin
+fail() { echo "Detenido. $*" >&2; exit 1; }
+[[ $EUID == 0 && -t 0 && -t 1 && $# == 0 ]] || fail 'Usa el menu de consola de ULTRA.'
+exec 9>/run/ultra-escritorio/lock
+flock -n 9 || fail 'Cierra el escritorio primero.'
+uuid=$(sed -n 's/^partition_uuid=//p' /etc/ultra/juegos.conf)
+[[ $uuid =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || fail 'Falta el UUID de la particion nativa.'
+device=$(blkid -c /dev/null -t "UUID=$uuid" -o device) || fail 'No se encuentra la particion de juegos.'
+[[ $device =~ ^/dev/[a-zA-Z0-9]+$ && -b $device ]] || fail 'Destino ambiguo.'
+check_target() {
+    [[ $(blkid -p -s UUID -o value "$device") == "$uuid" &&
+       $(blkid -p -s TYPE -o value "$device") == ext4 &&
+       -f /sys/class/block/${device##*/}/partition ]] || fail 'La particion no coincide.'
+    local number
+    number=$(cat "/sys/class/block/${device##*/}/dev")
+    awk -v dev="$number" '$3==dev || $5=="/juegos" {busy=1} END {exit (NR==0 || busy)}' /proc/self/mountinfo ||
+        fail 'No se confirma que este desmontada. Reinicia y entra al menu antes del escritorio.'
+    if compgen -G "/sys/class/block/${device##*/}/holders/*" >/dev/null; then fail 'Volumen ocupado.'; fi
+}
+check_target
+echo "Revision sin escritura de /juegos ($device, $uuid). Puede tardar varios minutos."
+rc=0
+e2fsck -fn "$device" || rc=$?
+case $rc in
+    0|4) ;;
+    *) fail "Error de comprobacion ($rc). Revisa el disco desde un USB de rescate." ;;
+esac
+clean() {
+    dumpe2fs -h "$device" | awk -F: '
+      /^Filesystem state:/ {ok=($2 ~ /^[[:space:]]*clean$/)}
+      /^(FS )?Error count:/ && $2 !~ /^[[:space:]]*0$/ {bad=1}
+      END {exit (!ok || bad)}'
+}
+if ((rc==0)) && clean; then echo 'Disco limpio. Abre el escritorio desde el menu.'; exit 0; fi
+echo 'La reparacion modifica metadatos y puede afectar archivos danados.'
+echo 'Si falta una copia reciente o viste errores de E/S, cancela con Enter y rescata tus datos primero.'
+read -r -p 'Con respaldo confirmado, escribe REPARAR para continuar: ' answer
+[[ $answer == REPARAR ]] || { echo 'Cancelado sin cambios.'; exit 0; }
+check_target
+rc=0
+e2fsck -fp "$device" || rc=$?
+case $rc in
+    0|1) ;;
+    2|3) echo 'Reinicia ULTRA y repite la revision antes de abrir Steam.'; exit 0 ;;
+    *) fail "Reparacion incompleta ($rc). Usa un USB de rescate. No fuerces el montaje." ;;
+esac
+check_target
+e2fsck -fn "$device" && clean || fail 'Quedan problemas en ext4. Usa un USB de rescate.'
+echo 'Disco limpio. Abre el escritorio y selecciona Juegos > Detectar bibliotecas de Steam.'

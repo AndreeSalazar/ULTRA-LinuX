@@ -4,6 +4,16 @@
 # Restore ULTRA's explicit preference at the native client boundary. Keep the
 # packaged launcher, its arguments and Steam's runtime; never wrap recursively.
 if [[ ${TMPDIR:-} == "$HOME/.cache/ultra/heronite-extract" ]]; then unset TMPDIR; fi
+if [[ $(id -u) == 1000 ]]; then
+    storage=$(findmnt -n -o TARGET,FSTYPE,OPTIONS --target "$HOME" 2>/dev/null)
+    read -r target fs options <<< "$storage"
+    if [[ $HOME != /juegos/usuarios/ultra || $target != /juegos || $fs != ext4 || ,$options, != *,rw,* ]]; then
+        msg='No se puede usar /juegos. Para evitar un perfil temporal, vuelve a la consola y elige e > 7.'
+        echo "$msg" >&2
+        notify-send --urgency=critical 'Steam sin almacenamiento persistente' "$msg" || true
+        exit 1
+    fi
+fi
 if [[ $(id -u) == 1000 && $HOME == /juegos/usuarios/ultra && -r /run/ultra-bibliotecas.json ]]; then
     mkdir -p "$HOME/.cache/ultra"
     registro_rc=0
