@@ -52,7 +52,7 @@ def event(line):
 
 
 def root_file(path, flags, mode=0o644):
-    fd=os.open(path,flags|os.O_CLOEXEC|os.O_NOFOLLOW,mode)
+    fd=os.open(path,flags|os.O_CLOEXEC|os.O_NOFOLLOW|os.O_NONBLOCK,mode)
     info=os.fstat(fd)
     if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
         os.close(fd)
@@ -62,6 +62,7 @@ def root_file(path, flags, mode=0o644):
 
 def datos_sano():
     global HEALTH_CHECKED,HEALTH_OK
+    if not os.path.ismount('/datos'): return False
     now=time.monotonic()
     if HEALTH_CHECKED and now-HEALTH_CHECKED<15: return HEALTH_OK
     HEALTH_CHECKED=now
@@ -185,6 +186,7 @@ def main():
                 item['observed_unix']=time.time()
                 identity=(item.get('boot_id'),item.get('kernel_s'),item.get('type'),item.get('pid'),item.get('code'))
                 if identity in known: continue
+                if len(known)>=512: known.clear()
                 known.add(identity)
                 persist(item)
                 events=(events+[item])[-64:]; publish(events,'escuchando')

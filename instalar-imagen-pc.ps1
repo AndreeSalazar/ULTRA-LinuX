@@ -2,6 +2,7 @@
 # Sustituye solo la imagen EROFS del perfil PC. El kernel y los datos existentes se verifican.
 param(
     [Parameter(Mandatory)][string]$Imagen,
+    [ValidateSet('BMO','BMO-X2')][string]$Etiqueta='BMO',
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$Sha256,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$SistemaAnterior,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$Kernel,
@@ -9,8 +10,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $volumen = [IO.DriveInfo]::new('A')
-if ($volumen.DriveFormat -ne 'FAT32' -or $volumen.VolumeLabel -ne 'BMO') {
-    throw 'A: no es la unidad FAT32 BMO esperada.'
+if ($volumen.DriveFormat -ne 'FAT32' -or $volumen.VolumeLabel -ne $Etiqueta) {
+    throw "A: no es la unidad FAT32 $Etiqueta esperada."
 }
 $imagenNueva = Get-Item -LiteralPath $Imagen
 $directorio = Get-Item -LiteralPath 'A:\ULTRA'

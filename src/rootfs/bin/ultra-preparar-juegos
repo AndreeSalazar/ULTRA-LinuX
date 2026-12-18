@@ -23,7 +23,8 @@ check_ext4_clean() {
         return 1
     fi
     state=$(awk -F: '/^Filesystem state:/ {sub(/^[[:space:]]+/, "", $2); print $2; exit}' <<< "$header")
-    errors=$(awk -F: '/^Error count:/ {sub(/^[[:space:]]+/, "", $2); print $2; exit}' <<< "$header")
+    # e2fsprogs omits the error counter when it is zero.
+    errors=$(awk -F: '/^(FS )?Error count:/ {sub(/^[[:space:]]+/, "", $2); print $2; found=1; exit} END {if (!found) print 0}' <<< "$header")
     if [[ $state != clean || $errors != 0 ]]; then
         printf 'ROJO [JUEGOS]: ext4 con estado "%s" y %s errores; no se monta para escritura. Respalda y repara fuera de linea.\n' \
             "${state:-desconocido}" "${errors:-desconocidos}"

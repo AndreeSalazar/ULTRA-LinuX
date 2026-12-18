@@ -20,7 +20,8 @@ FIELDS = {'Filesystem state': 'estado', 'FS Error count': 'errores', 'Last error
 
 
 def run(*args):
-    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=20).stdout
+    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=20,
+                          env=dict(os.environ, LC_ALL='C')).stdout
 
 
 def parse(text):
@@ -28,6 +29,8 @@ def parse(text):
     for line in text.splitlines():
         key, sep, value = line.partition(':')
         if sep and key.strip() in FIELDS: result[FIELDS[key.strip()]] = value.strip()[:120]
+    if result.get('estado') == 'clean':
+        result.setdefault('errores', 0)
     if 'errores' in result:
         try: result['errores'] = int(result['errores'])
         except ValueError: pass
