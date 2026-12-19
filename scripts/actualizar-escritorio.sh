@@ -42,6 +42,8 @@ sudo install -m 0644 "$lab/rootfs/desktop/"* "$art/sistema-a/etc/ultra/"
 sudo install -D -m 0644 "$lab/rootfs/modprobe/ultra-nvidia.conf" "$art/sistema-a/etc/modprobe.d/ultra-nvidia.conf"
 sudo install -m 0644 fuentes-escritorio.sha256 "$art/sistema-a/etc/ultra/escritorio-fuentes.sha256"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-ambiente" "$art/sistema-a/usr/local/bin/ultra-ambiente"
+sudo install -m 0755 "$lab/rootfs/bin/"{ultra,ultra-actualizar,ultra-brave} "$art/sistema-a/usr/local/bin/"
+sudo install -m 0644 "$lab/rootfs/bin/ultra-brave.py" "$art/sistema-a/usr/local/libexec/"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-hyprland" "$art/sistema-a/usr/local/libexec/ultra-hyprland"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-reparar-juegos" "$art/sistema-a/usr/local/libexec/"
 for helper in ultra-preparar-windows ultra-preparar-warframe ultra-preparar-bibliotecas ultra-bibliotecas.py ultra-iniciar-escritorio ultra-crear-fondo ultra-preparar-limites ultra-salud ultra-comprobar-datos ultra-vigilar-almacenamiento ultra-personal; do

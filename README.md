@@ -408,6 +408,29 @@ produzca los mismos bytes usando repositorios cambiantes.
 
 Super es la tecla Windows. En la consola, `e` abre el menú con flechas y Enter.
 
+### Actualizaciones desde el escritorio
+
+Abre una terminal con **Super + Enter**. Los comandos de ULTRA funcionan sin sudo.
+
+| Comando | Función |
+| --- | --- |
+| `ultra estado` | Muestra el kernel, el límite de mapas de memoria, la versión de Brave para el próximo inicio, el espacio y la disponibilidad de la clave de ULTRA. |
+| `ultra actualizar brave` | Consulta la [versión estable de Brave](https://github.com/brave/brave-browser/releases/latest), descarga el ZIP Linux amd64 y compara su tamaño y SHA-256 con los de GitHub. |
+| `ultra actualizar sistema` | Llama a `ultra-actualizar` para descargar y comprobar la imagen PC del [canal firmado](docs/ACTUALIZACIONES-FIRMADAS.md). Requiere la clave pública incluida al construir la imagen y una publicación estable firmada. La activación queda pendiente. |
+
+Brave usa el mismo perfil y llavero. Tras actualizar, cierra todos sus procesos
+y vuelve a abrirlo con **Super + B**. El lanzador elige la versión más reciente
+entre la imagen y las carpetas de `~/.local/share/ultra/brave/`. Las versiones
+anteriores se conservan y ocupan espacio. Una descarga interrumpida no activa
+una instalación parcial. La huella de Brave procede del mismo canal de GitHub
+que el ZIP. La clave de ULTRA se usa exclusivamente para imágenes de sistema.
+
+Al preparar el escritorio, ULTRA sube `vm.max_map_count` a 1048576 si su valor
+es inferior. Es un límite por proceso sobre las regiones de memoria virtual.
+Puedes consultar el valor efectivo con `ultra estado` y en el informe de sesión.
+
+### Recuperación de juegos
+
 Si Steam aparece vacío y el informe indica que `/juegos` está desmontado,
 reinicia ULTRA PC. En la consola escribe `e`, pulsa Enter y elige **7** y Enter
 antes de entrar al escritorio. La opción busca la partición ext4 nativa por

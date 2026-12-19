@@ -8,8 +8,9 @@ if [[ $(id -u) != 1000 || ${HOME:-} != /juegos/usuarios/ultra ]]; then
     exit 2
 fi
 
+[[ $# == 0 || ( $# == 1 && $1 == brave ) ]] || { echo 'Uso: ultra-actualizar [brave]' >&2; exit 2; }
 key=/etc/ultra/update-ed25519.pub
-if [[ ! -f $key || -L $key || ! -r $key || -w $key || $(stat -c '%u' "$key" 2>/dev/null || echo x) != 0 ]]; then
+if [[ $# == 0 && ( ! -f $key || -L $key || ! -r $key || -w $key || $(stat -c '%u' "$key" 2>/dev/null || echo x) != 0 ) ]]; then
     echo 'AMARILLO [ACTUALIZADOR]: falta la clave pública oficial en esta imagen ULTRA.' >&2
     echo 'No descargué ni acepté ningún archivo. La clave debe incluirse al construir una versión oficial.' >&2
     exit 2
@@ -53,10 +54,13 @@ except (OSError,ValueError,TypeError,AttributeError):
     raise SystemExit(2)
 PY
 then
-    echo 'Apaga ULTRA y repara el disco fuera de línea antes de actualizar.' >&2
+    echo 'Consulta el estado del disco en ULTRA antes de actualizar.' >&2
     exit 2
 fi
 
+if [[ ${1:-} == brave ]]; then
+    exec /usr/bin/python3 -I /usr/local/libexec/ultra-brave.py actualizar
+fi
 updates="$HOME/.local/share/ultra/updates"
 if ! mkdir -p -- "$updates"; then
     echo 'ROJO [ACTUALIZADOR]: no pude preparar el espacio persistente de descarga.' >&2

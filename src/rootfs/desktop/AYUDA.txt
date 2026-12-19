@@ -2,6 +2,10 @@ ULTRA LinuX - escritorio con ventanas
 ====================================
 SUPER es la tecla Windows.
 
+ultra estado              Kernel, Brave, espacio y vm.max_map_count
+ultra actualizar brave    Instalar Brave estable para tu usuario. Reinicia Brave.
+ultra actualizar sistema  Descargar y verificar ULTRA con clave oficial. No instala.
+
 SUPER + Enter       Nueva terminal
 SUPER + R           Buscar aplicaciones (flechas y Enter)
 SUPER + E           Archivos (Thunar)

@@ -11,6 +11,11 @@ case "$mode" in auto|software|nvidia) ;; *) echo 'ROJO [SESION]: modo invalido';
 install -d -m 0700 -o 0 -g 0 /run/ultra-escritorio || exit 1
 exec 9>/run/ultra-escritorio/lock
 flock -n 9 || { echo 'ROJO [SESION]: ya hay una sesion de ULTRA'; exit 1; }
+# Wine/Proton can need more virtual mappings than the kernel default.
+maps=/proc/sys/vm/max_map_count
+if read -r current < "$maps" && [[ $current =~ ^[0-9]+$ ]] && ((current < 1048576)); then
+    printf '1048576\n' > "$maps" || echo 'AMARILLO [JUEGOS]: no se pudo subir vm.max_map_count'
+fi
 seat_pid=''
 meter_pid=''
 kernel_pid=''

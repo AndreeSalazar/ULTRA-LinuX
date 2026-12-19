@@ -28,6 +28,7 @@ if ! dbus-send --session --print-reply --reply-timeout=5000 \
     echo 'ROJO [BRAVE]: no responde el llavero; vuelve a entrar al escritorio'
     exit 1
 fi
-exec /opt/brave/brave --ozone-platform=wayland --no-first-run --no-default-browser-check \
+browser=$(/usr/bin/python3 -I /usr/local/libexec/ultra-brave.py ruta)
+exec "$browser" --ozone-platform=wayland --no-first-run --no-default-browser-check \
     --user-data-dir="$profile" --password-store=gnome-libsecret "$@" \
     >> "$HOME/.cache/ultra/brave.log" 2>&1

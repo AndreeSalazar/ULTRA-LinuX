@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+case "$*" in
+    'actualizar brave') exec /usr/local/bin/ultra-actualizar brave ;;
+    'actualizar sistema') exec /usr/local/bin/ultra-actualizar ;;
+    estado)
+        printf 'Kernel %s\nvm.max_map_count = %s\n' "$(uname -r)" "$(cat /proc/sys/vm/max_map_count)"
+        /usr/bin/python3 -I /usr/local/libexec/ultra-brave.py estado
+        if [[ -r /etc/ultra/update-ed25519.pub ]]; then echo 'Sistema: clave instalada, descarga y verificación disponibles'
+        else echo 'Sistema: falta la clave pública oficial para las descargas firmadas'; fi
+        findmnt -n -o TARGET,FSTYPE,AVAIL --mountpoint /juegos || echo '/juegos no está montado' ;;
+    ''|ayuda|--help|actualizar)
+        echo 'ultra estado              Versiones, memoria virtual y almacenamiento'
+        echo 'ultra actualizar brave    Instalar Brave estable para tu usuario'
+        echo 'ultra actualizar sistema  Descargar y verificar una imagen firmada sin instalarla' ;;
+    *) echo 'Consulta ultra ayuda' >&2; exit 2 ;;
+esac
