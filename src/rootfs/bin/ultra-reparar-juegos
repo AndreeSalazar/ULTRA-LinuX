@@ -2,8 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 export LC_ALL=C PATH=/usr/bin
-fail() { echo "Detenido. $*" >&2; exit 1; }
-[[ $EUID == 0 && -t 0 && -t 1 && $# == 0 ]] || fail 'Usa el menu de consola de ULTRA.'
+[[ $EUID == 0 && -t 0 && -t 1 && $# == 0 ]] || { echo 'Usa el menu de consola de ULTRA.' >&2; exit 1; }
+log=/run/ultra-escritorio/revision-juegos.log
+note() { printf '%s\n' "$*" | tee -a "$log"; }
+fail() { note "Detenido. $*" >&2; exit 1; }
+trap 'note "Interrumpido en linea $LINENO, codigo $?"' ERR
+note 'Inicio de revision. Sin autorizacion de escritura.'
 exec 9>/run/ultra-escritorio/lock
 flock -n 9 || fail 'Cierra el escritorio primero.'
 uuid=$(sed -n 's/^partition_uuid=//p' /etc/ultra/juegos.conf)
@@ -21,9 +25,26 @@ check_target() {
     if compgen -G "/sys/class/block/${device##*/}/holders/*" >/dev/null; then fail 'Volumen ocupado.'; fi
 }
 check_target
+note "Particion ext4 desmontada y verificada: $device"
+scan() {
+    # Keep filenames on the console. Export only fixed diagnostic categories.
+    e2fsck "$1" "$device" 2>&1 | awk -v report_path="$log" '
+        {print; fflush()}
+        /Input\/output error|I\/O error|Error reading|short read/ {io=1}
+        /journal/ {journal=1}
+        /UNEXPECTED INCONSISTENCY|RUN fsck MANUALLY/ {manual=1}
+        /superblock/ {superblock=1}
+        /[Ii]node/ {inode=1}
+        END {printf "Referencias en la salida: E_S=%d diario=%d manual=%d superbloque=%d inodo=%d\n",io,journal,manual,superblock,inode >> report_path
+             if (io) exit 8}'
+    local result=("${PIPESTATUS[@]}")
+    ((result[1]==0)) || return 8
+    return "${result[0]}"
+}
 echo "Revision sin escritura de /juegos ($device, $uuid). Puede tardar varios minutos."
 rc=0
-e2fsck -fn "$device" || rc=$?
+scan -fn || rc=$?
+note "e2fsck inicial (sin escritura)=$rc"
 case $rc in
     0|4) ;;
     *) fail "Error de comprobacion ($rc). Revisa el disco desde un USB de rescate." ;;
@@ -34,19 +55,25 @@ clean() {
       /^(FS )?Error count:/ && $2 !~ /^[[:space:]]*0$/ {bad=1}
       END {exit (!ok || bad)}'
 }
-if ((rc==0)) && clean; then echo 'Disco limpio. Abre el escritorio desde el menu.'; exit 0; fi
+if ((rc==0)) && clean; then note 'Disco limpio. Abre el escritorio desde el menu.'; exit 0; fi
+note 'La revision requiere intervencion. Esperando confirmacion.'
 echo 'La reparacion modifica metadatos y puede afectar archivos danados.'
 echo 'Si falta una copia reciente o viste errores de E/S, cancela con Enter y rescata tus datos primero.'
 read -r -p 'Con respaldo confirmado, escribe REPARAR para continuar: ' answer
-[[ $answer == REPARAR ]] || { echo 'Cancelado sin cambios.'; exit 0; }
+[[ $answer == REPARAR ]] || { note 'Cancelado sin cambios.'; exit 0; }
 check_target
+note 'Confirmacion recibida. Iniciando reparacion.'
 rc=0
-e2fsck -fp "$device" || rc=$?
+scan -fp || rc=$?
+note "e2fsck reparacion=$rc"
 case $rc in
     0|1) ;;
-    2|3) echo 'Reinicia ULTRA y repite la revision antes de abrir Steam.'; exit 0 ;;
+    2|3) note 'Reinicia ULTRA y repite la revision antes de abrir Steam.'; exit 0 ;;
     *) fail "Reparacion incompleta ($rc). Usa un USB de rescate. No fuerces el montaje." ;;
 esac
 check_target
-e2fsck -fn "$device" && clean || fail 'Quedan problemas en ext4. Usa un USB de rescate.'
-echo 'Disco limpio. Abre el escritorio y selecciona Juegos > Detectar bibliotecas de Steam.'
+rc=0
+scan -fn || rc=$?
+note "e2fsck final (sin escritura)=$rc"
+((rc==0)) && clean || fail 'Quedan problemas en ext4. Usa un USB de rescate.'
+note 'Disco limpio. Abre el escritorio y selecciona Juegos > Detectar bibliotecas de Steam.'

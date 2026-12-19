@@ -78,7 +78,14 @@ while :; do
             fi
             ;;
         5) exit 0 ;;
-        6) /usr/bin/bash /usr/local/libexec/ultra-reparar-juegos
+        6) log=/run/ultra-escritorio/revision-juegos.log
+           printf '\n[REVISION DE JUEGOS - OPCION 7] %s\n' "$(date -u +%FT%TZ)" >> "$log"
+           /usr/bin/bash /usr/local/libexec/ultra-reparar-juegos
+           printf 'salida_opcion_7=%s\n' "$?" >> "$log"
+           report=/run/ultra-escritorio/informe-gpu.txt
+           [[ -s $report ]] || printf 'ULTRA - consola sin escritorio\nkernel=%s\n\n' "$(uname -r)" > "$report"
+           tail -c 8192 "$log" >> "$report"
+           echo 'Para exportar el resultado a Windows, sal del menu con Q y apaga normalmente con poweroff.'
            selected=0 ;;
     esac
     pause || exit 0

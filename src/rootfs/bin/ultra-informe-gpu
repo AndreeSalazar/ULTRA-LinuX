@@ -38,6 +38,7 @@ tmp=$out.$$
         done
     done
     printf '\n[JUEGOS: montaje y espacio, sin exportar cuentas o credenciales]\n'
+    [[ ! -r /run/ultra-escritorio/revision-juegos.log ]] || tail -c 8192 /run/ultra-escritorio/revision-juegos.log
     [[ ! -r /run/ultra-escritorio/juegos.log ]] || cat /run/ultra-escritorio/juegos.log
     [[ ! -r /run/ultra-escritorio/warframe.log ]] || cat /run/ultra-escritorio/warframe.log
     [[ ! -r /run/ultra-escritorio/bibliotecas.log ]] || cat /run/ultra-escritorio/bibliotecas.log

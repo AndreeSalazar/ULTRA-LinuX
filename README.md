@@ -414,6 +414,13 @@ antes de entrar al escritorio. La opción busca la partición ext4 nativa por
 UUID y la revisa sin escribir. Si hay errores de entrada/salida o te falta
 una copia reciente, cancela con Enter y rescata los datos primero.
 
+Para consultar el resultado desde Windows, vuelve al menú, pulsa **Q** y
+espera a que termine la exportación antes de escribir `poweroff`. Busca
+`REVISION DE JUEGOS - OPCION 7` en `A:\ULTRA\informe\gpu-<versión>.txt`.
+Usa el archivo sin sufijo de escritorio. Guarda los códigos de cada etapa
+y las categorías que aparecen en pantalla. Un corte antes de salir del
+menú puede impedir la exportación.
+
 Con una copia verificada, escribe `REPARAR` cuando lo pida para corregir los
 problemas que [e2fsck](https://man7.org/linux/man-pages/man8/e2fsck.8.html)
 puede resolver automáticamente. Si pide reiniciar, repite la revisión tras
