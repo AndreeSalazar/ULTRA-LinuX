@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
+TryExec=/juegos/Cyberpunk2077/bin/x64/Cyberpunk2077.exe
 Name=Cyberpunk 2077 - Abrir Heroic
 Comment=Primero Heroic para actualizar o verificar; pulsa Jugar para abrir REDlauncher
 Exec=/usr/local/bin/ultra-juegos cyberpunk

@@ -3,6 +3,11 @@ ULTRA LinuX - escritorio con ventanas
 SUPER es la tecla Windows.
 
 ultra estado              Kernel, Brave, espacio y vm.max_map_count
+ultra buscar              Consultar Brave y el canal de ULTRA
+ultra actualizar          Actualizar Brave y preparar ULTRA si hay clave
+ultra espacio             Ver discos y respaldos
+ultra juegos              Revisar los juegos y el lanzador
+ultra bibliotecas         Detectar bibliotecas de Steam
 ultra actualizar brave    Instalar Brave estable para tu usuario. Reinicia Brave.
 ultra actualizar sistema  Descargar y verificar ULTRA con clave oficial. No instala.
 
@@ -51,7 +56,7 @@ SUPER + Ctrl + F11  Panel de diagnostico Warframe
 SUPER + Shift + F11 Marcar el momento del tiron en la captura
 Shift derecho+F12   Mostrar/ocultar MangoHud dentro de juegos compatibles
 Shift izquierdo+F2  Grabar FPS/frametime a CSV local (hasta 10 min)
-SUPER + J           Juegos: Heronite (Steam/GOG), Cyberpunk y espacio disponible
+SUPER + J           Juegos: Heronite (Steam/GOG), bibliotecas y espacio disponible
 Teclas multimedia   Volumen maestro +/- y silencio
 SUPER + Q           Cerrar la ventana activa
 SUPER + Ctrl + V    Alternar ventana flotante

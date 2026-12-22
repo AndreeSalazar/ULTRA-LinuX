@@ -414,6 +414,11 @@ Abre una terminal con **Super + Enter**. Los comandos de ULTRA funcionan sin sud
 
 | Comando | Función |
 | --- | --- |
+| `ultra buscar` | Consulta la publicación estable de Brave y muestra si el canal de ULTRA tiene clave local. |
+| `ultra actualizar` o `ultra actualizar todo` | Actualiza Brave y, si hay clave, prepara la descarga firmada del sistema. Informa por separado de cada resultado. No actualiza juegos ni otras aplicaciones. |
+| `ultra espacio` | Resume discos y respaldos. |
+| `ultra juegos` | Muestra el estado del lanzador y los montajes de juegos. |
+| `ultra bibliotecas` | Abre la detección de bibliotecas de Steam. |
 | `ultra estado` | Muestra el kernel, el límite de mapas de memoria, la versión de Brave para el próximo inicio, el espacio y la disponibilidad de la clave de ULTRA. |
 | `ultra actualizar brave` | Consulta la [versión estable de Brave](https://github.com/brave/brave-browser/releases/latest), descarga el ZIP Linux amd64 y compara su tamaño y SHA-256 con los de GitHub. |
 | `ultra actualizar sistema` | Llama a `ultra-actualizar` para descargar y comprobar la imagen PC del [canal firmado](docs/ACTUALIZACIONES-FIRMADAS.md). Requiere la clave pública incluida al construir la imagen y una publicación estable firmada. La activación queda pendiente. |

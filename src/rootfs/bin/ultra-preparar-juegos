@@ -129,6 +129,10 @@ PY
 if native_game_ready; then
     game=$native_game
     echo 'VERDE [CYBERPUNK]: copia Linux verificada; no depende del disco Personal'
+elif [[ -f /juegos/.ultra-cyberpunk-original/desinstalado.json && ! -e $native_game ]]; then
+    echo 'VERDE [JUEGOS]: home persistente preparado. Cyberpunk retirado de Linux, sin importar otra copia.'
+    success=1
+    exit 0
 else
 game_volume=$volume
 if [[ -n $partition_uuid || ${game_uuid^^} != ${uuid^^} ]]; then

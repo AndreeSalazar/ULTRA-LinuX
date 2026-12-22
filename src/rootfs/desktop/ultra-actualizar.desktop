@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Buscar actualizaciones de ULTRA
-Comment=Descarga una versión oficial firmada para este PC
-Exec=foot --title=ULTRA-actualizador /usr/local/bin/ultra-actualizar
+Name=Consultar actualizaciones
+Comment=Consulta Brave y el estado del canal de ULTRA
+Exec=foot --hold --title=ULTRA-actualizador /usr/local/bin/ultra buscar
 Icon=system-software-update
 Terminal=false
 Categories=System;

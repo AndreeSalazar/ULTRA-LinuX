@@ -4,14 +4,38 @@ set -eu
 case "$*" in
     'actualizar brave') exec /usr/local/bin/ultra-actualizar brave ;;
     'actualizar sistema') exec /usr/local/bin/ultra-actualizar ;;
+    'buscar'|'actualizar buscar')
+        if [[ ! -r /etc/ultra/update-ed25519.pub ]]; then echo 'ULTRA: canal pendiente de clave oficial'
+        else echo 'ULTRA: canal configurado. Usa ultra actualizar sistema para verificar la publicación.'; fi
+        exec /usr/bin/python3 -I /usr/local/libexec/ultra-brave.py buscar ;;
+    'actualizar'|'actualizar todo')
+        result=0
+        if ! /usr/local/bin/ultra-actualizar brave; then
+            echo 'Brave no se pudo actualizar. Se conserva la versión anterior.' >&2
+            result=1
+        fi
+        if [[ -r /etc/ultra/update-ed25519.pub ]]; then
+            /usr/local/bin/ultra-actualizar || result=1
+        else
+            echo 'ULTRA omitido. La imagen aún no incluye la clave pública oficial.'
+        fi
+        exit "$result" ;;
+    espacio) exec /usr/local/bin/ultra-espacio estado ;;
+    juegos) exec /usr/local/bin/ultra-juegos estado ;;
+    bibliotecas) exec /usr/local/bin/ultra-bibliotecas detectar-steam ;;
     estado)
         printf 'Kernel %s\nvm.max_map_count = %s\n' "$(uname -r)" "$(cat /proc/sys/vm/max_map_count)"
         /usr/bin/python3 -I /usr/local/libexec/ultra-brave.py estado
         if [[ -r /etc/ultra/update-ed25519.pub ]]; then echo 'Sistema: clave instalada, descarga y verificación disponibles'
         else echo 'Sistema: falta la clave pública oficial para las descargas firmadas'; fi
         findmnt -n -o TARGET,FSTYPE,AVAIL --mountpoint /juegos || echo '/juegos no está montado' ;;
-    ''|ayuda|--help|actualizar)
+    ''|ayuda|--help)
         echo 'ultra estado              Versiones, memoria virtual y almacenamiento'
+        echo 'ultra espacio             Uso de discos y respaldos'
+        echo 'ultra juegos              Estado del lanzador y los juegos'
+        echo 'ultra bibliotecas         Detectar bibliotecas de Steam'
+        echo 'ultra buscar              Consultar Brave y disponibilidad del canal de ULTRA'
+        echo 'ultra actualizar [todo]   Actualizar Brave y preparar ULTRA si hay clave'
         echo 'ultra actualizar brave    Instalar Brave estable para tu usuario'
         echo 'ultra actualizar sistema  Descargar y verificar una imagen firmada sin instalarla' ;;
     *) echo 'Consulta ultra ayuda' >&2; exit 2 ;;

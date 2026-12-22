@@ -49,13 +49,14 @@ def download(url, path, limit):
                     '--user-agent', 'ULTRA-LinuX', '--output', str(path), url], check=True)
 
 
-def update():
+def update(check_only=False):
     if Path.home() != HOME or ROOT.resolve() != ROOT or not os.path.ismount('/juegos'):
         raise ValueError('Se necesita el perfil persistente de ULTRA')
-    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if ROOT.stat().st_dev != HOME.stat().st_dev:
-        raise ValueError('El destino está fuera del volumen de usuario')
-    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+    if not check_only:
+        ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if ROOT.stat().st_dev != HOME.stat().st_dev:
+            raise ValueError('El destino está fuera del volumen de usuario')
+    with tempfile.TemporaryDirectory(dir='/run/user/1000' if check_only else ROOT) as tmp:
         tmp = Path(tmp)
         metadata = tmp / 'release.json'
         download(API, metadata, 4 * 1024**2)
@@ -75,6 +76,9 @@ def update():
         if (asset['browser_download_url'] != url or not 0 < size <= 512*1024**2
                 or not re.fullmatch('sha256:[a-f0-9]{64}', asset['digest'])):
             raise ValueError('Archivo oficial o huella SHA-256 no válidos')
+        if check_only:
+            print(f'Brave {installed} → {version} ({size/2**20:.1f} MiB). Ejecuta ultra actualizar brave')
+            return
         if shutil.disk_usage(ROOT).free < size + 2*1024**3:
             raise ValueError('Se necesitan al menos 2 GiB libres además de la descarga')
         print('Descargando Brave', version, flush=True)
@@ -113,6 +117,8 @@ if __name__ == '__main__':
             with open('/run/user/1000/ultra-brave.lock', 'a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 update()
+        elif action == 'buscar':
+            update(check_only=True)
         elif action == 'ruta':
             print(current()[1])
         elif action == 'estado':

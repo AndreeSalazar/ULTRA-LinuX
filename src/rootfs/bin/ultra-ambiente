@@ -32,7 +32,9 @@ if [[ $mode == menu ]]; then
             discos) title='Discos / CYAN'; accent=00f0ffff
                 rows=('Panel de discos y preparacion' 'Biblioteca PERSONAL' 'Almacenamiento' 'Carpetas guardadas' 'Windows NVMe (solo lectura)' 'Explorar discos (solo lectura)' 'Volver a categorias');;
             juegos) title='Juegos / ROJO'; accent=ff2a4fff
-                rows=('Heronite / Steam y GOG' 'Importar juegos GOG' 'Warframe / Steam' 'Cyberpunk 2077' 'Cyberpunk / recuperacion y diagnostico' 'Revisar bibliotecas de juegos' 'Juegos y consumo en vivo' 'FPS y HUD' 'Espacio y estado de juegos' 'Volver a categorias');;
+                rows=('Heronite / Steam y GOG' 'Importar juegos GOG' 'Warframe / Steam')
+                [[ ! -f /juegos/Cyberpunk2077/bin/x64/Cyberpunk2077.exe ]] || rows+=('Cyberpunk 2077' 'Cyberpunk / recuperacion y diagnostico')
+                rows+=('Revisar bibliotecas de juegos' 'Juegos y consumo en vivo' 'FPS y HUD' 'Espacio y estado de juegos' 'Volver a categorias');;
             pantalla) title='Pantalla / VERDE'; accent=3dff9aff
                 rows=('Resolucion, Hz y escala' 'Informe Vulkan y OpenGL' 'Cubo Vulkan' 'Cubo Vulkan con validacion' 'Volver a categorias');;
             audio) title='Audio / VIOLETA'; accent=c03bffff

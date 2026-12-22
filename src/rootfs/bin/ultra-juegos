@@ -4,7 +4,9 @@ set -euo pipefail
 [[ $(id -u) == 1000 ]] || exit 1
 action=${1:-menu}
 if [[ $action == menu ]]; then
-    choice=$(printf '%s\n' 'Heronite / Steam y GOG' 'Detectar bibliotecas de Steam' 'Elegir carpetas y discos' 'Mis carpetas y bibliotecas' 'Importar juegos GOG' 'Cyberpunk 2077' 'Cyberpunk / recuperacion y diagnostico' 'Revisar bibliotecas de juegos' 'Warframe / Steam' 'Estado y espacio' 'Registros de juegos' 'Juegos y consumo en vivo' 'FPS y HUD' 'Warframe / diagnostico' 'Warframe / panel de recursos' 'Warframe / capturas guardadas' 'Estado del lanzador' 'Steam / cliente directo' |
+    extra=()
+    [[ ! -f /juegos/Cyberpunk2077/bin/x64/Cyberpunk2077.exe ]] || extra+=('Cyberpunk 2077' 'Cyberpunk / recuperacion y diagnostico')
+    choice=$(printf '%s\n' 'Heronite / Steam y GOG' 'Detectar bibliotecas de Steam' 'Elegir carpetas y discos' 'Mis carpetas y bibliotecas' 'Importar juegos GOG' "${extra[@]}" 'Revisar bibliotecas de juegos' 'Warframe / Steam' 'Estado y espacio' 'Registros de juegos' 'Juegos y consumo en vivo' 'FPS y HUD' 'Warframe / diagnostico' 'Warframe / panel de recursos' 'Warframe / capturas guardadas' 'Estado del lanzador' 'Steam / cliente directo' |
         fuzzel --dmenu --prompt='Juegos /' --lines=16) || exit 0
     case $choice in
         'Heronite / Steam y GOG') action=gog;; 'Cyberpunk 2077') action=cyberpunk;;
