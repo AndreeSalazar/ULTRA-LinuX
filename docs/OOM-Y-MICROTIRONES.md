@@ -62,3 +62,14 @@ El banco es reproducible con scripts/probar_oom_qemu.py; necesita una
 imagen GPT de laboratorio y kernel dentro de build. No usar un disco
 fisico. Esto valida politica y herramientas, no FPS ni la imagen
 EROFS repaquetada.
+
+La nueva imagen PC EROFS (2.912.423.936 bytes) se reconstruyo sobre la
+base comprobada, con el mismo kernel y compresion LZ4HC. fsck.erofs
+correcto, siete archivos empaquetados comparados y SHA-256 de exportacion
+02fecf08756f9f95b88db127d875a3f31a53ffe7ecc2d94bff75654e048870c6.
+Se arranco la nueva imagen dentro de un GPT sintetico; las siete huellas
+instaladas coincidieron con el checkout. El banco OOM/CPU y las 98 muestras
+de latencia volvieron a pasar, sin parchear los binarios empaquetados.
+Comando de reproduccion (la imagen y EFI deben estar en build):
+python scripts/probar_oom_qemu.py --erofs build/oom-pc/entrega2/sistema-pc.erofs --installed
+A: no fue modificado. Falta verificar la sesion grafica y el juego en el PC.
