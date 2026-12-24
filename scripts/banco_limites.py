@@ -11,6 +11,10 @@ try:(base/'memory.max').write_text('max')
 except PermissionError:pass
 else:raise AssertionError('Usuario pudo aumentar limite del supervisor')
 assert 0<int((base/'memory.max').read_text())<int(app.memory()['MemTotal'])*1024
+assert (base/'memory.high').read_text().strip()=='max'
+assert (base/'memory.oom.group').read_text().strip()=='0'
+assert Path('/proc/sys/vm/panic_on_oom').read_text().strip()=='0'
+assert Path('/proc/sys/vm/oom_kill_allocating_task').read_text().strip()=='0'
 print('LIMITES-ANCESTRO-OK',flush=True)
 worker=subprocess.Popen(['/usr/bin/python','-c','while True: pass'])
 try:
@@ -31,7 +35,7 @@ try:
  assert int((group/'memory.max').read_text())==536870912
  assert 0<=536870912*9//10-int((group/'memory.high').read_text())<os.sysconf('SC_PAGE_SIZE')
  # Separate hard-cap verification from the intentional soft reclaim/throttle
- # path. Production retains memory.high; only this disposable leaf disables it.
+ # path. The explicitly selected app limit retains memory.high; this leaf disables it.
  (group/'memory.high').write_text('max')
  # A 64 MiB test leaf avoids exercising the VM's whole-session pressure
  # at the same time. The application-selected 512 MiB value was checked above.
@@ -39,7 +43,9 @@ try:
  worker.stdin.write(b'go\n');worker.stdin.flush()
  worker.wait(timeout=20)
  events=dict(line.split() for line in (group/'memory.events').read_text().splitlines())
- assert int(events['oom_kill'])>0 and worker.returncode!=0
+ assert int(events['oom_kill'])>0 and worker.returncode==-9
+ assert (group/'memory.oom.group').read_text().strip()=='0'
+ # Runner lives outside the test leaf; reaching here confirms it survived.
  print('LIMITES-RAM-OOM-OK',flush=True)
 finally:
  if worker.poll() is None:worker.kill();worker.wait()

@@ -31,3 +31,20 @@ La modificacion requiere reconstruir la imagen e instalarla; la
 verificacion de fixtures no acredita una prueba de OOM ni FPS fisicos.
 Referencias: https://docs.kernel.org/admin-guide/cgroup-v2.html
 y https://docs.kernel.org/accounting/psi.html.
+
+## Captura de latencia y modo juego
+
+En el escritorio, antes de reproducir el tiron, ejecutar
+`ultra latencia 30 > ~/latencia.jsonl`. Duraciones 10, 30 y 60 s,
+muestras de 100 ms como minimo, tiempo monotono real, sin recorrer
+procesos ni consultar NVIDIA por muestra. Incluye PSI global y de
+sesion, deltas VM y OOM, CPU por hilo e interrupciones en /proc/stat,
+y MemAvailable. CPU full global no se interpreta. Los contadores
+ausentes o reiniciados no se restan ni se inventan. Comparar con los
+tiempos de cuadro de MangoHud; no confundir CPU ocupada con la espera.
+El modo juego reconoce tambien clases nativas de Dota 2 en pantalla
+completa, conserva navegadores y ventanas normales; un fallo de
+activacion ya no se registra como exito. La clase real depende del
+compositor y debe comprobarse en el PC. Banco OOM de QEMU ampliado:
+comprueba politica efectiva y cierre del hijo aislado, no del
+escritorio. No ejecutar el banco sobre el PC fisico.

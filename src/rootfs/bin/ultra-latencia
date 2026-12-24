@@ -1,0 +1,126 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Bounded opt-in 100 ms latency sampler, no process scans, GPU polling or sysctl writes."""
+import json
+import sys
+import time
+from pathlib import Path
+
+PROC = Path('/proc')
+CG = Path('/sys/fs/cgroup/ultra-usuario')
+INTERVAL = 0.1
+MAX_CORES = 128
+VM_KEYS = {'pgmajfault', 'compact_stall', 'compact_fail', 'pswpin', 'pswpout', 'oom_kill'}
+EVENT_KEYS = {'high', 'max', 'oom', 'oom_kill', 'oom_group_kill', 'sock_throttled'}
+
+
+def read(path, limit=65536):
+    try:
+        with path.open('r', encoding='ascii') as stream:
+            text = stream.read(limit+1)
+        return text if len(text) <= limit else ''
+    except (OSError, UnicodeError):
+        return ''
+
+
+def numbers(text, allowed):
+    result = {}
+    for line in text.splitlines():
+        a = line.split()
+        if len(a) == 2 and a[0] in allowed and a[1].isascii() and a[1].isdecimal():
+            result[a[0]] = int(a[1])
+    return result
+
+
+def psi(text, global_cpu=False):
+    result = {}
+    for line in text.splitlines():
+        fields = line.split()
+        if not fields or fields[0] not in ('some', 'full') or (global_cpu and fields[0]=='full'):
+            continue
+        for f in fields[1:]:
+            if f.startswith('total=') and f[6:].isascii() and f[6:].isdecimal():
+                result[fields[0]] = int(f[6:])
+    return result
+
+
+def cpu_ticks(text):
+    result = {}
+    for line in text.splitlines():
+        a = line.split()
+        if not a or not a[0].startswith('cpu') or not a[0][3:].isascii() or not a[0][3:].isdecimal():
+            continue
+        if len(a) < 9 or not all(v.isdecimal() for v in a[1:9]):
+            continue
+        # guest and guest_nice already included in user/nice.
+        v = list(map(int, a[1:9]))
+        result[a[0]] = (sum(v), v[3], v[4], v[5]+v[6])
+        if len(result) >= MAX_CORES: break
+    return result
+
+
+def snap(proc=PROC, cg=CG):
+    values = {}
+    for resource in ('cpu', 'memory', 'io'):
+        for scope, path in (('global', proc/'pressure'/resource), ('sesion', cg/(resource+'.pressure'))):
+            values.update({f'psi_{scope}_{resource}_{k}_us': v for k,v in
+                           psi(read(path,4096),scope=='global' and resource=='cpu').items()})
+    values.update({'vm_'+k:v for k,v in numbers(read(proc/'vmstat'), VM_KEYS).items()})
+    for scope,file in (('jerarquico','memory.events'),('local','memory.events.local')):
+        values.update({f'oom_{scope}_{k}':v for k,v in numbers(read(cg/file,4096),EVENT_KEYS).items()})
+    mem = read(proc/'meminfo',16384)
+    available = next((line.split()[1] for line in mem.splitlines() if line.startswith('MemAvailable:') and len(line.split())==3 and line.split()[1].isdecimal() and line.split()[2]=='kB'),None)
+    return dict(counters=values, cores=cpu_ticks(read(proc/'stat')),
+                mem_available_kib=int(available) if available is not None else None)
+
+
+def interval(before, after, elapsed_ns):
+    elapsed_ms = elapsed_ns / 1e6
+    a,b = before['counters'],after['counters']
+    counters = {k:b[k]-a[k] for k in a.keys() & b.keys() if b[k]>=a[k]}
+    cores = {}
+    for k in before['cores'].keys() & after['cores'].keys():
+        v = [y-x for x,y in zip(before['cores'][k],after['cores'][k])]
+        if min(v)<0 or v[0]<=0 or v[1]+v[2]>v[0] or v[3]>v[0]: continue
+        cores[k] = dict(busy_pct=round(100*(v[0]-v[1]-v[2])/v[0],2),
+                        iowait_pct=round(100*v[2]/v[0],2),
+                        irq_pct=round(100*v[3]/v[0],2))
+    return dict(interval_ms=round(elapsed_ms,3), delta=counters, cpu=cores,
+                mem_available_kib=after['mem_available_kib'])
+
+
+def measure(seconds, get=snap, clock=time.monotonic_ns, sleep=time.sleep):
+    start = clock()
+    before = get(); prior = clock()
+    deadline = start + seconds*1_000_000_000
+    next_tick = prior + 100_000_000
+    while next_tick <= deadline:
+        remaining = next_tick-clock()
+        if remaining > 0: sleep(remaining / 1e9)
+        if clock() > deadline: break
+        after = get(); now = clock()
+        if now > prior:
+            row = interval(before,after,now-prior)
+            row['elapsed_ms'] = round((now-start)/1e6,3)
+            row['monotonic_ns'] = now
+            yield row
+        before, prior = after, now
+        # No catch-up bursts if we were delayed.
+        next_tick = now + 100_000_000
+
+
+def main():
+    if len(sys.argv)!=2 or sys.argv[1] not in ('10','30','60'):
+        print('uso: ultra-latencia 10|30|60',file=sys.stderr)
+        return 2
+    seconds=int(sys.argv[1])
+    print(json.dumps(dict(schema=1, seconds=seconds, cadence_ms=100,
+                    unix_start_ns=time.time_ns(), monotonic_start_ns=time.monotonic_ns(),
+                    scope='PSI y contadores acumulados; CPU por hilo; sin FPS ni causa inferida')), flush=True)
+    for row in measure(seconds):
+        print(json.dumps(row,separators=(',',':')),flush=True)
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

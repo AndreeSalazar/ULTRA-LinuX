@@ -21,6 +21,8 @@ case "$*" in
         fi
         exit "$result" ;;
     oom) exec /usr/bin/python3 -I /usr/local/bin/ultra-oom ;;
+    latencia) exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia 30 ;;
+    'latencia 10'|'latencia 30'|'latencia 60') exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia "$2" ;;
     espacio) exec /usr/local/bin/ultra-espacio estado ;;
     juegos) exec /usr/local/bin/ultra-juegos estado ;;
     bibliotecas) exec /usr/local/bin/ultra-bibliotecas detectar-steam ;;
@@ -33,6 +35,7 @@ case "$*" in
     ''|ayuda|--help)
         echo 'ultra estado              Versiones, memoria virtual y almacenamiento'
         echo 'ultra oom                 Presion, limites y eventos OOM (solo lectura)'
+        echo 'ultra latencia [10|30|60]  Captura JSONL de microtirones cada 100 ms'
         echo 'ultra espacio             Uso de discos y respaldos'
         echo 'ultra juegos              Estado del lanzador y los juegos'
         echo 'ultra bibliotecas         Detectar bibliotecas de Steam'

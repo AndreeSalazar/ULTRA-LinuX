@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 
-JUEGO = re.compile(r'(steam_app_[0-9]+|gamescope|.+\.exe)', re.I)
+JUEGO = re.compile(r'(steam_app_[0-9]+|gamescope|dota2|dota_linux64|dota 2|dota|.+\.exe)', re.I)
 EVENTOS = {'fullscreen', 'activewindow', 'activewindowv2', 'closewindow', 'workspace', 'workspacev2', 'focusedmon'}
 SONIDOS = {'openwindow': 'ventana-abrir', 'closewindow': 'ventana-cerrar', 'workspace': 'escritorio'}
 PAUSA_SONIDO = .12  # Varias ventanas a la vez suenan una sola vez.
@@ -47,10 +47,12 @@ def ventana_activa():
 
 def personalizar(accion):
     try:
-        subprocess.run(['ultra-personalizar', 'juego', accion], stdin=subprocess.DEVNULL, capture_output=True, timeout=20, check=False)
+        result = subprocess.run(['ultra-personalizar', 'juego', accion], stdin=subprocess.DEVNULL, capture_output=True, timeout=20, check=False)
+        if result.returncode != 0: return False
     except (OSError, subprocess.SubprocessError):
-        pass
+        return False
     print(time.strftime('%H:%M:%S'), 'modo juego:', accion, flush=True)
+    return True
 
 
 def ruta_socket():
@@ -72,6 +74,7 @@ class Vigia:
     def __init__(self):
         self.activo = False
         self.ultimo_sonido = 0.0
+        self.reintentar_desde = 0.0
 
     def sonido(self, nombres):
         evento = next((SONIDOS[n] for n in nombres if n in SONIDOS), None)
@@ -81,9 +84,12 @@ class Vigia:
 
     def evaluar(self):
         juego = es_juego(ventana_activa())
-        if juego != self.activo:
-            personalizar('entrar' if juego else 'salir')
-            self.activo = juego
+        if juego != self.activo and time.monotonic() >= self.reintentar_desde:
+            if personalizar('entrar' if juego else 'salir'):
+                self.activo = juego
+                self.reintentar_desde = 0.0
+            else:
+                self.reintentar_desde = time.monotonic() + 2.0
 
     def salir(self, *_):
         if self.activo: personalizar('salir')
