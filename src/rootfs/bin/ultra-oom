@@ -1,0 +1,56 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Read-only native OOM and stall report; no signals, no daemon, no sysctl writes."""
+from pathlib import Path
+import re
+
+PROC = Path('/proc')
+CG = Path('/sys/fs/cgroup/ultra-usuario')
+
+
+def read(path):
+    try:
+        with path.open('r', encoding='ascii') as stream:
+            text = stream.read(16385)
+        return text.strip() if len(text) <= 16384 else ''
+    except (OSError, UnicodeError):
+        return ''
+
+
+def scalar(path):
+    result = read(path)
+    return result if re.fullmatch(r'[0-9]+|max', result) else 'NA'
+
+
+def counters(path, keys):
+    data = {}
+    for line in read(path).splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[0] in keys and fields[1].isascii() and fields[1].isdecimal():
+            data[fields[0]] = fields[1]
+    return ' '.join(f'{key}={data.get(key, "NA")}' for key in keys)
+
+
+def report(proc=PROC, cg=CG):
+    keys = ('high', 'max', 'oom', 'oom_kill', 'oom_group_kill', 'sock_throttled')
+    output = [
+        'OOM: nativo del kernel; no se envian senales desde ULTRA',
+        f'panic_on_oom={scalar(proc/"sys/vm/panic_on_oom")}',
+        f'oom_kill_allocating_task={scalar(proc/"sys/vm/oom_kill_allocating_task")}',
+        'global_vm ' + counters(proc/'vmstat', ('oom_kill', 'pgmajfault', 'compact_stall', 'pswpin', 'pswpout')),
+        'memoria_sesion ' + ' '.join(f'{key}={scalar(cg/key)}' for key in ('memory.current', 'memory.high', 'memory.max', 'memory.oom.group')),
+        'eventos_jerarquicos ' + counters(cg/'memory.events', keys),
+        'eventos_locales ' + counters(cg/'memory.events.local', keys),
+    ]
+    for resource in ('cpu', 'memory', 'io'):
+        for scope, path in (('global', proc/'pressure'/resource), ('sesion', cg/(resource+'.pressure'))):
+            # PSI fields are kernel-supplied; do not report arbitrary text.
+            rows = [line for line in read(path).splitlines()
+                    if re.fullmatch(r'(some|full) avg10=[0-9.]+ avg60=[0-9.]+ avg300=[0-9.]+ total=[0-9]+', line)]
+            output.append(f'PSI {scope} {resource}: ' + ('; '.join(rows) if rows else 'NA'))
+    output.append('Contadores acumulados; comparar deltas durante el tiron. NA no equivale a cero.')
+    return '\n'.join(output)
+
+
+if __name__ == '__main__':
+    print(report())

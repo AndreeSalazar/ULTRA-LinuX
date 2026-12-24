@@ -16,12 +16,22 @@ total=$(awk '/^MemTotal:/ {printf "%.0f\n", $2*1024}' /proc/meminfo)
 reserve=$((total/8)); ((reserve>=536870912)) || reserve=536870912
 ((reserve<=2147483648)) || reserve=2147483648
 maximum=$((total-reserve)); ((maximum>=536870912)) || exit 1
+# The kernel OOM handler remains the last resort at the hard ceiling.
+# Avoid forced reclaim at 90% of the ceiling: this can stall games with
+# physical memory still available. Keep the reserve and explicit app limits.
+printf 'max\n' > "$base/memory.high"
 printf '%s\n' "$maximum" > "$base/memory.max"
-printf '%s\n' "$((maximum*9/10))" > "$base/memory.high"
+printf '0\n' > "$base/memory.oom.group"
+# Keep normal kernel victim selection rather than panic or force the allocator.
+for key in panic_on_oom oom_kill_allocating_task; do
+    if ! (printf '0\n' > "/proc/sys/vm/$key") || [[ $(cat "/proc/sys/vm/$key" 2>/dev/null || true) != 0 ]]; then
+        printf 'AMARILLO [OOM]: no se pudo confirmar vm.%s=0\n' "$key"
+    fi
+done
 printf '8192\n' > "$base/pids.max"
 printf '+cpu +memory +pids\n' > "$base/cgroup.subtree_control"
 # Delegate migration and children only. Ancestor ceilings remain root-owned.
 chown 1000:1000 "$base" "$base/cgroup.procs" "$base/cgroup.subtree_control" "$base/cgroup.threads"
 mkdir -p "$base/escritorio"
 chown 1000:1000 "$base/escritorio" "$base/escritorio/cgroup.procs" "$base/escritorio/cgroup.threads"
-printf 'VERDE [LIMITES]: memoria de sesion max=%s reserva=%s; CPU libre; pids=8192\n' "$maximum" "$reserve"
+printf 'VERDE [LIMITES]: memoria de sesion max=%s reserva=%s; high=max; OOM nativo; CPU libre; pids=8192\n' "$maximum" "$reserve"

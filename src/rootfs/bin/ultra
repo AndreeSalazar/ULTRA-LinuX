@@ -20,6 +20,7 @@ case "$*" in
             echo 'ULTRA omitido. La imagen aún no incluye la clave pública oficial.'
         fi
         exit "$result" ;;
+    oom) exec /usr/bin/python3 -I /usr/local/bin/ultra-oom ;;
     espacio) exec /usr/local/bin/ultra-espacio estado ;;
     juegos) exec /usr/local/bin/ultra-juegos estado ;;
     bibliotecas) exec /usr/local/bin/ultra-bibliotecas detectar-steam ;;
@@ -31,6 +32,7 @@ case "$*" in
         findmnt -n -o TARGET,FSTYPE,AVAIL --mountpoint /juegos || echo '/juegos no está montado' ;;
     ''|ayuda|--help)
         echo 'ultra estado              Versiones, memoria virtual y almacenamiento'
+        echo 'ultra oom                 Presion, limites y eventos OOM (solo lectura)'
         echo 'ultra espacio             Uso de discos y respaldos'
         echo 'ultra juegos              Estado del lanzador y los juegos'
         echo 'ultra bibliotecas         Detectar bibliotecas de Steam'

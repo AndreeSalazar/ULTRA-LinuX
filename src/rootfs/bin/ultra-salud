@@ -99,9 +99,16 @@ def check_launcher(text):
 
 
 def check_memory(text):
-    kills = re.search(r'^oom_kill (\d+)', text, re.M)
-    if kills and int(kills.group(1)) > 0: return ROJO, 'Memoria', f'{kills.group(1)} procesos cerrados por falta de RAM'
-    return VERDE, 'Memoria', 'sin cierres por falta de RAM'
+    limits = section(text, 'LIMITES')
+    def counter(name):
+        match = re.search(r'^' + name + r' (\d+)\s*$', limits, re.M)
+        return int(match[1]) if match else None
+    kills, high, hard, oom = (counter(k) for k in ('oom_kill', 'high', 'max', 'oom'))
+    if kills is None: return AMARILLO, 'Memoria', 'sin contador OOM de la sesion; estado desconocido'
+    if kills > 0: return ROJO, 'Memoria', f'{kills} procesos cerrados por OOM del sistema o cgroup'
+    if oom or hard: return AMARILLO, 'Memoria', f'limite duro alcanzado (max={hard}, oom={oom}); 0 cierres OOM'
+    if high: return AMARILLO, 'Memoria', f'{high} eventos memory.high de sesion o subgrupos; 0 cierres OOM; correlacionar con PSI'
+    return VERDE, 'Memoria', '0 cierres OOM registrados en la sesion'
 
 
 def check_temperature(text):

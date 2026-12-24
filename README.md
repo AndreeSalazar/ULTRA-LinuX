@@ -416,6 +416,7 @@ Abre una terminal con **Super + Enter**. Los comandos de ULTRA funcionan sin sud
 | --- | --- |
 | `ultra buscar` | Consulta la publicación estable de Brave y muestra si el canal de ULTRA tiene clave local. |
 | `ultra actualizar` o `ultra actualizar todo` | Actualiza Brave y, si hay clave, prepara la descarga firmada del sistema. Informa por separado de cada resultado. No actualiza juegos ni otras aplicaciones. |
+| `ultra oom` | Consulta limites, presion CPU/RAM/E/S y eventos OOM del kernel y cgroups sin cerrar procesos. |
 | `ultra espacio` | Resume discos y respaldos. |
 | `ultra juegos` | Muestra el estado del lanzador y los montajes de juegos. |
 | `ultra bibliotecas` | Abre la detección de bibliotecas de Steam. |
