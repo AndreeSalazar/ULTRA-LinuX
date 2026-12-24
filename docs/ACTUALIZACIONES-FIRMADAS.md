@@ -178,3 +178,20 @@ real, no crea entradas EFI, no modifica la partición BMO y todavía no
 se conecta a perfil.c. La siguiente etapa requiere persistencia duradera
 del estado, comprobación de imágenes y firma en el aplicador privilegiado,
 coordinación con perfil.c y prueba de corte en QEMU.
+### Registro de transacción y lectura posterior
+
+scripts/ultra-ab-journal.py añade un registro con generaciones y transiciones.
+Un estado de prueba se guarda antes de solicitar BootNext; sólo se marca
+armado al comprobar el orden y BootNext efectivos. Si se interrumpe entre
+escribir firmware y guardar "armado", reconciliará a partir del arranque
+observado. La decisión de promover o revertir queda pendiente hasta una
+lectura posterior que confirme orden, BootCurrent y release exactos.
+Un bloqueo de fichero y una comparación de generación impiden sustituir
+una transición por una versión obsoleta. Se escribe un temporal, fsync,
+renombrado atómico y fsync del directorio en Linux. Si el proceso cae
+antes de renombrar, la versión anterior queda disponible.
+
+Seis pruebas sintéticas, incluyendo fallo antes del renombrado, pasaron
+en Windows; las operaciones dir-fsync de Linux requieren el banco QEMU.
+Ninguna función escribe EFI ni A:. No es aún el instalador ni demuestra
+que un firmware recupere correctamente un kernel congelado.
