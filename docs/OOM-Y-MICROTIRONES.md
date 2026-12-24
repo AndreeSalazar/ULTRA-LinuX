@@ -48,3 +48,17 @@ activacion ya no se registra como exito. La clase real depende del
 compositor y debe comprobarse en el PC. Banco OOM de QEMU ampliado:
 comprueba politica efectiva y cierre del hijo aislado, no del
 escritorio. No ejecutar el banco sobre el PC fisico.
+
+## Banco QEMU ejecutado (24 de diciembre)
+
+La base PC y su kernel coincidieron por SHA-256 con la instalacion del
+usuario; se arranco la copia en snapshot con 2 vCPU y 3 GiB, sin red ni
+discos fisicos. Se cargaron los scripts de 97480f6 en la capa temporal
+y se verificaron techo no ampliable por UID1000, cuota CPU, pidfd y
+OOM de un consumidor sintetico de 64 MiB. Resultado: oom_kill=1,
+oom_group_kill=0, high=0 en el grupo de sesion; el controlador y el
+runner sobrevivieron. Ultra latencia registro 98 intervalos en 10 segundos.
+El banco es reproducible con scripts/probar_oom_qemu.py; necesita una
+imagen GPT de laboratorio y kernel dentro de build. No usar un disco
+fisico. Esto valida politica y herramientas, no FPS ni la imagen
+EROFS repaquetada.
