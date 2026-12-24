@@ -60,6 +60,10 @@ tmp=$out.$$
     setpriv --reuid=1000 --regid=1000 --init-groups --no-new-privs \
         --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
         env HOME=/juegos/usuarios/ultra timeout -k 1 3 /usr/local/bin/ultra-heronite estado 2>/dev/null || printf 'HERONITE NA estado no disponible\n'
+    printf '\n[GTA ENHANCED: categorias sin texto de registro ni cuentas]\n'
+    setpriv --reuid=1000 --regid=1000 --init-groups --no-new-privs \
+        --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
+        env HOME=/juegos/usuarios/ultra timeout -k 1 3 /usr/bin/python3 -I /usr/local/bin/ultra-diagnostico-gta 2>/dev/null || printf 'GTA NA\n'
     printf '\n[HUD: paquetes y preferencia nativa, sin cuentas]\n'
     pacman -Q mangohud lib32-mangohud 2>/dev/null || true
     setpriv --reuid=1000 --regid=1000 --init-groups --no-new-privs \

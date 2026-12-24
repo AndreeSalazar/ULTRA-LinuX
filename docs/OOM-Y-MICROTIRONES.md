@@ -73,3 +73,23 @@ de latencia volvieron a pasar, sin parchear los binarios empaquetados.
 Comando de reproduccion (la imagen y EFI deben estar en build):
 python scripts/probar_oom_qemu.py --erofs build/oom-pc/entrega2/sistema-pc.erofs --installed
 A: no fue modificado. Falta verificar la sesion grafica y el juego en el PC.
+
+## Scheduler e I/O: segunda ronda
+
+El muestreo v2 añade cpu.stat del cgroup (cuotas y estrangulamientos),
+estadísticas schedstat por CPU si el kernel ya las tiene habilitadas,
+y lecturas/escrituras, tiempo medio por operación completada y bytes
+por dispositivo físico. No confunde tiempos agregados con latencia
+de un fotograma ni suma capas del mismo disco. Reinicios de contadores,
+cambio major/minor, versión schedstat desconocida o datos ausentes se
+omiten. No habilita schedstats a escondidas ni cambia el scheduler.
+
+Tras una captura `ultra latencia 30 > ~/latencia.jsonl`:
+`ultra latencia analizar ~/latencia.jsonl` produce resumen JSON con
+percentiles de muestras, máximos, eventos acumulados y cobertura.
+El archivo se lee de forma acotada (16 MiB, 601 intervalos).
+Comparar con el mismo recorrido de juego y datos de tiempo de cuadro
+de MangoHud. No atribuir los tirones a un solo contador.
+Referencias: https://docs.kernel.org/scheduler/sched-stats.html
+https://docs.kernel.org/block/stat.html y
+https://docs.kernel.org/admin-guide/cgroup-v2.html.

@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Read only the known GTA V Enhanced Epic launch log; output numeric categories."""
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import time
+
+EPIC_ID='8769e24080ea413b8ebca3f1b8c50951'
+LIMIT=256*1024
+MAX_DIRS=256
+PATTERNS={
+    'dll_ausente':r'c0000135|(?:module|dll).{0,100}(?:not found|failed to load)',
+    'vulkan_d3d_error':r'VK_ERROR_[A-Z0-9_]+|DXGI_ERROR_[A-Z0-9_]+|ERR_GFX_[A-Z0-9_]+|vkd3d.{0,100}(?:error|failed)',
+    'wine_incompatible':r'unimplemented function|wine: Unhandled exception',
+    'autenticacion_error':r'invalid request|authentication failed|sign.in.{0,100}(?:error|failed)|expired.{0,40}(?:token|login)',
+    'rockstar_mencion':r'Rockstar Games Launcher|Social Club',
+    'battleye_mencion':r'BattlEye',
+    'epic_launcher_error':r'failed to open.{0,160}EpicGamesLauncher\.exe|EpicGamesLauncher\.exe.{0,80}c0000135',
+    'espacio_error':r'No space left on device|ENOSPC',
+}
+
+
+def classify(text):
+    return {k:len(re.findall(p,text,re.I)) for k,p in PATTERNS.items()}
+
+
+def inspect(home):
+    root=home/'.local/share/heronite/logs/games'
+    out=dict(schema=1,game='GTA V Enhanced Epic',status='no_log',categories={},
+             scope='Categorias y edad; sin argumentos, rutas de usuario ni texto del registro. No identifica causa por si solo.')
+    try:
+        if not root.is_dir() or root.resolve()!=root.absolute():return out
+        candidates=[]
+        with os.scandir(root) as entries:
+            for i,entry in enumerate(entries):
+                if i>=MAX_DIRS:break
+                # Only the known Epic identifier or explicit title and store.
+                name=entry.name.lower()
+                if not (EPIC_ID in name or ('epic' in name and re.search(r'grand[_ -]?theft[_ -]?auto[_ -]?v[_ -]?enhanced|gtav[_ -]?enhanced',name))):
+                    continue
+                if not entry.is_dir(follow_symlinks=False):continue
+                path=Path(entry.path)/'launch.log'
+                try:
+                    info=path.lstat()
+                    if stat.S_ISREG(info.st_mode) and info.st_uid==os.getuid():candidates.append((info.st_mtime,path))
+                except OSError:pass
+        if not candidates:return out
+        _,path=max(candidates)
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+        with os.fdopen(fd,'rb') as f:
+            info=os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid():return out
+            f.seek(max(0,info.st_size-LIMIT))
+            body=f.read(LIMIT).decode('utf-8','replace')
+        out.update(status='found',categories=classify(body),
+                   age_s=max(0,round(time.time()-info.st_mtime)),tail_only=info.st_size>LIMIT)
+    except (OSError,ValueError,RuntimeError):out['status']='unavailable'
+    return out
+
+
+if __name__=='__main__':
+    if os.getuid()==0:raise SystemExit('Ejecutar como usuario del escritorio')
+    print(json.dumps(inspect(Path.home()),ensure_ascii=False))

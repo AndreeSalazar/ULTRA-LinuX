@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Bounded opt-in 100 ms latency sampler, no process scans, GPU polling or sysctl writes."""
 import json
+import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -10,6 +12,8 @@ PROC = Path('/proc')
 CG = Path('/sys/fs/cgroup/ultra-usuario')
 INTERVAL = 0.1
 MAX_CORES = 128
+MAX_DISKS = 32
+CPU_KEYS = {'usage_usec','nr_periods','nr_throttled','throttled_usec'}
 VM_KEYS = {'pgmajfault', 'compact_stall', 'compact_fail', 'pswpin', 'pswpout', 'oom_kill'}
 EVENT_KEYS = {'high', 'max', 'oom', 'oom_kill', 'oom_group_kill', 'sock_throttled'}
 
@@ -59,6 +63,36 @@ def cpu_ticks(text):
     return result
 
 
+def sched_ticks(text):
+    """Linux schedstat versions 15-17: aggregate run/wait ns and timeslices."""
+    lines = text.splitlines()
+    if not lines or lines[0] not in ('version 15', 'version 16', 'version 17'):
+        return {}
+    result = {}
+    for line in lines[1:]:
+        a = line.split()
+        if len(a) == 10 and re.fullmatch(r'cpu[0-9]{1,4}', a[0]) and all(v.isdecimal() for v in a[1:]):
+            result[a[0]] = tuple(map(int,a[7:10]))
+            if len(result) >= MAX_CORES: break
+    return result
+
+
+def disk_ticks(text):
+    """Whole devices only, no partitions, dm or loops; retain major/minor."""
+    result = {}
+    for line in text.splitlines():
+        a = line.split()
+        if len(a) not in (14,18,20) or not all(v.isdecimal() for v in a[:2]+a[3:]):
+            continue
+        name=a[2]
+        if not re.fullmatch(r'(?:nvme[0-9]+n[0-9]+|sd[a-z]+|vd[a-z]+|mmcblk[0-9]+)', name):
+            continue
+        v=list(map(int,a[3:]))
+        result[name]=(int(a[0]),int(a[1]),v[0],v[2],v[3],v[4],v[6],v[7],v[9])
+        if len(result)>=MAX_DISKS: break
+    return result
+
+
 def snap(proc=PROC, cg=CG):
     values = {}
     for resource in ('cpu', 'memory', 'io'):
@@ -68,9 +102,13 @@ def snap(proc=PROC, cg=CG):
     values.update({'vm_'+k:v for k,v in numbers(read(proc/'vmstat'), VM_KEYS).items()})
     for scope,file in (('jerarquico','memory.events'),('local','memory.events.local')):
         values.update({f'oom_{scope}_{k}':v for k,v in numbers(read(cg/file,4096),EVENT_KEYS).items()})
+    values.update({'cpu_cgroup_'+k:v for k,v in numbers(read(cg/'cpu.stat',4096), CPU_KEYS).items()})
     mem = read(proc/'meminfo',16384)
     available = next((line.split()[1] for line in mem.splitlines() if line.startswith('MemAvailable:') and len(line.split())==3 and line.split()[1].isdecimal() and line.split()[2]=='kB'),None)
-    return dict(counters=values, cores=cpu_ticks(read(proc/'stat')),
+    # If the kernel leaves schedstats disabled, don't interpret a zero as no scheduling latency.
+    sched=sched_ticks(read(proc/'schedstat')) if read(proc/'sys/kernel/sched_schedstats',64).strip()=='1' else {}
+    return dict(counters=values, cores=cpu_ticks(read(proc/'stat')), scheduler=sched,
+                disks=disk_ticks(read(proc/'diskstats')),
                 mem_available_kib=int(available) if available is not None else None)
 
 
@@ -85,7 +123,24 @@ def interval(before, after, elapsed_ns):
         cores[k] = dict(busy_pct=round(100*(v[0]-v[1]-v[2])/v[0],2),
                         iowait_pct=round(100*v[2]/v[0],2),
                         irq_pct=round(100*v[3]/v[0],2))
+    scheduler={}
+    old,new=before.get('scheduler',{}),after.get('scheduler',{})
+    for k in old.keys() & new.keys():
+        run,wait,slices=(y-x for x,y in zip(old[k],new[k]))
+        if min(run,wait,slices)>=0:
+            scheduler[k]=dict(run_ms=round(run/1e6,3),wait_ms=round(wait/1e6,3),slices=slices)
+    disks={}
+    old,new=before.get('disks',{}),after.get('disks',{})
+    for k in old.keys() & new.keys():
+        if old[k][:2]!=new[k][:2]:continue
+        rd,rs,rt,wr,ws,wt,busy=(y-x for x,y in zip(old[k][2:],new[k][2:]))
+        if min(rd,rs,rt,wr,ws,wt,busy)<0:continue
+        disks[k]=dict(read_ops=rd,write_ops=wr,read_bytes=rs*512,write_bytes=ws*512,
+                      read_mean_ms=round(rt/rd,3) if rd else None,
+                      write_mean_ms=round(wt/wr,3) if wr else None,
+                      io_ticks_ms=busy)
     return dict(interval_ms=round(elapsed_ms,3), delta=counters, cpu=cores,
+                scheduler=scheduler, disks=disks,
                 mem_available_kib=after['mem_available_kib'])
 
 
@@ -109,12 +164,71 @@ def measure(seconds, get=snap, clock=time.monotonic_ns, sleep=time.sleep):
         next_tick = now + 100_000_000
 
 
+def finite(value):
+    # Avoid overflow/NaN from malformed JSON, and bound synthetic counters to uint64.
+    return type(value) in (int,float) and 0<=value<=2**64-1 and math.isfinite(value)
+
+
+def stats(values):
+    if not values:return None
+    values=sorted(values)
+    return dict(samples=len(values), p95=round(values[math.ceil(len(values)*0.95)-1],3), maximum=round(values[-1],3))
+
+
+def summarize(rows):
+    series={}; events={}; elapsed=0; missing=0; frames=0
+    def add(key,v):
+        if finite(v):series.setdefault(key,[]).append(v)
+    for row in rows:
+        if not isinstance(row,dict) or not finite(row.get('interval_ms')) or row['interval_ms']<=0:
+            missing+=1;continue
+        dt=row['interval_ms'];elapsed+=dt;frames+=1
+        delta=row.get('delta') or {}
+        if not isinstance(delta,dict):delta={}
+        for key,value in delta.items():
+            if not isinstance(key,str) or len(key)>80 or not finite(value):continue
+            if re.fullmatch(r'psi_(global|sesion)_(cpu|memory|io)_(some|full)_us',key):
+                add(key.replace('_us','_pct'),value/(dt*1000)*100) # sampling uncertainty preserved
+            elif key.startswith(('oom_','vm_','cpu_cgroup_')):
+                events[key]=events.get(key,0)+value
+        for field,keys in (('cpu',('busy_pct','iowait_pct','irq_pct')),
+                            ('scheduler',('wait_ms','run_ms')),
+                            ('disks',('read_mean_ms','write_mean_ms','io_ticks_ms'))):
+            group=row.get(field,{})
+            if not isinstance(group,dict):continue
+            for name,entry in group.items():
+                if not re.fullmatch(r'[A-Za-z0-9]{1,32}',name) or not isinstance(entry,dict):continue
+                for key in keys:add(f'{field}.{name}.{key}',entry.get(key))
+        add('mem_available_kib',row.get('mem_available_kib'))
+    return dict(schema=1,intervals=frames,invalid_rows=missing,elapsed_ms=round(elapsed,3),
+                metrics={k:stats(v) for k,v in sorted(series.items())},events=events,
+                scope='P95 de muestras, no de frames ni solicitudes individuales. PSI y espera agregada no demuestran causalidad. Ausencia de claves = no disponible.')
+
+
+def analyze(path):
+    if not path.is_file() or path.stat().st_size>16*1024**2:
+        raise ValueError('Registro ausente o mayor que 16 MiB')
+    with path.open('r',encoding='utf-8') as f:
+        header=json.loads(f.readline(262144))
+        if not isinstance(header,dict) or header.get('schema') not in (1,2):raise ValueError('Formato no reconocido')
+        rows=[]
+        for line in f:
+            if len(rows)>=601 or len(line)>262144:raise ValueError('Registro excede limites')
+            rows.append(json.loads(line))
+    return summarize(rows)
+
+
 def main():
+    if len(sys.argv)==3 and sys.argv[1]=='analizar':
+        try: print(json.dumps(analyze(Path(sys.argv[2])),indent=2,ensure_ascii=False))
+        except (OSError,ValueError,TypeError) as e:
+            print(f'LATENCIA: {e}',file=sys.stderr);return 1
+        return 0
     if len(sys.argv)!=2 or sys.argv[1] not in ('10','30','60'):
         print('uso: ultra-latencia 10|30|60',file=sys.stderr)
         return 2
     seconds=int(sys.argv[1])
-    print(json.dumps(dict(schema=1, seconds=seconds, cadence_ms=100,
+    print(json.dumps(dict(schema=2, seconds=seconds, cadence_ms=100,
                     unix_start_ns=time.time_ns(), monotonic_start_ns=time.monotonic_ns(),
                     scope='PSI y contadores acumulados; CPU por hilo; sin FPS ni causa inferida')), flush=True)
     for row in measure(seconds):

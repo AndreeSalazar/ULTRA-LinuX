@@ -157,3 +157,24 @@ interfaz no ofrecerá “Aplicar” hasta implementar y probar ese contrato.
 
 Hasta cerrar esos pasos, usa este comando para **descargar/verificar** cuando se
 publique un release; no hay todavía un comando seguro para aplicarlo al PC.
+
+## Modelo A/B de transacción (laboratorio, sin escrituras)
+
+scripts/ultra-ab-plan.py representa la preparación y la decisión tras el
+arranque. Rechaza firmware con BootNext previo, entrada duplicada o
+inexistente, otro perfil, almacenamiento no confirmado, archivos FAT32
+de 4 GiB o más y espacio insuficiente guardando la generación anterior.
+No permite usar la misma versión de uname -r para dos imágenes: el init
+elige EROFS usando esa identidad, por lo que dos contenidos diferentes
+requieren kernels con identificadores distintos o un protocolo futuro
+alternativo. El orden ajeno se conserva y se planea BootNext solamente
+para una entrada nueva del candidato. La promoción exige confirmaciones
+de imagen, perfil, almacenamiento, gráficos, escritorio y red. La
+recuperación del kernel previo restaura el orden original, sin borrar
+el candidato. Un arranque no identificado detiene la operación.
+
+Es un modelo puro, probado con datos sintéticos. No valida una firma
+real, no crea entradas EFI, no modifica la partición BMO y todavía no
+se conecta a perfil.c. La siguiente etapa requiere persistencia duradera
+del estado, comprobación de imágenes y firma en el aplicador privilegiado,
+coordinación con perfil.c y prueba de corte en QEMU.

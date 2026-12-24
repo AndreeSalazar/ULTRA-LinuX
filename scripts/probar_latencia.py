@@ -41,6 +41,39 @@ class Latencia(unittest.TestCase):
         self.assertEqual(len(rows),9)
         self.assertTrue(all(r['interval_ms']>=100 for r in rows))
 
+    def test_scheduler_version_and_wait_deltas(self):
+        old=lat['sched_ticks']('version 17\ncpu0 0 0 0 0 0 0 1000000 2000000 2\n')
+        new=lat['sched_ticks']('version 17\ncpu0 0 0 0 0 0 0 4000000 9000000 4\n')
+        self.assertEqual(lat['sched_ticks']('version 99\ncpu0 0 0 0 0 0 0 1 2 3\n'),{})
+        a=dict(counters={},cores={},scheduler=old,mem_available_kib=None)
+        b=dict(a,scheduler=new)
+        self.assertEqual(lat['interval'](a,b,100_000_000)['scheduler']['cpu0'],
+                         dict(run_ms=3.0,wait_ms=7.0,slices=2))
+        self.assertEqual(lat['interval'](b,a,100_000_000)['scheduler'],{})
+
+    def test_whole_disk_identity_and_latency(self):
+        a=lat['disk_ticks']('259 0 nvme0n1 1 0 8 2 2 0 9 3 0 5 6\n259 1 nvme0n1p1 1 0 2 3 1 0 2 3 0 4 5\n')
+        b=lat['disk_ticks']('259 0 nvme0n1 3 0 18 12 3 0 19 9 0 10 15\n')
+        self.assertEqual(list(a),['nvme0n1'])
+        before=dict(counters={},cores={},disks=a,mem_available_kib=None)
+        after=dict(before,disks=b)
+        row=lat['interval'](before,after,100_000_000)['disks']['nvme0n1']
+        self.assertEqual(row['read_bytes'],5120)
+        self.assertEqual(row['read_mean_ms'],5.0)
+        self.assertEqual(row['write_mean_ms'],6.0)
+        replaced=dict(after,disks={'nvme0n1':(259,8,*b['nvme0n1'][2:])})
+        self.assertEqual(lat['interval'](before,replaced,100_000_000)['disks'],{})
+
+    def test_analysis_missing_is_not_zero(self):
+        data=lat['summarize']([dict(interval_ms=100,delta={'psi_global_cpu_some_us':50000,'oom_local_oom_kill':1},
+                                  scheduler={'cpu0':{'wait_ms':77}},mem_available_kib=1024),
+                               dict(interval_ms=100,delta={},mem_available_kib=None),{}])
+        self.assertEqual(data['intervals'],2)
+        self.assertEqual(data['invalid_rows'],1)
+        self.assertEqual(data['metrics']['psi_global_cpu_some_pct']['maximum'],50)
+        self.assertEqual(data['events']['oom_local_oom_kill'],1)
+        self.assertNotIn('psi_global_memory_full_pct',data['metrics'])
+
     def test_fullscreen_native_and_proton(self):
         for name in ('dota2','Dota 2','dota_linux64','steam_app_570','DyingLightGame.exe','gamescope'):
             self.assertTrue(game['es_juego']({'class':name,'fullscreen':2}),name)

@@ -1,6 +1,9 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 set -eu
+if [[ $# -eq 3 && $1 == latencia && $2 == analizar ]]; then
+    exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia analizar "$3"
+fi
 case "$*" in
     'actualizar brave') exec /usr/local/bin/ultra-actualizar brave ;;
     'actualizar sistema') exec /usr/local/bin/ultra-actualizar ;;
@@ -20,6 +23,7 @@ case "$*" in
             echo 'ULTRA omitido. La imagen aún no incluye la clave pública oficial.'
         fi
         exit "$result" ;;
+    'diagnostico gta') exec /usr/bin/python3 -I /usr/local/bin/ultra-diagnostico-gta ;;
     oom) exec /usr/bin/python3 -I /usr/local/bin/ultra-oom ;;
     latencia) exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia 30 ;;
     'latencia 10'|'latencia 30'|'latencia 60') exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia "$2" ;;
@@ -34,8 +38,10 @@ case "$*" in
         findmnt -n -o TARGET,FSTYPE,AVAIL --mountpoint /juegos || echo '/juegos no está montado' ;;
     ''|ayuda|--help)
         echo 'ultra estado              Versiones, memoria virtual y almacenamiento'
+        echo 'ultra diagnostico gta     Resumen seguro del ultimo intento Epic/Heronite'
         echo 'ultra oom                 Presion, limites y eventos OOM (solo lectura)'
         echo 'ultra latencia [10|30|60]  Captura JSONL de microtirones cada 100 ms'
+        echo 'ultra latencia analizar ARCHIVO   Resumen de esperas CPU, memoria y disco'
         echo 'ultra espacio             Uso de discos y respaldos'
         echo 'ultra juegos              Estado del lanzador y los juegos'
         echo 'ultra bibliotecas         Detectar bibliotecas de Steam'
