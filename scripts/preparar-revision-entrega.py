@@ -43,7 +43,7 @@ def main():
         (target/'build/llvm-ub').mkdir(parents=True,exist_ok=True)
         shutil.copyfile(llvm,target/'build/llvm-ub/current.json')
     (target/'REVISION-ID').write_text(identifier+'\n')
-    (target/'ALCANCE.txt').write_text('Fuentes C propias seleccionadas de ULTRA y CASM.\nNo incluye kernel, juegos ni fuentes de paquetes externos.\nRevisar estaticamente no certifica ausencia de UB.\n')
+    (target/'ALCANCE.txt').write_text('Fuentes C propias seleccionadas de ULTRA.\nNo incluye kernel, juegos ni fuentes de paquetes externos.\nRevisar estaticamente no certifica ausencia de UB.\n')
     with (target/'INVENTARIO.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=['file','category']);w.writeheader();w.writerows(review.inventory())
     helper=stage/'usr/local/bin/ultra-revisar-proyecto';helper.parent.mkdir(parents=True,exist_ok=True)

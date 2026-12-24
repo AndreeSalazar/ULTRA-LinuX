@@ -4,7 +4,7 @@
 
 Lee las fuentes del museo (docs/museo-ub.json, Museo/catalogo.json y el triangulo
 Seguridad / Rendimiento / Elegancia de Museo/triangulo.json) y escribe
-src/apps/carpetas-nucleo/src/fichas.rs. No compila ni ejecuta ningun caso: solo copia
+build/fichas-carpetas-ultra.rs. No toca la importacion privada y no compila ni ejecuta ningun caso: solo copia
 textos. `--comprobar` falla si el archivo generado no coincide con los catalogos.
 """
 import argparse
@@ -12,7 +12,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SALIDA = ROOT / 'src/apps/carpetas-nucleo/src/fichas.rs'
+# SUPER GRAFO's current fichas belong to its own repo; never overwrite the import.
+SALIDA = ROOT / 'build/fichas-carpetas-ultra.rs'
 
 
 def rust(s):
@@ -99,6 +100,7 @@ def main():
             raise SystemExit(f'{SALIDA.relative_to(ROOT)} no esta al dia: python scripts/fichas-carpetas.py')
         print(f'ok: {texto.count("Ficha {") - 1} fichas al dia')
         return
+    SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(texto, encoding='utf-8')
     print(f'escrito {SALIDA.relative_to(ROOT)}')
 

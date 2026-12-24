@@ -5,3 +5,6 @@
 /vm/
 __pycache__/
 /privado/
+
+# SUPER GRAFO independent private local snapshot (verified by importer)
+/src/apps/

@@ -53,15 +53,22 @@ if($Accion -eq 'Compilar'){
     $sourceInfoPath=Join-Path $project 'build/revision-fuentes.json'
     $sourceCommit=(& git rev-parse HEAD).Trim()
     if($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40,64}$'){throw 'ROJO: no se pudo identificar el commit de las fuentes.'}
-    $sourceChanges=@(& git status --porcelain --untracked-files=all -- src CASM scripts Museo docs/museo-ub.json)
+    $sourceChanges=@(& git status --porcelain --untracked-files=all -- src scripts Museo docs/museo-ub.json)
     if($LASTEXITCODE -ne 0){throw 'ROJO: no se pudo revisar el estado de las fuentes.'}
-    $sourceInfo=[ordered]@{schema_version=1;source_commit=$sourceCommit;dirty_worktree=($sourceChanges.Count -ne 0);captured_utc=[DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")}
+    $graphFiles=@()
+    $graphCommit=$null
+    if($Perfil -in @('generico','pc')){
+        $graphFiles=@(& python -B scripts/importar-super-grafo.py --lista)
+        if($LASTEXITCODE -ne 0 -or $graphFiles.Count -eq 0){throw 'ROJO: importar una revisión local de SUPER GRAFO antes de compilar'}
+        $graphCommit=(Get-Content -LiteralPath 'src/apps/.super-grafo-import.json' -Raw | ConvertFrom-Json).commit
+    }
+    $sourceInfo=[ordered]@{schema_version=1;source_commit=$sourceCommit;dirty_worktree=($sourceChanges.Count -ne 0);captured_utc=[DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");local_only=($graphFiles.Count -gt 0);super_grafo_commit=$graphCommit}
     $sourceInfoJson=($sourceInfo | ConvertTo-Json -Compress)+"`n"
     [IO.File]::WriteAllText($sourceInfoPath,$sourceInfoJson,(New-Object Text.UTF8Encoding $false))
     # Museo/ and docs/museo-ub.json: the folder core's tests compare its rules with them.
-    $sourceNames=@(& git ls-files --cached --others --exclude-standard -- src CASM scripts Museo docs/museo-ub.json | Sort-Object -Unique)
+    $sourceNames=@(& git ls-files --cached --others --exclude-standard -- src scripts Museo docs/museo-ub.json | Sort-Object -Unique)
     if($LASTEXITCODE -ne 0 -or $sourceNames.Count -eq 0){throw 'ROJO: inventario de fuentes vacio'}
-    $sourceNames=@($sourceNames+'build/revision-fuentes.json' | Sort-Object -Unique)
+    $sourceNames=@($sourceNames+$graphFiles+'build/revision-fuentes.json' | Sort-Object -Unique)
     [IO.File]::WriteAllLines($sourceList,$sourceNames,(New-Object Text.UTF8Encoding $false))
     & tar.exe -czf $sourceArchive -C $project -T $sourceList
     if($LASTEXITCODE -ne 0){throw 'ROJO: no se pudo empaquetar el arbol de fuentes'}
@@ -69,7 +76,7 @@ if($Accion -eq 'Compilar'){
     if($LASTEXITCODE -ne 0){throw 'ROJO: transferencia del arbol de fuentes incompleta'}
     # -m: extraction time as mtime. Windows checkouts keep old dates, and Cargo would
     # otherwise reuse a cached test binary built from an older include_str! file.
-    Invoke-Guest 'mkdir -p /home/builder/linux-reconstruido/lab/rootfs && tar xzmf /var/tmp/revision-fuentes.tar.gz -C /home/builder/linux-reconstruido'
+    Invoke-Guest 'cd /home/builder/linux-reconstruido && mkdir -p lab/rootfs build && old=$(mktemp -d build/prev-apps.XXXXXX) && if [ -d src/apps ]; then mv src/apps "$old/apps"; fi && if [ -d CASM ]; then mv CASM "$old/CASM"; fi && tar xzmf /var/tmp/revision-fuentes.tar.gz -C /home/builder/linux-reconstruido'
     Invoke-Guest ('mkdir -p /home/builder/linux-reconstruido/artifacts/'+$Perfil+' && cp /var/tmp/revision-fuentes.tar.gz /home/builder/linux-reconstruido/artifacts/'+$Perfil+'/source-bundle.tar.gz && cp /home/builder/linux-reconstruido/build/revision-fuentes.json /home/builder/linux-reconstruido/artifacts/'+$Perfil+'/source-info.json')
     # Every installer the build calls from lab/ comes from this tree, never from a
     # copy left over in the workshop by an earlier manual transfer.

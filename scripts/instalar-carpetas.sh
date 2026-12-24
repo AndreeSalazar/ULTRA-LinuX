@@ -10,6 +10,8 @@ lab=$(cd -- "$(dirname -- "$0")" && pwd)
 fuente="$lab/../src/apps/ultra-carpetas"
 nucleo="$lab/../src/apps/carpetas-nucleo"
 destino="${ULTRA_BUILD_CACHE:-$base}/carpetas-target"
+# Never silently build an old vendored graph. The imported source is local-only.
+python3 "$base/scripts/importar-super-grafo.py" --verificar || { echo 'ROJO [CARPETAS]: falta importar SUPER GRAFO vigente'; exit 1; }
 command -v cargo > /dev/null || sudo pacman -S --needed --noconfirm rustup > "$art/carpetas-herramientas.log" 2>&1 ||
     { echo 'ROJO [CARPETAS]: sin Rust; entrega detenida'; exit 1; }
 if ! (cd "$nucleo" && CARGO_TARGET_DIR="$destino-nucleo" cargo test --locked &&

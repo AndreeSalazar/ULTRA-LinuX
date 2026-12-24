@@ -36,7 +36,6 @@ def inputs():
     paths=list((ROOT/'src').glob('*.c'))+list((ROOT/'src').glob('*.h'))
     paths+=list((ROOT/'src/caja').glob('*.h'))+[ROOT/'src/caja/caja.c']
     paths+=list((ROOT/'src/guardian/produccion').glob('*.c'))+list((ROOT/'src/guardian/produccion').glob('*.h'))
-    paths+=list((ROOT/'CASM/src').glob('*.c'))+list((ROOT/'CASM/src').glob('*.h'))
     paths += [ROOT/'src/guardian/ultra_guard.h',ROOT/'src/guardian/produccion/perfil-gcc.sh',ROOT/'scripts/revisar-proyecto.py',ROOT/'scripts/revision_vigencia.py']
     return sorted(set(paths))
 
@@ -47,7 +46,7 @@ def fingerprint():return {str(p.relative_to(ROOT)).replace('\\','/'):sha(p) for 
 def inventory():
     selected={str(p.relative_to(ROOT)).replace('\\','/') for p in inputs() if p.suffix=='.c'}
     rows=[]
-    for base in [ROOT/'src',ROOT/'CASM']:
+    for base in [ROOT/'src']:
         for folder,dirs,files in os.walk(base,followlinks=False):
             dirs[:]=[d for d in dirs if d not in ['target','build','__pycache__','.git','vendor'] and not (Path(folder)/d).is_symlink()]
             for name in files:
@@ -74,9 +73,9 @@ def plans():
         raise ValueError('Opciones del perfil fuera del contrato de revision')
     result=[]
     for path in [p for p in inputs() if p.suffix=='.c']:
-        rel=str(path.relative_to(ROOT));casm=rel.startswith('CASM/')
+        rel=str(path.relative_to(ROOT))
         for cc,phase in [('gcc','analyzer-O0'),('gcc','warnings-O2'),('clang','analyzer-O0'),('clang','warnings-O2')]:
-            flags=(['-std=c11','-Wall','-Wextra','-Werror','-pedantic'] if casm else warn) if cc=='gcc' else ['-std=c11' if casm else '-std=c17','-Wall','-Wextra','-Wconversion','-Wshadow','-Wformat=2']
+            flags=warn if cc=='gcc' else ['-std=c17','-Wall','-Wextra','-Wconversion','-Wshadow','-Wformat=2']
             flags=[*flags,'-O0' if phase.startswith('analyzer') else '-O2','-I/project/src']
             if cc=='gcc' and phase.startswith('analyzer'):flags+=['-fanalyzer']
             result.append({'file':rel,'compiler':cc,'phase':phase,'flags':flags})
@@ -176,7 +175,7 @@ def main():
         OUT.mkdir(parents=True,exist_ok=True)
         commands=[]
         for path in inputs():
-            if path.suffix=='.c':commands.append({'directory':str(ROOT),'file':str(path),'arguments':['gcc','-std=c11' if path.is_relative_to(ROOT/'CASM') else '-std=c17','-I'+str(ROOT/'src'),'-c',str(path)]})
+            if path.suffix=='.c':commands.append({'directory':str(ROOT),'file':str(path),'arguments':['gcc','-std=c17','-I'+str(ROOT/'src'),'-c',str(path)]})
         (ROOT/'build/compile_commands.json').write_text(json.dumps(commands,indent=2)+'\n')
         print('SUPER-GRAFO: base de compilacion preparada para',len(commands),'unidades');return 0
     if a.action=='validar':validate();return 0

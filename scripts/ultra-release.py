@@ -234,6 +234,8 @@ def command_prepare(args: argparse.Namespace) -> None:
 
     sums_for(artifacts, RELEASE_FILES)
     source_info = parse_json(artifacts / "source-info.json")
+    if source_info.get("local_only") is True:
+        fail("imagen personal con fuentes privadas de SUPER GRAFO: no publicar este paquete")
     commit = source_info.get("source_commit")
     dirty = source_info.get("dirty_worktree")
     if source_info.get("schema_version") != 1 or not isinstance(commit, str) or not COMMIT.fullmatch(commit) or dirty is not False:

@@ -8,12 +8,11 @@
 
 ## Escritorio BMO-X // Neón
 
-**CASM Native ya se autocompila en Linux x86-64:** compilador escrito en CASM,
-generaciones idénticas desde semillas GCC/Clang y prueba en una raíz sin
-compiladores ni bibliotecas. Emite ELF + HEX con verificación de instrucciones.
-El frontend metal64 0.2 sigue escrito en C.
-[Perfil Native y uso](CASM/native/README.md).
-[Modulos x86-64 sin servicios Linux y contrato para un OS propio](CASM/native/FREESTANDING.md).
+**SUPER GRAFO independiente:** ULTRA importa una revisión local verificable de
+SUPER GRAFO mediante `scripts/importar-super-grafo.py`. Las fuentes privadas
+no se registran en Git ni se publican con ULTRA. El compilador experimental
+CASM se retira de este proyecto; su historia y el respaldo local se conservan.
+[Integración local y construcción](docs/SUPER-GRAFO-LOCAL.md).
 [Revision de archivos reales instalada en el perfil PC](docs/REVISION-PROYECTO-REAL.md):
 `ultra-revisar-proyecto abrir` abre la fotografia propia en SUPER GRAFO; `estado`
 detecta cambios y `revisar` repite GCC/Clang con aislamiento y limites.
@@ -33,11 +32,9 @@ persistentes, busqueda y presupuesto de espacio; limpiar conserva los fijados.
 Super+Tab, clic numerico compatible con Lua y ciudades estaticas cyan/violeta/verde.
 [Centro SUPER, dock y capturas](docs/SUPER-ACCESOS-CAPTURAS.md): accesos con iconos,
 atajos visibles y menus animados; el PNG guardado se conserva si falla el portapapeles.
-[Estado, bancos C/C++ y pasos pendientes](CASM/AUTOCOMPILACION.md).
+[Estado de la revisión de C/C++ de ULTRA](docs/REVISION-PROYECTO-REAL.md).
 
-**SUPER GRAFO integrado desde main:** indice incremental, MCP, revision con GCC y
-Clang y Ciudad fantasma. La integracion corrige opciones importadas del compilador
-y evita entregar ejecutables viejos si falla una compilacion.
+**SUPER GRAFO local:** indice incremental, MCP, revision con GCC y Clang y Ciudad fantasma. La revisión 17294c8 se importa con huellas verificadas; la compilación Linux de esta nueva revisión todavía no está acreditada. El constructor evita entregar ejecutables viejos si falla la compilacion.
 [Cambios, motivos y validacion](docs/SUPER-GRAFO-INTEGRACION-2026-10-25.md).
 
 **SUPER GRAFO 4D:** la Ciudad en el tiempo. Mira cualquier commit con la altura de sus
