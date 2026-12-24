@@ -298,3 +298,17 @@ actualizaciones nativas parciales: Arch requiere actualizar el conjunto entero.
    considerar aplicación sin intervención solo después de probar rollback.
 8. Cuando disco y canal estable estén resueltos, iniciar la base fuente propia
    en una rama de laboratorio; no sustituir todavía el sistema personal.
+
+### Respaldo: integridad v2 (pendiente de imagen Linux)
+
+- El respaldo nuevo se comprueba con GNU tar y SHA-256; los datos y el
+  manifiesto se sincronizan antes de rotar copias anteriores.
+- Un tar incompleto (por ejemplo cambios de partida durante la copia), un
+  hash incorrecto o una copia que omite archivos por presupuesto no retira
+  respaldos anteriores. La restauración verifica primero y extrae en
+  una carpeta nueva; no sobrescribe la partida original.
+- \`ultra-respaldo verificar ARCHIVO\` distingue copias verificadas de archivos
+  antiguos sin hash original.
+- Pruebas de Windows: 8 ejecutadas (incluye GNU tar real); dos pruebas de
+  bloqueo y restauración integral dependen de Linux. Pendiente QEMU y
+  reconstrucción EROFS; no se ha modificado el sistema instalado.

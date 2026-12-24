@@ -7,11 +7,12 @@ extracts into a new folder (~/Restaurado/<fecha>) for the user to copy back.
 Personal keeps 10 copies. Local keeps 5 and a USB stick keeps 3.
 """
 import fcntl
+import hashlib
+import stat
 import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -101,9 +102,81 @@ def create(folder, keep):
         os.close(fd)
 
 
+def sha256(path):
+    """Hash the exact regular archive, never follow a final symlink."""
+    if path.is_symlink():
+        raise ValueError('respaldo redirigido')
+    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) |
+                 getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0))
+    with os.fdopen(fd, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError('respaldo no regular')
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def sync_dir(folder):
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def verify_tar(archive):
+    flag = '--zstd' if archive.suffix == '.zst' else '--gzip'
+    result = subprocess.run([TAR, flag, '--force-local', '-t', '-f', archive.as_posix()],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                            text=True, timeout=3600)
+    if result.returncode != 0:
+        raise ValueError('archivo tar no verificable')
+
+
+def has_current_manifest(archive):
+    try:
+        sidecar = archive.with_name(archive.name+'.json')
+        if sidecar.is_symlink() or not sidecar.is_file() or sidecar.stat().st_size > 65536:
+            return False
+        manifest = json.loads(sidecar.read_text(encoding='utf-8'))
+        return (isinstance(manifest, dict) and manifest.get('version') == 2
+                and manifest.get('archivo') == archive.name
+                and manifest.get('bytes_comprimidos') == archive.stat().st_size
+                and isinstance(manifest.get('sha256'), str) and len(manifest['sha256']) == 64)
+    except (OSError, ValueError):
+        return False
+
+
+def verify(archive, *, legacy=False):
+    archive = Path(archive)
+    if (archive.is_symlink() or not archive.is_file() or not archive.name.startswith(PREFIX)
+            or archive.suffixes[-2:] not in (['.tar', '.zst'], ['.tar', '.gz'])):
+        raise ValueError('elige un archivo ULTRA-respaldo regular')
+    sidecar = archive.with_name(archive.name+'.json')
+    if sidecar.is_symlink():
+        raise ValueError('manifest redirigido')
+    if not sidecar.exists():
+        if not legacy:
+            raise ValueError('falta el manifest de integridad')
+        verify_tar(archive)
+        return 'legado: estructura tar legible, sin hash original'
+    if not sidecar.is_file() or sidecar.stat().st_size > 65536:
+        raise ValueError('manifest invalido')
+    manifest = json.loads(sidecar.read_text(encoding='utf-8'))
+    if not isinstance(manifest, dict) or manifest.get('archivo') != archive.name:
+        raise ValueError('manifest no corresponde al respaldo')
+    if manifest.get('bytes_comprimidos') != archive.stat().st_size:
+        raise ValueError('tamano del respaldo no coincide')
+    if manifest.get('version') != 2:
+        if not legacy or 'sha256' in manifest:
+            raise ValueError('manifest no verificable')
+        verify_tar(archive)
+        return 'legado: estructura tar legible, sin hash original'
+    if manifest.get('sha256') != sha256(archive):
+        raise ValueError('SHA-256 del respaldo no coincide')
+    verify_tar(archive)
+    return 'SHA-256 y estructura tar verificados'
+
+
 def create_locked(folder, keep):
-    for stale in folder.glob('.parcial-*'):
-        stale.unlink(missing_ok=True)
     files, state = collect()
     if not files: raise ValueError('no hay nada que respaldar todavia')
     free = shutil.disk_usage(folder).free
@@ -114,32 +187,48 @@ def create_locked(folder, keep):
     final = folder/f'{PREFIX}{stamp}{ext}'
     partial = folder/f'.parcial-{stamp}{ext}'
     listing = folder/f'.parcial-{stamp}.lista'
-    listing.write_bytes(b'\0'.join(os.fsencode(p.relative_to(HOME).as_posix()) for p in files)+b'\0')
-    def abort(*_):
-        partial.unlink(missing_ok=True); listing.unlink(missing_ok=True); sys.exit(1)
-    signal.signal(signal.SIGTERM, abort)
+    sidecar = final.with_name(final.name+'.json')
+    partial_meta = folder/f'.parcial-{stamp}.json'
+    if any(os.path.lexists(p) for p in (final, partial, listing, sidecar, partial_meta)):
+        raise ValueError('ya existe una transaccion de respaldo con esa fecha')
+    with listing.open('xb') as f:
+        f.write(b'\0'.join(os.fsencode(p.relative_to(HOME).as_posix()) for p in files)+b'\0')
     try:
-        # Files may change or vanish while the desktop runs; tar exit 1 means
-        # "some file changed", which still leaves a valid archive.
         result = subprocess.run([TAR, flag, '--force-local', '-c', '-f', partial.as_posix(), '-C', HOME.as_posix(), '--null',
-                                 '--no-recursion', '--ignore-failed-read', '-T', listing.as_posix()],
+                                 '--no-recursion', '-T', listing.as_posix()],
                                 capture_output=True, text=True)
-        if result.returncode not in (0, 1) or not partial.is_file():
-            raise ValueError('tar fallo: '+result.stderr.strip()[-200:])
+        # A live game can change a save mid-copy. No partial copy displaces a good one.
+        if result.returncode != 0 or not partial.is_file():
+            raise ValueError('tar no completo; se conservan los respaldos anteriores')
         os.chmod(partial, 0o600)
+        verify_tar(partial)
+        with partial.open('rb') as f:
+            os.fsync(f.fileno())
+        manifest = {'version': 2, 'archivo': final.name, 'creado': stamp, 'archivos': len(files),
+                    'bytes_originales': state['bytes'], 'bytes_comprimidos': partial.stat().st_size,
+                    'omitidos_por_tamano': state['omitidos'], 'sha256': sha256(partial)}
+        with partial_meta.open('x', encoding='utf-8') as f:
+            os.chmod(partial_meta, 0o600)
+            json.dump(manifest, f)
+            f.write('\n')
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(partial, final)
+        os.replace(partial_meta, sidecar)
+        sync_dir(folder)
+        verify(final)
+        # If size limits omitted anything, keep previous copies for recovery.
+        if state['omitidos']:
+            return final, manifest
+        previous = [p for p in backups(folder) if p != final]
+        expired = max(0, len(previous) - (keep - 1))
+        for old in previous[:expired]:
+            old.unlink(missing_ok=True)
+            old.with_name(old.name+'.json').unlink(missing_ok=True)
+        sync_dir(folder)
+        return final, manifest
     finally:
-        partial.unlink(missing_ok=True); listing.unlink(missing_ok=True)
-    manifest = {'archivo': final.name, 'creado': stamp, 'archivos': len(files),
-                'bytes_originales': state['bytes'], 'bytes_comprimidos': final.stat().st_size,
-                'omitidos_por_tamano': state['omitidos']}
-    final.with_name(final.name+'.json').write_text(json.dumps(manifest)+'\n')
-    previous = [p for p in backups(folder) if p != final]
-    expired = max(0, len(previous) - (keep - 1))
-    for old in previous[:expired]:
-        old.unlink(missing_ok=True)
-        old.with_name(old.name+'.json').unlink(missing_ok=True)
-    return final, manifest
+        partial.unlink(missing_ok=True); listing.unlink(missing_ok=True); partial_meta.unlink(missing_ok=True)
 
 
 def destination():
@@ -169,8 +258,9 @@ def usb_folder(device):
 
 
 def restore(archive):
-    archive = Path(archive).resolve()
-    if not archive.is_file() or not archive.name.startswith(PREFIX): raise ValueError('elige un archivo ULTRA-respaldo')
+    archive = Path(archive)
+    print('Integridad:', verify(archive, legacy=True))
+    archive = archive.resolve()
     target = HOME/'Restaurado'/time.strftime('%Y%m%d-%H%M%S')
     target.mkdir(mode=0o700, parents=True)
     flag = '--zstd' if archive.suffix == '.zst' else '--gzip'
@@ -194,7 +284,7 @@ def main():
         folder, keep = destination()
         if '--auto' in args:
             last = backups(folder)[-1:] if folder.is_dir() else []
-            if last and time.time()-last[0].stat().st_mtime < DAY:
+            if last and has_current_manifest(last[0]) and time.time()-last[0].stat().st_mtime < DAY:
                 print('Respaldo: el ultimo tiene menos de 24 h; nada que hacer'); return
         final, manifest = create(folder, keep)
         print(f'Respaldo: {final} ({summary(manifest)})')
@@ -206,12 +296,14 @@ def main():
     elif args == ['lista']:
         for item in [b for f, _ in (destination(), (LOCAL, KEEP_LOCAL)) if f.is_dir() for b in backups(f)]:
             print(item, f'{item.stat().st_size/1024**2:.0f} MB')
+    elif len(args) == 2 and args[0] == 'verificar':
+        print('Integridad:', verify(args[1], legacy=True))
     elif len(args) == 2 and args[0] == 'restaurar':
         target = restore(args[1])
         print(f'Restaurado en {target}; copia lo que necesites, nada se sobrescribio.')
         notify('Respaldo restaurado', f'Archivos en {target}. Copia lo que necesites.')
     else:
-        raise ValueError('Uso: ultra-respaldo crear [--auto] | usb sdX1 | lista | restaurar ARCHIVO')
+        raise ValueError('Uso: ultra-respaldo crear [--auto] | usb sdX1 | lista | verificar ARCHIVO | restaurar ARCHIVO')
 
 
 if __name__ == '__main__':
