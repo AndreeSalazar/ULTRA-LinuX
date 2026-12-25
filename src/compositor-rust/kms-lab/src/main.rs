@@ -81,6 +81,32 @@ fn fill(map: &mut [u8], pitch: usize, w: usize, h: usize) -> Res<()> {
     }
     Ok(())
 }
+// Diagnostic bridge ONLY. A captured 1280x720 Wayland frame is copied
+// into a pitch-aware KMS buffer once, centered at native size. No scaling,
+// no per-frame capture in the future production renderer.
+fn copy_frame(map: &mut [u8], pitch: usize, w: usize, h: usize, ppm: &[u8]) -> Res<()> {
+    const HEADER: &[u8] = b"P6\n1280 720\n255\n";
+    let rgb = ppm.strip_prefix(HEADER).ok_or("unexpected PPM header")?;
+    if rgb.len() != 1280 * 720 * 3
+        || w < 1280
+        || h < 720
+        || pitch < w.checked_mul(4).ok_or("width")?
+        || pitch.checked_mul(h).ok_or("height")? > map.len()
+    {
+        return Err("invalid frame or scanout geometry".into());
+    }
+    map.fill(0);
+    let left = (w - 1280) / 2;
+    let top = (h - 720) / 2;
+    for y in 0..720 {
+        for x in 0..1280 {
+            let i = (y * 1280 + x) * 3;
+            let j = (y + top) * pitch + (x + left) * 4;
+            map[j..j + 4].copy_from_slice(&[rgb[i + 2], rgb[i + 1], rgb[i], 255]);
+        }
+    }
+    Ok(())
+}
 fn safe_card(path: &Path) -> Res<()> {
     if path.parent() != Some(Path::new("/dev/dri"))
         || !path
@@ -96,13 +122,15 @@ fn safe_card(path: &Path) -> Res<()> {
 }
 fn run() -> Res<()> {
     let a: Vec<String> = std::env::args().collect();
-    if a.len() != 3 || !matches!(a[1].as_str(), "--inspect" | "--test-only" | "--vm-present") {
+    if !((a.len() == 3 && matches!(a[1].as_str(), "--inspect" | "--test-only" | "--vm-present"))
+        || (a.len() == 4 && a[1] == "--vm-frame"))
+    {
         return Err(
             "usage: grafito-kms-lab --inspect|--test-only|--vm-present /dev/dri/cardN".into(),
         );
     }
     let inspect = a[1] == "--inspect";
-    let vm = a[1] == "--vm-present";
+    let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame");
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
         let vendor = fs::read_to_string("/sys/class/dmi/id/sys_vendor").unwrap_or_default();
@@ -210,7 +238,16 @@ fn run() -> Res<()> {
     let pitch = buf.pitch() as usize;
     {
         let mut m = card.map_dumb_buffer(&mut buf)?;
-        fill(m.as_mut(), pitch, w as usize, h as usize)?;
+        if a[1] == "--vm-frame" {
+            let f = Path::new(&a[3]);
+            if !f.is_file() || f.metadata()?.len() != (1280 * 720 * 3 + 16) as u64 {
+                return Err("invalid bounded frame file".into());
+            }
+            copy_frame(m.as_mut(), pitch, w as usize, h as usize, &fs::read(f)?)?;
+            println!("KMS_WAYLAND_FRAME_COPIED 1280x720 (diagnostic only)");
+        } else {
+            fill(m.as_mut(), pitch, w as usize, h as usize)?;
+        }
     }
     let fb = card.add_framebuffer(&buf, 24, 32)?;
     let blob: u64 = card.create_property_blob(&mode)?.into();
@@ -328,6 +365,19 @@ mod tests {
         assert_eq!(&a[..4], &[0xe5, 0xd1, 0x39, 255]);
         assert_eq!(a[40], 0x99);
         assert_eq!(&a[31 * 64..31 * 64 + 4], &[0xe5, 0x75, 0x9d, 255]);
+    }
+    #[test]
+    fn frame_centering() {
+        let mut ppm = b"P6\n1280 720\n255\n".to_vec();
+        ppm.extend_from_slice(&vec![0x33; 1280 * 720 * 3]);
+        let mut a = vec![0x99; 1280 * 4 * 800];
+        copy_frame(&mut a, 1280 * 4, 1280, 800, &ppm).unwrap();
+        assert_eq!(&a[..4], &[0; 4]);
+        assert_eq!(
+            &a[40 * 1280 * 4..40 * 1280 * 4 + 4],
+            &[0x33, 0x33, 0x33, 255]
+        );
+        assert!(copy_frame(&mut a, 1280 * 4, 1280, 800, &ppm[..15]).is_err());
     }
     #[test]
     fn reject_dimensions() {

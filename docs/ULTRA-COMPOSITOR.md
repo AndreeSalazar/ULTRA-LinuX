@@ -723,3 +723,25 @@ intactos. No crear una entrada UEFI engañosa que arranque lo mismo;
 perfil independiente solo una vez que el backend presente ventanas
 reales y se pruebe rescate. Referencias: Linux DRM UAPI (TEST_ONLY)
 y Smithay drm-rs.
+
+## 0.16 - Captura Wayland presentada en pantalla KMS virtual
+
+El puente de diagnóstico --vm-frame acepta exclusivamente PPM P6 de
+1280x720, tamaño exacto. Copia una vez con pitch correcto y centra sin
+escala en modo 1280x800. Rechaza dimensiones, archivos incorrectos y
+ejecución física. Tres tests de buffer Linux, incluidos centrado y
+padding. No es un camino de render en tiempo real: aún requiere
+transferencia GBM/DMABUF y page flips; no usar copia de PPM en producción.
+
+QEMU --wayland-frame: dos clientes Wayland reales UID1000; compositor
+Pixman ejecuta 3 draws, 4 commits, 1 captura. KMS utiliza virtio_gpu,
+scanout framebuffer confirmado, QMP screendump 1280x800 con 32000
+píxeles cian/violeta exactos. Región central del monitor virtual
+idéntica byte por byte a captura PPM original por SHA256
+5351b49ec928edd136717e63ee5d5c51dd2cfc6ad8fd0268bda912794f1cafeb.
+Modo y FB anteriores restaurados, cleanup PASS. Binario KMS final
+dddcd460f9efdb593c246c804b2d6de4e71f04f47631b18235b85f7c90f86ee9.
+Evidencia grafito-kms-wayland.txt y grafito-kms-wayland-scanout.png.
+Prueba EGL metal anterior permanece vigente. A y EFI no modificados.
+Siguiente integración en vivo, GBM/DMABUF, control seat/VT y perfil
+UEFI independiente tras validar recuperación.

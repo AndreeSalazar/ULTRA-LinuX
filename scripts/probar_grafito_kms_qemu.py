@@ -6,6 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
+p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
 p.add_argument('--vga',choices=('virtio','std'),default='virtio')
 a=p.parse_args()
 def verify(x,name):
@@ -14,12 +15,17 @@ def verify(x,name):
     return x
 binary=verify(a.binary,'grafito-kms-lab')
 disk=verify(a.base,'prueba-gpt.img')
+wayland=verify(a.wayland_frame,'grafito-wayland-lab') if a.wayland_frame else None
 with disk.open('rb') as f:
     f.seek(512); assert f.read(8)==b'EFI PART'
 out=BUILD/('grafito-kms-qemu-'+time.strftime('%Y%m%d-%H%M%S'));out.mkdir()
 with tarfile.open(out/'probe.tar','x') as tf:
     i=tf.gettarinfo(str(binary),'tmp/grafito-kms-lab');i.mode=0o755;i.uid=i.gid=0
     with binary.open('rb') as f:tf.addfile(i,f)
+    if wayland:
+        for src,name in [(wayland,'tmp/grafito-wayland-lab'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py')]:
+            i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
 def port():
     with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
 serial_port=port();qmp_port=port()
@@ -63,8 +69,35 @@ try:
     cmd('ultra-entrar /usr/bin/bash -c "modprobe virtio_gpu || modprobe bochs || true; ls -l /dev/dri; cat /sys/class/dmi/id/product_name; cat /sys/class/dmi/id/sys_vendor"')
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --inspect /dev/dri/card0"')
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --test-only /dev/dri/card0"')
+    if wayland:
+        import shlex
+        cmd("ultra-entrar /usr/bin/install -d -m 700 -o 1000 -g 1000 /tmp/kms-wayland")
+        guest="""set -eu
+cd /tmp/kms-wayland
+export XDG_RUNTIME_DIR=$PWD
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 14 --capture-on-request > server.log 2>&1 &
+server=$!
+for i in $(seq 1 50); do test -S grafito-lab && break; sleep .1; done
+test -S grafito-lab
+python -B /tmp/probe.py 33ccff cyan.ok &
+a=$!
+python -B /tmp/probe.py c77dff violet.ok &
+b=$!
+for i in $(seq 1 60); do test -f cyan.ok && test -f violet.ok && break; sleep .1; done
+test -f cyan.ok && test -f violet.ok
+touch frame.request
+for i in $(seq 1 40); do test -f frame.ppm && break; sleep .05; done
+test -f frame.ppm
+wait "$a";wait "$b";wait "$server"
+cat server.log
+sha256sum frame.ppm
+"""
+        cmd("ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c "+shlex.quote(guest),35)
     # Run only on disposable VM; screenshot via QMP during the four-second hold.
-    c.sendall(b'ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --vm-present /dev/dri/card0"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
+    if wayland:
+        c.sendall(b'ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --vm-frame /dev/dri/card0 /tmp/kms-wayland/frame.ppm"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
+    else:
+        c.sendall(b'ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --vm-present /dev/dri/card0"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
     b=wait_for(b'KMS_VM_PRESENT scanout_fb_match=true[^\n]*\n',45)
     report.append(b.decode(errors='replace').replace('\r',''))
     with connect(qmp_port) as s:
@@ -83,8 +116,19 @@ try:
     ppm=(out/'scanout.ppm').read_bytes();header=ppm.split(b'\n',3);assert header[0]==b'P6'
     w,h=map(int,header[1].split());raw=header[3]
     assert len(raw)==w*h*3
-    counts=[sum(raw[i:i+3]==bytes.fromhex(color) for i in range(0,len(raw),3)) for color in ('39d1e5','9d75e5','161b21','21272d')]
-    assert min(counts)>1000,counts
+    if wayland:
+        assert (w,h)==(1280,800)
+        counts=[sum(raw[i:i+3]==bytes.fromhex(color) for i in range(0,len(raw),3)) for color in ('33ccff','c77dff')]
+        assert counts==[32000,32000],counts
+        import hashlib
+        cropped=b'P6\n1280 720\n255\n'+raw[40*w*3:760*w*3]
+        sha=hashlib.sha256(cropped).hexdigest()
+        # Exact pixel equality between guest capture and QMP scanout region.
+        assert any(sha in x for x in report),sha
+        report.append(f'KMS_WAYLAND_EXACT_SHA {sha}\n')
+    else:
+        counts=[sum(raw[i:i+3]==bytes.fromhex(color) for i in range(0,len(raw),3)) for color in ('39d1e5','9d75e5','161b21','21272d')]
+        assert min(counts)>1000,counts
     report.append(f'QMP_SCANOUT_PIXELS {w}x{h} {counts}\nKMS_VM_PASS\n')
     print(report[-1],flush=True)
 finally:
