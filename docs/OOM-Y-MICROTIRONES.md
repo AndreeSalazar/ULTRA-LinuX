@@ -93,3 +93,36 @@ de MangoHud. No atribuir los tirones a un solo contador.
 Referencias: https://docs.kernel.org/scheduler/sched-stats.html
 https://docs.kernel.org/block/stat.html y
 https://docs.kernel.org/admin-guide/cgroup-v2.html.
+
+## 25 de diciembre: OOM real del juego y nueva reserva
+
+En metal, dmesg confirma dos cierres por OOM del cgroup de DyingLightGame_
+(PID 8685 y 20917); ultimo RSS anonimo 8,3 GiB. El techo de sesion era
+14.607.552.512 bytes, hubo 1.232.543 eventos max y 2 oom_kill. Swap 0 B.
+La disponibilidad posterior al cierre no demuestra disponibilidad en el
+instante del fallo. Una muestra durante juego si registro 2,23 GiB
+disponibles globales con eventos max; por eso el techo es un candidato real.
+
+Se prueba una reserva proporcional 6,25%, minimo 512 MiB, maximo 1 GiB,
+en lugar del 12,5% (hasta 2 GiB). En 15,55 GiB de MemTotal recupera
+aproximadamente 1 GiB del presupuesto de sesion, sin desactivar el OOM
+nativo ni los limites por aplicacion. Es una hipotesis para A/B en metal,
+no una garantia de que el juego nunca cierre; el techo tampoco reserva
+fisicamente memoria. El plan puro permite contrastar tamanos sin escribir
+en cgroups. ultra oom muestra memoria anon/file/kernel, refault/reclaim,
+pico y swap del grupo y MemAvailable/SwapTotal globales.
+
+QEMU con el mismo EFI 7.3.0-rc7-pc-g32c52ec87d62: modprobe zram devuelve
+modulo no encontrado; no existe dispositivo zram. Por ello se declara
+SWAP y ZRAM requeridos en la siguiente compilacion PC/generico; el EFI
+instalado no cambia. No activar swap en SSD automaticamente (ya hay
+indicios de espera E/S). Evaluar zram limitado a 25% de RAM, max 4 GiB
+logicos, mediante un banco independiente cuando el nuevo kernel arranque.
+
+El comando `ultra salud` muestra memoria y el ultimo informe de discos.
+`ultra latencia guardar` crea un archivo privado unico en HOME con 60 s
+de telemetria y muestra su resumen sin tener que escribir redirecciones.
+Pruebas de fuente: 5 OOM, 9 latencia, 2 GTA; QEMU 3 GiB comprueba el
+calculo de reserva para 2/8/16/32 GiB, techo no ampliable, cuota CPU,
+cierre OOM aislado y 97 muestras en 10 s. Los 10 tests de respaldo pasan
+en el Linux real de la VM, incluyendo flock, rotacion y restauracion.

@@ -31,6 +31,16 @@ def counters(path, keys):
     return ' '.join(f'{key}={data.get(key, "NA")}' for key in keys)
 
 
+def meminfo(path):
+    keys = ('MemTotal', 'MemAvailable', 'SwapTotal', 'SwapFree')
+    values = {}
+    for line in read(path).splitlines():
+        match = re.fullmatch(r'([A-Za-z]+):\s+([0-9]+) kB', line)
+        if match and match[1] in keys:
+            values[match[1]] = match[2]
+    return ' '.join(f'{key}={values.get(key, "NA")}' for key in keys)
+
+
 def report(proc=PROC, cg=CG):
     keys = ('high', 'max', 'oom', 'oom_kill', 'oom_group_kill', 'sock_throttled')
     output = [
@@ -38,7 +48,9 @@ def report(proc=PROC, cg=CG):
         f'panic_on_oom={scalar(proc/"sys/vm/panic_on_oom")}',
         f'oom_kill_allocating_task={scalar(proc/"sys/vm/oom_kill_allocating_task")}',
         'global_vm ' + counters(proc/'vmstat', ('oom_kill', 'pgmajfault', 'compact_stall', 'pswpin', 'pswpout')),
-        'memoria_sesion ' + ' '.join(f'{key}={scalar(cg/key)}' for key in ('memory.current', 'memory.high', 'memory.max', 'memory.oom.group')),
+        'memoria_sesion ' + ' '.join(f'{key}={scalar(cg/key)}' for key in ('memory.current', 'memory.peak', 'memory.high', 'memory.max', 'memory.oom.group', 'memory.swap.current', 'memory.swap.max')),
+        'memoria_desglose ' + counters(cg/'memory.stat', ('anon', 'file', 'kernel', 'sock', 'shmem', 'pagetables', 'workingset_refault_anon', 'workingset_refault_file', 'pgscan', 'pgsteal')),
+        'memoria_global_kib ' + meminfo(proc/'meminfo'),
         'eventos_jerarquicos ' + counters(cg/'memory.events', keys),
         'eventos_locales ' + counters(cg/'memory.events.local', keys),
     ]

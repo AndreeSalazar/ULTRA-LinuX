@@ -10,7 +10,16 @@ assert {'cpu','memory','pids'}<=set((base/'cgroup.controllers').read_text().spli
 try:(base/'memory.max').write_text('max')
 except PermissionError:pass
 else:raise AssertionError('Usuario pudo aumentar limite del supervisor')
-assert 0<int((base/'memory.max').read_text())<int(app.memory()['MemTotal'])*1024
+total=int(app.memory()['MemTotal'])*1024
+reserve=max(512*1024**2,min(total//16,1024**3))
+limit=int((base/'memory.max').read_text())
+assert 0<=total-reserve-limit<os.sysconf('SC_PAGE_SIZE')
+for n in (2,8,16,32):
+ total=n*1024**3
+ planned=subprocess.check_output(['/usr/bin/bash','/usr/local/libexec/ultra-preparar-limites','--plan',str(total)],text=True).split()
+ r=max(512*1024**2,min(total//16,1024**3))
+ assert planned==[str(total-r),str(r)]
+print('RESERVA-PLAN-OK',flush=True)
 assert (base/'memory.high').read_text().strip()=='max'
 assert (base/'memory.oom.group').read_text().strip()=='0'
 assert Path('/proc/sys/vm/panic_on_oom').read_text().strip()=='0'

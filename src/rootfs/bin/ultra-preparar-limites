@@ -2,7 +2,23 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Root establishes an immutable session ceiling; no commands arrive from users.
 set -euo pipefail
-[[ $(id -u) == 0 ]] || exit 1
+# Calculo puro: reserva 6.25%, entre 512 MiB y 1 GiB.
+# Se conserva un techo explicito y no se promete RAM fisicamente reservada.
+plan_memoria() {
+    local total=$1 reserve maximum
+    [[ $total =~ ^[1-9][0-9]{0,15}$ ]] || return 1
+    reserve=$((total/16))
+    ((reserve>=536870912)) || reserve=536870912
+    ((reserve<=1073741824)) || reserve=1073741824
+    maximum=$((total-reserve))
+    ((maximum>=536870912)) || return 1
+    printf '%s %s\n' "$maximum" "$reserve"
+}
+if [[ ${1:-} == --plan && $# == 2 ]]; then
+    plan_memoria "$2"
+    exit $?
+fi
+[[ $# == 0 && $(id -u) == 0 ]] || exit 1
 root=/sys/fs/cgroup
 [[ -d $root && ! -L $root ]] || exit 1
 mountpoint -q "$root" || mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 "$root"
@@ -13,9 +29,15 @@ printf '+cpu +memory +pids\n' > "$root/cgroup.subtree_control"
 base=$root/ultra-usuario
 mkdir -p "$base"
 total=$(awk '/^MemTotal:/ {printf "%.0f\n", $2*1024}' /proc/meminfo)
-reserve=$((total/8)); ((reserve>=536870912)) || reserve=536870912
-((reserve<=2147483648)) || reserve=2147483648
-maximum=$((total-reserve)); ((maximum>=536870912)) || exit 1
+plan=$(plan_memoria "$total") || exit 1
+read -r maximum reserve <<< "$plan"
+# Never lower a live ceiling beneath already charged memory.
+current=$(cat "$base/memory.current")
+[[ $current =~ ^[0-9]+$ ]] || exit 1
+if ((current>maximum)); then
+    printf 'AMARILLO [LIMITES]: cambio diferido; memoria actual supera el nuevo techo\n'
+    exit 1
+fi
 # The kernel OOM handler remains the last resort at the hard ceiling.
 # Avoid forced reclaim at 90% of the ceiling: this can stall games with
 # physical memory still available. Keep the reserve and explicit app limits.

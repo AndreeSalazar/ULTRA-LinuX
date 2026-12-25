@@ -25,7 +25,7 @@ case $perfil in
                # /dev/fb0, so the init can draw the ULTRA logo on the firmware screen.
                FB_DEVICE
                # Arch's system as a root: EROFS below, a writable layer in memory on top.
-               OVERLAY_FS USER_NS MEMCG CFS_BANDWIDTH CGROUP_PIDS)
+               OVERLAY_FS USER_NS MEMCG CFS_BANDWIDTH CGROUP_PIDS SWAP ZRAM)
         modules_list=(R8169 SND_HDA_INTEL SND_HDA_GENERIC SND_HDA_CODEC_REALTEK SND_HDA_CODEC_HDMI SND_USB_AUDIO SENSORS_K10TEMP)
         # No boot loader: the firmware runs the kernel directly, so its arguments live inside it.
         # The last console becomes /dev/console; init starts a shell on every active console.
@@ -41,7 +41,7 @@ case $perfil in
         required=(KFENCE KASAN KASAN_GENERIC UBSAN UBSAN_BOUNDS PROVE_LOCKING DETECT_HUNG_TASK SOFTLOCKUP_DETECTOR) ;;
     *) echo "ROJO: perfil desconocido $perfil"; exit 1 ;;
 esac
-if [[ $perfil = generico || $perfil = pc ]]; then required+=(MEMCG CFS_BANDWIDTH CGROUP_PIDS); fi
+if [[ $perfil = generico || $perfil = pc ]]; then required+=(MEMCG CFS_BANDWIDTH CGROUP_PIDS SWAP ZRAM); fi
 if [[ $perfil = pc ]]; then
     # generico tuned for this project's Ryzen 5 5600X: Zen 3 only, by design. The workshop
     # VM runs with -cpu host, so -march=native here is the real CPU. Guardians stay intact:

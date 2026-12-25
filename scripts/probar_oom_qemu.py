@@ -114,7 +114,7 @@ try:
  command('stty -echo')
  command('test -x /arch/usr/bin/python && test -d /arch/usr/local/libexec && test -d /arch/usr/local/bin')
  for folder,names in (('libexec',('ultra-preparar-limites','ultra-informe-gpu','ultra-salud')),
-                      ('bin',('ultra','ultra-oom','ultra-latencia','ultra-modo-juego'))):
+                      ('bin',('ultra','ultra-oom','ultra-latencia','ultra-modo-juego','ultra-diagnostico-gta','ultra-respaldo'))):
   for name in names:
    src=R/'src/rootfs/bin'/name;dest='/arch/usr/local/'+folder+'/'+name
    if opts.installed:
@@ -136,6 +136,17 @@ try:
  out=command("ultra-entrar /usr/bin/bash -c 'ultra latencia 10 > /tmp/latencia.jsonl; /usr/bin/python -c \"import json; rows=[json.loads(s) for s in open(\\\"/tmp/latencia.jsonl\\\")]; assert len(rows)>60; assert any(r.get(\\\"cpu\\\") for r in rows[1:]); print(\\\"LATENCIA-REAL\\\",len(rows)-1)\"'",30)
  print(out[-2000:],flush=True)
  assert 'LATENCIA-REAL' in out
+ out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/local/bin/ultra salud')
+ assert 'memoria_desglose' in out and 'Almacenamiento' in out
+ print('SALUD-REAL',flush=True)
+ out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/env HOME=/home/ultra /usr/local/bin/ultra diagnostico gta')
+ assert 'GTA V Enhanced Epic' in out and 'no_log' in out
+ print('GTA-DIAGNOSTICO-REAL',flush=True)
+ if opts.installed:
+  # Only the disposable VM user home receives the 60-second capture.
+  out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/env HOME=/home/ultra /usr/local/bin/ultra latencia guardar',100)
+  assert 'Informe guardado: /home/ultra/latencia-ULTRA-' in out
+  print('CAPTURA-GUARDADA-REAL',flush=True)
  print('QEMU VALIDADO',flush=True)
 finally:
  if c:
