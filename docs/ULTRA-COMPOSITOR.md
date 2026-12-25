@@ -65,3 +65,42 @@ El demo devuelve placements de 3 ventanas 1920×1080 y un frame solicitado;
 idle devuelve None. Esto solo valida la lógica, no realiza rendering, no
 arranca un servidor Wayland, no constituye un compositor funcional. El
 siguiente paso es el backend anidado Linux.
+
+## Render lab 0.1: dos núcleos intercambiables
+
+`src/compositor-rust/render-lab` es un ejecutable independiente con contrato
+`Backend` que consume una lista de comandos de escena derivada de la política
+de ventanas. Dos implementaciones: rasterizador CPU de referencia sin
+Smithay, y Smithay 0.7.0/Pixman con feature opcional `pixman`. El núcleo de
+ventanas no depende de ninguna de las dos; el backend, la escena y la política
+están separados. Cargo.lock fijado. Sin root ni acceso a hardware.
+
+El render se realizó en un entorno Linux de laboratorio distinto del PC, Rust
+1.95, Smithay/Pixman reales sobre framebuffer offscreen 1280×720. Las tres
+superficies son fixtures (no Alacritty ni Thunar ni aplicaciones Wayland
+abiertas). La imagen producida por ambos backends es exactamente idéntica
+píxel a píxel. `evidencias/compositor-rust-2026-12-25/grafito-lab-render-real.png`.
+7 procesos independientes por backend, mediana de PSS/RSS leída de
+/proc/self/smaps_rollup después del render/exportación y tiempo del primer
+frame (incluye creación/copia del buffer, excluye exportación PPM):
+
+| Backend | PSS MiB | RSS MiB | Tiempo ms |
+|---|---:|---:|---:|
+| CPU referencia | 7,85 | 8,54 | 2,84 |
+| Smithay/Pixman | 4,37 | 5,06 | 7,80 |
+
+Los datos no son consumo de un compositor completo. El CPU conserva su buffer
+interno y devuelve una copia mientras Pixman produce una copia y descarta su
+buffer temporal al salir de render; esa diferencia explica parte de la RAM
+observada. No se comparan estas cifras con los ~180 MiB PSS de Hyprland, ni
+se extrapolan a FPS. Las 6762 operaciones de dibujo de la escena incluyen
+texto pixelado y superficies de prueba. Cloud sin permiso para sockets Unix:
+el arranque de Xorg y socket de Wayland fueron bloqueados; se ejecutó un
+render real offscreen en vez de afirmar funcionalidad de clientes. No se
+alteró ningún permiso del PC ni se evitó la restricción del entorno.
+
+Validación: 10 pruebas de política Rust, Clippy limpio; 2 pruebas del renderer
+Linux con Pixman (incluye igualdad byte por byte), 1 CPU-only Linux y 1
+CPU-only Windows compilado directamente sin dependencias adicionales.
+Siguiente fase: compositor Wayland anidado/DRM con XWayland y clientes reales
+cuando haya un entorno de pruebas adecuado. Hyprland sigue activo.

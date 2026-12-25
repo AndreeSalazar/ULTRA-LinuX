@@ -1,0 +1,17 @@
+[package]
+name="ultra-compositor-render"
+version="0.1.0"
+edition="2021"
+license="GPL-2.0-only"
+[features]
+default=[]
+pixman=["dep:smithay"]
+[dependencies]
+ultra-compositor-core={path=".."}
+smithay={version="=0.7.0",default-features=false,features=["renderer_pixman"],optional=true}
+[profile.release]
+opt-level="s"
+lto=true
+codegen-units=1
+panic="abort"
+strip=true
