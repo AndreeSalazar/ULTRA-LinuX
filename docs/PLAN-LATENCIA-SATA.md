@@ -98,3 +98,5 @@ aprobados; solo 8192 bytes de aumento. Se retiró el stage temporal, no respaldo
 19 pruebas Linux (9 guardia/perfiles + 10 latencia), incluida identidad con symlinks
 sysfs sintéticos; telemetría toma muestras reales en guest y el guardián rechaza
 una partición no identificada y usuario sin privilegios.
+
+Arranque independiente de la imagen final en build/archivos-qemu-20261225-140244/serial.log: 19 pruebas de E/S, terminal, explorador, atajos y recuperación aprobados. Instalación autorizada en A: a las 14:09 Lima; recibo build/io-qemu-20261225-140013/instalacion.json. Respaldo de 22 archivos activos, cuatro históricos intactos; se reutilizó únicamente la copia genérica previa verificada por SHA. EFI y datos sin cambios. Los perfiles siguen opt-in, no se declara mejora al metal antes de medir.
