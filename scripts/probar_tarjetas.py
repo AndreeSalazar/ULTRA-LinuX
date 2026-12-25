@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Prueba ultra-tarjetas: lecturas con /proc y /sys falsos, JSON que coincide con eww.yuck,
-y abrir, ocultar o caer a la version de texto con eww y foot falsos."""
+y abrir, ocultar o caer a la version de texto con eww y ultra-terminal falsos."""
 import importlib.machinery
 import importlib.util
 import json
@@ -48,7 +48,7 @@ def main():
         assert t.temperatura() == 71.5, 'CPU identificada; sensor invalido descartado'
         g = t.gpu_amd(); assert g['pct'] == 63 and g['vram'] == 3.0 and g['vram_total'] == 8.0
         assert t.legible(1536) == '1.5 KB/s' and t.legible(3 * 2**20) == '3.0 MB/s'
-        top = t.mas_cpu({'1': ('steam', 0), '2': ('foot', 0)}, {'1': ('steam', 300), '2': ('foot', 10), '3': ('nuevo', 999)}, 2.0)
+        top = t.mas_cpu({'1': ('steam', 0), '2': ('ultra-terminal', 0)}, {'1': ('steam', 300), '2': ('ultra-terminal', 10), '3': ('nuevo', 999)}, 2.0)
         assert top['nombre'] == 'steam' and top['pct'] == 150
         assert t.mas_cpu({'1': ('a', 0)}, {'1': ('a', 0)}, 2.0)['nombre'] == 'en calma'
         # Migrar a tema personal no debe dejar el daemon del sistema sin controlar.
@@ -86,7 +86,7 @@ def main():
         bin_ = tmp / 'bin'; bin_.mkdir(); reg = tmp / 'llamadas'; home = tmp / 'home'; home.mkdir()
         (bin_ / 'eww').write_text(f'#!/bin/bash\nprintf "eww %s\\n" "$*" >> {reg}\n'
                                   f'[[ $3 == active-windows && -f {tmp}/abierta ]] && echo "tarjetas: tarjetas"\nexit 0\n')
-        (bin_ / 'foot').write_text(f'#!/bin/bash\nprintf "foot %s\\n" "$*" >> {reg}\n')
+        (bin_ / 'ultra-terminal').write_text(f'#!/bin/bash\nprintf "ultra-terminal %s\\n" "$*" >> {reg}\n')
         for f in bin_.iterdir(): f.chmod(0o755)
         herramienta = tmp / 'ultra-tarjetas'
         herramienta.write_text(FUENTE.read_text().replace('if os.geteuid() != 1000:', 'if False:'))
@@ -114,7 +114,7 @@ def main():
         llamadas = correr('recargar')
         assert f'--config {home}/.config/ultra/tema-personal/eww kill' in llamadas and 'open tarjetas' in llamadas
         (bin_ / 'eww').unlink()
-        assert 'foot --title=ULTRA / Equipo en vivo watch -n 2 ultra-equipo texto' in correr('alternar')
+        assert 'ultra-terminal --title=ULTRA / Equipo en vivo watch -n 2 ultra-equipo texto' in correr('alternar')
         assert correr('iniciar') == ''
     print('VERDE: tarjetas leen CPU, RAM, GPU, red, discos y temperatura; JSON coincide con eww; abrir, ocultar y texto sin eww')
 

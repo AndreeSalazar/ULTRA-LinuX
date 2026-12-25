@@ -63,7 +63,7 @@ def main():
     r=subprocess.run(['fuzzel','--dmenu','--only-match','--no-sort','--width=72','--lines=4',
                       '--prompt=Energia CPU / '], input='\n'.join(labels)+'\n', text=True, capture_output=True, check=False)
     selected=labels.get(r.stdout.strip()) if r.returncode==0 else None
-    if selected == 'estado': os.execvp('foot',['foot','--hold','--title=ULTRA / Energia CPU','ultra-energia','estado'])
+    if selected == 'estado': os.execvp('ultra-terminal',['ultra-terminal','--hold','--title=ULTRA / Energia CPU','ultra-energia','estado'])
     elif selected: elegir(selected)
 
 

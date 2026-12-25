@@ -70,7 +70,7 @@
       "format-alt": "{:%a %d %b · LIMA}",
       "timezone": "America/Lima",
       "locale": "es_PE.UTF-8",
-      "on-click-right": "foot --hold ultra-hora",
+      "on-click-right": "ultra-terminal --hold ultra-hora",
       "tooltip-format": "<big>{:%A %d de %B}</big>\n<tt>{calendar}</tt>"
     },
     "cpu": {
@@ -82,14 +82,14 @@
       "tooltip": true,
       "tooltip-format": "CPU {usage}% · carga {load} · {avg_frequency} GHz\nClic: lo que mas consume y cerrarlo o frenarlo\nClic derecho: administrador ordenado por CPU",
       "on-click": "ultra-aplicaciones rapido cpu",
-      "on-click-right": "foot --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones --orden cpu"
+      "on-click-right": "ultra-terminal --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones --orden cpu"
     },
     "memory": {
       "format": "<span color='#00f0ff' size='small'>RAM</span> {used:0.1f}G",
       "interval": 5,
       "tooltip-format": "RAM: {used:0.2f} / {total:0.2f} GiB · {percentage}%\nClic: lo que mas memoria usa y cerrarlo o limitarlo\nClic derecho: administrador ordenado por RAM",
       "on-click": "ultra-aplicaciones rapido ram",
-      "on-click-right": "foot --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones --orden ram"
+      "on-click-right": "ultra-terminal --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones --orden ram"
     },
     "network": {
       "format-ethernet": "<span color='#00f0ff' size='small'>NET</span> {ifname}",
@@ -107,7 +107,7 @@
     "custom/autor": {
       "format": "EDDI",
       "tooltip-format": "Eddi Salazar · autor de ULTRA LinuX / BMO-X",
-      "on-click": "foot --hold /usr/bin/cat /etc/ultra/AUTOR.txt"
+      "on-click": "ultra-terminal --hold /usr/bin/cat /etc/ultra/AUTOR.txt"
     },
     "custom/logout": {
       "format": "",
@@ -128,7 +128,7 @@
       "exec": "ultra-equipo barra",
       "return-type": "json",
       "interval": 10,
-      "on-click": "foot --title='ULTRA / Equipo en vivo' watch -n 2 ultra-equipo texto",
+      "on-click": "ultra-terminal --title='ULTRA / Equipo en vivo' watch -n 2 ultra-equipo texto",
       "tooltip": true
     }
   },
@@ -164,7 +164,7 @@
     "custom/terminal": {
       "format": "",
       "tooltip-format": "Terminal · Super+Enter",
-      "on-click": "foot"
+      "on-click": "ultra-terminal"
     },
     "custom/editor": {
       "format": "",
@@ -174,7 +174,7 @@
     "custom/help": {
       "format": "",
       "tooltip-format": "Ayuda · Super+H",
-      "on-click": "foot /usr/bin/less /etc/ultra/AYUDA.txt"
+      "on-click": "ultra-terminal /usr/bin/less /etc/ultra/AYUDA.txt"
     },
     "custom/games": {
       "format": "",

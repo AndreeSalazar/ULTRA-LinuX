@@ -1,0 +1,6 @@
+# ULTRA interactive terminal only. Keep existing user aliases and functions.
+[[ ! -r "$HOME/.bashrc" ]] || source "$HOME/.bashrc"
+if [[ $- == *i* && -t 1 && ${ULTRA_TERMINAL_NO_STYLE:-0} != 1 ]]; then
+    /usr/local/bin/ultra-terminal --status
+    PS1='\[\e[38;2;90;216;255m\]╭─[ULTRA]\[\e[0m\] \[\e[38;2;192;59;255m\]\u@\h\[\e[0m\] \[\e[38;2;158;168;185m\]\w\[\e[0m\]\n\[\e[38;2;90;216;255m\]╰─❯\[\e[0m\] '
+fi

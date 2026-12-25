@@ -16,7 +16,7 @@ spec=importlib.util.spec_from_loader(loader.name,loader);app=importlib.util.modu
 class Super(unittest.TestCase):
     def test_fixed_selection_and_namespace(self):
         with patch.object(app.subprocess,'run',return_value=subprocess.CompletedProcess([],0,'2\n','')) as run:
-            self.assertEqual(app.selected('menu'),['foot'])
+            self.assertEqual(app.selected('menu'),['ultra-terminal'])
         args=run.call_args.args[0]
         self.assertIn('--index',args);self.assertIn('--namespace=ultra-super-menu',args)
         self.assertIn('Super+Enter',run.call_args.kwargs['input'])

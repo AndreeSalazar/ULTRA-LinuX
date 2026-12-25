@@ -7,7 +7,7 @@ if [[ $mode == menu ]]; then
     choice=$(printf '%s\n' 'Informe Vulkan / OpenGL' 'Cubo Vulkan' 'Cubo Vulkan con validacion' 'Efectos reducidos' 'Efectos vivos' |
         fuzzel --dmenu --prompt='Graficos / ' --lines=5) || exit 0
     case $choice in
-        'Informe Vulkan / OpenGL') exec foot --hold /usr/local/bin/ultra-graficos informe;;
+        'Informe Vulkan / OpenGL') exec ultra-terminal --hold /usr/local/bin/ultra-graficos informe;;
         'Cubo Vulkan') mode=cubo;;
         'Cubo Vulkan con validacion') mode=validar;;
         'Efectos reducidos') exec ultra-ambiente sobrio;;

@@ -1,0 +1,50 @@
+# ULTRA-LinuX / BMO-X. Alacritty uses native Wayland.
+[window]
+padding = { x = 14, y = 14 }
+opacity = 1.0
+
+[font]
+normal = { family = "JetBrains Mono", style = "Regular" }
+size = 11.0
+
+[colors.primary]
+background = "#06050a"
+foreground = "#ece9dc"
+[colors.normal]
+black = "#0a0910"
+red = "#ff2a4f"
+green = "#3dff9a"
+yellow = "#fcee0a"
+blue = "#2f7bff"
+magenta = "#c03bff"
+cyan = "#00f0ff"
+white = "#c9c6b8"
+[colors.bright]
+black = "#625f70"
+red = "#ff6b85"
+green = "#8affc1"
+yellow = "#fff36b"
+blue = "#5ad8ff"
+magenta = "#d97bff"
+cyan = "#8af6ff"
+white = "#ffffff"
+[colors.selection]
+text = "#000000"
+background = "#5ad8ff"
+[colors.cursor]
+text = "#000000"
+cursor = "#5ad8ff"
+
+[selection]
+save_to_clipboard = false
+[terminal]
+osc52 = "OnlyCopy"
+[terminal.shell]
+program = "/usr/bin/bash"
+args = ["--rcfile", "/etc/ultra/terminal-bashrc", "-i"]
+
+[keyboard]
+bindings = [
+    { key = "C", mods = "Control|Shift", action = "Copy" },
+    { key = "V", mods = "Control|Shift", action = "Paste" },
+]

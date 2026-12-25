@@ -23,7 +23,7 @@ kernel_before=$(sha256sum bzImage-tiny64)
 rm -f build-complete
 if [[ $modo == completo ]]; then
 sudo pacman --config "$art/pacman-sistema.conf" --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" \
-        -S --needed --noconfirm papirus-icon-theme otf-font-awesome ttf-jetbrains-mono rustup gcc git pkgconf grim slurp wl-clipboard cliphist python-pillow gtk3 gtk-layer-shell libdbusmenu-gtk3 mako libnotify gawk procps-ng lib32-libxtst lib32-libxrandr mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret \
+        -S --needed --noconfirm papirus-icon-theme otf-font-awesome ttf-jetbrains-mono rustup gcc git alacritty pkgconf grim slurp wl-clipboard cliphist python-pillow gtk3 gtk-layer-shell libdbusmenu-gtk3 mako libnotify gawk procps-ng lib32-libxtst lib32-libxrandr mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret \
         gvfs xdg-user-dirs ristretto pragha
 bash "$lab/instalar-eww.sh" "$art/sistema-a" "$art" "$base"
 bash "$lab/instalar-carpetas.sh" "$art/sistema-a" "$art" "$base"
@@ -36,6 +36,7 @@ if sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" 
     sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" -R --noconfirm woff2-font-awesome
 fi
 fi
+bash "$lab/rootfs/terminal-rust/instalar.sh" "$art/sistema-a" "$art"
 { find "$lab/rootfs/bin" "$lab/rootfs/desktop" "$lab/rootfs/fuentes" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum;
   sha256sum "$lab/actualizar-escritorio.sh"; } > fuentes-escritorio.sha256
 sudo install -m 0644 "$lab/rootfs/desktop/"* "$art/sistema-a/etc/ultra/"

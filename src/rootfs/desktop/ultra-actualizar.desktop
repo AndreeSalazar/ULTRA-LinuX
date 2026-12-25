@@ -2,7 +2,7 @@
 Type=Application
 Name=Consultar actualizaciones
 Comment=Consulta Brave y el estado del canal de ULTRA
-Exec=foot --hold --title=ULTRA-actualizador /usr/local/bin/ultra buscar
+Exec=ultra-terminal --hold --title=ULTRA-actualizador /usr/local/bin/ultra buscar
 Icon=system-software-update
 Terminal=false
 Categories=System;

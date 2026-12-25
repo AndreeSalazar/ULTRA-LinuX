@@ -987,7 +987,7 @@ def ui(action=None):
         atomic_json(CONFIG, config+[item])
         run('/usr/bin/notify-send', 'Seleccion guardada / pendiente de activar', 'Tu carpeta ya se recuerda. Guarda tu trabajo, cierra el escritorio y vuelve a entrar desde e. Al regresar se preparan los montajes y se revisa Steam automaticamente. Consulta Super+Espacio > Discos y bibliotecas.')
     elif action == 'status':
-        subprocess.Popen(['foot', '--hold', '/usr/local/bin/ultra-bibliotecas', 'estado'])
+        subprocess.Popen(['ultra-terminal', '--hold', '/usr/local/bin/ultra-bibliotecas', 'estado'])
     elif action in ('open', 'play'):
         active = [r for r in catalog.get('folders', []) if r['status'] == 'activa']
         item = choose('Carpetas activas', [(r['relative'] or r['uuid'], r) for r in active])

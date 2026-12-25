@@ -9,7 +9,7 @@
     ultra-tarjetas parar
 
 Solo lee /proc, /sys y, si existe, nvidia-smi. Sin eww, Super+F9 abre la version
-de texto (foot + ultra-equipo).
+de texto (ultra-terminal + ultra-equipo).
 """
 import json
 import fcntl
@@ -311,7 +311,7 @@ def ejecutar_accion():
     if os.geteuid() != 1000: raise ValueError('abrir como usuario del escritorio')
     if not shutil.which('eww'):
         if accion == 'alternar':
-            os.execvp('foot', ['foot', '--title=ULTRA / Equipo en vivo', 'watch', '-n', '2', 'ultra-equipo', 'texto'])
+            os.execvp('ultra-terminal', ['ultra-terminal', '--title=ULTRA / Equipo en vivo', 'watch', '-n', '2', 'ultra-equipo', 'texto'])
         return
     if accion == 'iniciar':
         if activas(): abrir()

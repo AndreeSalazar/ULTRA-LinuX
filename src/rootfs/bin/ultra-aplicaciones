@@ -130,7 +130,7 @@ def quick(order):
     full='Abrir el administrador completo'
     choice=pick(labels+[full],'CPU' if order=='cpu' else 'RAM',color)
     if choice is None: return
-    if choice==full: os.execvp('foot',['foot','--fullscreen','--title=ULTRA / Aplicaciones','ultra-aplicaciones','--orden',order])
+    if choice==full: os.execvp('ultra-terminal',['ultra-terminal','--fullscreen','--title=ULTRA / Aplicaciones','ultra-aplicaciones','--orden',order])
     r=rows[labels.index(choice)]
     label=pick([a for a,_ in ACTIONS],r['name'][:24].upper(),color)
     action=dict(ACTIONS).get(label)

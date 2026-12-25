@@ -230,7 +230,7 @@ if [[ -n $cmdline ]]; then
         -e '/^DownloadUser/d' -e '/^#\[multilib\]/,+1s/^#//' /etc/pacman.conf > "$art/pacman-sistema.conf"
     # W1: the base. W2: the first Wayland window: cage (compositor), foot (terminal), seatd
     # (session), systemd only for its udevd (devices for libinput), and a font.
-    arch_pkgs=(filesystem glibc bash coreutils grep sed less cage foot seatd systemd ttf-dejavu ttf-jetbrains-mono util-linux shadow perf
+    arch_pkgs=(filesystem glibc bash coreutils grep sed less cage foot alacritty seatd systemd ttf-dejavu ttf-jetbrains-mono util-linux shadow perf
         hyprland=SERIE fuzzel waybar thunar mousepad dbus tzdata chrony swaybg librsvg
         nss alsa-lib libcups libxcomposite libxdamage libxrandr ca-certificates curl openssl python iproute2 dhcpcd
         ethtool linux-firmware-realtek papirus-icon-theme otf-font-awesome mako libnotify
@@ -291,6 +291,7 @@ if [[ -n $cmdline ]]; then
     bash "$lab/instalar-heroic.sh" "$sistema" "$art" "$base"
     bash "$lab/instalar-heronite.sh" "$sistema" "$art" "$base"
     bash "$lab/instalar-discord.sh" "$sistema" "$art" "$base"
+    bash "$lab/rootfs/terminal-rust/instalar.sh" "$sistema" "$art"
     bash "$lab/instalar-eww.sh" "$sistema" "$art" "$base"
     bash "$lab/instalar-carpetas.sh" "$sistema" "$art" "$base"
     bash "$lab/instalar-waybar-lua.sh" "$sistema" "${ULTRA_BUILD_CACHE:-$base}/waybar-lua"

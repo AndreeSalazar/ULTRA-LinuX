@@ -15,11 +15,11 @@ MENUS = {
     'menu': ('BMO-X // SUPER', 'c03bffff', [
         ('', 'Brave', 'Super+B', ['ultra-brave']),
         ('', 'Archivos', 'Super+E', ['thunar']),
-        ('', 'Terminal', 'Super+Enter', ['foot']),
+        ('', 'Terminal', 'Super+Enter', ['ultra-terminal']),
         ('', 'Buscar archivos', 'Super+F', ['ultra-buscar-archivos']),
         ('', 'Biblioteca PERSONAL', 'Super+Shift+F', ['ultra-personal','abrir']),
         ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
-        ('', 'Verificar escritorio', '', ['foot','--hold','ultra-verificar-escritorio']),
+        ('', 'Verificar escritorio', '', ['ultra-terminal','--hold','ultra-verificar-escritorio']),
         ('', 'Ver imágenes', '', ['ristretto']),
         ('', 'Escuchar música', '', ['pragha']),
         ('', 'Juegos', 'Super+J', ['ultra-juegos','menu']),
@@ -47,7 +47,7 @@ MENUS = {
     'atajos': ('Atajos del escritorio', '00f0ffff', [
         ('', 'Cambiar de ventana', 'Alt+Tab / Alt+Shift+Tab', None),
         ('', 'Cerrar ventana', 'Alt+F4', None),
-        ('', 'Abrir terminal', 'Ctrl+Alt+T', ['foot']),
+        ('', 'Abrir terminal', 'Ctrl+Alt+T', ['ultra-terminal']),
         ('', 'Abrir archivos', 'Super+E', ['thunar']),
         ('', 'Copiar, cortar y pegar', 'Ctrl+C / Ctrl+X / Ctrl+V', None),
         ('', 'Renombrar en Thunar', 'F2', None),
@@ -66,7 +66,7 @@ MENUS = {
         ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
         ('', 'Archivos', 'Super+E', ['thunar']),
         ('', 'Navegador', 'Super+B', ['ultra-brave']),
-        ('', 'Terminal', 'Super+Enter', ['foot']),
+        ('', 'Terminal', 'Super+Enter', ['ultra-terminal']),
         ('', 'Editor', 'Super+N', ['mousepad']),
         ('', 'Juegos', 'Super+J', ['ultra-juegos','menu']),
         ('', 'Capturas', 'Super+S', ['ultra-super','captura']),
@@ -77,7 +77,7 @@ MENUS = {
         ('', 'Resolucion / Hz', 'Super+P', ['ultra-pantallas','menu']),
         ('', 'Mouse y teclado', 'Super+M', ['ultra-entrada']),
         ('', 'Personalizar', 'Super+Shift+P', ['ultra-personalizar','menu']),
-        ('', 'Todos los atajos', 'Super+H', ['foot','/usr/bin/less','/etc/ultra/AYUDA.txt']),
+        ('', 'Todos los atajos', 'Super+H', ['ultra-terminal','/usr/bin/less','/etc/ultra/AYUDA.txt']),
         ('', 'Discord', 'Super+D', ['ultra-discord']),
         ('', 'USB: abrir, respaldar, expulsar', 'Super+U', ['ultra-usb','menu']),
     ]),
@@ -178,7 +178,7 @@ def main():
     command=recent() if action == 'historial' else selected(action)
     if command:
         if action=='captura': time.sleep(.2) # Release the menu grab before selecting/capturing.
-        if command[0]=='ultra-vigilante': command=['foot','--title=ULTRA / VIGILANTE',*command]
+        if command[0]=='ultra-vigilante': command=['ultra-terminal','--title=ULTRA / VIGILANTE',*command]
         os.execvp(command[0], command)
 
 

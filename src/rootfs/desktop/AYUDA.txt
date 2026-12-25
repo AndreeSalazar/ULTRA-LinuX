@@ -11,7 +11,9 @@ ultra bibliotecas         Detectar bibliotecas de Steam
 ultra actualizar brave    Instalar Brave estable para tu usuario. Reinicia Brave.
 ultra actualizar sistema  Descargar y verificar ULTRA con clave oficial. No instala.
 
-SUPER + Enter       Nueva terminal
+SUPER + Enter       Nueva terminal Rust (Alacritty)
+SUPER + Shift + Enter  Terminal de rescate (Foot)
+Ctrl + Shift + C/V   Copiar/Pegar en la terminal; Ctrl+C conserva SIGINT
 SUPER + R           Buscar aplicaciones (flechas y Enter)
 SUPER + E           Archivos (Thunar)
 SUPER + F           Buscar archivos por nombre o texto, leer y localizar en Thunar

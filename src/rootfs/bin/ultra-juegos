@@ -14,17 +14,17 @@ if [[ $action == menu ]]; then
         'Importar juegos GOG') exec ultra-bibliotecas importar-gog;;
         'Detectar bibliotecas de Steam') exec ultra-bibliotecas detectar-steam;;
         'Warframe / Steam') action=warframe;;
-        'Elegir carpetas y discos') exec foot --fullscreen --title='ULTRA / Discos y bibliotecas' /usr/local/bin/ultra-discos panel;;
-        'Mis carpetas y bibliotecas') exec foot --hold /usr/local/bin/ultra-bibliotecas estado;;
-        'Revisar bibliotecas de juegos') exec foot --fullscreen --title='ULTRA / Discos y bibliotecas' /usr/local/bin/ultra-discos panel;;
-        'Estado y espacio') exec foot --hold /usr/local/bin/ultra-juegos estado;;
-        'Registros de juegos') exec foot --hold /usr/local/bin/ultra-juegos registros;;
-        'Estado del lanzador') exec foot --hold /usr/local/bin/ultra-heronite estado;;
+        'Elegir carpetas y discos') exec ultra-terminal --fullscreen --title='ULTRA / Discos y bibliotecas' /usr/local/bin/ultra-discos panel;;
+        'Mis carpetas y bibliotecas') exec ultra-terminal --hold /usr/local/bin/ultra-bibliotecas estado;;
+        'Revisar bibliotecas de juegos') exec ultra-terminal --fullscreen --title='ULTRA / Discos y bibliotecas' /usr/local/bin/ultra-discos panel;;
+        'Estado y espacio') exec ultra-terminal --hold /usr/local/bin/ultra-juegos estado;;
+        'Registros de juegos') exec ultra-terminal --hold /usr/local/bin/ultra-juegos registros;;
+        'Estado del lanzador') exec ultra-terminal --hold /usr/local/bin/ultra-heronite estado;;
         'Steam / cliente directo') action=steam-directo;;
-        'Juegos y consumo en vivo') exec foot --title='ULTRA / Juegos en vivo' ultra-juegos-vivo panel;;
+        'Juegos y consumo en vivo') exec ultra-terminal --title='ULTRA / Juegos en vivo' ultra-juegos-vivo panel;;
         'FPS y HUD') exec ultra-hud menu;;
         'Warframe / diagnostico') action=warframe-diagnostico;;
-        'Warframe / panel de recursos') exec foot --title='ULTRA / Warframe diagnostico' ultra-diagnostico-juego panel;;
+        'Warframe / panel de recursos') exec ultra-terminal --title='ULTRA / Warframe diagnostico' ultra-diagnostico-juego panel;;
         'Warframe / capturas guardadas') exec ultra-diagnostico-juego registros;;
         *) exit 0;;
     esac

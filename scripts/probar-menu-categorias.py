@@ -8,13 +8,13 @@ import sys
 import tempfile
 
 source=Path(sys.argv[1]).resolve()
-categories=[('1 Aplicaciones','Navegador Brave','ultra-brave','00d4e8ff'),
-            ('2 Discos y bibliotecas','Panel de discos y preparacion','foot','2de2b8ff'),
-            ('3 Juegos','Steam','ultra-juegos','76ff58ff'),
-            ('4 Pantalla y graficos','Resolucion, Hz y escala','ultra-pantallas','5298ffff'),
-            ('5 Audio','Volumen 100%','ultra-audio','ffc857ff'),
-            ('6 Ambiente','Limpiar notificaciones','makoctl','c49affff'),
-            ('7 Sistema y ayuda','Ayuda y atajos','foot','ff657aff')]
+categories=[('1 Aplicaciones','Navegador Brave','ultra-brave','5ad8ffff'),
+            ('2 Discos y bibliotecas','Panel de discos y preparacion','ultra-terminal','00f0ffff'),
+            ('3 Juegos','Heronite / Steam y GOG','ultra-juegos','ff2a4fff'),
+            ('4 Pantalla y graficos','Resolucion, Hz y escala','ultra-pantallas','3dff9aff'),
+            ('5 Audio','Volumen 100%','ultra-audio','c03bffff'),
+            ('6 Ambiente','Limpiar notificaciones','makoctl','fcee0aff'),
+            ('7 Sistema y ayuda','Ayuda y atajos','ultra-terminal','ff7a90ff')]
 with tempfile.TemporaryDirectory() as directory:
     root=Path(directory); binary=root/'bin'; binary.mkdir(); runtime=root/'runtime'; runtime.mkdir()
     fuzzel=binary/'fuzzel'
@@ -29,7 +29,10 @@ if value is None: sys.exit(1)
 print(value)
 '''); fuzzel.chmod(0o755)
     identity=binary/'id'; identity.write_text('#!/bin/sh\necho "${MENU_UID:-1000}"\n'); identity.chmod(0o755)
-    for name in ['foot','ultra-brave','ultra-juegos','ultra-pantallas','ultra-audio','makoctl','notify-send','hyprctl']:
+    personal=binary/'ultra-personalizar'
+    personal.write_text('#!/bin/sh\n[ "$1" != acento ] || echo 5ad8ffff\n')
+    personal.chmod(0o755)
+    for name in ['ultra-terminal','ultra-brave','ultra-juegos','ultra-pantallas','ultra-audio','makoctl','notify-send','hyprctl']:
         command=binary/name
         command.write_text('#!/bin/sh\nprintf "%s\\n" "'+name+' $*" >> "$MENU_CASE/launched"\n')
         command.chmod(0o755)
@@ -47,7 +50,7 @@ print(value)
         assert '--border-color='+color in dialogs[1]['args']
         assert choice in dialogs[1]['rows'] and launched.startswith(command+' ')
         assert '--only-match' in dialogs[0]['args']
-        if command=='foot' and label.startswith('2 '): assert '--fullscreen' in launched
+        if command=='ultra-terminal' and label.startswith('2 '): assert '--fullscreen' in launched
         print('PASS color y ruta:',label)
     dialogs,launched=execute(['3 Juegos',None,None])
     assert len(dialogs)==3 and not launched

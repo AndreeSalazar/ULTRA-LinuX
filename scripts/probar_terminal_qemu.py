@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Headless terminal and clipboard test on an isolated synthetic disk.
+Only an explicit local bundle and the official Arch package archive are used.
+"""
+import argparse, base64, pathlib, re, socket, subprocess, time, shlex, os, struct, uuid, zlib, hashlib
+R=pathlib.Path(__file__).resolve().parents[1]
+args=argparse.ArgumentParser(description=__doc__)
+args.add_argument('--base', default='build/gestion-pc/base-pc.img')
+args.add_argument('--erofs', help='Construye un disco GPT sintetico desde la imagen EROFS de build.')
+args.add_argument('--package', action='store_true', help='Reempaqueta tras superar pruebas en un disco desechable nuevo.')
+args.add_argument('--installed',action='store_true',help='Prueba imagen empaquetada sin sobrescribir scripts instalados.')
+args.add_argument('--kernel', default='build/gestion-pc/ULTRA.EFI')
+opts=args.parse_args()
+if opts.package and opts.installed:args.error('--package y --installed son excluyentes')
+if os.name!='nt':
+ raise SystemExit('Este banco usa WHPX en Windows.')
+build=(R/'build').resolve()
+def image(path):
+ p=(R/path).resolve()
+ if not p.is_relative_to(build) or not p.is_file():
+  raise SystemExit('La entrada debe ser un archivo del directorio build, no un disco fisico.')
+ return p
+kernel=image(opts.kernel)
+B=build/('terminal-qemu-'+time.strftime('%Y%m%d-%H%M%S'))
+B.mkdir(exist_ok=False)
+
+def gpt_from_erofs(source, dest):
+ # Synthetic Linux data partition; never read or write a physical drive.
+ with source.open('rb') as f:
+  f.seek(1024)
+  if f.read(4)!=struct.pack('<I',0xe0f5e1e2):
+   raise ValueError('La entrada no tiene la firma EROFS.')
+ size=source.stat().st_size
+ if not 0<size<4*1024**3: raise ValueError('EROFS fuera del limite FAT32.')
+ sectors=(size+511)//512
+ data_at=((2048+sectors+2047)//2048)*2048
+ total=data_at+131072+34
+ entries=bytearray(16384)
+ linux=uuid.UUID('0fc63daf-8483-4772-8e79-3d69d8477de4').bytes_le
+ disk_id=uuid.uuid4().bytes_le
+ for i,first,last,label in ((0,2048,2048+sectors-1,'ULTRA-SISTEMA-A'),(1,data_at,total-34,'ULTRA-DATOS')):
+  offset=i*128
+  entries[offset:offset+16]=linux
+  entries[offset+16:offset+32]=uuid.uuid4().bytes_le
+  struct.pack_into('<QQ',entries,offset+32,first,last)
+  name=label.encode('utf-16-le')
+  entries[offset+56:offset+56+len(name)]=name
+ with dest.open('xb') as out, source.open('rb') as src:
+  out.truncate(total*512)
+  mbr=bytearray(512);mbr[450]=0xee
+  struct.pack_into('<II',mbr,454,1,total-1)
+  struct.pack_into('<H',mbr,510,0xaa55);out.write(mbr)
+  for here,other,table in ((1,total-1,2),(total-1,1,total-33)):
+   h=bytearray(512);h[:8]=b'EFI PART'
+   struct.pack_into('<II',h,8,0x10000,92)
+   struct.pack_into('<QQQQ',h,24,here,other,34,total-34)
+   h[56:72]=disk_id
+   struct.pack_into('<QIII',h,72,table,128,128,zlib.crc32(entries))
+   struct.pack_into('<I',h,16,zlib.crc32(h[:92]))
+   out.seek(here*512);out.write(h)
+   out.seek(table*512);out.write(entries)
+  out.seek(2048*512)
+  while chunk:=src.read(4*1024*1024):out.write(chunk)
+ return dest
+
+disk=gpt_from_erofs(image(opts.erofs), B/'prueba-gpt.img') if opts.erofs else image(opts.base)
+Q=pathlib.Path('C:/Program Files/qemu/qemu-system-x86_64.exe')
+
+with socket.socket() as test:
+ test.bind(('127.0.0.1',0)); port=test.getsockname()[1]
+with socket.socket() as test:
+ test.bind(('127.0.0.1',0));monport=test.getsockname()[1]
+with socket.socket() as test:
+ test.bind(('127.0.0.1',0));qmpport=test.getsockname()[1]
+import tarfile, threading, http.server, json
+files={
+ 'usr/local/bin/ultra-terminal': R/'build/terminal-rust/ultra-terminal',
+ 'tmp/terminal-tests-linux': R/'build/terminal-rust/terminal-tests-linux',
+ 'tmp/paquetes.py': R/'build/gestion-pc/paquetes.py',
+}
+for name in ('ultra-ambiente','ultra-aplicaciones','ultra-bibliotecas.py','ultra-energia','ultra-graficos','ultra-hud','ultra-juegos','ultra-super','ultra-tarjetas'):
+ location='usr/local/libexec' if name=='ultra-bibliotecas.py' else 'usr/local/bin'
+ files[location+'/'+name]=R/'src/rootfs/bin'/name
+files['usr/local/libexec/ultra-iniciar-escritorio']=R/'src/rootfs/bin/ultra-iniciar-escritorio'
+for name in ('alacritty.toml','terminal-bashrc','hyprland.lua','waybar.jsonc','AYUDA.txt','MangoHud.conf','ultra-actualizar.desktop'):
+ files['etc/ultra/'+name]=R/'src/rootfs/desktop'/name
+files['usr/share/applications/ultra-actualizar.desktop']=R/'src/rootfs/desktop/ultra-actualizar.desktop'
+for name in ('probar_super.py','probar-menu-categorias.py','probar_tarjetas.py'):
+ files['tmp/terminal-pruebas/scripts/'+name]=R/'scripts'/name
+for name in ('ultra-super','ultra-ambiente','ultra-tarjetas','ultra_termica.py'):
+ files['tmp/terminal-pruebas/src/rootfs/bin/'+name]=R/'src/rootfs/bin'/name
+files['tmp/terminal-pruebas/src/rootfs/desktop/hyprland.lua']=R/'src/rootfs/desktop/hyprland.lua'
+files['tmp/terminal-pruebas/src/rootfs/desktop/eww.yuck']=R/'src/rootfs/desktop/eww.yuck'
+bundle=B/'terminal.tar'
+with tarfile.open(bundle,'w') as tar:
+ for dst,src in files.items():
+  info=tar.gettarinfo(str(src),dst)
+  assert info.isreg()
+  info.uid=0;info.gid=0;info.uname='root';info.gname='root'
+  info.mode=0o755 if dst.startswith('usr/local/') or dst=='tmp/terminal-tests-linux' else 0o644
+  with src.open('rb') as f:tar.addfile(info,f)
+class Handler(http.server.BaseHTTPRequestHandler):
+ def do_GET(self):
+  if self.path!='/terminal.tar':
+   self.send_error(404);return
+  self.send_response(200);self.send_header('Content-Length',str(bundle.stat().st_size));self.end_headers()
+  with bundle.open('rb') as f:
+   import shutil
+   shutil.copyfileobj(f,self.wfile)
+ def log_message(self,*a):pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+httpport=server.server_port
+extra_drives=[]
+if opts.package:
+ stage=B/'etapa.qcow2'; output=B/'salida.raw'
+ subprocess.run([str(Q.parent/'qemu-img.exe'),'create','-f','qcow2',str(stage),'24G'],check=True,creationflags=subprocess.CREATE_NO_WINDOW)
+ with output.open('xb') as f:f.truncate(4*1024**3)
+ extra_drives=['-drive',f'file={stage},format=qcow2,if=virtio','-drive',f'file={output},format=raw,if=virtio']
+log=(B/'qemu.log').open('wb')
+q=subprocess.Popen([str(Q),'-machine','pc','-accel','whpx','-cpu','host','-smp','2','-m','4096',
+ '-kernel',str(kernel),'-drive',f'file={disk},format=raw,if=virtio,snapshot=on',
+ *extra_drives,'-vga','virtio','-nic','user,model=virtio-net-pci','-display','none','-no-reboot','-serial',f'tcp:127.0.0.1:{port},server=on,wait=on',
+ '-monitor',f'tcp:127.0.0.1:{monport},server=on,wait=off','-qmp',f'tcp:127.0.0.1:{qmpport},server=on,wait=off','-device','qemu-xhci,id=xhci','-device','usb-tablet,bus=xhci.0'],stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)
+c=None; transcript=(B/'serial.log').open('wb'); pending=b''; seq=0
+def read_until(regex, timeout=60):
+ global pending
+ end=time.monotonic()+timeout
+ while time.monotonic()<end:
+  match=re.search(regex,pending)
+  if match:
+   out=pending[:match.start()];pending=pending[match.end():]
+   return out,match
+  if q.poll() is not None: raise RuntimeError('QEMU exited '+str(q.returncode))
+  try:
+   data=c.recv(16384)
+   if not data:raise RuntimeError('EOF serial')
+   transcript.write(data);transcript.flush();pending+=data
+  except socket.timeout:pass
+ raise TimeoutError(f'Esperando {regex!r}; tail={pending[-500:]!r}')
+def command(line,timeout=30):
+ global seq
+ seq+=1
+ c.sendall((line+f"; printf '\\nULTRABANCO-{seq}:%s\\n' \"$?\"\n").encode())
+ out,m=read_until(fr'\r?\nULTRABANCO-{seq}:(\d+)\r?\n'.encode(),timeout)
+ if int(m[1]):raise RuntimeError(f'Comando {seq}: RC {m[1].decode()}\\n'+out.decode(errors='replace')[-1800:])
+ return out.decode(errors='replace')
+def put(src,dest):
+ data=base64.b64encode(src.read_bytes()).decode()
+ command(f': > {dest}.b64')
+ for i in range(0,len(data),384):command(f"printf '%s' '{data[i:i+384]}' >> {dest}.b64")
+ command(f'busybox base64 -d {dest}.b64 > {dest} && chmod 755 {dest}')
+try:
+ for _ in range(80):
+  try:c=socket.create_connection(('127.0.0.1',port),timeout=1);break
+  except OSError:
+   if q.poll() is not None:raise RuntimeError('QEMU exited '+str(q.returncode))
+   time.sleep(.25)
+ else:raise RuntimeError('no serial')
+ c.settimeout(.5)
+ read_until(b'ultra:~#',90)
+ print('BOOT OK',flush=True)
+ command('stty -echo')
+ network='for p in /sys/class/net/*; do iface=${p##*/}; [ "$iface" = lo ] && continue; ip link set "$iface" up; ip addr add 10.0.2.15/24 dev "$iface"; ip route replace default via 10.0.2.2; break; done; echo nameserver 10.0.2.3 > /etc/resolv.conf'
+ command('ultra-entrar /usr/bin/bash -c '+shlex.quote(network))
+ command(f'ultra-entrar /usr/bin/curl -fsS http://10.0.2.2:{httpport}/terminal.tar -o /tmp/terminal.tar',45)
+ if opts.installed:
+  command('ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar -C / --wildcards "tmp/*"')
+  for dst,src in files.items():
+   if not dst.startswith('tmp/'):
+    assert hashlib.sha256(src.read_bytes()).hexdigest() in command('busybox sha256sum /arch/'+dst),dst
+  print('TERMINAL INSTALLED SHA OK',flush=True)
+ else:
+  command('ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar -C /')
+  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / alacritty',240),flush=True)
+ out=command("ultra-entrar /usr/bin/bash -c '/tmp/terminal-tests-linux; /usr/bin/alacritty --version; /usr/local/bin/ultra-terminal --help; ldd /usr/bin/alacritty' ",60)
+ print(out[-4000:],flush=True)
+ assert '7 passed' in out and 'not found' not in out and 'alacritty ' in out.lower()
+ print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_super.py",60),flush=True)
+ print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar-menu-categorias.py /tmp/terminal-pruebas/src/rootfs/bin/ultra-ambiente",60),flush=True)
+ print(command("ultra-entrar /usr/bin/env PYTHONPATH=/tmp/terminal-pruebas/src/rootfs/bin /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_tarjetas.py",80),flush=True)
+ mon=socket.create_connection(('127.0.0.1',monport),timeout=5)
+ mon.settimeout(.5)
+ command("ultra-escritorio --hyprland --software >/tmp/terminal-escritorio.log 2>&1 & true")
+ hypr='ultra-entrar /usr/bin/env XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/hyprctl -i 0 '
+ def clients():
+  try:
+   out=command(hypr+'-j clients 2>/dev/null || true')
+   start=out.find('[');end=out.rfind(']')
+   return json.loads(out[start:end+1]) if start>=0 and end>=start else []
+  except (ValueError,RuntimeError):return []
+ for _ in range(50):
+  rows=clients()
+  if any('alacritty' in str(r.get('class','')).lower() for r in rows):break
+  time.sleep(1)
+ else:
+  print(command("tail -60 /tmp/terminal-escritorio.log; tail -80 /arch/run/ultra-escritorio/ultima.log 2>/dev/null || true"),flush=True)
+  raise RuntimeError('Alacritty window missing')
+ time.sleep(2)
+ mon.sendall(('screendump '+str(B/'bienvenida.ppm').replace('\\','/')+'\n').encode())
+ time.sleep(.4)
+ print('WAYLAND-ALACRITTY',[(r.get('class'),r.get('title')) for r in rows],flush=True)
+ apps=[r for r in rows if 'alacritty' in str(r.get('class','')).lower()]
+ assert len(apps)>=1
+ for r in apps:
+  pid=int(r['pid']); status=command(f'cat /proc/{pid}/status')
+  assert re.search(r'Uid:\s+1000\s+1000\s+1000\s+1000',status)
+  assert re.search(r'CapEff:\s+0+\s',status)
+  assert re.search(r'NoNewPrivs:\s+1',status)
+ # Open a controlled terminal that accepts exactly one line into a test file.
+ payload="ultra-terminal --title=ULTRA-PORTAPAPELES /usr/bin/bash -c 'IFS= read -r line; printf %s \"$line\" > /tmp/terminal-paste; sleep 30'"
+ code='hl.exec_cmd('+json.dumps(payload)+')'
+ command(hypr+'eval '+shlex.quote(code))
+ for _ in range(30):
+  rows=clients()
+  if any(r.get('title')=='ULTRA-PORTAPAPELES' for r in rows):break
+  time.sleep(.5)
+ else:raise RuntimeError('test terminal did not open')
+ # Only the synthetic string is put on the guest clipboard.
+ cmd="export XDG_RUNTIME_DIR=/run/user/1000; export WAYLAND_DISPLAY=$(basename $(find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' | head -1)); printf '%s' 'ULTRA-PEGA-EN-RUST-25' | wl-copy"
+ command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(cmd))
+ mon.sendall(b'sendkey ctrl-shift-v 80\n');time.sleep(.5)
+ mon.sendall(b'sendkey ret 80\n');time.sleep(.7)
+ out=command('cat /arch/tmp/terminal-paste')
+ assert 'ULTRA-PEGA-EN-RUST-25' in out
+ print('PORTAPAPELES-PEGAR-OK',flush=True)
+ # A second window prints a known line. Use the actual Alacritty vi-mode
+ # selection keys and Ctrl+Shift+C; read only the synthetic guest clipboard.
+ payload="ultra-terminal --title=ULTRA-COPIA /usr/bin/bash -c 'printf \"ULTRA-COPIA-RUST-25\\n\"; sleep 45'"
+ command(hypr+'eval '+shlex.quote('hl.exec_cmd('+json.dumps(payload)+')'))
+ for _ in range(30):
+  rows=clients()
+  if any(r.get('title')=='ULTRA-COPIA' for r in rows):break
+  time.sleep(.5)
+ else:raise RuntimeError('copy terminal did not open')
+ address=next(r['address'] for r in rows if r.get('title')=='ULTRA-COPIA')
+ assert re.fullmatch(r'0x[0-9a-fA-F]+',address)
+ command(hypr+'dispatch '+shlex.quote('hl.dsp.focus({ window = '+json.dumps('address:'+address)+' })'))
+ time.sleep(.6)
+ focus=command(hypr+'-j activewindow')
+ assert '"title": "ULTRA-COPIA"' in focus,focus
+ mon.sendall(('screendump '+str(B/'antes-copia.ppm').replace('\\','/')+'\n').encode())
+ # Mouse selection is what the desktop user actually uses. QMP sends
+ # calibrated absolute tablet coordinates, not host mouse events.
+ qmp=socket.create_connection(('127.0.0.1',qmpport),timeout=5)
+ qfile=qmp.makefile('rwb')
+ qfile.readline()
+ def qcall(name,args=None):
+  msg={'execute':name}
+  if args is not None:msg['arguments']=args
+  qfile.write((json.dumps(msg)+'\n').encode());qfile.flush()
+  while True:
+   row=json.loads(qfile.readline())
+   if 'error' in row:raise RuntimeError(row['error'])
+   if 'return' in row:return row['return']
+ qcall('qmp_capabilities')
+ current=next(r for r in rows if r.get('title')=='ULTRA-COPIA')
+ x,y=current['at']
+ monitors=command(hypr+'-j monitors')
+ start=monitors.find('[');end=monitors.rfind(']')
+ screen=json.loads(monitors[start:end+1])[0]
+ assert screen['scale']==1
+ width,height=screen['width'],screen['height']
+ def move(px,py):
+  qcall('input-send-event',{'events':[{'type':'abs','data':{'axis':'x','value':round(px*32767/(width-1))}},{'type':'abs','data':{'axis':'y','value':round(py*32767/(height-1))}}]})
+ def button(down):
+  qcall('input-send-event',{'events':[{'type':'btn','data':{'button':'left','down':down}}]})
+ move(x+15,y+25);time.sleep(.25)
+ button(True);time.sleep(.15)
+ move(x+210,y+25);time.sleep(.25)
+ button(False);time.sleep(.25)
+ mon.sendall(('screendump '+str(B/'seleccion.ppm').replace('\\','/')+'\n').encode())
+ mon.sendall(b'sendkey ctrl-shift-c 80\n');time.sleep(.5)
+ pastecmd="export XDG_RUNTIME_DIR=/run/user/1000; export WAYLAND_DISPLAY=$(basename $(find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' | head -1)); wl-paste --no-newline"
+ out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(pastecmd))
+ assert 'ULTRA-COPIA-RUST-25' in out, out
+ print('PORTAPAPELES-COPIAR-OK',flush=True)
+
+ mon.sendall(('screendump '+str(B/'terminal.ppm').replace('\\','/')+'\n').encode())
+ time.sleep(1)
+ print('TERMINAL-QEMU-OK',flush=True)
+ if opts.package:
+  # End the disposable compositor before heavy EROFS work.
+  command(hypr+'dispatch '+shlex.quote('hl.dsp.exit()')+' || true')
+  time.sleep(4)
+  prep="set -e; mkdir -p /tmp/etapa /tmp/nuevo /tmp/instalado; mkfs.ext4 -F -q /dev/vdb; mount /dev/vdb /tmp/etapa; mount -t erofs -o ro /dev/vda1 /tmp/instalado; test -s /tmp/instalado/ULTRA-SISTEMA; sha256sum /dev/vda1"
+  out=command('ultra-entrar /usr/bin/bash -c '+shlex.quote(prep),60)
+  assert '51c378359a8d91a8a8cfc6fa9116cd885823fbc6466f3d54e217787786adf20f' in out,out
+  command("ultra-entrar /usr/bin/bash -c 'mkdir /tmp/etapa/raiz; cp -a /tmp/instalado/. /tmp/etapa/raiz/'",240)
+  command("ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar --exclude='tmp/*' -C /tmp/etapa/raiz")
+  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py /tmp/etapa/raiz alacritty',240),flush=True)
+  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / erofs-utils',240),flush=True)
+  pack="""set -euxo pipefail
+root=/tmp/etapa/raiz
+image=/tmp/etapa/terminal.erofs
+test -x "$root/usr/bin/alacritty"
+test -x "$root/usr/local/bin/ultra-terminal"
+mkfs.erofs --quiet --workers=2 -zlz4hc,level=8 -T 0 "$image" "$root"
+fsck.erofs "$image"
+mount -t erofs -o ro,loop "$image" /tmp/nuevo
+cmp "$root/ULTRA-SISTEMA" /tmp/nuevo/ULTRA-SISTEMA
+cmp "$root/usr/bin/alacritty" /tmp/nuevo/usr/bin/alacritty
+cmp "$root/usr/local/bin/ultra-terminal" /tmp/nuevo/usr/local/bin/ultra-terminal
+cmp "$root/etc/ultra/alacritty.toml" /tmp/nuevo/etc/ultra/alacritty.toml
+cmp "$root/etc/ultra/hyprland.lua" /tmp/nuevo/etc/ultra/hyprland.lua
+cmp "$root/usr/local/libexec/ultra-preparar-limites" /tmp/nuevo/usr/local/libexec/ultra-preparar-limites
+n=$(stat -c %s "$image")
+test "$n" -lt 4294967296
+sum=$(sha256sum "$image" | cut -d' ' -f1)
+dd if="$image" of=/dev/vdc bs=4M conv=fsync status=none
+printf 'IMAGEN-PC %s %s\\n' "$n" "$sum"
+"""
+  ps=B/'empaquetar-terminal.sh';ps.write_text(pack,encoding='utf-8',newline='\n')
+  put(ps,'/arch/tmp/empaquetar-terminal.sh')
+  print('EMPAQUETANDO TERMINAL',flush=True)
+  out=command('ultra-entrar /usr/bin/bash /tmp/empaquetar-terminal.sh',1200)
+  print(out[-2000:],flush=True)
+  m=re.search(r'IMAGEN-PC (\d+) ([a-f0-9]{64})',out);assert m,out
+  n=int(m[1]);h=hashlib.sha256();dest=B/'sistema-pc.erofs'
+  with output.open('rb') as src,dest.open('xb') as dst:
+   remaining=n
+   while remaining:
+    part=src.read(min(remaining,4*1024**2));assert part
+    h.update(part);dst.write(part);remaining-=len(part)
+  assert h.hexdigest()==m[2]
+  (B/'imagen.json').write_text(json.dumps(dict(bytes=n,sha256=m[2],base='51c378359a8d91a8a8cfc6fa9116cd885823fbc6466f3d54e217787786adf20f'),indent=2),encoding='utf-8')
+  print('EXPORT VERIFIED',dest,m[2],flush=True)
+
+finally:
+ server.shutdown()
+ if 'qmp' in locals():qfile.close();qmp.close()
+ if 'mon' in locals():mon.close()
+ if c:
+  try:c.sendall(b'poweroff\n');q.wait(timeout=10)
+  except (OSError,subprocess.TimeoutExpired):pass
+  c.close()
+ if q.poll() is None:q.terminate();q.wait(timeout=10)
+ transcript.close();log.close()
