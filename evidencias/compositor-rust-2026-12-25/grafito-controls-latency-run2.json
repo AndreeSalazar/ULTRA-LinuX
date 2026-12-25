@@ -1,0 +1,301 @@
+{
+  "schema": 1,
+  "scope": "QEMU synthetic key injection to GTK traced paint and completed Pixman render; excludes physical input/display",
+  "count": 24,
+  "summary": {
+    "input_to_client_ms": {
+      "min": 0.3196,
+      "median": 0.42725,
+      "p95": 1.34,
+      "p99": 1.5251,
+      "max": 1.5251
+    },
+    "client_to_paint_ms": {
+      "min": 0.348,
+      "median": 0.4622,
+      "p95": 1.0127,
+      "p99": 4.3216,
+      "max": 4.3216
+    },
+    "paint_to_render_ms": {
+      "min": 2.9205,
+      "median": 3.80595,
+      "p95": 9.1731,
+      "p99": 12.5495,
+      "max": 12.5495
+    },
+    "input_to_render_ms": {
+      "min": 3.8599,
+      "median": 5.22935,
+      "p95": 9.9847,
+      "p99": 13.5034,
+      "max": 13.5034
+    }
+  },
+  "samples": [
+    {
+      "seq": 1,
+      "inject_ns": 3797493186,
+      "receive_ns": 3798307686,
+      "paint_ns": 3802629286,
+      "render_ns": 3806975486,
+      "input_to_client_ms": 0.8145,
+      "client_to_paint_ms": 4.3216,
+      "paint_to_render_ms": 4.3462,
+      "input_to_render_ms": 9.4823
+    },
+    {
+      "seq": 2,
+      "inject_ns": 3908145486,
+      "receive_ns": 3908465086,
+      "paint_ns": 3908845486,
+      "render_ns": 3913488386,
+      "input_to_client_ms": 0.3196,
+      "client_to_paint_ms": 0.3804,
+      "paint_to_render_ms": 4.6429,
+      "input_to_render_ms": 5.3429
+    },
+    {
+      "seq": 3,
+      "inject_ns": 4014745986,
+      "receive_ns": 4015144686,
+      "paint_ns": 4015648086,
+      "render_ns": 4019133186,
+      "input_to_client_ms": 0.3987,
+      "client_to_paint_ms": 0.5034,
+      "paint_to_render_ms": 3.4851,
+      "input_to_render_ms": 4.3872
+    },
+    {
+      "seq": 4,
+      "inject_ns": 4120191686,
+      "receive_ns": 4120538586,
+      "paint_ns": 4120896986,
+      "render_ns": 4124185086,
+      "input_to_client_ms": 0.3469,
+      "client_to_paint_ms": 0.3584,
+      "paint_to_render_ms": 3.2881,
+      "input_to_render_ms": 3.9934
+    },
+    {
+      "seq": 5,
+      "inject_ns": 4225163086,
+      "receive_ns": 4225485886,
+      "paint_ns": 4225928886,
+      "render_ns": 4230278886,
+      "input_to_client_ms": 0.3228,
+      "client_to_paint_ms": 0.443,
+      "paint_to_render_ms": 4.35,
+      "input_to_render_ms": 5.1158
+    },
+    {
+      "seq": 6,
+      "inject_ns": 4331174186,
+      "receive_ns": 4331667986,
+      "paint_ns": 4332084586,
+      "render_ns": 4335691286,
+      "input_to_client_ms": 0.4938,
+      "client_to_paint_ms": 0.4166,
+      "paint_to_render_ms": 3.6067,
+      "input_to_render_ms": 4.5171
+    },
+    {
+      "seq": 7,
+      "inject_ns": 4437380886,
+      "receive_ns": 4437966586,
+      "paint_ns": 4438656586,
+      "render_ns": 4442196586,
+      "input_to_client_ms": 0.5857,
+      "client_to_paint_ms": 0.69,
+      "paint_to_render_ms": 3.54,
+      "input_to_render_ms": 4.8157
+    },
+    {
+      "seq": 8,
+      "inject_ns": 4543200486,
+      "receive_ns": 4543572786,
+      "paint_ns": 4543926186,
+      "render_ns": 4548998686,
+      "input_to_client_ms": 0.3723,
+      "client_to_paint_ms": 0.3534,
+      "paint_to_render_ms": 5.0725,
+      "input_to_render_ms": 5.7982
+    },
+    {
+      "seq": 9,
+      "inject_ns": 4650372086,
+      "receive_ns": 4650744086,
+      "paint_ns": 4651215686,
+      "render_ns": 4654702486,
+      "input_to_client_ms": 0.372,
+      "client_to_paint_ms": 0.4716,
+      "paint_to_render_ms": 3.4868,
+      "input_to_render_ms": 4.3304
+    },
+    {
+      "seq": 10,
+      "inject_ns": 4756222986,
+      "receive_ns": 4757748086,
+      "paint_ns": 4758200886,
+      "render_ns": 4761974786,
+      "input_to_client_ms": 1.5251,
+      "client_to_paint_ms": 0.4528,
+      "paint_to_render_ms": 3.7739,
+      "input_to_render_ms": 5.7518
+    },
+    {
+      "seq": 11,
+      "inject_ns": 4863706886,
+      "receive_ns": 4864326586,
+      "paint_ns": 4865339286,
+      "render_ns": 4869114986,
+      "input_to_client_ms": 0.6197,
+      "client_to_paint_ms": 1.0127,
+      "paint_to_render_ms": 3.7757,
+      "input_to_render_ms": 5.4081
+    },
+    {
+      "seq": 12,
+      "inject_ns": 4970175286,
+      "receive_ns": 4970549486,
+      "paint_ns": 4970897486,
+      "render_ns": 4974659386,
+      "input_to_client_ms": 0.3742,
+      "client_to_paint_ms": 0.348,
+      "paint_to_render_ms": 3.7619,
+      "input_to_render_ms": 4.4841
+    },
+    {
+      "seq": 13,
+      "inject_ns": 5076319586,
+      "receive_ns": 5076710786,
+      "paint_ns": 5077131186,
+      "render_ns": 5086304286,
+      "input_to_client_ms": 0.3912,
+      "client_to_paint_ms": 0.4204,
+      "paint_to_render_ms": 9.1731,
+      "input_to_render_ms": 9.9847
+    },
+    {
+      "seq": 14,
+      "inject_ns": 5187240386,
+      "receive_ns": 5187679786,
+      "paint_ns": 5188179786,
+      "render_ns": 5191100286,
+      "input_to_client_ms": 0.4394,
+      "client_to_paint_ms": 0.5,
+      "paint_to_render_ms": 2.9205,
+      "input_to_render_ms": 3.8599
+    },
+    {
+      "seq": 15,
+      "inject_ns": 5292155186,
+      "receive_ns": 5292682786,
+      "paint_ns": 5293354186,
+      "render_ns": 5297727286,
+      "input_to_client_ms": 0.5276,
+      "client_to_paint_ms": 0.6714,
+      "paint_to_render_ms": 4.3731,
+      "input_to_render_ms": 5.5721
+    },
+    {
+      "seq": 16,
+      "inject_ns": 5398721886,
+      "receive_ns": 5399180286,
+      "paint_ns": 5399550886,
+      "render_ns": 5403736086,
+      "input_to_client_ms": 0.4584,
+      "client_to_paint_ms": 0.3706,
+      "paint_to_render_ms": 4.1852,
+      "input_to_render_ms": 5.0142
+    },
+    {
+      "seq": 17,
+      "inject_ns": 5504974986,
+      "receive_ns": 5505445886,
+      "paint_ns": 5506318486,
+      "render_ns": 5509930686,
+      "input_to_client_ms": 0.4709,
+      "client_to_paint_ms": 0.8726,
+      "paint_to_render_ms": 3.6122,
+      "input_to_render_ms": 4.9557
+    },
+    {
+      "seq": 18,
+      "inject_ns": 5611154886,
+      "receive_ns": 5611569986,
+      "paint_ns": 5612108786,
+      "render_ns": 5624658286,
+      "input_to_client_ms": 0.4151,
+      "client_to_paint_ms": 0.5388,
+      "paint_to_render_ms": 12.5495,
+      "input_to_render_ms": 13.5034
+    },
+    {
+      "seq": 19,
+      "inject_ns": 5725950986,
+      "receive_ns": 5726314486,
+      "paint_ns": 5726673886,
+      "render_ns": 5731532186,
+      "input_to_client_ms": 0.3635,
+      "client_to_paint_ms": 0.3594,
+      "paint_to_render_ms": 4.8583,
+      "input_to_render_ms": 5.5812
+    },
+    {
+      "seq": 20,
+      "inject_ns": 5833184386,
+      "receive_ns": 5833720086,
+      "paint_ns": 5834501486,
+      "render_ns": 5840671086,
+      "input_to_client_ms": 0.5357,
+      "client_to_paint_ms": 0.7814,
+      "paint_to_render_ms": 6.1696,
+      "input_to_render_ms": 7.4867
+    },
+    {
+      "seq": 21,
+      "inject_ns": 5941948686,
+      "receive_ns": 5943288686,
+      "paint_ns": 5943797886,
+      "render_ns": 5947634086,
+      "input_to_client_ms": 1.34,
+      "client_to_paint_ms": 0.5092,
+      "paint_to_render_ms": 3.8362,
+      "input_to_render_ms": 5.6854
+    },
+    {
+      "seq": 22,
+      "inject_ns": 6048773986,
+      "receive_ns": 6049245786,
+      "paint_ns": 6049629286,
+      "render_ns": 6052634686,
+      "input_to_client_ms": 0.4718,
+      "client_to_paint_ms": 0.3835,
+      "paint_to_render_ms": 3.0054,
+      "input_to_render_ms": 3.8607
+    },
+    {
+      "seq": 23,
+      "inject_ns": 6153652786,
+      "receive_ns": 6153992586,
+      "paint_ns": 6154427386,
+      "render_ns": 6157984986,
+      "input_to_client_ms": 0.3398,
+      "client_to_paint_ms": 0.4348,
+      "paint_to_render_ms": 3.5576,
+      "input_to_render_ms": 4.3322
+    },
+    {
+      "seq": 24,
+      "inject_ns": 6259197486,
+      "receive_ns": 6259527686,
+      "paint_ns": 6260346786,
+      "render_ns": 6265210986,
+      "input_to_client_ms": 0.3302,
+      "client_to_paint_ms": 0.8191,
+      "paint_to_render_ms": 4.8642,
+      "input_to_render_ms": 6.0135
+    }
+  ]
+}

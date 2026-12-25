@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bounded headless Wayland laboratory. Not a login session or hardware backend.
 #![forbid(unsafe_code)]
+use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::{
     backend::{
         allocator::Fourcc,
@@ -52,6 +53,9 @@ use std::{
     time::{Duration, Instant},
 };
 use ultra_compositor_core::{
+    controls::{
+        apply_window, AudioAction, DesktopAction, ShortcutDecision, Shortcuts, WindowEffect,
+    },
     input::{InputEvent, InputRouter},
     Desktop, Placement, Rect, MAX_WINDOWS,
 };
@@ -83,6 +87,8 @@ struct State {
     display_handle: DisplayHandle,
     input: InputRouter,
     layout: Vec<Placement>,
+    shortcuts: Shortcuts,
+    audio: Option<std::sync::mpsc::SyncSender<AudioAction>>,
     compositor: CompositorState,
     shm: ShmState,
     shell: XdgShellState,
@@ -181,6 +187,12 @@ impl State {
                 pointer.frame(self);
             }
             InputEvent::Key { code, pressed } => {
+                match self.shortcuts.feed(code, pressed) {
+                    ShortcutDecision::Invoke(action) => return self.action(action, serial),
+                    ShortcutDecision::Consume => return true,
+                    ShortcutDecision::Reject => return false,
+                    ShortcutDecision::Forward => {}
+                }
                 let Some(kbd) = self.seat.get_keyboard() else {
                     return false;
                 };
@@ -200,6 +212,60 @@ impl State {
         }
         true
     }
+    fn action(&mut self, action: DesktopAction, serial: Serial) -> bool {
+        match action {
+            DesktopAction::Window(command) => match apply_window(&mut self.policy, command) {
+                Ok(WindowEffect::Changed) => {
+                    self.reflow();
+                    let focus = self
+                        .policy
+                        .focused()
+                        .and_then(|id| self.windows.iter().find(|w| w.id == id))
+                        .and_then(|w| w.window.toplevel())
+                        .map(|t| t.wl_surface().clone());
+                    if let Some(kbd) = self.seat.get_keyboard() {
+                        kbd.set_focus(self, focus, serial);
+                    }
+                    let ids: Vec<_> = self.layout.iter().map(|p| p.id).collect();
+                    let full = self.layout.iter().any(|p| p.fullscreen);
+                    eprintln!("GRAFITO_WINDOW action={command:?} active={} visible={} fullscreen={} ids={ids:?}",self.policy.active().number(),self.layout.len(),full);
+                    true
+                }
+                Ok(WindowEffect::NoChange) => true,
+                Ok(WindowEffect::CloseClient(id)) => {
+                    if let Some(top) = self
+                        .windows
+                        .iter()
+                        .find(|w| w.id == id)
+                        .and_then(|w| w.window.toplevel())
+                    {
+                        top.send_close();
+                        eprintln!("GRAFITO_CLOSE_REQUEST id={id}");
+                    }
+                    true
+                }
+                Err(_) => false,
+            },
+            DesktopAction::Audio(a) => {
+                if let Some(sender) = self.audio.as_ref() {
+                    if sender.try_send(a).is_ok() {
+                        eprintln!("GRAFITO_AUDIO_QUEUED {a:?}");
+                        true
+                    } else {
+                        eprintln!("GRAFITO_AUDIO_QUEUE_FULL");
+                        false
+                    }
+                } else {
+                    eprintln!("GRAFITO_AUDIO_NO_BACKEND");
+                    true
+                }
+            }
+            DesktopAction::OpenAudioPanel => {
+                eprintln!("GRAFITO_AUDIO_PANEL_REQUEST");
+                true
+            }
+        }
+    }
     fn reflow(&mut self) {
         let Ok(rect) = Rect::new(0, 0, W as u32, H as u32) else {
             return;
@@ -208,6 +274,18 @@ impl State {
             return;
         };
         self.layout = placements;
+        // Real visibility follows the selected workspace/fullscreen; retain the client object.
+        for window in &self.windows {
+            if !self.layout.iter().any(|p| p.id == window.id) {
+                self.space.unmap_elem(&window.window);
+                window.window.set_activated(false);
+                if let Some(top) = window.window.toplevel() {
+                    if initial(top.wl_surface()) {
+                        top.send_pending_configure();
+                    }
+                }
+            }
+        }
         for p in &self.layout {
             let Some(w) = self.windows.iter().find(|w| w.id == p.id) else {
                 continue;
@@ -217,7 +295,12 @@ impl State {
                 .map_element(w.window.clone(), (r.x() as i32, r.y() as i32), p.focused);
             if let Some(top) = w.window.toplevel() {
                 top.with_pending_state(|s| {
-                    s.size = Some((r.width() as i32, r.height() as i32).into())
+                    s.size = Some((r.width() as i32, r.height() as i32).into());
+                    if p.fullscreen {
+                        s.states.set(xdg_toplevel::State::Fullscreen);
+                    } else {
+                        s.states.unset(xdg_toplevel::State::Fullscreen);
+                    }
                 });
                 if initial(top.wl_surface()) {
                     top.send_pending_configure();
@@ -266,7 +349,9 @@ impl CompositorHandler for State {
                     top.send_configure();
                 }
             }
-            self.policy.invalidate_output();
+            if self.layout.iter().any(|p| p.id == w.id) {
+                self.policy.invalidate_output();
+            }
         }
     }
 }
@@ -442,14 +527,21 @@ fn main() -> Result<()> {
     let mut probe_input = false;
     let mut on_request = false;
     let mut latency = false;
+    let mut window_probe = false;
+    let mut audio_control = false;
     for flag in std::env::args().skip(3) {
         match flag.as_str() {
             "--probe-input" if !probe_input => probe_input = true,
             "--capture-on-request" if !on_request => on_request = true,
             "--latency-probe" if !latency => latency = true,
+            "--window-probe" if !window_probe => window_probe = true,
+            "--audio-control" if !audio_control => audio_control = true,
             _ => return Err("unknown or duplicate mode".into()),
         }
     }
+    if window_probe && (probe_input || latency) {
+        return Err("choose one probe mode".into());
+    };
     if latency && !(probe_input && on_request) {
         return Err("latency mode requires explicit input probe and on-demand capture".into());
     };
@@ -469,6 +561,42 @@ fn main() -> Result<()> {
     let mut seat = seats.new_wl_seat(&dh, "grafito-lab");
     seat.add_keyboard(Default::default(), 200, 25)?;
     seat.add_pointer();
+    let audio = if audio_control {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<AudioAction>(16);
+        let test_sink = if window_probe {
+            std::env::var("GRAFITO_TEST_SINK_ID")
+                .ok()
+                .and_then(|s| s.parse::<u32>().ok())
+                .filter(|id| *id > 0)
+        } else {
+            None
+        };
+        std::thread::spawn(move || {
+            while let Ok(action) = rx.recv() {
+                let command = match action {
+                    AudioAction::Raise => "raise",
+                    AudioAction::Lower => "lower",
+                    AudioAction::ToggleMute => "mute",
+                    AudioAction::Normal => "normal",
+                    AudioAction::Boost(_) => continue,
+                };
+                let mut cmd = std::process::Command::new("/usr/local/bin/grafito-audio");
+                if let Some(id) = test_sink {
+                    cmd.args(["--test-sink", &id.to_string()]);
+                }
+                match cmd.arg(command).output() {
+                    Ok(out) if out.status.success() => eprintln!(
+                        "GRAFITO_AUDIO_OK {command} {}",
+                        String::from_utf8_lossy(&out.stdout).trim()
+                    ),
+                    _ => eprintln!("GRAFITO_AUDIO_FAILED {command}"),
+                }
+            }
+        });
+        Some(tx)
+    } else {
+        None
+    };
     let mut state = State {
         seats,
         seat,
@@ -476,6 +604,8 @@ fn main() -> Result<()> {
         display_handle: dh.clone(),
         input: InputRouter::default(),
         layout: Vec::new(),
+        shortcuts: Shortcuts::default(),
+        audio,
         compositor: CompositorState::new::<State>(&dh),
         shm: ShmState::new::<State>(&dh, vec![]),
         shell: XdgShellState::new::<State>(&dh),
@@ -515,6 +645,19 @@ fn main() -> Result<()> {
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");
     let mut probe_start: Option<Instant> = None;
     let mut probe_stage = 0;
+    let mut window_start: Option<Instant> = None;
+    let mut window_stage = 0usize;
+    const CHORDS: [&[u16]; 8] = [
+        &[125, 42, 3],
+        &[125, 3],
+        &[125, 87],
+        &[125, 87],
+        &[125, 42, 2],
+        &[125, 2],
+        &[56, 15],
+        &[56, 62],
+    ];
+    let mut media_stage = 0usize;
     let mut latency_seq = 0u32;
     let mut latency_pending: Option<(u32, u128, u64)> = None;
     let mut latency_completed = 0u32;
@@ -602,6 +745,56 @@ fn main() -> Result<()> {
         if latency_pending.is_some_and(|(_, t, _)| mono_ns().saturating_sub(t) > 2_000_000_000) {
             return Err("latency sample timed out".into());
         }
+        if window_probe
+            && state.windows.len() == 2
+            && state.windows.iter().all(|w| w.window.geometry().size.w > 0)
+        {
+            let elapsed = window_start.get_or_insert_with(Instant::now).elapsed();
+            let time = started.elapsed().as_millis() as u32;
+            if window_stage < CHORDS.len()
+                && elapsed >= Duration::from_millis(350 + window_stage as u64 * 120)
+            {
+                let chord = CHORDS[window_stage];
+                for &code in chord {
+                    if !state.route_input(
+                        InputEvent::Key {
+                            code,
+                            pressed: true,
+                        },
+                        time,
+                    ) {
+                        return Err("window shortcut press failed".into());
+                    }
+                }
+                for &code in chord.iter().rev() {
+                    if !state.route_input(
+                        InputEvent::Key {
+                            code,
+                            pressed: false,
+                        },
+                        time,
+                    ) {
+                        return Err("window shortcut release failed".into());
+                    }
+                }
+                window_stage += 1;
+                if window_stage == CHORDS.len() {
+                    eprintln!("GRAFITO_WINDOW_PROBE_DONE stages={window_stage}");
+                }
+            } else if audio_control
+                && window_stage == CHORDS.len()
+                && media_stage < 3
+                && elapsed >= Duration::from_millis(1500 + media_stage as u64 * 150)
+            {
+                let code = [115, 114, 113][media_stage];
+                for pressed in [true, false] {
+                    if !state.route_input(InputEvent::Key { code, pressed }, time) {
+                        return Err("media shortcut failed".into());
+                    }
+                }
+                media_stage += 1;
+            }
+        }
         if state.policy.take_frame().is_some() {
             state.frames += 1;
             if let Some(pixels) = renderer.render(&output, &state.space)? {
@@ -645,6 +838,9 @@ fn main() -> Result<()> {
         }
         display.flush_clients()?;
     }
+    if window_probe && window_stage != CHORDS.len() {
+        return Err("window shortcut probe incomplete".into());
+    };
     if latency {
         eprintln!("GRAFITO_LATENCY_DONE samples={latency_completed}");
         if latency_completed != LATENCY_SAMPLES {

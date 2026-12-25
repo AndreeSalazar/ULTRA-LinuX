@@ -24,8 +24,12 @@ ap.add_argument('--base',required=True)
 ap.add_argument('--binary',required=True)
 ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cliente GTK3 real')
 ap.add_argument('--latency',action='store_true',help='Mide 24 eventos hasta el render del cliente GTK')
+ap.add_argument('--windows',action='store_true',help='Prueba atajos sobre dos clientes reales')
+ap.add_argument('--audio',help='Binario de mezclador para salida virtual PipeWire en el banco de ventanas')
 args=ap.parse_args()
 if args.latency:args.gtk=True
+if args.windows and args.gtk:ap.error('choose one mode')
+if args.audio and not args.windows:ap.error('--audio requiere --windows')
 def checked(path, name):
     p=(ROOT/path).resolve()
     if not p.is_relative_to(BUILD) or not p.is_file() or p.name!=name:
@@ -33,6 +37,7 @@ def checked(path, name):
     return p
 disk=checked(args.base,'prueba-gpt.img')
 binary=checked(args.binary,'grafito-wayland-lab')
+audio=checked(args.audio,'grafito-audio') if args.audio else None
 with disk.open('rb') as f:
     f.seek(512)
     if f.read(8)!=b'EFI PART':raise ValueError('GPT ausente')
@@ -43,6 +48,7 @@ directory.mkdir()
 bundle=directory/'probe.tar'
 with tarfile.open(bundle,'x') as tar:
     files=[('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]
+    if audio:files.append(('usr/local/bin/grafito-audio',audio))
     if args.gtk:files.append(('tmp/grafito-gtk-probe.py',ROOT/'src/compositor-rust/wayland-lab/gtk_probe.py'))
     for dest,src in files:
         info=tar.gettarinfo(str(src),dest)
@@ -163,9 +169,42 @@ grep 'GTK_KEY_OK' gtk.log
 grep 'GRAFITO_DONE' server.log
 echo GRAFITO-GTK-OK
 """
+    if args.windows:
+        guest=guest.replace("--capture-on-request","--capture-on-request --window-probe").replace("touch frame.request","for i in $(seq 1 60); do grep -q GRAFITO_WINDOW_PROBE_DONE server.log && break; sleep .05; done\ngrep -q GRAFITO_WINDOW_PROBE_DONE server.log\ntouch frame.request",1)
+        guest=guest.replace("echo GRAFITO-WAYLAND-OK","grep -q 'active=1 visible=1' server.log\ngrep -q 'active=2 visible=1 fullscreen=true' server.log\ngrep -q 'active=2 visible=0' server.log\ngrep -q 'active=1 visible=2' server.log\ngrep -q GRAFITO_CLOSE_REQUEST server.log\necho GRAFITO-WINDOWS-OK\necho GRAFITO-WAYLAND-OK")
+        if audio:
+            setup="""export HOME=$PWD/home XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME"
+pipewire > pipewire.log 2>&1 & pw=$!
+pipewire-pulse > pulse.log 2>&1 & pulse=$!
+wireplumber > wireplumber.log 2>&1 & wp=$!
+cleanup(){ for pid in "${server:-}" "$wp" "$pulse" "$pw"; do test -z "$pid" || kill "$pid" 2>/dev/null || true; done; }
+trap cleanup EXIT
+for i in $(seq 1 70); do pactl info >/dev/null 2>&1 && break; sleep .1; done
+pactl load-module module-null-sink sink_name=grafito_test
+sink=""
+for i in $(seq 1 70); do sink=$(wpctl status -n 2>/dev/null | python -c 'import re,sys; m=re.search(r"(\\d+)\\.\\s+grafito_test\\b",sys.stdin.read()); print(m.group(1) if m else "")'); test -n "$sink" && break; sleep .1; done
+test -n "$sink" || { wpctl status -n; cat wireplumber.log; exit 1; }
+export GRAFITO_TEST_SINK_ID="$sink"
+wpctl inspect "$sink" | grep -F 'node.name = "grafito_test"'
+wpctl get-volume "$sink"
+wpctl set-mute "$sink" 0
+/usr/local/bin/grafito-audio --test-sink "$sink" normal | grep -F 'volume=100 muted=false'
+/usr/local/bin/grafito-audio --test-sink "$sink" boost 500 | grep -F 'volume=500 muted=false'
+/usr/local/bin/grafito-audio --test-sink "$sink" lower | grep -F 'volume=495 muted=false'
+/usr/local/bin/grafito-audio --test-sink "$sink" mute | grep -F 'volume=495 muted=true'
+/usr/local/bin/grafito-audio --test-sink "$sink" boost 150 | grep -F 'volume=150 muted=true'
+/usr/local/bin/grafito-audio --test-sink "$sink" raise | grep -F 'volume=150 muted=true'
+if /usr/local/bin/grafito-audio --test-sink "$sink" boost 501; then exit 1; fi
+/usr/local/bin/grafito-audio --test-sink "$sink" mute | grep -F 'volume=150 muted=false'
+/usr/local/bin/grafito-audio --test-sink "$sink" normal | grep -F 'volume=100 muted=false'
+echo GRAFITO-AUDIO-VIRTUAL-OK
+"""
+            guest=guest.replace("export XDG_RUNTIME_DIR=$PWD","export XDG_RUNTIME_DIR=$PWD\n"+setup,1).replace("--window-probe","--window-probe --audio-control").replace("trap 'kill \"$server\" 2>/dev/null || true' EXIT","",1)
+            guest=guest.replace("echo GRAFITO-WINDOWS-OK","grep -F 'GRAFITO_AUDIO_OK raise volume=105 muted=false' server.log\ngrep -F 'GRAFITO_AUDIO_OK lower volume=100 muted=false' server.log\ngrep -F 'GRAFITO_AUDIO_OK mute volume=100 muted=true' server.log\n/usr/local/bin/grafito-audio --test-sink \"$sink\" status | grep -F 'volume=100 muted=true'\necho GRAFITO-AUDIO-SHORTCUTS-OK\necho GRAFITO-WINDOWS-OK")
     if args.latency:
         guest=guest.replace("--probe-input --capture-on-request","--probe-input --capture-on-request --latency-probe").replace("GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python","GRAFITO_LATENCY=1 GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python")
-    out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(guest),65)
+    out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups '+('/usr/bin/dbus-run-session -- ' if audio else '')+'/usr/bin/bash -c '+shlex.quote(guest),90 if audio else 65)
     match=re.search(r'CAPTURE:([A-Za-z0-9+/=]+)',out)
     if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
     ppm=zlib.decompress(base64.b64decode(match[1]))

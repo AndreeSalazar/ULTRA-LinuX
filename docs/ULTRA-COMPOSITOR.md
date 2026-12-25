@@ -261,3 +261,64 @@ tres registros raw correspondientes y captura real final
 Binario ELF SHA256 3cd4c0f3e84da6336a54ca251acd8f2421da956b224cb1d5cb8f3522e53e4479.
 Reproducir con `scripts/probar_grafito_wayland_qemu.py --latency`
 y rutas base/binario verificadas del banco.
+
+## Control de escritorio y audio 0.6
+
+`src/compositor-rust/src/controls.rs`: contratos independientes de OS
+para atajos (modificadores, press/release consumidos sin filtrar la tecla
+del atajo al cliente), ventanas y audio. 20 tests del core, 1 del CLI
+y Clippy. BMO puede reutilizar la política con adaptador de sus propios
+códigos y dispositivos, sin importar PipeWire ni Wayland.
+
+Atajos: Super+1..9 cambio de escritorio; Super+Shift+1..9 mueve activa;
+Alt+Tab/Alt+Shift+Tab cicla foco; Super+F11 pantalla completa;
+Alt+F4 solicita cierre xdg, no mata proceso; teclas multimedia sube/baja
+y mute. Super+A de momento solo emite solicitud de abrir panel,
+no abre todavía una UI. Adaptador Wayland reflow remueve de Space a las
+ventanas ocultas, conserva objetos clientes y reconfigura fullscreen.
+Ensayo QEMU dos clientes wl_shm: ocho secuencias de atajos, cambio
+1→2→1, visible 1/0/2, fullscreen sí/no, ciclo y cierre solicitado,
+ambos buffers 32000 píxeles exactos al final. 2 map/unmap, captura
+única; no apps físicas. Ver `grafito-controls-window-report.txt`.
+
+Audio: contrato AudioBackend y CLI Rust `grafito-audio` one-shot,
+sin daemon dedicado, argumentos cerrados y timeout de wpctl, verificación
+de lectura tras cambio, sin shell. Integración multimedia Wayland
+con cola 16 (try_send) y trabajador separado; no se bloquea el
+hilo de entrada esperando el mezclador. Volumen base hasta 150%
+por teclas normales, amplificación explícita 125/150/200/300/400/500%.
+Una vez >150% por elección explícita, ajustes en rango hasta 500%;
+cuando se baja a <=150% recupera el límite conservador.
+Cambiar ganancia no desmutea implícitamente. 500% es control de
+amplificación de software, no 5x potencia acústica garantizada;
+puede introducir clipping. No se reproduce señal ni se cambia
+dispositivo físico. Referencia [wpctl oficial](https://pipewire.pages.freedesktop.org/wireplumber/man/wpctl.html).
+
+Banco QEMU aislado UID1000, PipeWire + pipewire-pulse + WirePlumber y
+`module-null-sink grafito_test`. Los dos intentos por default sink
+fallaron en este entorno sin system bus/metadata; variante de
+prueba `--test-sink` valida media.class Audio/Sink y nombre grafito_test,
+no apunta a cualquier nodo. CLI de sesión normal usa @DEFAULT_AUDIO_SINK@
+y queda por probar en sesión física. Salida virtual real:
+100→500→495→mute→150 conservando mute, subir no excede 150,
+501 rechazado, desmute y vuelta 100. El compositor en el mismo
+banco recibió tres teclas multimedia y el trabajador confirmó
+105→100→mute=true. QEMU sin RTKit, no mide audio audible, DX
+ni latencia de sonido; no entran drivers físicos. Comando de prueba:
+`scripts/probar_grafito_wayland_qemu.py --windows --audio build/grafito-controls-lab-v2/target/release/grafito-audio`
+y ruta base/binario existente verificados. Reporte integrado
+`grafito-controls-audio-report.txt`.
+
+Regresión GTK: 24 eventos normales en dos arranques nuevos, ambos
+correlacionados; mediana 5,368 y 5,229 ms, P95 15,241 y 9,985 ms;
+control intercalado con binario anterior en condiciones actuales
+4,969 ms P95 17,529. Los 72 eventos de 0.5 daban 3,529 ms mediana
+y 10,251 P95. El entorno actual también ralentizó al binario viejo;
+no demuestra regresión atribuible ni ganancia. Repetir A/B alternando orden
+en hardware y carga iguales. JSON de cada ensayo preservado.
+Binarios Linux Rust 1.95: grafito-audio SHA256
+0664735c7cce1fbc4f9796152d8fe5b8ce74e0afdbaf67241a5fb03678c26231,
+Wayland SHA256 35d30ad06761ba9f370828da7a10079fcfeb675f38f1ab0a3e5505fef061802f.
+A: y Hyprland intactos. Siguiente: panel audio real, mezcla por aplicación,
+limitador DSP/filtros existentes, dispositivos y eventos físicos;
+backend EGL/DRM, layer-shell y XWayland sin sustituir Hyprland todavía.

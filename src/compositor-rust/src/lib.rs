@@ -2,6 +2,7 @@
 //! Pure, bounded desktop policy; no Wayland, GPU or privileges in this layer.
 #![forbid(unsafe_code)]
 
+pub mod controls;
 pub mod input;
 
 pub const WORKSPACES: usize = 9;
