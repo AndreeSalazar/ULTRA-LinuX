@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Device-independent input events; no Wayland, evdev or OS dependencies.
 //! Codes follow the lab's portable numerical event contract, not an ABI promise.
-use crate::{Desktop, Rect, WindowId};
+use crate::{Desktop, Placement, Rect, WindowId};
 
 pub const KEY_MAX: u16 = 767;
 pub const BUTTON_FIRST: u16 = 0x110;
@@ -53,13 +53,24 @@ impl InputRouter {
         desktop: &Desktop,
         output: Rect,
     ) -> Result<Routed, InputError> {
+        let placements = desktop.placements(output).map_err(|_| InputError::Output)?;
+        self.route_cached(event, &placements, desktop.focused(), output)
+    }
+    /// Hot path: caller refreshes layout only after geometry/workspace changes.
+    /// No heap allocation or tiling computation during event routing.
+    pub fn route_cached(
+        &mut self,
+        event: InputEvent,
+        placements: &[Placement],
+        focused: Option<WindowId>,
+        output: Rect,
+    ) -> Result<Routed, InputError> {
         let left = i32::try_from(output.x()).map_err(|_| InputError::Output)?;
         let top = i32::try_from(output.y()).map_err(|_| InputError::Output)?;
         let right =
             i32::try_from(output.x() + output.width() - 1).map_err(|_| InputError::Output)?;
         let bottom =
             i32::try_from(output.y() + output.height() - 1).map_err(|_| InputError::Output)?;
-        let placements = desktop.placements(output).map_err(|_| InputError::Output)?;
         let event = match event {
             InputEvent::Move { x, y } => {
                 self.pointer = (x.clamp(left, right), y.clamp(top, bottom));
@@ -84,7 +95,7 @@ impl InputRouter {
             }
         };
         let target = if matches!(event, InputEvent::Key { .. }) {
-            desktop.focused()
+            focused
         } else {
             placements.iter().rev().find_map(|p| {
                 let r = p.rect;
@@ -254,5 +265,24 @@ mod tests {
             .target,
             None
         );
+    }
+    #[test]
+    fn cached_route_matches_rebuilt_layout() {
+        let (mut d, r, mut a) = setup();
+        let mut b = InputRouter::default();
+        for ws in [1, 2, 1] {
+            d.switch(Workspace::new(ws).unwrap());
+            let layout = d.placements(r).unwrap();
+            for n in 0..1000 {
+                let e = InputEvent::Move {
+                    x: n * 37 % 1400 - 60,
+                    y: n * 53 % 800 - 40,
+                };
+                assert_eq!(
+                    a.route(e, &d, r),
+                    b.route_cached(e, &layout, d.focused(), r)
+                );
+            }
+        }
     }
 }

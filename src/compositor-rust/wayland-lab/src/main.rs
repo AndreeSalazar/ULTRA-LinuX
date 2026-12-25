@@ -53,7 +53,7 @@ use std::{
 };
 use ultra_compositor_core::{
     input::{InputEvent, InputRouter},
-    Desktop, Rect, MAX_WINDOWS,
+    Desktop, Placement, Rect, MAX_WINDOWS,
 };
 const W: i32 = 1280;
 const H: i32 = 720;
@@ -77,6 +77,7 @@ struct State {
     data_device: DataDeviceState,
     display_handle: DisplayHandle,
     input: InputRouter,
+    layout: Vec<Placement>,
     compositor: CompositorState,
     shm: ShmState,
     shell: XdgShellState,
@@ -102,7 +103,10 @@ impl State {
         let Ok(output) = Rect::new(0, 0, W as u32, H as u32) else {
             return false;
         };
-        let Ok(routed) = self.input.route(event, &self.policy, output) else {
+        let Ok(routed) =
+            self.input
+                .route_cached(event, &self.layout, self.policy.focused(), output)
+        else {
             return false;
         };
         let pos: Point<f64, Logical> = (routed.pointer.0 as f64, routed.pointer.1 as f64).into();
@@ -198,7 +202,8 @@ impl State {
         let Ok(placements) = self.policy.placements(rect) else {
             return;
         };
-        for p in placements {
+        self.layout = placements;
+        for p in &self.layout {
             let Some(w) = self.windows.iter().find(|w| w.id == p.id) else {
                 continue;
             };
@@ -347,27 +352,31 @@ delegate_output!(State);
 delegate_xdg_shell!(State);
 
 trait RenderBackend {
-    fn frame(
-        &mut self,
-        output: &Output,
-        space: &Space<Window>,
-        capture: &std::path::Path,
-    ) -> Result<()>;
+    fn render(&mut self, output: &Output, space: &Space<Window>) -> Result<Option<u64>>;
+    fn capture(&mut self, capture: &std::path::Path) -> Result<()>;
 }
 struct CpuPixman {
     renderer: PixmanRenderer,
     damage: OutputDamageTracker,
+    buffer: pixman::Image<'static, 'static>,
+    initialized: bool,
+}
+impl CpuPixman {
+    fn new(output: &Output) -> Result<Self> {
+        let mut renderer = PixmanRenderer::new()?;
+        let buffer = renderer.create_buffer(Fourcc::Abgr8888, (W, H).into())?;
+        Ok(Self {
+            renderer,
+            damage: OutputDamageTracker::from_output(output),
+            buffer,
+            initialized: false,
+        })
+    }
 }
 impl RenderBackend for CpuPixman {
-    fn frame(
-        &mut self,
-        output: &Output,
-        space: &Space<Window>,
-        capture: &std::path::Path,
-    ) -> Result<()> {
-        let size = (W, H);
-        let mut offscreen = self.renderer.create_buffer(Fourcc::Abgr8888, size.into())?;
-        let mut fb = self.renderer.bind(&mut offscreen)?;
+    fn render(&mut self, output: &Output, space: &Space<Window>) -> Result<Option<u64>> {
+        let mut fb = self.renderer.bind(&mut self.buffer)?;
+        // The same buffer is retained. Age=1 only after a successful initial render.
         let result = smithay::desktop::space::render_output::<
             _,
             WaylandSurfaceRenderElement<PixmanRenderer>,
@@ -378,16 +387,30 @@ impl RenderBackend for CpuPixman {
             &mut self.renderer,
             &mut fb,
             1.0,
-            0,
+            usize::from(self.initialized),
             [space],
             &[],
             &mut self.damage,
             [0.055, 0.065, 0.075, 1.0],
         )?;
         result.sync.wait()?;
+        let pixels = result.damage.map(|damage| {
+            damage
+                .iter()
+                .map(|r| (r.size.w.max(0) as u64) * (r.size.h.max(0) as u64))
+                .sum()
+        });
+        self.initialized = true;
+        Ok(pixels)
+    }
+    fn capture(&mut self, capture: &std::path::Path) -> Result<()> {
+        if !self.initialized {
+            return Err("capture before first valid render".into());
+        }
+        let fb = self.renderer.bind(&mut self.buffer)?;
         let mapped = self.renderer.copy_framebuffer(
             &fb,
-            Rectangle::from_size(size.into()),
+            Rectangle::from_size((W, H).into()),
             Fourcc::Abgr8888,
         )?;
         let bytes = self.renderer.map_texture(&mapped)?;
@@ -403,22 +426,23 @@ impl RenderBackend for CpuPixman {
     }
 }
 fn main() -> Result<()> {
-    let capture = std::env::args_os()
-        .nth(1)
-        .ok_or("usage: grafito-wayland-lab OUTPUT.ppm [seconds] [--probe-input]")?;
+    let capture = std::env::args_os().nth(1).ok_or(
+        "usage: grafito-wayland-lab OUTPUT.ppm [seconds] [--probe-input] [--capture-on-request]",
+    )?;
     let seconds = std::env::args()
         .nth(2)
         .map(|s| s.parse::<u64>())
         .transpose()?
         .unwrap_or(20);
-    let probe_input = match std::env::args().nth(3).as_deref() {
-        None => false,
-        Some("--probe-input") => true,
-        _ => return Err("unknown mode".into()),
-    };
-    if std::env::args_os().count() > 4 {
-        return Err("too many arguments".into());
-    };
+    let mut probe_input = false;
+    let mut on_request = false;
+    for flag in std::env::args().skip(3) {
+        match flag.as_str() {
+            "--probe-input" if !probe_input => probe_input = true,
+            "--capture-on-request" if !on_request => on_request = true,
+            _ => return Err("unknown or duplicate mode".into()),
+        }
+    }
     if !(1..=120).contains(&seconds) {
         return Err("duration must be 1..120 seconds".into());
     }
@@ -441,6 +465,7 @@ fn main() -> Result<()> {
         data_device: DataDeviceState::new::<State>(&dh),
         display_handle: dh.clone(),
         input: InputRouter::default(),
+        layout: Vec::new(),
         compositor: CompositorState::new::<State>(&dh),
         shm: ShmState::new::<State>(&dh, vec![]),
         shell: XdgShellState::new::<State>(&dh),
@@ -474,15 +499,19 @@ fn main() -> Result<()> {
     );
     output.set_preferred(mode);
     state.space.map_output(&output, (0, 0));
-    let mut renderer: Box<dyn RenderBackend> = Box::new(CpuPixman {
-        renderer: PixmanRenderer::new()?,
-        damage: OutputDamageTracker::from_output(&output),
-    });
+    let mut renderer: Box<dyn RenderBackend> = Box::new(CpuPixman::new(&output)?);
     let listener = ListeningSocket::bind("grafito-lab")?;
     let started = Instant::now();
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");
     let mut probe_start: Option<Instant> = None;
     let mut probe_stage = 0;
+    let mut draws = 0u64;
+    let mut damage_pixels = 0u64;
+    let mut captures = 0u64;
+    let request = capture.with_extension("request");
+    if on_request && request.exists() {
+        return Err("capture request must not predate the session".into());
+    };
     while started.elapsed() < Duration::from_secs(seconds) {
         {
             use rustix::event::{poll, PollFd, PollFlags};
@@ -542,7 +571,15 @@ fn main() -> Result<()> {
         }
         if state.policy.take_frame().is_some() {
             state.frames += 1;
-            renderer.frame(&output, &state.space, &capture)?;
+            if let Some(pixels) = renderer.render(&output, &state.space)? {
+                draws += 1;
+                damage_pixels = damage_pixels.saturating_add(pixels);
+                if !on_request {
+                    renderer.capture(&capture)?;
+                    captures += 1;
+                }
+                eprintln!("GRAFITO_DRAW pixels={pixels}");
+            }
             for w in state.space.elements() {
                 w.send_frame(&output, started.elapsed(), Some(Duration::ZERO), |_, _| {
                     Some(output.clone())
@@ -556,8 +593,14 @@ fn main() -> Result<()> {
                 state.commits
             );
         }
+        if on_request && captures == 0 && draws > 0 && request.is_file() {
+            renderer.capture(&capture)?;
+            captures += 1;
+            eprintln!("GRAFITO_CAPTURE one requested framebuffer");
+        }
         display.flush_clients()?;
     }
+    eprintln!("GRAFITO_RENDER_STATS draws={draws} damage_pixels={damage_pixels} captures={captures} buffers=1");
     eprintln!(
         "GRAFITO_DONE frames={} commits={}",
         state.frames, state.commits

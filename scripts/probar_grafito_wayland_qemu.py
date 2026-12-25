@@ -99,7 +99,7 @@ try:
     guest="""set -eu
 cd /tmp/grafito-test
 export XDG_RUNTIME_DIR=$PWD
-/tmp/grafito-wayland-lab "$PWD/frame.ppm" 18 > server.log 2>&1 &
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 18 --capture-on-request > server.log 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 for i in $(seq 1 50); do test -S grafito-lab && break; sleep .1; done
@@ -112,6 +112,9 @@ b=$!
 for i in $(seq 1 80); do test -f cyan.ok && test -f violet.ok && break; sleep .1; done
 cat cyan.log violet.log server.log
 test -f cyan.ok && test -f violet.ok
+touch frame.request
+for i in $(seq 1 40); do test -f frame.ppm && break; sleep .05; done
+test -f frame.ppm
 grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/ACTIVE /'
 python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; colors=[bytes.fromhex("33ccff"),bytes.fromhex("c77dff")]; counts=[sum(p[i:i+3]==c for i in range(0,len(p),3)) for c in colors]; print("PIXELS",counts); assert all(c>=30000 for c in counts); print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'
 wait "$a"; wait "$b"
@@ -120,13 +123,14 @@ cat server.log
 test "$(grep -c GRAFITO_MAP server.log)" -eq 2
 test "$(grep -c GRAFITO_UNMAP server.log)" -eq 2
 grep GRAFITO_DONE server.log
+grep -E 'GRAFITO_RENDER_STATS .*captures=1 buffers=1' server.log
 echo GRAFITO-WAYLAND-OK
 """
     if args.gtk:
         guest="""set -eu
 cd /tmp/grafito-test
 export XDG_RUNTIME_DIR=$PWD
-/tmp/grafito-wayland-lab "$PWD/frame.ppm" 18 --probe-input > server.log 2>&1 &
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 18 --probe-input --capture-on-request > server.log 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 for i in $(seq 1 50); do test -S grafito-lab && break; sleep .1; done
@@ -138,6 +142,9 @@ for i in $(seq 1 80); do test -f gtk-input.ok && break; sleep .1; done
 cat gtk.log server.log
 test -f gtk-input.ok
 sleep .8
+touch frame.request
+for i in $(seq 1 40); do test -f frame.ppm && break; sleep .05; done
+test -f frame.ppm
 grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/ACTIVE /'
 grep -E '^(Pss|Rss):' /proc/$client/smaps_rollup | sed 's/^/GTK /'
 python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; colors=[bytes.fromhex("111419"),bytes.fromhex("38d3ec")]; counts=[sum(p[i:i+3]==c for i in range(0,len(p),3)) for c in colors]; print("GTK_PIXELS",counts); assert counts[0]>=10000 and counts[1]>=30; print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'

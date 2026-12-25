@@ -1,0 +1,8 @@
+run=1 baseline_ns=38437905 cached_ns=4164973 checksum=966159
+run=2 baseline_ns=35900745 cached_ns=4100074 checksum=966159
+run=3 baseline_ns=36052144 cached_ns=4124181 checksum=966159
+run=4 baseline_ns=45460839 cached_ns=4099865 checksum=966159
+run=5 baseline_ns=41017570 cached_ns=4189370 checksum=966159
+run=6 baseline_ns=36125164 cached_ns=4227027 checksum=966159
+run=7 baseline_ns=36099196 cached_ns=4230411 checksum=966159
+events=500000 median_before_ns=36125164 median_after_ns=4164973

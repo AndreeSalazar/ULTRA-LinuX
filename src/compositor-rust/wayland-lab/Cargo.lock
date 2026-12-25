@@ -209,6 +209,7 @@ dependencies = [
 name = "grafito-wayland-lab"
 version = "0.1.0"
 dependencies = [
+ "pixman",
  "rustix",
  "smithay",
  "ultra-compositor-core",

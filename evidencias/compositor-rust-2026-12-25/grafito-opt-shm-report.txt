@@ -1,0 +1,36 @@
+IDLE Rss:                5488 kB
+IDLE Pss:                4213 kB
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=1 commits=1
+GRAFITO_MAP id=2
+GRAFITO_DRAW pixels=32000
+GRAFITO_FRAME count=2 windows=2 commits=3
+GRAFITO_DRAW pixels=64000
+GRAFITO_FRAME count=3 windows=2 commits=4
+ACTIVE Rss:                9612 kB
+ACTIVE Pss:                7818 kB
+PIXELS [32000, 32000]
+CAPTURE:(saved PNG)
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=1 commits=1
+GRAFITO_MAP id=2
+GRAFITO_DRAW pixels=32000
+GRAFITO_FRAME count=2 windows=2 commits=3
+GRAFITO_DRAW pixels=64000
+GRAFITO_FRAME count=3 windows=2 commits=4
+GRAFITO_CAPTURE one requested framebuffer
+GRAFITO_UNMAP id=1
+GRAFITO_DRAW pixels=64000
+GRAFITO_FRAME count=4 windows=1 commits=4
+GRAFITO_UNMAP id=2
+GRAFITO_DRAW pixels=32000
+GRAFITO_FRAME count=5 windows=0 commits=4
+GRAFITO_RENDER_STATS draws=5 damage_pixels=1113600 captures=1 buffers=1
+GRAFITO_DONE frames=5 commits=4
+GRAFITO_DONE frames=5 commits=4
+GRAFITO_RENDER_STATS draws=5 damage_pixels=1113600 captures=1 buffers=1
+GRAFITO-WAYLAND-OK

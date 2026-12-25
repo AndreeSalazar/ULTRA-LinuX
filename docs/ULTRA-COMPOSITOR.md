@@ -189,3 +189,34 @@ Prueba reproducible: añadir `--gtk` y usar binario nuevo en
 evidencias. Siguiente fase: seat con eventos reales de backend anidado,
 entrada/atajos y dos apps completas, luego render EGL/DRM, layer-shell,
 XWayland y pruebas gaming. Sin activación del nuevo compositor.
+
+## Optimización 0.4: caché de mosaico y render parcial
+
+InputRouter conserva `route` como referencia (recalcula placements) y
+`route_cached` como ruta rápida (slice de geometrías actualizada en reflow,
+foco actual por separado). Sin asignación de Vec ni recálculo del mosaico
+en cada evento de entrada. La equivalencia se probó con 3000 movimientos
+y cambios de workspace. Benchmark reproducible
+`cargo run --release --manifest-path src/compositor-rust/Cargo.toml --example input_benchmark`
+en Linux Rust 1.95, 8 ventanas, 500000 eventos, 7 rondas alternando orden,
+black_box y mismo checksum 966159; mediana 36,125 ms frente a 4,165 ms
+(8,67x). Solo cómputo de ruta, no latencia física de entrada.
+
+Pixman conserva un framebuffer de 1280x720 (age=1 tras primer render);
+OutputDamageTracker redibuja solo regiones cambiadas y devuelve área.
+Captura opcional mediante archivo de solicitud explícito en laboratorio:
+`--capture-on-request` realiza una copia completa solo a demanda, no cada
+frame. RenderBackend sigue separado de policy. QEMU GTK: 5 draws,
+3.655.000 píxeles de daño acumulado vs 4.608.000 si cinco frames completos
+(20,68% menos área), actualización tecla 28.300 vs 921.600 (96,93% menos).
+Una única captura completa frente a cinco de instrumentación anterior;
+PNG SHA256 5cd0690023a96a9cedabd2c43a388c18c75607143449723dfe2816d355651601
+idéntico byte a byte al GTK anterior; clic y A verificados.
+Regresión dos SHM: 5 draws, 1.113.600 píxeles acumulados, 2 map/unmap,
+32000 píxeles por color, una captura. QEMU PSS GTK compositor 4009 KiB
+reposo, 7371 KiB activo (retiene framebuffer, mayor que 0.3 en esta muestra);
+cliente 58082 KiB. No afirmar menor RAM ni FPS por esta optimización.
+15 pruebas Rust, evidencia bench y reportes en evidencias. Binario Linux
+SHA256 cc6bbc593e94776908c72119623e66d1d5ef95bc8fa7a46543ed542c9ec3394a.
+No cambios A: o Hyprland. Siguiente: latencia evento->cliente->commit->render
+con reloj monotónico y pruebas de salida real para input-to-photon.
