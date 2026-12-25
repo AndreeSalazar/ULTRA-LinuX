@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Independent KMS bridge lab. Physical mode is strictly TEST_ONLY.
+//! No compositor takeover, VT switching, input grabs or privileged process kills.
+#![forbid(unsafe_code)]
+use drm::buffer::{Buffer, DrmFourcc};
+use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
+use drm::{ClientCapability, Device as _, DriverCapability};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File, OpenOptions},
+    os::{
+        fd::{AsFd, BorrowedFd},
+        unix::fs::FileTypeExt,
+    },
+    path::Path,
+    time::Duration,
+};
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+struct Card(File);
+impl AsFd for Card {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.0.as_fd()
+    }
+}
+impl drm::Device for Card {}
+impl control::Device for Card {}
+struct Props(BTreeMap<String, (control::property::Handle, u64)>);
+impl Props {
+    fn read<H: ResourceHandle>(card: &Card, obj: H) -> Res<Self> {
+        let mut m = BTreeMap::new();
+        for (&p, &v) in card.get_properties(obj)?.iter() {
+            let i = card.get_property(p)?;
+            m.insert(i.name().to_str()?.to_owned(), (p, v));
+        }
+        Ok(Self(m))
+    }
+    fn get(&self, name: &str) -> Res<(control::property::Handle, u64)> {
+        self.0
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("missing KMS property {name}").into())
+    }
+    fn set<H: ResourceHandle>(
+        &self,
+        req: &mut AtomicModeReq,
+        restore: &mut AtomicModeReq,
+        obj: H,
+        name: &str,
+        value: u64,
+    ) -> Res<()> {
+        let (p, old) = self.get(name)?;
+        req.add_raw_property(obj.into(), p, value);
+        restore.add_raw_property(obj.into(), p, old);
+        Ok(())
+    }
+}
+fn fill(map: &mut [u8], pitch: usize, w: usize, h: usize) -> Res<()> {
+    if w == 0
+        || h == 0
+        || w > 7680
+        || h > 4320
+        || pitch < w.checked_mul(4).ok_or("width overflow")?
+        || pitch.checked_mul(h).ok_or("size overflow")? > map.len()
+    {
+        return Err("invalid framebuffer dimensions".into());
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let rgb = if y < h / 16 {
+                [0x39, 0xd1, 0xe5]
+            } else if y > h - h / 16 {
+                [0x9d, 0x75, 0xe5]
+            } else if x < w / 2 {
+                [0x16, 0x1b, 0x21]
+            } else {
+                [0x21, 0x27, 0x2d]
+            };
+            let i = y * pitch + x * 4;
+            map[i..i + 4].copy_from_slice(&[rgb[2], rgb[1], rgb[0], 0xff]);
+        }
+    }
+    Ok(())
+}
+fn safe_card(path: &Path) -> Res<()> {
+    if path.parent() != Some(Path::new("/dev/dri"))
+        || !path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix("card"))
+            .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+        || !fs::symlink_metadata(path)?.file_type().is_char_device()
+    {
+        return Err("expected exact /dev/dri/cardN character device".into());
+    }
+    Ok(())
+}
+fn run() -> Res<()> {
+    let a: Vec<String> = std::env::args().collect();
+    if a.len() != 3 || !matches!(a[1].as_str(), "--inspect" | "--test-only" | "--vm-present") {
+        return Err(
+            "usage: grafito-kms-lab --inspect|--test-only|--vm-present /dev/dri/cardN".into(),
+        );
+    }
+    let inspect = a[1] == "--inspect";
+    let vm = a[1] == "--vm-present";
+    if vm {
+        let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
+        let vendor = fs::read_to_string("/sys/class/dmi/id/sys_vendor").unwrap_or_default();
+        if !(product.contains("QEMU") || vendor.contains("QEMU")) {
+            return Err("presentation is restricted to the QEMU lab".into());
+        }
+    }
+    if !inspect
+        && (std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some())
+    {
+        return Err("use an isolated console, not an existing graphics session".into());
+    }
+    let path = Path::new(&a[2]);
+    safe_card(path)?;
+    let card = Card(OpenOptions::new().read(true).write(!inspect).open(path)?);
+    println!(
+        "KMS_CARD {} DRIVER {:?} DUMB={:?}",
+        path.display(),
+        card.get_driver()?.name(),
+        card.get_driver_capability(DriverCapability::DumbBuffer)
+    );
+    let resources = card.resource_handles()?;
+    let mut connected = Vec::new();
+    for &c in resources.connectors() {
+        let i = card.get_connector(c, false)?;
+        println!(
+            "CONNECTOR {:?} {:?} modes={}",
+            c,
+            i.state(),
+            i.modes().len()
+        );
+        if i.state() == control::connector::State::Connected && !i.modes().is_empty() {
+            for m in i.modes().iter().take(12) {
+                println!(
+                    "MODE {:?} {}x{} {}Hz",
+                    c,
+                    m.size().0,
+                    m.size().1,
+                    m.vrefresh()
+                );
+            }
+            connected.push(i);
+        }
+    }
+    if inspect {
+        println!("KMS_INSPECT_OK connected={}", connected.len());
+        return Ok(());
+    }
+    if connected.len() != 1 {
+        return Err("require exactly one connected output for this lab".into());
+    }
+    card.set_client_capability(ClientCapability::UniversalPlanes, true)?;
+    card.set_client_capability(ClientCapability::Atomic, true)?;
+    // Kernel arbitrates master. Never take it from another graphics session.
+    card.acquire_master_lock()?;
+    let con = &connected[0];
+    let mode = *con
+        .modes()
+        .iter()
+        .find(|m| m.mode_type().contains(control::ModeTypeFlags::PREFERRED))
+        .unwrap_or(&con.modes()[0]);
+    let compatible: Vec<_> = con
+        .encoders()
+        .iter()
+        .filter_map(|e| card.get_encoder(*e).ok())
+        .flat_map(|e| resources.filter_crtcs(e.possible_crtcs()))
+        .collect();
+    let current = con
+        .current_encoder()
+        .and_then(|e| card.get_encoder(e).ok())
+        .and_then(|e| e.crtc());
+    let crtc = current
+        .filter(|c| compatible.contains(c))
+        .or_else(|| {
+            compatible
+                .iter()
+                .copied()
+                .find(|c| card.get_crtc(*c).is_ok_and(|i| i.mode().is_none()))
+        })
+        .ok_or("no unambiguous compatible CRTC")?;
+    let mut primary = Vec::new();
+    for p in card.plane_handles()? {
+        let info = card.get_plane(p)?;
+        if !resources
+            .filter_crtcs(info.possible_crtcs())
+            .contains(&crtc)
+            || info.crtc().is_some_and(|c| c != crtc)
+            || !info.formats().contains(&(DrmFourcc::Xrgb8888 as u32))
+        {
+            continue;
+        }
+        if Props::read(&card, p)?.get("type")?.1 == 1 {
+            primary.push(p);
+        }
+    }
+    if primary.len() != 1 {
+        return Err("require exactly one XRGB8888 primary plane".into());
+    }
+    let plane = primary[0];
+    let (w, h) = mode.size();
+    if w == 0 || h == 0 || w > 7680 || h > 4320 {
+        return Err("mode outside laboratory bounds".into());
+    }
+    let mut buf = card.create_dumb_buffer((w.into(), h.into()), DrmFourcc::Xrgb8888, 32)?;
+    let pitch = buf.pitch() as usize;
+    {
+        let mut m = card.map_dumb_buffer(&mut buf)?;
+        fill(m.as_mut(), pitch, w as usize, h as usize)?;
+    }
+    let fb = card.add_framebuffer(&buf, 24, 32)?;
+    let blob: u64 = card.create_property_blob(&mode)?.into();
+    // A prior mode blob may be released after the new commit. Pin a fresh
+    // equivalent blob until rollback completes rather than reusing its ID.
+    let previous = card.get_crtc(crtc)?;
+    let saved_mode: Option<u64> = if vm {
+        previous
+            .mode()
+            .map(|m| card.create_property_blob(&m).map(Into::into))
+            .transpose()?
+    } else {
+        None
+    };
+    let result = (|| -> Res<()> {
+        let cp = Props::read(&card, con.handle())?;
+        let rp = Props::read(&card, crtc)?;
+        let pp = Props::read(&card, plane)?;
+        let mut req = AtomicModeReq::new();
+        let mut restore = AtomicModeReq::new();
+        let crtc_id = u32::from(crtc) as u64;
+        cp.set(&mut req, &mut restore, con.handle(), "CRTC_ID", crtc_id)?;
+        rp.set(&mut req, &mut restore, crtc, "MODE_ID", blob)?;
+        rp.set(&mut req, &mut restore, crtc, "ACTIVE", 1)?;
+        for (name, value) in [
+            ("FB_ID", u32::from(fb) as u64),
+            ("CRTC_ID", crtc_id),
+            ("SRC_X", 0),
+            ("SRC_Y", 0),
+            ("SRC_W", (w as u64) << 16),
+            ("SRC_H", (h as u64) << 16),
+            ("CRTC_X", 0),
+            ("CRTC_Y", 0),
+            ("CRTC_W", w as u64),
+            ("CRTC_H", h as u64),
+        ] {
+            pp.set(&mut req, &mut restore, plane, name, value)?;
+        }
+        card.atomic_commit(
+            AtomicCommitFlags::TEST_ONLY | AtomicCommitFlags::ALLOW_MODESET,
+            req.clone(),
+        )?;
+        println!(
+            "KMS_ATOMIC_TEST_PASS {}x{} pitch={} fb={:?}; no display changed",
+            w, h, pitch, fb
+        );
+        if vm {
+            println!(
+                "KMS_VM_ORIGINAL crtc={:?} mode={:?} fb={:?} blob={:?}",
+                crtc,
+                previous.mode().map(|m| m.size()),
+                previous.framebuffer(),
+                saved_mode
+            );
+            if let Some(saved) = saved_mode {
+                restore.add_raw_property(crtc.into(), rp.get("MODE_ID")?.0, saved);
+            }
+            card.atomic_commit(AtomicCommitFlags::ALLOW_MODESET, req)?;
+            let actual = card.get_crtc(crtc)?;
+            let scanned = actual.framebuffer() == Some(fb);
+            println!(
+                "KMS_VM_PRESENT scanout_fb_match={scanned} mode={:?}",
+                actual.mode().map(|m| m.size())
+            );
+            std::thread::sleep(Duration::from_secs(4));
+            // Restore exact original object properties; if the old FB is gone,
+            // fail visibly and let the disposable VM end. Never use on metal.
+            card.atomic_commit(
+                AtomicCommitFlags::TEST_ONLY | AtomicCommitFlags::ALLOW_MODESET,
+                restore.clone(),
+            )?;
+            card.atomic_commit(AtomicCommitFlags::ALLOW_MODESET, restore)?;
+            let restored = card.get_crtc(crtc)?;
+            if restored.mode().map(|m| m.size()) != previous.mode().map(|m| m.size())
+                || restored.framebuffer() != previous.framebuffer()
+            {
+                return Err("rollback changed CRTC state".into());
+            }
+            println!("KMS_VM_RESTORE_PASS");
+            if !scanned {
+                return Err("CRTC framebuffer mismatch".into());
+            }
+        }
+        Ok(())
+    })();
+    let cleanup = card
+        .destroy_framebuffer(fb)
+        .and_then(|_| card.destroy_dumb_buffer(buf));
+    let blob_cleanup = card.destroy_property_blob(blob);
+    let old_cleanup = saved_mode
+        .map(|b| card.destroy_property_blob(b))
+        .transpose();
+    let unlock = card.release_master_lock();
+    result?;
+    cleanup?;
+    blob_cleanup?;
+    old_cleanup?;
+    unlock?;
+    println!("KMS_CLEANUP_PASS");
+    Ok(())
+}
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("KMS FAIL: {e}");
+        std::process::exit(1)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pitch_padding_untouched() {
+        let mut a = [0x99; 64 * 32];
+        fill(&mut a, 64, 10, 32).unwrap();
+        assert_eq!(&a[..4], &[0xe5, 0xd1, 0x39, 255]);
+        assert_eq!(a[40], 0x99);
+        assert_eq!(&a[31 * 64..31 * 64 + 4], &[0xe5, 0x75, 0x9d, 255]);
+    }
+    #[test]
+    fn reject_dimensions() {
+        let mut a = [0; 4];
+        assert!(fill(&mut a, 3, 1, 1).is_err());
+        assert!(fill(&mut a, 4, 1, 2).is_err());
+        assert!(fill(&mut a, 4, 0, 1).is_err());
+    }
+}

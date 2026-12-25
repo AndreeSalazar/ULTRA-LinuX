@@ -680,3 +680,46 @@ QEMU detecta hipervisor y rechaza el perfil METAL antes de EGL; banco EGL
 normal continúa con llvmpipe, 32000 píxeles por cliente, 3 draws y cierre.
 Evidencia grafito-metal-preflight-qemu.txt. GPU física pendiente de arranque
 en ULTRA. A: e imagen habitual sin cambios.
+
+## 0.15 - KMS atómico de laboratorio y teclado numérico (2026-12-25)
+
+Evidencia física 16:41 Lima (captura del usuario): RTX 3060,
+PCI 0000:29:00.0 NVIDIA 0x10de:0x2504 /dev/dri/renderD128,
+driver nvidia, GLES renderer NVIDIA GeForce RTX 3060/PCIe/SSE2,
+smoke 364ms incluyendo arranque y readback, Wayland dos callbacks,
+32000 píxeles de cada cliente, 3 draws/4 commits, RESULTADO=PASS.
+PSS reposo 45709 KiB (44.64 MiB), activo 55839 KiB (54.53 MiB);
+Hyprland en sesión actual 163029 KiB (159.21 MiB) según /proc/702.
+Carga no equivalente; NO es una comparación completa ni FPS.
+
+Nuevo src/compositor-rust/kms-lab (drm-rs 0.14.1 pin/lock, Rust
+sin unsafe en código propio). Enumera tarjeta exacta y conectores;
+exige un output, CRTC compatible y plano primario XRGB8888. La ruta
+inspect es solo lectura; test-only en consola aislada solicita master,
+crea buffer lineal acotado, valida atomic con TEST_ONLY/ALLOW_MODESET
+y libera FB/blob/master. No cambia el modo físico. El modo vm-present
+rechaza fuera de QEMU; únicamente allí aplica atomic commit, consulta
+FB activo y restaura propiedades, modo y FB anterior. Primer intento
+mostró scanout correcto pero rollback EINVAL al reutilizar antiguo
+blob; corregido conservando un blob propio del modo anterior hasta
+restaurar, y validando TEST_ONLY y CRTC tras el rollback.
+
+QEMU virtio_gpu 2GiB snapshot, VGA virtual oculta, sin discos físicos:
+26 modos, 1280x800 75Hz, test-only PASS; commit real FB activo
+confirmado, QMP screendump 1280x800, cyan 64000, violet 62720,
+grafito 448640/448640; recuperación del modo/FB anterior y limpieza
+PASS. El patrón es un buffer lineal de diagnóstico, NO la salida aún
+integrada del compositor EGL ni prueba de GPU física KMS. Dos tests
+Rust Linux (pitch y límites) verdes. Binario SHA 4dbc94eb57973ee5c9aa51ecc76399414862ff375a6085d02fa1276c83b19a0d.
+
+Core: Super+KP1..9 cambia workspace, Super+Shift+KP1..9 mueve foco,
+sin Super teclado numérico llega a aplicación, Ctrl bloquea atajo.
+24 tests default + 1 audio; 23 noalloc + 1 audio. Pendiente reconstruir
+backend Wayland con este core; no afirmar atajos desplegados.
+
+Próximo: conectar salida del compositor a KMS mediante GBM/DMABUF,
+control de sesión/VT y restauración en metal. A:, EFI y Hyprland
+intactos. No crear una entrada UEFI engañosa que arranque lo mismo;
+perfil independiente solo una vez que el backend presente ventanas
+reales y se pruebe rescate. Referencias: Linux DRM UAPI (TEST_ONLY)
+y Smithay drm-rs.

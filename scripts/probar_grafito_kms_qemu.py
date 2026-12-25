@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""KMS test in snapshot-only ULTRA VM, no host GPU or storage."""
+import argparse, json, pathlib, re, socket, subprocess, tarfile, time
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+BUILD=(ROOT/'build').resolve()
+p=argparse.ArgumentParser()
+p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
+p.add_argument('--vga',choices=('virtio','std'),default='virtio')
+a=p.parse_args()
+def verify(x,name):
+    x=(ROOT/x).resolve()
+    if not x.is_relative_to(BUILD) or x.name!=name or not x.is_file():raise ValueError(name)
+    return x
+binary=verify(a.binary,'grafito-kms-lab')
+disk=verify(a.base,'prueba-gpt.img')
+with disk.open('rb') as f:
+    f.seek(512); assert f.read(8)==b'EFI PART'
+out=BUILD/('grafito-kms-qemu-'+time.strftime('%Y%m%d-%H%M%S'));out.mkdir()
+with tarfile.open(out/'probe.tar','x') as tf:
+    i=tf.gettarinfo(str(binary),'tmp/grafito-kms-lab');i.mode=0o755;i.uid=i.gid=0
+    with binary.open('rb') as f:tf.addfile(i,f)
+def port():
+    with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
+serial_port=port();qmp_port=port()
+assert serial_port!=qmp_port
+qlog=(out/'qemu.log').open('wb');slog=(out/'serial.log').open('wb')
+q=subprocess.Popen(['C:/Program Files/qemu/qemu-system-x86_64.exe','-machine','pc','-accel','whpx','-cpu','host','-smp','2','-m','2048','-kernel',str(BUILD/'gestion-pc/ULTRA.EFI'),'-drive',f'file={disk},format=raw,if=virtio,snapshot=on','-drive',f'file={out/"probe.tar"},format=raw,if=virtio,readonly=on','-vga',a.vga,'-display','none','-nic','user,restrict=on','-no-reboot','-serial',f'tcp:127.0.0.1:{serial_port},server=on,wait=on','-qmp',f'tcp:127.0.0.1:{qmp_port},server=on,wait=off'],stdout=qlog,stderr=qlog,creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+c=None;pending=b''; seq=0;report=[]
+def connect(port):
+    for _ in range(100):
+        try:return socket.create_connection(('127.0.0.1',port),timeout=1)
+        except OSError:
+            if q.poll() is not None:raise RuntimeError('VM exited')
+            time.sleep(.2)
+    raise RuntimeError('connect timed out')
+def wait_for(pattern,seconds=75):
+    global pending
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        m=re.search(pattern,pending)
+        if m:
+            b=pending[:m.end()];pending=pending[m.end():];return b
+        if q.poll() is not None:raise RuntimeError('VM exited')
+        try:
+            b=c.recv(65536)
+            if not b:raise RuntimeError('serial EOF')
+            slog.write(b);slog.flush();pending+=b
+        except socket.timeout:pass
+    raise RuntimeError(f'timeout: {pending[-2000:]!r}')
+def cmd(s,seconds=70,check=True):
+    global seq
+    seq+=1;mark=f'KMS_CMD_{seq}:'
+    c.sendall((s+f"; printf '\\n{mark}%s\\n' \"$?\"\n").encode())
+    b=wait_for((mark+r'\d+\r?\n').encode(),seconds)
+    t=b.decode(errors='replace').replace('\r','');report.append(t);print(t,flush=True)
+    if check and not re.search(mark+r'0\n',t):raise RuntimeError('guest command failed')
+    return t
+try:
+    c=connect(serial_port);c.settimeout(.3);wait_for(b'ultra:~#',120)
+    cmd('stty -echo')
+    cmd('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
+    cmd('ultra-entrar /usr/bin/bash -c "modprobe virtio_gpu || modprobe bochs || true; ls -l /dev/dri; cat /sys/class/dmi/id/product_name; cat /sys/class/dmi/id/sys_vendor"')
+    cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --inspect /dev/dri/card0"')
+    cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --test-only /dev/dri/card0"')
+    # Run only on disposable VM; screenshot via QMP during the four-second hold.
+    c.sendall(b'ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --vm-present /dev/dri/card0"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
+    b=wait_for(b'KMS_VM_PRESENT scanout_fb_match=true[^\n]*\n',45)
+    report.append(b.decode(errors='replace').replace('\r',''))
+    with connect(qmp_port) as s:
+        s.settimeout(2);f=s.makefile('rwb');f.readline()
+        def qmp(o):
+            f.write(json.dumps(o).encode()+b'\n');f.flush()
+            while True:
+                r=json.loads(f.readline())
+                if 'return' in r:return r['return']
+                if 'error' in r:raise RuntimeError(r['error'])
+        qmp({'execute':'qmp_capabilities'})
+        qmp({'execute':'screendump','arguments':{'filename':str(out/'scanout.ppm')}})
+    t=wait_for(rb'KMS_PRESENT_STATUS:\d+\r?\n',20).decode(errors='replace').replace('\r','');report.append(t);print(t,flush=True)
+    assert 'KMS_VM_RESTORE_PASS' in t and 'KMS_CLEANUP_PASS' in t and 'KMS_PRESENT_STATUS:0' in t
+    # QEMU screendump is not the application buffer: it is the virtual display.
+    ppm=(out/'scanout.ppm').read_bytes();header=ppm.split(b'\n',3);assert header[0]==b'P6'
+    w,h=map(int,header[1].split());raw=header[3]
+    assert len(raw)==w*h*3
+    counts=[sum(raw[i:i+3]==bytes.fromhex(color) for i in range(0,len(raw),3)) for color in ('39d1e5','9d75e5','161b21','21272d')]
+    assert min(counts)>1000,counts
+    report.append(f'QMP_SCANOUT_PIXELS {w}x{h} {counts}\nKMS_VM_PASS\n')
+    print(report[-1],flush=True)
+finally:
+    (out/'report.txt').write_text(''.join(report),encoding='utf-8')
+    if c:c.close()
+    if q.poll() is None:q.terminate()
+    try:q.wait(timeout=10)
+    except subprocess.TimeoutExpired:q.kill();q.wait()
+    qlog.close();slog.close()

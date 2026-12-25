@@ -136,19 +136,28 @@ impl Shortcuts {
         let shift = self.held[42] || self.held[54];
         let alt = self.held[56] || self.held[100];
         let ctrl = self.held[29] || self.held[97];
+        // Physical evdev codes, independent of NumLock/XKB symbol. Ordinary
+        // keypad input with no Super modifier continues to reach applications.
+        let workspace_number = match code {
+            2..=10 => Some((code - 1) as u8),
+            79..=81 => Some((code - 78) as u8), // KP1..3
+            75..=77 => Some((code - 71) as u8), // KP4..6
+            71..=73 => Some((code - 64) as u8), // KP7..9
+            _ => None,
+        };
         let action = match code {
             115 => Some(DesktopAction::Audio(AudioAction::Raise)),
             114 => Some(DesktopAction::Audio(AudioAction::Lower)),
             113 => Some(DesktopAction::Audio(AudioAction::ToggleMute)),
-            2..=10 if super_key && !alt && !ctrl => {
-                Workspace::new((code - 1) as u8).ok().map(|w| {
+            _ if super_key && !alt && !ctrl && workspace_number.is_some() => workspace_number
+                .and_then(|n| Workspace::new(n).ok())
+                .map(|w| {
                     DesktopAction::Window(if shift {
                         WindowAction::MoveFocused(w)
                     } else {
                         WindowAction::Switch(w)
                     })
-                })
-            }
+                }),
             15 if alt && !super_key && !ctrl => Some(DesktopAction::Window(WindowAction::Cycle {
                 backward: shift,
             })),
@@ -277,6 +286,34 @@ mod tests {
         assert_eq!(s.feed(3, true), ShortcutDecision::Consume);
         assert_eq!(s.feed(125, false), ShortcutDecision::Forward);
         assert_eq!(s.feed(3, false), ShortcutDecision::Consume);
+    }
+    #[test]
+    fn numpad_workspace_chords_and_ordinary_input() {
+        let keys = [79, 80, 81, 75, 76, 77, 71, 72, 73];
+        for (i, key) in keys.iter().copied().enumerate() {
+            let mut s = Shortcuts::default();
+            assert_eq!(s.feed(key, true), ShortcutDecision::Forward);
+            assert_eq!(s.feed(key, false), ShortcutDecision::Forward);
+            s.feed(126, true);
+            assert_eq!(
+                s.feed(key, true),
+                ShortcutDecision::Invoke(DesktopAction::Window(WindowAction::Switch(ws(
+                    (i + 1) as u8
+                ))))
+            );
+            assert_eq!(s.feed(key, false), ShortcutDecision::Consume);
+            s.feed(42, true);
+            assert_eq!(
+                s.feed(key, true),
+                ShortcutDecision::Invoke(DesktopAction::Window(WindowAction::MoveFocused(ws(
+                    (i + 1) as u8
+                ))))
+            );
+            assert_eq!(s.feed(key, false), ShortcutDecision::Consume);
+            s.feed(29, true);
+            assert_eq!(s.feed(key, true), ShortcutDecision::Forward);
+            assert_eq!(s.feed(key, false), ShortcutDecision::Forward);
+        }
     }
     #[test]
     fn shortcuts_move_and_media() {
