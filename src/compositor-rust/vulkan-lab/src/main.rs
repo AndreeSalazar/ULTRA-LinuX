@@ -4,6 +4,7 @@
 use ash::{vk, Entry};
 use std::{ffi::CStr, io::Write, time::Instant};
 mod desktop_scene;
+mod interop;
 mod motion;
 mod options;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -141,7 +142,7 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.23");
+        println!("Grafito Vulkan lab 0.24");
         return Ok(());
     }
     let mut track = motion::Track::default();
@@ -237,6 +238,9 @@ fn main() -> Res<()> {
             .into());
         }
         let (physical, family, name, hardware) = choices.remove(0);
+        if opts.mode == options::Mode::InteropProbe {
+            return interop::probe(inst, physical, 1920, 1080);
+        }
         if !smoke {
             println!("VULKAN_PROBE_PASS device={name} hardware={hardware}");
             return Ok(());

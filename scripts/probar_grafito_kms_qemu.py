@@ -6,6 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
+p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
 p.add_argument('--vga',choices=('virtio','std'),default='virtio')
@@ -69,6 +70,17 @@ try:
     cmd('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
     cmd('ultra-entrar /usr/bin/bash -c "modprobe virtio_gpu || modprobe bochs || true; ls -l /dev/dri; cat /sys/class/dmi/id/product_name; cat /sys/class/dmi/id/sys_vendor"')
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --inspect /dev/dri/card0"')
+    if a.modifiers:
+        t=cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --format-modifiers /dev/dri/card0"',check=False)
+        if 'KMS_MODIFIERS count=' in t:
+            assert re.search(r'KMS_MODIFIER plane=\d+ crtc=\d+ fourcc=(XR24|XB24) modifier=0x[0-9a-f]{16} mode=\d+x\d+',t)
+            assert re.search(r'KMS_CMD_\d+:0\n',t)
+            report.append('KMS_MODIFIERS_VM_PASS\n')
+        else:
+            assert 'KMS FAIL:' in t and re.search(r'KMS_CMD_\d+:1\n',t)
+            report.append('KMS_MODIFIERS_VM_UNAVAILABLE (no fabricated modifiers)\n')
+        print(report[-1],flush=True)
+        raise SystemExit(0)
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --test-only /dev/dri/card0"')
     if wayland:
         import shlex

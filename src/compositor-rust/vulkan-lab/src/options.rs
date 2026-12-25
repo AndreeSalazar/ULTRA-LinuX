@@ -15,6 +15,7 @@ impl Default for Theme {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Probe,
+    InteropProbe,
     Smoke,
     Desktop(Theme),
     Help,
@@ -27,7 +28,7 @@ pub struct Options {
     pub motion_ms: Option<u32>,
     pub reduced_motion: bool,
 }
-pub const HELP:&str="Grafito Vulkan lab 0.23\n\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
+pub const HELP:&str="Grafito Vulkan lab 0.24\n\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
 pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut mode = None;
     let mut require = false;
@@ -38,6 +39,7 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
             "--desktop" | "--desktop-glass" => Some(Mode::Desktop(Theme::default())),
             "--desktop-matte" => Some(Mode::Desktop(Theme::Mate)),
             "--probe" => Some(Mode::Probe),
+            "--interop-probe" => Some(Mode::InteropProbe),
             "--smoke" => Some(Mode::Smoke),
             "--help" | "-h" => Some(Mode::Help),
             "--version" => Some(Mode::Version),

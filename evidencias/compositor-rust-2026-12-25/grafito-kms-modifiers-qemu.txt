@@ -1,0 +1,47 @@
+ stty -echo; printf '\nKMS_CMD_1:%s\n' "$?"
+
+KMS_CMD_1:0
+ultra:~#
+KMS_CMD_2:0
+ultra:~# total 0
+crw------- 1 root root 226,   0 dic 25 18:58 card0
+crw------- 1 root root 226, 128 dic 25 18:58 renderD128
+Standard PC (i440FX + PIIX, 1996)
+QEMU
+
+KMS_CMD_3:0
+ultra:~# KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_INSPECT_OK connected=1
+
+KMS_CMD_4:0
+ultra:~# KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS FAIL: no active primary plane with explicit supported modifiers
+
+KMS_CMD_5:1
+KMS_MODIFIERS_VM_UNAVAILABLE (no fabricated modifiers)

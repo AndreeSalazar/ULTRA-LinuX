@@ -4,6 +4,7 @@
 #![deny(unsafe_code)]
 #[allow(unsafe_code)]
 mod gbm_path;
+mod modifier_blob;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use drm::{ClientCapability, Device as _, DriverCapability};
@@ -127,7 +128,12 @@ fn run() -> Res<()> {
     if !((a.len() == 3
         && matches!(
             a[1].as_str(),
-            "--inspect" | "--test-only" | "--vm-present" | "--vm-gbm" | "--gbm-test-only"
+            "--inspect"
+                | "--format-modifiers"
+                | "--test-only"
+                | "--vm-present"
+                | "--vm-gbm"
+                | "--gbm-test-only"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -135,7 +141,8 @@ fn run() -> Res<()> {
             "usage: grafito-kms-lab --inspect|--test-only|--vm-present /dev/dri/cardN".into(),
         );
     }
-    let inspect = a[1] == "--inspect";
+    let modifiers = a[1] == "--format-modifiers";
+    let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame" | "--vm-gbm");
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
@@ -180,6 +187,74 @@ fn run() -> Res<()> {
             }
             connected.push(i);
         }
+    }
+    if modifiers {
+        // Client capabilities are per file descriptor, not a modeset.
+        // Never acquire master or change any plane.
+        card.set_client_capability(ClientCapability::UniversalPlanes, true)?;
+        card.set_client_capability(ClientCapability::Atomic, true)?;
+        let mut count = 0usize;
+        for con in &connected {
+            let Some(crtc) = con
+                .current_encoder()
+                .and_then(|e| card.get_encoder(e).ok())
+                .and_then(|e| e.crtc())
+            else {
+                continue;
+            };
+            let mode = card
+                .get_crtc(crtc)?
+                .mode()
+                .ok_or("active CRTC lacks mode")?;
+            let (w, h) = mode.size();
+            for plane in card.plane_handles()? {
+                let info = card.get_plane(plane)?;
+                if !resources
+                    .filter_crtcs(info.possible_crtcs())
+                    .contains(&crtc)
+                    || info.crtc().is_some_and(|c| c != crtc)
+                {
+                    continue;
+                }
+                let props = Props::read(&card, plane)?;
+                if props.get("type")?.1 != 1 {
+                    continue;
+                }
+                let Ok((_, blob)) = props.get("IN_FORMATS") else {
+                    continue;
+                };
+                if blob == 0 {
+                    continue;
+                }
+                let bytes = card.get_property_blob(blob)?;
+                let pairs = modifier_blob::parse(&bytes).ok_or("malformed IN_FORMATS")?;
+                for (fourcc, modifier) in pairs {
+                    if !info.formats().contains(&fourcc) {
+                        continue;
+                    }
+                    let label = if fourcc == modifier_blob::XR24 {
+                        "XR24"
+                    } else {
+                        "XB24"
+                    };
+                    println!(
+                        "KMS_MODIFIER plane={} crtc={} fourcc={} modifier=0x{:016x} mode={}x{}",
+                        u32::from(plane),
+                        u32::from(crtc),
+                        label,
+                        modifier,
+                        w,
+                        h
+                    );
+                    count += 1;
+                }
+            }
+        }
+        if count == 0 {
+            return Err("no active primary plane with explicit supported modifiers".into());
+        }
+        println!("KMS_MODIFIERS count={count} scope=query_only");
+        return Ok(());
     }
     if inspect {
         println!("KMS_INSPECT_OK connected={}", connected.len());

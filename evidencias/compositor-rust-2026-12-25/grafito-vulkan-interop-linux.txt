@@ -1,0 +1,21 @@
+Grafito Vulkan lab 0.24
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_SMOKE_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=[32000, 32000, 857600] elapsed_ms=82.232 (setup+render+diagnostic readback, not FPS)
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125007 bytes=3500196 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=111.990 (setup+render+diagnostic readback, not FPS)
+6f492f7c562dd1a24be704cd90dcee63feb626ab4c65ea3634642541ef26e839  grafito-desktop.ppm
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_INTEROP_UNAVAILABLE missing_required_extensions
+Error: "DMA-BUF modifier interoperability is not supported"
+interop_exit=1
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+Error: "require one matching graphics device, found 0"
+hardware_only_exit=1
+KMS FAIL: expected exact /dev/dri/cardN character device
+invalid_card_exit=1

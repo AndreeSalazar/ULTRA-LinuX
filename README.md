@@ -47,7 +47,7 @@ Política de ventanas / entrada / audio (Rust, no_std opcional)
         GBM / DMA-BUF / DRM-KMS (adaptadores)
 ```
 
-La conexión continua Vulkan → DMA-BUF → KMS, el control de sesión/VT, las superficies reales de las aplicaciones y el perfil UEFI exclusivo siguen en desarrollo. EGL/GBM y KMS ya se comprobaron en laboratorios separados.
+La conexión continua Vulkan → DMA-BUF → KMS, el control de sesión/VT, las superficies reales de las aplicaciones y el perfil UEFI exclusivo siguen en desarrollo. EGL/GBM y KMS ya se comprobaron en laboratorios separados. Grafito 0.24 consulta formatos y modificadores DMA-BUF de Vulkan y KMS; la importación y presentación física siguen pendientes.
 
 ## Arquitectura
 
@@ -102,6 +102,7 @@ Desde un directorio de salida nuevo, ejecuta el binario Linux `grafito-vulkan-la
 
 ```bash
 grafito-vulkan-lab --probe
+grafito-vulkan-lab --interop-probe --require-gpu
 grafito-vulkan-lab --smoke --require-gpu
 grafito-vulkan-lab --desktop
 grafito-vulkan-lab --desktop-matte

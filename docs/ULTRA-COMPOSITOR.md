@@ -938,3 +938,45 @@ en HOME privado. No reclama DRM master, no modifica desktop activo,
 no arranca automáticamente ni sustituye Hyprland. A/EFI intactos.
 La prueba física Vulkan aún pendiente. Siguiente interop KMS y
 superficies/controles interactivos mediante un renderer persistente.
+
+## 0.24 - Negociación explícita Vulkan / DMA-BUF / KMS
+
+Antes de compartir un buffer se consulta la GPU elegida, no solo la
+presencia de extensiones. `--interop-probe` enumera modificadores DRM
+para XR24/XB24 (BGRA/RGBA de 8 bits, alpha ignorado en scanout) y usa
+`vkGetPhysicalDeviceImageFormatProperties2` con DMA_BUF_EXT, formato,
+modifier, uso de color/transferencia y memoria externa. Primera ruta
+conservadora: un plano, importable y exportable, una muestra, tamaño
+1920x1080 al menos; dedicado si el driver lo exige. Límites y rechazo
+explícitos. Identidad PCI y/o DRM primary de la GPU seleccionada.
+
+`grafito-kms-lab --format-modifiers /dev/dri/cardN` lee IN_FORMATS del
+plano primario compatible con cada CRTC conectado y activo, sin
+adquirir master explícitamente ni hacer commit. El parser acotado
+valida versión, offsets, tablas, máscara de 64 bits y pares exactos.
+No presume LINEAR cuando falta IN_FORMATS. `interop.py` comprueba
+SHA256 de ambos ELF, identifica una única tarjeta mediante PCI y/o
+major:minor, cruza pareja fourcc/modifier y extensión máxima de la
+imagen con modo actual. Un candidato no prueba importación, asignación
+ni presentación; falta comprobar layout, propiedad externa, fences y
+Atomic TEST_ONLY con el buffer real. No modifica sesión, EFI ni A:.
+
+Pruebas: 11 Vulkan Linux y Windows, 5 KMS Linux, 2 parser Rust
+aislado en Windows, 6 comprobaciones del cruce. Render lavapipe de
+921600 píxeles exactos y tema Cristal 1280x720, una llamada de dibujo.
+Windows RTX 3060 y lavapipe rechazaron interoperabilidad DMA-BUF por
+extensiones faltantes (Windows no es ULTRA); QEMU virtio_gpu consultó
+conector pero no halló plano activo con modificadores explícitos.
+No se declara que NVIDIA Linux sea incompatible sin probarla.
+
+ELF Vulkan SHA256 1aea132444e57bfe4915d6af600bdfae1b13ca536208f3c36421dda1b2f78992
+ELF KMS SHA256 3ce4b93dc08f76939beb9b23fa1d543ff167b52127a8c85b41ae080d7fd90ef4
+Desde el escritorio ULTRA, sin sudo:
+    python /windows/Users/Salazar/Grafito-METAL/interop.py
+RESULTADO=CANDIDATOS o NO_VERIFICADO (informe en HOME).
+Evidencias grafito-vulkan-interop-linux.txt y grafito-kms-modifiers-qemu.txt.
+
+Referencias:
+- https://docs.vulkan.org/refpages/latest/refpages/source/VK_EXT_image_drm_format_modifier.html
+- https://docs.vulkan.org/refpages/latest/refpages/source/vkGetPhysicalDeviceImageFormatProperties2.html
+- https://docs.kernel.org/gpu/drm-kms.html
