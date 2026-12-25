@@ -104,3 +104,45 @@ Linux con Pixman (incluye igualdad byte por byte), 1 CPU-only Linux y 1
 CPU-only Windows compilado directamente sin dependencias adicionales.
 Siguiente fase: compositor Wayland anidado/DRM con XWayland y clientes reales
 cuando haya un entorno de pruebas adecuado. Hyprland sigue activo.
+
+## Wayland headless 0.2: clientes reales y ciclo de vida
+
+Referencia oficial inspeccionada: [Hyprland Compositor](https://github.com/hyprwm/Hyprland/blob/main/src/Compositor.cpp), [Renderer](https://github.com/hyprwm/Hyprland/blob/main/src/render/Renderer.cpp), [Aquamarine](https://wiki.hypr.land/hypr-ecosystem/dev/aquamarine/). Hyprland separa los managers de escritorio, protocolos, renderizado y backend DRM/KMS. Grafito conserva la separación, no intenta reproducir su árbol C++ ni exige Aquamarine. El código propio usa la API y ejemplos de Smithay 0.7.0 (MIT, referencia v0.7.0 commit a166cf4c94b5aedc332a65aa1dd753e8148829c3, incluyendo Smallvil). No hay código de Hyprland incorporado.
+
+`src/compositor-rust/wayland-lab`: proceso Linux independiente en Rust,
+con socket Wayland privado, globals wl_compositor/wl_shm/xdg_wm_base/wl_output,
+asignación de IDs propios y colocación mediante Desktop. El renderer actual
+es Pixman/Smithay detrás del contrato RenderBackend; la política continúa
+sin dependencia de Wayland. Se despachan eventos con poll (timeout 50 ms
+para terminar el ensayo) y solo se renderiza cuando hay cambios. Captura PPM
+instrumentada: asignación y escritura por frame son propias del laboratorio,
+no del futuro compositor de producción.
+
+Prueba real en QEMU WHPX (2 vCPU, 2048 MiB, disco GPT sintético existente
+snapshot, NIC restringida, UID 1000, sin tocar A: ni Hyprland).
+Compilación Linux Rust 1.95.0, Smithay 0.7.0, Cargo.lock fijado. Se usó
+una copia de laboratorio de la política con la misma interfaz Rect privada;
+10 tests del núcleo pasaron. El binario ELF x86_64 mide 1,7 MiB,
+SHA256 b3c0a93e3de161b015d205f59128708591424b316152c173fffa9dcea219e76a.
+El banco usa dos procesos Python que hablan el protocolo Wayland real,
+cada uno conecta, configura xdg_toplevel, pasa su propio fd de wl_shm,
+adjunta buffer, recibe frame callback y destruye su ventana. Pixel test:
+32000 píxeles cyan y 32000 morados exactos en el framebuffer 1280x720.
+Dos map, dos unmap, tres frames para cuatro commits en 18 segundos.
+PSS del servidor antes de clientes 3071 KiB (3,00 MiB), con ambos 10426
+KiB (10,18 MiB); RSS 4352 y 12200 KiB respectivamente. Una ejecución,
+no media ni comparación de escritorio completo. Incluye exportación
+del framebuffer en el camino de render. No demuestra velocidad de GPU.
+
+Captura y reporte: `evidencias/compositor-rust-2026-12-25/grafito-wayland-frame.png`
+y `grafito-wayland-report.txt`. El PNG contiene dos superficies de
+prueba reales, no aplicaciones de escritorio completas ni boceto de UI.
+
+Reproducción: compilar en Linux con pixman y xkbcommon dev instalados:
+`cargo build --release --locked --manifest-path src/compositor-rust/wayland-lab/Cargo.toml`.
+En Windows, el banco reutiliza el GPT de QEMU verificado:
+`python scripts/probar_grafito_wayland_qemu.py --base build/archivos-qemu-20261225-134026/prueba-gpt.img --binary build/grafito-wayland-lab/target/release/grafito-wayland-lab`.
+No instalar en A: ni arrancar sesiones reales con esta versión. Todavía
+faltan teclado/ratón reales, gestión de ventanas compleja, popups,
+layer-shell, portapapeles, barras, shell, renderizado EGL/DRM/KMS y DMA-BUF,
+XWayland, compatibilidad NVIDIA y pruebas con terminal/navegador/juegos.

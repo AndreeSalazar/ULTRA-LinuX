@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Run Grafito's private headless Wayland test in ULTRA's synthetic QEMU disk."""
+import argparse
+import base64
+import hashlib
+import pathlib
+import re
+import shlex
+import socket
+import subprocess
+import tarfile
+import time
+import zlib
+import struct
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+BUILD=(ROOT/'build').resolve()
+ap=argparse.ArgumentParser()
+ap.add_argument('--base',required=True)
+ap.add_argument('--binary',required=True)
+args=ap.parse_args()
+def checked(path, name):
+    p=(ROOT/path).resolve()
+    if not p.is_relative_to(BUILD) or not p.is_file() or p.name!=name:
+        raise ValueError('Se requiere artefacto de laboratorio local en build/')
+    return p
+disk=checked(args.base,'prueba-gpt.img')
+binary=checked(args.binary,'grafito-wayland-lab')
+with disk.open('rb') as f:
+    f.seek(512)
+    if f.read(8)!=b'EFI PART':raise ValueError('GPT ausente')
+with binary.open('rb') as f:
+    if f.read(4)!=b'\x7fELF':raise ValueError('ELF ausente')
+directory=BUILD/('grafito-qemu-'+time.strftime('%Y%m%d-%H%M%S'))
+directory.mkdir()
+bundle=directory/'probe.tar'
+with tarfile.open(bundle,'x') as tar:
+    for dest,src in [('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]:
+        info=tar.gettarinfo(str(src),dest)
+        if not info.isreg():raise ValueError('Entrada no regular')
+        info.uid=0;info.gid=0;info.mode=0o755
+        with src.open('rb') as f:tar.addfile(info,f)
+with socket.socket() as s:
+    s.bind(('127.0.0.1',0));port=s.getsockname()[1]
+qexe=pathlib.Path('C:/Program Files/qemu/qemu-system-x86_64.exe')
+log=(directory/'qemu.log').open('wb')
+serial=(directory/'serial.log').open('wb')
+q=subprocess.Popen([str(qexe),'-machine','pc','-accel','whpx','-cpu','host','-smp','2','-m','2048',
+    '-kernel',str(BUILD/'gestion-pc/ULTRA.EFI'),'-drive',f'file={disk},format=raw,if=virtio,snapshot=on',
+    '-drive',f'file={bundle},format=raw,if=virtio,readonly=on','-display','none','-nic','user,restrict=on',
+    '-no-reboot','-serial',f'tcp:127.0.0.1:{port},server=on,wait=on'],
+    stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+pending=b'';c=None;seq=0
+def wait_for(regex,limit=90):
+    global pending
+    end=time.monotonic()+limit
+    while time.monotonic()<end:
+        match=re.search(regex,pending)
+        if match:
+            out=pending[:match.start()];pending=pending[match.end():]
+            return out,match
+        if q.poll() is not None:raise RuntimeError('QEMU salio')
+        try:
+            data=c.recv(65536)
+            if not data:raise RuntimeError('Serial EOF')
+            serial.write(data);serial.flush();pending+=data
+        except socket.timeout:pass
+    raise RuntimeError(f'No respuesta: {pending[-500:]!r}')
+def command(line,limit=60):
+    global seq
+    seq+=1
+    c.sendall((line+f"; printf '\\nGRAFITO-BANCO-{seq}:%s\\n' \"$?\"\n").encode())
+    out,match=wait_for(fr'\r?\nGRAFITO-BANCO-{seq}:(\d+)\r?\n'.encode(),limit)
+    if int(match[1]):raise RuntimeError(out[-4000:].decode(errors='replace'))
+    return out.decode(errors='replace')
+def png(path,ppm):
+    header=b'P6\n1280 720\n255\n'
+    if not ppm.startswith(header):raise ValueError('PPM invalido')
+    pixels=ppm[len(header):];assert len(pixels)==1280*720*3
+    def chunk(t,d):return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
+    rows=b''.join(b'\0'+pixels[i:i+3840] for i in range(0,len(pixels),3840))
+    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1280,720,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(rows,9))+chunk(b'IEND',b''))
+try:
+    for _ in range(100):
+        try:c=socket.create_connection(('127.0.0.1',port),timeout=1);break
+        except OSError:
+            if q.poll() is not None:raise RuntimeError('QEMU no arranco')
+            time.sleep(.2)
+    else:raise RuntimeError('Serial no disponible')
+    c.settimeout(.5);wait_for(b'ultra:~#',120)
+    print('BOOT OK',flush=True)
+    command('stty -echo')
+    command('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
+    command("ultra-entrar /usr/bin/bash -c 'install -d -m 700 -o 1000 -g 1000 /tmp/grafito-test; ldd /tmp/grafito-wayland-lab'")
+    guest="""set -eu
+cd /tmp/grafito-test
+export XDG_RUNTIME_DIR=$PWD
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 18 > server.log 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for i in $(seq 1 50); do test -S grafito-lab && break; sleep .1; done
+test -S grafito-lab || { cat server.log; exit 1; }
+grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/IDLE /'
+python -B /tmp/grafito-probe.py 33ccff cyan.ok > cyan.log 2>&1 &
+a=$!
+python -B /tmp/grafito-probe.py c77dff violet.ok > violet.log 2>&1 &
+b=$!
+for i in $(seq 1 80); do test -f cyan.ok && test -f violet.ok && break; sleep .1; done
+cat cyan.log violet.log server.log
+test -f cyan.ok && test -f violet.ok
+grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/ACTIVE /'
+python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; colors=[bytes.fromhex("33ccff"),bytes.fromhex("c77dff")]; counts=[sum(p[i:i+3]==c for i in range(0,len(p),3)) for c in colors]; print("PIXELS",counts); assert all(c>=30000 for c in counts); print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'
+wait "$a"; wait "$b"
+wait "$server"
+cat server.log
+test "$(grep -c GRAFITO_MAP server.log)" -eq 2
+test "$(grep -c GRAFITO_UNMAP server.log)" -eq 2
+grep GRAFITO_DONE server.log
+echo GRAFITO-WAYLAND-OK
+"""
+    out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(guest),65)
+    match=re.search(r'CAPTURE:([A-Za-z0-9+/=]+)',out)
+    if not match or 'GRAFITO-WAYLAND-OK' not in out:raise RuntimeError(out[-3000:])
+    ppm=zlib.decompress(base64.b64decode(match[1]))
+    png(directory/'grafito-wayland-frame.png',ppm)
+    report=out.replace(match[0],'CAPTURE:(saved PNG)')
+    (directory/'report.txt').write_text(report,encoding='utf-8')
+    print(report,flush=True)
+    print('CAPTURE',directory/'grafito-wayland-frame.png',flush=True)
+finally:
+    if c:c.close()
+    if q.poll() is None:q.terminate()
+    try:q.wait(timeout=15)
+    except subprocess.TimeoutExpired:q.kill();q.wait()
+    serial.close();log.close()

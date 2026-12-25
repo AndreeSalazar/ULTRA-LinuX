@@ -1,0 +1,14 @@
+[package]
+name = "grafito-wayland-lab"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-only"
+
+[dependencies]
+ultra-compositor-core = { path = ".." }
+smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "desktop", "renderer_pixman"] }
+rustix = { version = "1", features = ["event"] }
+
+[profile.release]
+opt-level = 2
+strip = true
