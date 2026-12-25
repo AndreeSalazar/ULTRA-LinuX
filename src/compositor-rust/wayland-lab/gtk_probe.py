@@ -3,6 +3,7 @@
 """Native GTK3 test UI. Only launched in Grafito's private QEMU session."""
 import os
 import pathlib
+import time
 import gi
 
 gi.require_version("Gtk","3.0")
@@ -14,6 +15,10 @@ if os.environ.get("WAYLAND_DISPLAY") != "grafito-lab" or os.environ.get("GDK_BAC
 
 click=False
 key=False
+latency=os.environ.get('GRAFITO_LATENCY')=='1'
+key_count=0
+paint_count=0
+SAMPLES=24
 css=Gtk.CssProvider()
 css.load_from_data(b"""
 window, #back { background-color: #111419; color: #e5edf3; }
@@ -60,7 +65,7 @@ card.pack_start(keyboard_label,False,False,0)
 layout.pack_end(label("GRAFITO LAB   •   GTK 3 / wl_shm / xdg-shell   •   HEADLESS QEMU", "footer"),False,False,0)
 
 def received():
-    if click and key and not pathlib.Path("gtk-input.ok").exists():
+    if click and key and (not latency or key_count==SAMPLES) and not pathlib.Path("gtk-input.ok").exists():
         pathlib.Path("gtk-input.ok").write_text("GTK_POINTER_OK\nGTK_KEY_OK\n",encoding="utf-8")
         print("GTK_INPUT_OK",flush=True)
 
@@ -75,19 +80,34 @@ def on_button(widget,event):
     return True
 
 def on_key(widget,event):
-    global key
+    global key,key_count
     if Gdk.keyval_name(event.keyval)=="a":
         key=True
-        keyboard_label.set_text("Teclado: tecla A recibida ✓")
+        key_count+=1
+        if latency:
+            print(f"GTK_LATENCY_RECV seq={key_count} ns={time.monotonic_ns()}",flush=True)
+            keyboard_label.set_text(f"Teclado: muestra {key_count:02d} de {SAMPLES} recibida ✓")
+            keyboard_label.queue_draw()
+        else:
+            keyboard_label.set_text("Teclado: tecla A recibida ✓")
         print("GTK_KEY_OK",flush=True)
         received()
     return True
 
+def on_draw(clock):
+    global paint_count
+    if latency and key_count>paint_count:
+        paint_count=key_count
+        print(f"GTK_LATENCY_PAINT seq={paint_count} ns={time.monotonic_ns()}",flush=True)
+    return False
+
+
 root.connect("button-press-event",on_button)
 win.connect("key-press-event",on_key)
 win.show_all()
+win.get_frame_clock().connect("before-paint", on_draw)
 root.grab_focus()
 print("GTK_WAYLAND_DISPLAY",Gdk.Display.get_default().get_name(),flush=True)
-GLib.timeout_add_seconds(7,lambda:(win.destroy(),False)[1])
+GLib.timeout_add_seconds(12 if latency else 7,lambda:(win.destroy(),False)[1])
 Gtk.main()
-raise SystemExit(0 if click and key else 1)
+raise SystemExit(0 if click and key and (not latency or key_count==SAMPLES and paint_count==SAMPLES) else 1)

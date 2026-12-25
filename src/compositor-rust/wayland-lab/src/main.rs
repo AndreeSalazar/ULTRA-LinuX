@@ -57,6 +57,11 @@ use ultra_compositor_core::{
 };
 const W: i32 = 1280;
 const H: i32 = 720;
+const LATENCY_SAMPLES: u32 = 24;
+fn mono_ns() -> u128 {
+    let t = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    t.tv_sec as u128 * 1_000_000_000 + t.tv_nsec as u128
+}
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 #[derive(Default)]
@@ -436,13 +441,18 @@ fn main() -> Result<()> {
         .unwrap_or(20);
     let mut probe_input = false;
     let mut on_request = false;
+    let mut latency = false;
     for flag in std::env::args().skip(3) {
         match flag.as_str() {
             "--probe-input" if !probe_input => probe_input = true,
             "--capture-on-request" if !on_request => on_request = true,
+            "--latency-probe" if !latency => latency = true,
             _ => return Err("unknown or duplicate mode".into()),
         }
     }
+    if latency && !(probe_input && on_request) {
+        return Err("latency mode requires explicit input probe and on-demand capture".into());
+    };
     if !(1..=120).contains(&seconds) {
         return Err("duration must be 1..120 seconds".into());
     }
@@ -505,6 +515,10 @@ fn main() -> Result<()> {
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");
     let mut probe_start: Option<Instant> = None;
     let mut probe_stage = 0;
+    let mut latency_seq = 0u32;
+    let mut latency_pending: Option<(u32, u128, u64)> = None;
+    let mut latency_completed = 0u32;
+    let mut latency_next = Instant::now();
     let mut draws = 0u64;
     let mut damage_pixels = 0u64;
     let mut captures = 0u64;
@@ -559,7 +573,7 @@ fn main() -> Result<()> {
                     }
                 }
                 probe_stage = 2;
-            } else if probe_stage == 2 && since >= Duration::from_millis(1200) {
+            } else if !latency && probe_stage == 2 && since >= Duration::from_millis(1200) {
                 for pressed in [true, false] {
                     if !state.route_input(InputEvent::Key { code: 30, pressed }, time) {
                         return Err("probe key failed".into());
@@ -567,7 +581,26 @@ fn main() -> Result<()> {
                 }
                 probe_stage = 3;
                 eprintln!("GRAFITO_INPUT_SENT mouse+key");
+            } else if latency
+                && probe_stage == 2
+                && since >= Duration::from_millis(1500)
+                && latency_pending.is_none()
+                && latency_seq < LATENCY_SAMPLES
+                && Instant::now() >= latency_next
+            {
+                latency_seq += 1;
+                let start = mono_ns();
+                latency_pending = Some((latency_seq, start, state.commits));
+                for pressed in [true, false] {
+                    if !state.route_input(InputEvent::Key { code: 30, pressed }, time) {
+                        return Err("latency key failed".into());
+                    }
+                }
+                eprintln!("GRAFITO_INPUT_SENT sample={latency_seq} ns={start}");
             }
+        }
+        if latency_pending.is_some_and(|(_, t, _)| mono_ns().saturating_sub(t) > 2_000_000_000) {
+            return Err("latency sample timed out".into());
         }
         if state.policy.take_frame().is_some() {
             state.frames += 1;
@@ -579,6 +612,18 @@ fn main() -> Result<()> {
                     captures += 1;
                 }
                 eprintln!("GRAFITO_DRAW pixels={pixels}");
+                if let Some((seq, t0, prev)) = latency_pending {
+                    if pixels > 0 && state.commits > prev {
+                        let end = mono_ns();
+                        eprintln!(
+                            "GRAFITO_LATENCY seq={seq} inject_ns={t0} render_ns={end} commits={}",
+                            state.commits - prev
+                        );
+                        latency_pending = None;
+                        latency_completed += 1;
+                        latency_next = Instant::now() + Duration::from_millis(90);
+                    }
+                }
             }
             for w in state.space.elements() {
                 w.send_frame(&output, started.elapsed(), Some(Duration::ZERO), |_, _| {
@@ -599,6 +644,12 @@ fn main() -> Result<()> {
             eprintln!("GRAFITO_CAPTURE one requested framebuffer");
         }
         display.flush_clients()?;
+    }
+    if latency {
+        eprintln!("GRAFITO_LATENCY_DONE samples={latency_completed}");
+        if latency_completed != LATENCY_SAMPLES {
+            return Err("incomplete latency probe".into());
+        }
     }
     eprintln!("GRAFITO_RENDER_STATS draws={draws} damage_pixels={damage_pixels} captures={captures} buffers=1");
     eprintln!(

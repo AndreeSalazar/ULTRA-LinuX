@@ -4,6 +4,9 @@
 import argparse
 import base64
 import hashlib
+import json
+import math
+import statistics
 import pathlib
 import re
 import shlex
@@ -20,7 +23,9 @@ ap=argparse.ArgumentParser()
 ap.add_argument('--base',required=True)
 ap.add_argument('--binary',required=True)
 ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cliente GTK3 real')
+ap.add_argument('--latency',action='store_true',help='Mide 24 eventos hasta el render del cliente GTK')
 args=ap.parse_args()
+if args.latency:args.gtk=True
 def checked(path, name):
     p=(ROOT/path).resolve()
     if not p.is_relative_to(BUILD) or not p.is_file() or p.name!=name:
@@ -158,12 +163,37 @@ grep 'GTK_KEY_OK' gtk.log
 grep 'GRAFITO_DONE' server.log
 echo GRAFITO-GTK-OK
 """
+    if args.latency:
+        guest=guest.replace("--probe-input --capture-on-request","--probe-input --capture-on-request --latency-probe").replace("GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python","GRAFITO_LATENCY=1 GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python")
     out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(guest),65)
     match=re.search(r'CAPTURE:([A-Za-z0-9+/=]+)',out)
     if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
     ppm=zlib.decompress(base64.b64decode(match[1]))
     png(directory/'grafito-wayland-frame.png',ppm)
     report=out.replace(match[0],'CAPTURE:(saved PNG)')
+    if args.latency:
+        # Timestamps use CLOCK_MONOTONIC in the same isolated guest, not host wall clock.
+        recv={int(i):int(t) for i,t in re.findall(r'GTK_LATENCY_RECV seq=(\d+) ns=(\d+)',out)}
+        paint={int(i):int(t) for i,t in re.findall(r'GTK_LATENCY_PAINT seq=(\d+) ns=(\d+)',out)}
+        render={int(i):(int(a),int(b),int(c)) for i,a,b,c in re.findall(r'GRAFITO_LATENCY seq=(\d+) inject_ns=(\d+) render_ns=(\d+) commits=(\d+)',out)}
+        expected=set(range(1,25))
+        if set(recv)!=expected or set(paint)!=expected or set(render)!=expected:
+            raise RuntimeError(f'Incomplete correlated samples: recv={len(recv)} paint={len(paint)} render={len(render)}')
+        samples=[]
+        for i in range(1,25):
+            start,end,commits=render[i]
+            if not start<=recv[i]<=paint[i]<=end or commits<1:
+                raise RuntimeError(f'Invalid sample ordering seq={i}: {start},{recv[i]},{paint[i]},{end}')
+            samples.append(dict(seq=i,inject_ns=start,receive_ns=recv[i],paint_ns=paint[i],render_ns=end,
+                input_to_client_ms=(recv[i]-start)/1e6,client_to_paint_ms=(paint[i]-recv[i])/1e6,
+                paint_to_render_ms=(end-paint[i])/1e6,input_to_render_ms=(end-start)/1e6))
+        def summarize(field):
+            v=sorted(x[field] for x in samples)
+            return dict(min=v[0],median=statistics.median(v),p95=v[math.ceil(len(v)*.95)-1],p99=v[math.ceil(len(v)*.99)-1],max=v[-1])
+        metrics=dict(schema=1,scope='QEMU synthetic key injection to GTK traced paint and completed Pixman render; excludes physical input/display',
+            count=len(samples),summary={field:summarize(field) for field in ('input_to_client_ms','client_to_paint_ms','paint_to_render_ms','input_to_render_ms')},samples=samples)
+        (directory/'latency.json').write_text(json.dumps(metrics,indent=2),encoding='utf-8')
+        print('GRAFITO_LATENCY_VALID',json.dumps(metrics['summary']),flush=True)
     (directory/'report.txt').write_text(report,encoding='utf-8')
     print(report,flush=True)
     print('CAPTURE',directory/'grafito-wayland-frame.png',flush=True)

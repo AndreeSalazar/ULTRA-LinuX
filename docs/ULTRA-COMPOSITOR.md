@@ -220,3 +220,44 @@ cliente 58082 KiB. No afirmar menor RAM ni FPS por esta optimización.
 SHA256 cc6bbc593e94776908c72119623e66d1d5ef95bc8fa7a46543ed542c9ec3394a.
 No cambios A: o Hyprland. Siguiente: latencia evento->cliente->commit->render
 con reloj monotónico y pruebas de salida real para input-to-photon.
+
+## Medición de latencia 0.5: evento a framebuffer
+
+Modo explícito `--latency-probe` (requiere --probe-input y
+--capture-on-request), 24 teclas synthetic A, una pendiente a la vez.
+El compositor marca CLOCK_MONOTONIC al inyectar el evento y cuando
+termina Pixman/sync; GTK marca su recepción y GDK FrameClock
+`before-paint`. Se exige correlación 1:1 de secuencia, orden monotónico,
+commit posterior y daño no vacío. El estado visible final de la app
+dice muestra 24 de 24. No se confunde before-paint con presentación
+en monitor. No se capturan teclas de sesión real ni datos personales.
+
+3 arranques QEMU WHPX independientes, 2 vCPU/2GiB, mismo GPT snapshot,
+UID1000, una app GTK, captura al final (excluida de los intervalos).
+Los 72 eventos (24 por arranque) se correlacionaron. Nearest-rank P95/P99
+(P99 con 72 muestras es el máximo), tiempos en ms:
+
+| Tramo | Mediana | P95 | P99 |
+| --- | ---: | ---: | ---: |
+| Entrada sintética a recepción GTK | 0,386 | 0,494 | 0,585 |
+| Recepción GTK a before-paint | 0,397 | 0,728 | 2,369 |
+| Before-paint a render Pixman | 2,723 | 9,442 | 10,195 |
+| Entrada a framebuffer renderizado | 3,529 | 10,251 | 12,199 |
+
+Mínimo total 3,245 ms, máximo 12,199 ms. Medianas por ejecución:
+3,502 / 3,665 / 3,458 ms. No sumar percentiles ni equiparar con
+input-to-photon, FPS, GPU, pantalla o juego. Punto a mejorar: tramo
+pintado de aplicación -> commit -> render en cola, con mediciones
+separadas de commit y tiempo de raster; antes de comparar con
+Hyprland usar misma carga, resolución, backend y hardware, medir
+presentación DRM/KMS. A: y Hyprland intactos.
+
+Primer intento usó callback Cairo no disponible en el invitado,
+descartado; corregido a GDK before-paint. Evidencia:
+`evidencias/compositor-rust-2026-12-25/grafito-latency-72.json`,
+tres registros raw correspondientes y captura real final
+`grafito-latency-24.png` (las tres capturas idénticas SHA256
+131df88d35a7a145b517234641a22830ad467dcd951794adfb8395085297b822).
+Binario ELF SHA256 3cd4c0f3e84da6336a54ca251acd8f2421da956b224cb1d5cb8f3522e53e4479.
+Reproducir con `scripts/probar_grafito_wayland_qemu.py --latency`
+y rutas base/binario verificadas del banco.
