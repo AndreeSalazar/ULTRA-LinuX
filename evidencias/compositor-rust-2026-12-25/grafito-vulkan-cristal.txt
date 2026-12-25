@@ -1,0 +1,10 @@
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125007 bytes=3500196 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=57.307 (setup+render+diagnostic readback, not FPS)
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_SMOKE_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=[32000, 32000, 857600] elapsed_ms=17.612 (setup+render+diagnostic readback, not FPS)
+
+MATTE PIXEL EQUIVALENCE: exact to 0.20 1280x720; 774673 pixels differ in glass variant.

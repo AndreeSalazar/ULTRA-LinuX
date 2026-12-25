@@ -860,3 +860,24 @@ Smoke conserva píxeles exactos; tres tests PASS. Binario
 9170ebc6e6398e4593455a6db71fbd7d1aaab78eff94bbf4f9fc16e44e929c94
 PNG c4e9e9037be8cc5ca467c4b6ff993090ac71de28cd7271b1e75df1f6b3cb0512.
 Evidencias grafito-vulkan-desktop-refined.png/.txt; A/EFI intactos.
+
+## 0.21 - Grafito Cristal, acabado opcional
+
+--desktop conserva mate exacto (píxel por píxel frente a 0.20).
+--desktop-glass activa variante cromática, reflejo especular
+procedimental, borde iluminado, luz ambiental y fondo original con
+matices teal/violeta. Shader fragmento WGSL/SPIR-V usa UV compacto
+R16G16_UNORM (4 bytes/vértice); sentinel mate, brillo acotado,
+sin muestreo del framebuffer, blur, postes ni copia extra. No es
+refracción real ni reflejo de otras ventanas. Texto permanece mate.
+Una llamada de draw y 125007 vértices/3500196 bytes en Cristal,
+mate 124983 vértices/3499524 bytes por formato compartido; futura
+optimización de atlas y memoria. No afirmar menor carga real sin metal.
+
+Vulkan lavapipe software 1280x720: mate exacto con 0.20,
+Cristal 774673 píxeles diferentes, smoke 921600 exacto. Cuatro
+tests Linux PASS incluida separación de material y stride 28.
+Captura real grafito-vulkan-cristal.png, logs cristal y mate.
+Binario 118be79e777dd6dfba6c763a2e25e0417d8b07cd4d64e955ed70f8402257b40b.
+PNG 8bb733eed3e528c77ebcdde1c4f9ef30ae638111a1df364b7eeef8bef748ba48.
+Escena estática, A/EFI intactos, KMS Vulkan pendiente.

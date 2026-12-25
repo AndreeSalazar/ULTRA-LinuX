@@ -1,0 +1,5 @@
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=124983 bytes=3499524 glass=false
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=159.416 (setup+render+diagnostic readback, not FPS)

@@ -136,17 +136,26 @@ fn main() -> Res<()> {
     if args.iter().any(|a| {
         !matches!(
             a.as_str(),
-            "--probe" | "--smoke" | "--desktop" | "--require-gpu"
+            "--probe" | "--smoke" | "--desktop" | "--desktop-glass" | "--require-gpu"
         )
     }) || args
         .iter()
-        .filter(|a| matches!(a.as_str(), "--probe" | "--smoke" | "--desktop"))
+        .filter(|a| {
+            matches!(
+                a.as_str(),
+                "--probe" | "--smoke" | "--desktop" | "--desktop-glass"
+            )
+        })
         .count()
         != 1
     {
-        return Err("usage: grafito-vulkan-lab --probe|--smoke|--desktop [--require-gpu]".into());
+        return Err(
+            "usage: grafito-vulkan-lab --probe|--smoke|--desktop|--desktop-glass [--require-gpu]"
+                .into(),
+        );
     }
-    let desktop = args.iter().any(|x| x == "--desktop");
+    let glass = args.iter().any(|x| x == "--desktop-glass");
+    let desktop = glass || args.iter().any(|x| x == "--desktop");
     let smoke = desktop || args.iter().any(|x| x == "--smoke");
     let require = args.iter().any(|x| x == "--require-gpu");
     // SAFETY: dynamically load Vulkan loader, owned instance/device and
@@ -367,7 +376,7 @@ fn main() -> Res<()> {
             None,
         )?;
         let vertex_count = if desktop {
-            let scene = desktop_scene::build();
+            let scene = desktop_scene::build(glass);
             let count = scene.vertices.len() as u32;
             let bytes =
                 (scene.vertices.len() * std::mem::size_of::<desktop_scene::Vertex>()) as u64;
@@ -435,7 +444,7 @@ fn main() -> Res<()> {
             ];
             let bindings = [vk::VertexInputBindingDescription {
                 binding: 0,
-                stride: 24,
+                stride: 28,
                 input_rate: vk::VertexInputRate::VERTEX,
             }];
             let attributes = [
@@ -450,6 +459,12 @@ fn main() -> Res<()> {
                     binding: 0,
                     format: vk::Format::R32G32B32A32_SFLOAT,
                     offset: 8,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 2,
+                    binding: 0,
+                    format: vk::Format::R16G16_UNORM,
+                    offset: 24,
                 },
             ];
             let vertex = vk::PipelineVertexInputStateCreateInfo::default()
@@ -513,7 +528,7 @@ fn main() -> Res<()> {
                     return Err(e.into());
                 }
             };
-            println!("VULKAN_DESKTOP_MESH vertices={count} bytes={bytes}");
+            println!("VULKAN_DESKTOP_MESH vertices={count} bytes={bytes} glass={glass}");
             count
         } else {
             0

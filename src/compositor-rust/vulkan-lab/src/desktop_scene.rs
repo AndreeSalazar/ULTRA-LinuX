@@ -8,6 +8,7 @@ use std::f32::consts::PI;
 pub struct Vertex {
     pub pos: [f32; 2],
     pub color: [f32; 4],
+    pub uv: [u16; 2],
 }
 type Col = [f32; 4];
 fn c(rgb: u32) -> Col {
@@ -28,11 +29,15 @@ pub struct Scene {
     pub vertices: Vec<Vertex>,
     regular: Font,
     bold: Font,
+    glass: bool,
+    material: Option<[f32; 4]>,
 }
 impl Scene {
-    fn new() -> Self {
+    fn new(glass: bool) -> Self {
         Self {
             vertices: Vec::new(),
+            glass,
+            material: None,
             regular: Font::from_bytes(
                 include_bytes!("../assets/Inter-Regular.ttf") as &[u8],
                 FontSettings::default(),
@@ -46,10 +51,26 @@ impl Scene {
         }
     }
     fn v(&mut self, p: [f32; 2], color: Col) {
+        // 4-byte material coordinate. 0xffff/0xffff is reserved for matte.
+        // Glass UV values never reach sentinel, even at an antialiased rim.
+        let uv = self.material.map_or([u16::MAX; 2], |[x, y, w, h]| {
+            [
+                (((p[0] - x) / w).clamp(0., 1.) * 65534.).round() as u16,
+                (((p[1] - y) / h).clamp(0., 1.) * 65534.).round() as u16,
+            ]
+        });
         self.vertices.push(Vertex {
             pos: [p[0] / W * 2. - 1., p[1] / H * 2. - 1.],
             color,
+            uv,
         });
+    }
+    fn glass_round(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, color: Col) {
+        if self.glass {
+            self.material = Some([x, y, w, h]);
+        }
+        self.round(x, y, w, h, r, color);
+        self.material = None;
     }
     fn tri(&mut self, p: [[f32; 2]; 3], colors: [Col; 3]) {
         for i in 0..3 {
@@ -184,12 +205,26 @@ impl Scene {
                 a(c(0), 0.024),
             );
         }
-        self.round(x, y, w, h, 15., c(0x33373e));
-        self.round(x + 1., y + 1., w - 2., h - 2., 14., c(0x191b20));
+        self.glass_round(
+            x,
+            y,
+            w,
+            h,
+            15.,
+            c(if self.glass { 0x52636f } else { 0x33373e }),
+        );
+        self.glass_round(
+            x + 1.,
+            y + 1.,
+            w - 2.,
+            h - 2.,
+            14.,
+            c(if self.glass { 0x171c24 } else { 0x191b20 }),
+        );
     }
     fn folder(&mut self, x: f32, y: f32, col: Col) {
-        self.round(x, y, 25., 11., 4., col);
-        self.round(x, y + 7., 48., 33., 5., col);
+        self.glass_round(x, y, 25., 11., 4., col);
+        self.glass_round(x, y + 7., 48., 33., 5., col);
         self.round(x + 2., y + 11., 44., 27., 4., a(c(0xffffff), 0.10));
         self.rect(x + 5., y + 11., 36., 1., a(c(0xffffff), 0.24));
     }
@@ -278,7 +313,7 @@ impl Scene {
     }
     fn icon(&mut self, x: f32, y: f32, kind: u8, base: u32) {
         let fg = c(0xeef3f7);
-        self.round(x, y, 43., 43., 11., c(base));
+        self.glass_round(x, y, 43., 43., 11., c(base));
         let cx = x + 21.5;
         let cy = y + 21.5;
         match kind {
@@ -356,8 +391,8 @@ impl Scene {
         }
     }
 }
-pub fn build() -> Scene {
-    let mut s = Scene::new();
+pub fn build(glass: bool) -> Scene {
+    let mut s = Scene::new(glass);
     let white = c(0xe9eaed);
     let muted = c(0xa0a5ad);
     let dim = c(0x9aa2ad);
@@ -374,8 +409,35 @@ pub fn build() -> Scene {
     );
     s.line([0., 620.], [540., 140.], 1., a(c(0x45545a), 0.4));
     s.line([540., 140.], [1280., 400.], 1., a(c(0x596065), 0.25));
+    if glass {
+        // Abstract original environmental light. Broad layered polygons,
+        // no texture, blur or sampling the desktop behind the windows.
+        s.quad(
+            [[0., 0.], [740., 0.], [1280., 280.], [0., 480.]],
+            [c(0x152a3b), c(0x243c54), c(0x181b33), c(0x101d29)],
+        );
+        s.quad(
+            [[0., 510.], [420., 170.], [1280., 410.], [1280., 720.]],
+            [c(0x112b34), c(0x2d4b59), c(0x182439), c(0x111420)],
+        );
+        s.quad(
+            [[0., 590.], [1140., 130.], [1280., 245.], [1280., 720.]],
+            [
+                a(c(0x8a68d7), 0.19),
+                a(c(0x59c9cb), 0.12),
+                a(c(0xb18af0), 0.21),
+                a(c(0x405792), 0.09),
+            ],
+        );
+        s.line([0., 590.], [1140., 130.], 1.2, a(c(0x8abdd2), 0.36));
+        s.line([430., 170.], [1280., 410.], 1.2, a(c(0x61c6c4), 0.34));
+    }
     // Global menu / workspaces, flat calm silhouette.
-    s.rect(0., 0., W, 40., c(0x14161a));
+    if glass {
+        s.glass_round(0., 0., W, 40., 0., c(0x192430));
+    } else {
+        s.rect(0., 0., W, 40., c(0x14161a));
+    }
     s.rect(0., 39., W, 1., c(0x32363d));
     s.round(20., 9., 22., 22., 6., c(0x375b58));
     s.path(
@@ -418,8 +480,21 @@ pub fn build() -> Scene {
     // Library sample window, inspired by a desktop file manager.
     let (x, y, w, h) = (93., 89., 737., 465.);
     s.card(x, y, w, h);
-    s.round(x + 1., y + 1., w - 2., 49., 14., c(0x25282d));
-    s.rect(x + 1., y + 36., w - 2., 14., c(0x25282d));
+    s.glass_round(
+        x + 1.,
+        y + 1.,
+        w - 2.,
+        49.,
+        14.,
+        c(if glass { 0x25313e } else { 0x25282d }),
+    );
+    s.rect(
+        x + 1.,
+        y + 36.,
+        w - 2.,
+        14.,
+        c(if glass { 0x25313e } else { 0x25282d }),
+    );
     s.rect(x + 1., y + 49., w - 2., 1., c(0x373a40));
     for (i, col) in [0xf27475, 0xeeb65f, 0x65c98a].into_iter().enumerate() {
         s.circle(x + 19. + i as f32 * 17., y + 24., 5.5, c(col));
@@ -469,8 +544,21 @@ pub fn build() -> Scene {
     s.circle(x + w - 141., y + 23., 3.6, dim);
     s.line([x + w - 139., y + 26.], [x + w - 135., y + 30.], 1.5, dim);
     s.text(x + w - 129., y + 29., "Buscar", 12., false, dim);
-    s.round(x + 1., y + 50., 174., h - 51., 13., c(0x202329));
-    s.rect(x + 1., y + 50., 174., h - 64., c(0x202329));
+    s.round(
+        x + 1.,
+        y + 50.,
+        174.,
+        h - 51.,
+        13.,
+        c(if glass { 0x202a35 } else { 0x202329 }),
+    );
+    s.rect(
+        x + 1.,
+        y + 50.,
+        174.,
+        h - 64.,
+        c(if glass { 0x202a35 } else { 0x202329 }),
+    );
     s.rect(x + 174., y + 50., 1., h - 51., c(0x34373d));
     s.text(x + 19., y + 77., "FAVORITOS", 10., true, dim);
     let nav = ["Inicio", "Documentos", "Proyectos", "Descargas", "Juegos"];
@@ -507,8 +595,22 @@ pub fn build() -> Scene {
     for (i, (name, sub, col)) in tiles.iter().enumerate() {
         let xx = mx + (i % 2) as f32 * 244.;
         let yy = y + 174. + (i / 2) as f32 * 106.;
-        s.round(xx, yy, 229., 94., 11., c(0x363b44));
-        s.round(xx + 1., yy + 1., 227., 92., 10., c(0x252a31));
+        s.glass_round(
+            xx,
+            yy,
+            229.,
+            94.,
+            11.,
+            c(if glass { 0x526371 } else { 0x363b44 }),
+        );
+        s.glass_round(
+            xx + 1.,
+            yy + 1.,
+            227.,
+            92.,
+            10.,
+            c(if glass { 0x263240 } else { 0x252a31 }),
+        );
         s.folder(xx + 15., yy + 16., c(*col));
         s.text(xx + 77., yy + 37., name, 15., true, white);
         s.text(xx + 77., yy + 60., sub, 11., false, muted);
@@ -538,7 +640,15 @@ pub fn build() -> Scene {
     let states = [
         ("Renderizador", "Vulkan", 0x75ddce),
         ("Presentación", "KMS por integrar", 0x8bbee8),
-        ("Estilo", "Grafito oscuro", 0xb7a0e8),
+        (
+            "Estilo",
+            if glass {
+                "Grafito cristal"
+            } else {
+                "Grafito oscuro"
+            },
+            0xb7a0e8,
+        ),
     ];
     for (i, (k, v, accent)) in states.iter().enumerate() {
         let yy = py + 90. + i as f32 * 61.;
@@ -586,11 +696,31 @@ pub fn build() -> Scene {
             a(c(0), 0.025),
         );
     }
-    s.round(dx, dy, dw, dh, 20., c(0x42474d));
-    s.round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x24282e));
-    for (i, base) in [
-        0x3e7773, 0x34494e, 0x4675a2, 0x556b9e, 0x806eab, 0x377a73, 0x616772,
-    ]
+    s.glass_round(
+        dx,
+        dy,
+        dw,
+        dh,
+        20.,
+        c(if glass { 0x536a77 } else { 0x42474d }),
+    );
+    s.glass_round(
+        dx + 1.,
+        dy + 1.,
+        dw - 2.,
+        dh - 2.,
+        19.,
+        c(if glass { 0x243444 } else { 0x24282e }),
+    );
+    for (i, base) in (if glass {
+        [
+            0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
+        ]
+    } else {
+        [
+            0x3e7773, 0x34494e, 0x4675a2, 0x556b9e, 0x806eab, 0x377a73, 0x616772,
+        ]
+    })
     .into_iter()
     .enumerate()
     {
@@ -640,8 +770,17 @@ mod tests {
         }
     }
     #[test]
+    fn material_isolated() {
+        let matte = build(false);
+        let glass = build(true);
+        assert!(matte.vertices.iter().all(|v| v.uv == [u16::MAX; 2]));
+        assert!(glass.vertices.iter().any(|v| v.uv != [u16::MAX; 2]));
+        assert!(glass.vertices.iter().any(|v| v.uv == [u16::MAX; 2]));
+        assert_eq!(std::mem::size_of::<Vertex>(), 28);
+    }
+    #[test]
     fn scene_bounded() {
-        let s = build();
+        let s = build(false);
         assert!(s.vertices.len() > 1000 && s.vertices.len() < 300_000);
         assert!(s
             .vertices
