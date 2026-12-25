@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Vulkan composition laboratory: explicit memory, queue and synchronization.
+//! Diagnostic readback only; no window system, no DRM master, no KMS changes.
+use ash::{vk, Entry};
+use std::{ffi::CStr, time::Instant};
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+const W: u32 = 1280;
+const H: u32 = 720;
+const BYTES: u64 = W as u64 * H as u64 * 4;
+struct Instance {
+    _entry: Entry,
+    instance: ash::Instance,
+}
+impl Drop for Instance {
+    fn drop(&mut self) {
+        unsafe { self.instance.destroy_instance(None) }
+    }
+}
+struct Lab {
+    dev: ash::Device,
+    image: vk::Image,
+    image_mem: vk::DeviceMemory,
+    view: vk::ImageView,
+    buffer: vk::Buffer,
+    buffer_mem: vk::DeviceMemory,
+    pass: vk::RenderPass,
+    fb: vk::Framebuffer,
+    pool: vk::CommandPool,
+    fence: vk::Fence,
+}
+impl Lab {
+    fn new(dev: ash::Device) -> Self {
+        Self {
+            dev,
+            image: vk::Image::null(),
+            image_mem: vk::DeviceMemory::null(),
+            view: vk::ImageView::null(),
+            buffer: vk::Buffer::null(),
+            buffer_mem: vk::DeviceMemory::null(),
+            pass: vk::RenderPass::null(),
+            fb: vk::Framebuffer::null(),
+            pool: vk::CommandPool::null(),
+            fence: vk::Fence::null(),
+        }
+    }
+}
+impl Drop for Lab {
+    fn drop(&mut self) {
+        // One dedicated queue, no concurrent callers; release in dependency order.
+        unsafe {
+            let _ = self.dev.device_wait_idle();
+            self.dev.destroy_fence(self.fence, None);
+            self.dev.destroy_command_pool(self.pool, None);
+            self.dev.destroy_framebuffer(self.fb, None);
+            self.dev.destroy_render_pass(self.pass, None);
+            self.dev.destroy_image_view(self.view, None);
+            self.dev.destroy_image(self.image, None);
+            self.dev.free_memory(self.image_mem, None);
+            self.dev.destroy_buffer(self.buffer, None);
+            self.dev.free_memory(self.buffer_mem, None);
+            self.dev.destroy_device(None);
+        }
+    }
+}
+fn mem_type(
+    p: &vk::PhysicalDeviceMemoryProperties,
+    bits: u32,
+    flags: vk::MemoryPropertyFlags,
+) -> Res<u32> {
+    (0..p.memory_type_count)
+        .find(|i| {
+            bits & (1 << i) != 0 && p.memory_types[*i as usize].property_flags.contains(flags)
+        })
+        .ok_or("no matching memory type".into())
+}
+fn pixel_counts(p: &[u8]) -> Res<[usize; 3]> {
+    if p.len() != BYTES as usize {
+        return Err("invalid readback length".into());
+    }
+    let mut n = [0; 3];
+    for y in 0..H {
+        for x in 0..W {
+            let expected = if x >= 60 && x < 260 && y >= 60 && y < 220 {
+                n[0] += 1;
+                [0x33, 0xcc, 0xff, 0xff]
+            } else if x >= 700 && x < 900 && y >= 60 && y < 220 {
+                n[1] += 1;
+                [0xc7, 0x7d, 0xff, 0xff]
+            } else {
+                n[2] += 1;
+                [0x16, 0x1b, 0x21, 0xff]
+            };
+            let i = ((y * W + x) * 4) as usize;
+            if p[i..i + 4] != expected {
+                return Err(format!(
+                    "pixel mismatch x={x} y={y} got={:?} expected={expected:?}",
+                    &p[i..i + 4]
+                )
+                .into());
+            }
+        }
+    }
+    Ok(n)
+}
+fn color(r: u8, g: u8, b: u8) -> vk::ClearValue {
+    vk::ClearValue {
+        color: vk::ClearColorValue {
+            float32: [r as f32 / 255., g as f32 / 255., b as f32 / 255., 1.],
+        },
+    }
+}
+fn rect(x: i32, y: i32, w: u32, h: u32) -> vk::Rect2D {
+    vk::Rect2D {
+        offset: vk::Offset2D { x, y },
+        extent: vk::Extent2D {
+            width: w,
+            height: h,
+        },
+    }
+}
+fn main() -> Res<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args
+        .iter()
+        .any(|a| !matches!(a.as_str(), "--probe" | "--smoke" | "--require-gpu"))
+        || args
+            .iter()
+            .filter(|a| matches!(a.as_str(), "--probe" | "--smoke"))
+            .count()
+            != 1
+    {
+        return Err("usage: grafito-vulkan-lab --probe|--smoke [--require-gpu]".into());
+    }
+    let smoke = args.iter().any(|x| x == "--smoke");
+    let require = args.iter().any(|x| x == "--require-gpu");
+    // SAFETY: dynamically load Vulkan loader, owned instance/device and
+    // resources, one queue, bounded sizes, no untrusted SPIR-V or input code.
+    unsafe {
+        let entry = Entry::load()?;
+        let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_1);
+        let instance = entry.create_instance(
+            &vk::InstanceCreateInfo::default().application_info(&app),
+            None,
+        )?;
+        let owner = Instance {
+            _entry: entry,
+            instance,
+        };
+        let inst = &owner.instance;
+        let mut choices = Vec::new();
+        for p in inst.enumerate_physical_devices()? {
+            let prop = inst.get_physical_device_properties(p);
+            let name = CStr::from_ptr(prop.device_name.as_ptr())
+                .to_string_lossy()
+                .into_owned();
+            let ext = inst.enumerate_device_extension_properties(p)?;
+            let has = |s: &CStr| {
+                ext.iter()
+                    .any(|e| CStr::from_ptr(e.extension_name.as_ptr()) == s)
+            };
+            let hardware = matches!(
+                prop.device_type,
+                vk::PhysicalDeviceType::DISCRETE_GPU | vk::PhysicalDeviceType::INTEGRATED_GPU
+            );
+            println!(
+                "VULKAN_DEVICE {name} type={:?} vendor=0x{:04x} device=0x{:04x} api={}.{}.{}",
+                prop.device_type,
+                prop.vendor_id,
+                prop.device_id,
+                vk::api_version_major(prop.api_version),
+                vk::api_version_minor(prop.api_version),
+                vk::api_version_patch(prop.api_version)
+            );
+            println!("VULKAN_INTEROP dma_buf={} drm_modifier={} memory_fd={} semaphore_fd={} drm_id={} pci_bus={}",
+                has(ash::ext::external_memory_dma_buf::NAME),has(ash::ext::image_drm_format_modifier::NAME),has(ash::khr::external_memory_fd::NAME),
+                has(ash::khr::external_semaphore_fd::NAME),has(ash::ext::physical_device_drm::NAME),has(ash::ext::pci_bus_info::NAME));
+            if has(ash::ext::physical_device_drm::NAME) {
+                let mut drm = vk::PhysicalDeviceDrmPropertiesEXT::default();
+                let mut p2 = vk::PhysicalDeviceProperties2::default().push_next(&mut drm);
+                inst.get_physical_device_properties2(p, &mut p2);
+                println!(
+                    "VULKAN_DRM render={} {}:{} primary={} {}:{}",
+                    drm.has_render,
+                    drm.render_major,
+                    drm.render_minor,
+                    drm.has_primary,
+                    drm.primary_major,
+                    drm.primary_minor
+                );
+            }
+            if has(ash::ext::pci_bus_info::NAME) {
+                let mut pci = vk::PhysicalDevicePCIBusInfoPropertiesEXT::default();
+                let mut p2 = vk::PhysicalDeviceProperties2::default().push_next(&mut pci);
+                inst.get_physical_device_properties2(p, &mut p2);
+                println!(
+                    "VULKAN_PCI {:04x}:{:02x}:{:02x}.{}",
+                    pci.pci_domain, pci.pci_bus, pci.pci_device, pci.pci_function
+                );
+            }
+            if !require || hardware {
+                if let Some(q) = inst
+                    .get_physical_device_queue_family_properties(p)
+                    .iter()
+                    .position(|q| {
+                        q.queue_count > 0 && q.queue_flags.contains(vk::QueueFlags::GRAPHICS)
+                    })
+                {
+                    choices.push((p, q as u32, name, hardware));
+                }
+            }
+        }
+        if choices.len() != 1 {
+            return Err(format!(
+                "require one matching graphics device, found {}",
+                choices.len()
+            )
+            .into());
+        }
+        let (physical, family, name, hardware) = choices.remove(0);
+        if !smoke {
+            println!("VULKAN_PROBE_PASS device={name} hardware={hardware}");
+            return Ok(());
+        }
+        let t = Instant::now();
+        let queues = [vk::DeviceQueueCreateInfo::default()
+            .queue_family_index(family)
+            .queue_priorities(&[1.0])];
+        let dev = inst.create_device(
+            physical,
+            &vk::DeviceCreateInfo::default().queue_create_infos(&queues),
+            None,
+        )?;
+        let mut l = Lab::new(dev);
+        let queue = l.dev.get_device_queue(family, 0);
+        let format = vk::Format::R8G8B8A8_UNORM;
+        let properties = inst.get_physical_device_format_properties(physical, format);
+        if !properties.optimal_tiling_features.contains(
+            vk::FormatFeatureFlags::COLOR_ATTACHMENT | vk::FormatFeatureFlags::TRANSFER_SRC,
+        ) {
+            return Err("required pixel format unsupported".into());
+        }
+        let memory = inst.get_physical_device_memory_properties(physical);
+        let extent = vk::Extent3D {
+            width: W,
+            height: H,
+            depth: 1,
+        };
+        l.image = l.dev.create_image(
+            &vk::ImageCreateInfo::default()
+                .image_type(vk::ImageType::TYPE_2D)
+                .format(format)
+                .extent(extent)
+                .mip_levels(1)
+                .array_layers(1)
+                .samples(vk::SampleCountFlags::TYPE_1)
+                .tiling(vk::ImageTiling::OPTIMAL)
+                .usage(vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE)
+                .initial_layout(vk::ImageLayout::UNDEFINED),
+            None,
+        )?;
+        let req = l.dev.get_image_memory_requirements(l.image);
+        l.image_mem = l.dev.allocate_memory(
+            &vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(mem_type(
+                    &memory,
+                    req.memory_type_bits,
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                )?),
+            None,
+        )?;
+        l.dev.bind_image_memory(l.image, l.image_mem, 0)?;
+        let range = vk::ImageSubresourceRange::default()
+            .aspect_mask(vk::ImageAspectFlags::COLOR)
+            .level_count(1)
+            .layer_count(1);
+        l.view = l.dev.create_image_view(
+            &vk::ImageViewCreateInfo::default()
+                .image(l.image)
+                .view_type(vk::ImageViewType::TYPE_2D)
+                .format(format)
+                .subresource_range(range),
+            None,
+        )?;
+        l.buffer = l.dev.create_buffer(
+            &vk::BufferCreateInfo::default()
+                .size(BYTES)
+                .usage(vk::BufferUsageFlags::TRANSFER_DST)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let req = l.dev.get_buffer_memory_requirements(l.buffer);
+        l.buffer_mem = l.dev.allocate_memory(
+            &vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(mem_type(
+                    &memory,
+                    req.memory_type_bits,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+                )?),
+            None,
+        )?;
+        l.dev.bind_buffer_memory(l.buffer, l.buffer_mem, 0)?;
+        let attach = [vk::AttachmentDescription::default()
+            .format(format)
+            .samples(vk::SampleCountFlags::TYPE_1)
+            .load_op(vk::AttachmentLoadOp::CLEAR)
+            .store_op(vk::AttachmentStoreOp::STORE)
+            .initial_layout(vk::ImageLayout::UNDEFINED)
+            .final_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)];
+        let refs = [vk::AttachmentReference::default()
+            .attachment(0)
+            .layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)];
+        let sub = [vk::SubpassDescription::default()
+            .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
+            .color_attachments(&refs)];
+        let deps = [
+            vk::SubpassDependency::default()
+                .src_subpass(vk::SUBPASS_EXTERNAL)
+                .dst_subpass(0)
+                .src_stage_mask(vk::PipelineStageFlags::TOP_OF_PIPE)
+                .dst_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
+                .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE),
+            vk::SubpassDependency::default()
+                .src_subpass(0)
+                .dst_subpass(vk::SUBPASS_EXTERNAL)
+                .src_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
+                .dst_stage_mask(vk::PipelineStageFlags::TRANSFER)
+                .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)
+                .dst_access_mask(vk::AccessFlags::TRANSFER_READ),
+        ];
+        l.pass = l.dev.create_render_pass(
+            &vk::RenderPassCreateInfo::default()
+                .attachments(&attach)
+                .subpasses(&sub)
+                .dependencies(&deps),
+            None,
+        )?;
+        l.fb = l.dev.create_framebuffer(
+            &vk::FramebufferCreateInfo::default()
+                .render_pass(l.pass)
+                .attachments(&[l.view])
+                .width(W)
+                .height(H)
+                .layers(1),
+            None,
+        )?;
+        l.pool = l.dev.create_command_pool(
+            &vk::CommandPoolCreateInfo::default().queue_family_index(family),
+            None,
+        )?;
+        let cmd = l.dev.allocate_command_buffers(
+            &vk::CommandBufferAllocateInfo::default()
+                .command_pool(l.pool)
+                .level(vk::CommandBufferLevel::PRIMARY)
+                .command_buffer_count(1),
+        )?[0];
+        l.fence = l.dev.create_fence(&vk::FenceCreateInfo::default(), None)?;
+        l.dev.begin_command_buffer(
+            cmd,
+            &vk::CommandBufferBeginInfo::default()
+                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+        )?;
+        let clear = [color(0x16, 0x1b, 0x21)];
+        let begin = vk::RenderPassBeginInfo::default()
+            .render_pass(l.pass)
+            .framebuffer(l.fb)
+            .render_area(rect(0, 0, W, H))
+            .clear_values(&clear);
+        l.dev
+            .cmd_begin_render_pass(cmd, &begin, vk::SubpassContents::INLINE);
+        for (x, c) in [
+            (60, color(0x33, 0xcc, 0xff)),
+            (700, color(0xc7, 0x7d, 0xff)),
+        ] {
+            l.dev.cmd_clear_attachments(
+                cmd,
+                &[vk::ClearAttachment::default()
+                    .aspect_mask(vk::ImageAspectFlags::COLOR)
+                    .color_attachment(0)
+                    .clear_value(c)],
+                &[vk::ClearRect::default()
+                    .rect(rect(x, 60, 200, 160))
+                    .base_array_layer(0)
+                    .layer_count(1)],
+            );
+        }
+        l.dev.cmd_end_render_pass(cmd);
+        let copy = vk::BufferImageCopy::default()
+            .image_subresource(
+                vk::ImageSubresourceLayers::default()
+                    .aspect_mask(vk::ImageAspectFlags::COLOR)
+                    .layer_count(1),
+            )
+            .image_extent(extent);
+        l.dev.cmd_copy_image_to_buffer(
+            cmd,
+            l.image,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            l.buffer,
+            &[copy],
+        );
+        let barrier = vk::BufferMemoryBarrier::default()
+            .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+            .dst_access_mask(vk::AccessFlags::HOST_READ)
+            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .buffer(l.buffer)
+            .size(BYTES);
+        l.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::HOST,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[barrier],
+            &[],
+        );
+        l.dev.end_command_buffer(cmd)?;
+        l.dev.queue_submit(
+            queue,
+            &[vk::SubmitInfo::default().command_buffers(&[cmd])],
+            l.fence,
+        )?;
+        l.dev.wait_for_fences(&[l.fence], true, 5_000_000_000)?;
+        let ptr = l
+            .dev
+            .map_memory(l.buffer_mem, 0, BYTES, vk::MemoryMapFlags::empty())?;
+        let counts = pixel_counts(std::slice::from_raw_parts(ptr.cast::<u8>(), BYTES as usize));
+        l.dev.unmap_memory(l.buffer_mem);
+        let counts = counts?;
+        println!("VULKAN_SMOKE_PASS device={name} hardware={hardware} pixels={counts:?} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",t.elapsed().as_secs_f64()*1000.);
+    }
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pixel_mismatch_rejected() {
+        assert!(pixel_counts(&[0; 4]).is_err());
+        let a = vec![0; BYTES as usize];
+        assert!(pixel_counts(&a).is_err());
+    }
+}

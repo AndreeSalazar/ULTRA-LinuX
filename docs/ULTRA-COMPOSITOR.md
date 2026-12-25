@@ -778,3 +778,33 @@ https://github.com/hyprwm/Hyprland/blob/main/src/render/OpenGL.cpp.
 Siguiente Vulkan ash: capacidades DMA-BUF/DRM y prueba real de
 composición, importación de memoria, sincronización y salida directa.
 A/EFI y Hyprland intactos.
+
+## 0.18 - Primer renderizador Vulkan en Rust (ash)
+
+Nuevo src/compositor-rust/vulkan-lab: ash 0.38.0, loader dinámico,
+una cola gráfica, imagen RGBA8 DEVICE_LOCAL, renderpass y dos
+rectángulos reales mediante comandos Vulkan, fence y barrera de
+transferencia/host. Staging de lectura solo para prueba exacta; no
+promoverlo a presentación productiva. RAII libera recursos en orden,
+el código unsafe queda en el laboratorio, política original no_std
+intacta. --probe reporta extensiones DMA-BUF, modifier, memory_fd,
+semaphore_fd, DRM y PCI; --require-gpu rechaza dispositivo CPU/software
+y selección ambigua. Aún no importa imágenes DMA-BUF ni presenta KMS.
+
+Prueba real en Linux cloud con Mesa Vulkan lavapipe 25.0.7 extraído
+de paquete oficial Debian, no instalado al sistema (driver software
+llvmpipe 19.1.7). 921600 píxeles exactos: cian 32000, violeta 32000,
+fondo grafito 857600. 61.659ms arranque dispositivo+render+readback;
+no FPS ni rendimiento físico. --require-gpu rechazó llvmpipe; unit
+test de píxel incorrecto/truncado PASS. Evidencia grafito-vulkan-software.txt.
+Binario SHA a0bf65f0620ee62e1e751af8c091b99fd48618ff47d9fb9f4397e818bc546c8a.
+
+Perfil portable METAL ampliado sin tocar A: C:\Users\Salazar\Grafito-METAL
+contiene vulkan.py y grafito-vulkan-lab. Desde ULTRA:
+    python /windows/Users/Salazar/Grafito-METAL/vulkan.py
+Prueba Vulkan real en usuario normal, GPU requerida, staging privado
+y tiempo acotado. Registra interop y GPU, no toma control de pantalla.
+No reiniciar todavía si se sigue avanzando el backend.
+Próximo integrar importación/exportación DMA-BUF y modifiers con
+Vulkan y KMS, imágenes directas y fence, Wayland y control seat/VT.
+Mantener EGL/GLES y Pixman como recuperación, A: intacta.

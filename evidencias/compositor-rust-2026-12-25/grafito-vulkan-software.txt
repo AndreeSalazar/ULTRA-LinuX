@@ -1,0 +1,10 @@
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_PROBE_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_SMOKE_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=[32000, 32000, 857600] elapsed_ms=61.659 (setup+render+diagnostic readback, not FPS)
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+Error: "require one matching graphics device, found 0"
+SOFTWARE_REJECTED_PASS
