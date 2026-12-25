@@ -745,3 +745,36 @@ Evidencia grafito-kms-wayland.txt y grafito-kms-wayland-scanout.png.
 Prueba EGL metal anterior permanece vigente. A y EFI no modificados.
 Siguiente integración en vivo, GBM/DMABUF, control seat/VT y perfil
 UEFI independiente tras validar recuperación.
+
+## 0.17 - EGL/GBM a KMS, tres presentaciones directas
+
+Adaptador gbm_path.rs Rust (gbm 0.18.0, drm 0.14.1, EGL 6.0.0,
+glow 0.16.0 pin/lock). Contexto EGL window sobre GBM XRGB8888
+RENDERING|SCANOUT; fd duplicado comparte espacio de handles DRM.
+Render GLES de patrón, swap, lock front exactamente una vez,
+FB desde BO, atomic TEST_ONLY y (solo QEMU) commit bloqueante.
+Retiene el BO activo hasta tras el siguiente commit y restaura modo/FB
+previos antes de liberar. Sin glReadPixels, mmap, PPM ni copia CPU
+del frame en esta ruta; no demuestra ausencia de copias internas
+del driver. glFinish y commit bloqueante son de laboratorio, no
+pipeline de latencia productiva ni pageflip asíncrono.
+
+Primera prueba virtio_gpu: EGL llvmpipe inicializó, addfb2 EINVAL.
+Corrección: consulta capacidad modificadores DRM, ruta legacy solo
+para un plano lineal/implícito de offset cero cuando no hay soporte
+o se rechaza addfb2. No descartar modificadores tiled desconocidos.
+Segunda prueba QEMU PASS: 3 FB distintos presentados, captura QMP
+1280x800 con 64000 cyan +64000 violet +448000+448000 grafito,
+rollback y cleanup PASS. No se afirma GPU física KMS. Modo físico
+--gbm-test-only no cambia scanout, exige render no software y consola
+aislada; aún no probado al metal. Binario
+859a7ba8a2b56a912f36e6e9efa4a3289e2d95e0fc4cfa1a9151f384dfe52520.
+
+Decisión Eddi 16:59: Vulkan será renderizador principal de Grafito;
+mantener EGL/GLES probado como fallback y Pixman rescate. DRM/KMS y
+contratos de buffer, ownership y sincronización permanecen modulares.
+No prometer mejor consumo por API. Referencia Hyprland renderer GL:
+https://github.com/hyprwm/Hyprland/blob/main/src/render/OpenGL.cpp.
+Siguiente Vulkan ash: capacidades DMA-BUF/DRM y prueba real de
+composición, importación de memoria, sincronización y salida directa.
+A/EFI y Hyprland intactos.

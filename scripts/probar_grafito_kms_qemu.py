@@ -6,6 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
+p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
 p.add_argument('--vga',choices=('virtio','std'),default='virtio')
 a=p.parse_args()
@@ -94,11 +95,15 @@ sha256sum frame.ppm
 """
         cmd("ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c "+shlex.quote(guest),35)
     # Run only on disposable VM; screenshot via QMP during the four-second hold.
-    if wayland:
+    if a.gbm:
+        c.sendall(b'ultra-entrar /usr/bin/bash -c "__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json /tmp/grafito-kms-lab --vm-gbm /dev/dri/card0"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
+    elif wayland:
         c.sendall(b'ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --vm-frame /dev/dri/card0 /tmp/kms-wayland/frame.ppm"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
     else:
         c.sendall(b'ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --vm-present /dev/dri/card0"; printf "\\nKMS_PRESENT_STATUS:%s\\n" "$?"\n')
-    b=wait_for(b'KMS_VM_PRESENT scanout_fb_match=true[^\n]*\n',45)
+    b=wait_for(rb'KMS_VM_PRESENT scanout_fb_match=true[^\n]*\n|KMS_PRESENT_STATUS:[1-9][0-9]*\r?\n',45)
+    if b'KMS_VM_PRESENT scanout_fb_match=true' not in b:
+        report.append(b.decode(errors='replace'));raise RuntimeError(b.decode(errors='replace'))
     report.append(b.decode(errors='replace').replace('\r',''))
     with connect(qmp_port) as s:
         s.settimeout(2);f=s.makefile('rwb');f.readline()
@@ -112,6 +117,10 @@ sha256sum frame.ppm
         qmp({'execute':'screendump','arguments':{'filename':str(out/'scanout.ppm')}})
     t=wait_for(rb'KMS_PRESENT_STATUS:\d+\r?\n',20).decode(errors='replace').replace('\r','');report.append(t);print(t,flush=True)
     assert 'KMS_VM_RESTORE_PASS' in t and 'KMS_CLEANUP_PASS' in t and 'KMS_PRESENT_STATUS:0' in t
+    if a.gbm:
+        assert 'gbm_frames=3 no_readback=true' in ''.join(report)
+        assert len(re.findall(r'GBM_SCANOUT seq=[012]', ''.join(report)))==3
+        assert 'GBM_CLEANUP_PASS' in t
     # QEMU screendump is not the application buffer: it is the virtual display.
     ppm=(out/'scanout.ppm').read_bytes();header=ppm.split(b'\n',3);assert header[0]==b'P6'
     w,h=map(int,header[1].split());raw=header[3]

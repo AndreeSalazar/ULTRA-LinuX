@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Independent KMS bridge lab. Physical mode is strictly TEST_ONLY.
 //! No compositor takeover, VT switching, input grabs or privileged process kills.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
+#[allow(unsafe_code)]
+mod gbm_path;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use drm::{ClientCapability, Device as _, DriverCapability};
@@ -122,7 +124,11 @@ fn safe_card(path: &Path) -> Res<()> {
 }
 fn run() -> Res<()> {
     let a: Vec<String> = std::env::args().collect();
-    if !((a.len() == 3 && matches!(a[1].as_str(), "--inspect" | "--test-only" | "--vm-present"))
+    if !((a.len() == 3
+        && matches!(
+            a[1].as_str(),
+            "--inspect" | "--test-only" | "--vm-present" | "--vm-gbm" | "--gbm-test-only"
+        ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
         return Err(
@@ -130,7 +136,7 @@ fn run() -> Res<()> {
         );
     }
     let inspect = a[1] == "--inspect";
-    let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame");
+    let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame" | "--vm-gbm");
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
         let vendor = fs::read_to_string("/sys/class/dmi/id/sys_vendor").unwrap_or_default();
@@ -233,6 +239,14 @@ fn run() -> Res<()> {
     let (w, h) = mode.size();
     if w == 0 || h == 0 || w > 7680 || h > 4320 {
         return Err("mode outside laboratory bounds".into());
+    }
+    if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
+        let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
+        let unlock = card.release_master_lock();
+        result?;
+        unlock?;
+        println!("KMS_CLEANUP_PASS");
+        return Ok(());
     }
     let mut buf = card.create_dumb_buffer((w.into(), h.into()), DrmFourcc::Xrgb8888, 32)?;
     let pitch = buf.pitch() as usize;
