@@ -1,3 +1,5 @@
+struct Motion { sheen: f32, };
+var<push_constant> motion: Motion;
 struct Varying {
     @builtin(position) pos: vec4<f32>,
     @location(0) color: vec4<f32>,
@@ -17,7 +19,7 @@ struct Varying {
     // Analytic, stylized reflection. No framebuffer texture, blur pass, or
     // readback. Light response is bounded to keep the text contrast useful.
     let top=1.0-smoothstep(0.0,0.33,uv.y);
-    let diagonal=1.0-smoothstep(0.0,0.37,abs(uv.x+0.70*uv.y-0.25));
+    let diagonal=1.0-smoothstep(0.0,0.37,abs(uv.x+0.70*uv.y-0.25-motion.sheen));
     let rim=1.0-smoothstep(0.0,0.025,min(min(uv.x,1.0-uv.x),min(uv.y,1.0-uv.y)));
     let bottom=smoothstep(0.77,1.0,uv.y);
     let ambient=vec3<f32>(0.11,0.20,0.26)*top*0.20+vec3<f32>(0.30,0.22,0.44)*bottom*0.045;

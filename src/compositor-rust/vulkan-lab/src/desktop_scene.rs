@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Static design scene. Geometry is backend-independent; Vulkan rasterizes it.
 //! Sample labels are deliberately non-interactive and signal LAB, not telemetry.
+use crate::motion::MotionFrame;
 use fontdue::{Font, FontSettings};
 use std::f32::consts::PI;
 #[repr(C)]
@@ -391,7 +392,11 @@ impl Scene {
         }
     }
 }
+#[cfg(test)]
 pub fn build(glass: bool) -> Scene {
+    build_frame(glass, None)
+}
+pub fn build_frame(glass: bool, motion: Option<MotionFrame>) -> Scene {
     let mut s = Scene::new(glass);
     let white = c(0xe9eaed);
     let muted = c(0xa0a5ad);
@@ -625,6 +630,7 @@ pub fn build(glass: bool) -> Scene {
         dim,
     );
     // Secondary card: honest status of the prototype, not invented telemetry.
+    let panel_start = s.vertices.len();
     let (px, py, pw, ph) = (861., 89., 327., 354.);
     s.card(px, py, pw, ph);
     s.text(px + 20., py + 35., "Centro de control", 17., true, white);
@@ -680,6 +686,12 @@ pub fn build(glass: bool) -> Scene {
             );
         }
     }
+    if let Some(f) = motion {
+        for v in &mut s.vertices[panel_start..] {
+            v.pos[1] += f.panel_y / H * 2.;
+            v.color[3] *= f.opacity;
+        }
+    }
     // Dock: compact, centered, native geometry, no fake running apps.
     let dx = 436.;
     let dy = 640.;
@@ -731,7 +743,17 @@ pub fn build(glass: bool) -> Scene {
         } else {
             18.
         };
-        s.icon(dx + 14. + i as f32 * 50. + extra, dy + 9., i as u8, base);
+        let lift = if i == 5 {
+            motion.map_or(0., |f| f.dock_lift)
+        } else {
+            0.
+        };
+        s.icon(
+            dx + 14. + i as f32 * 50. + extra,
+            dy + 9. - lift,
+            i as u8,
+            base,
+        );
     }
     s.rect(dx + 69., dy + 15., 1., 33., c(0x596068));
     s.rect(
@@ -742,6 +764,9 @@ pub fn build(glass: bool) -> Scene {
         c(0x596068),
     );
     s.circle(dx + 14. + 2. * 50. + 18. + 21.5, dy + 58., 2., mint);
+    if motion.is_some_and(|f| f.selected) {
+        s.circle(dx + 14. + 5. * 50. + 36. + 21.5, dy + 58., 2., mint);
+    }
     s
 }
 #[cfg(test)]

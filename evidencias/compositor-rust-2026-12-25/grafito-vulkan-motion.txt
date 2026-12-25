@@ -1,0 +1,162 @@
+t=0ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=127.885 (setup+render+diagnostic readback, not FPS)
+
+t=17ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=55.061 (setup+render+diagnostic readback, not FPS)
+
+t=33ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=52.984 (setup+render+diagnostic readback, not FPS)
+
+t=50ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=56.694 (setup+render+diagnostic readback, not FPS)
+
+t=67ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=55.912 (setup+render+diagnostic readback, not FPS)
+
+t=83ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=53.931 (setup+render+diagnostic readback, not FPS)
+
+t=100ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=54.262 (setup+render+diagnostic readback, not FPS)
+
+t=117ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=53.117 (setup+render+diagnostic readback, not FPS)
+
+t=133ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=56.023 (setup+render+diagnostic readback, not FPS)
+
+t=150ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=56.080 (setup+render+diagnostic readback, not FPS)
+
+t=167ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=59.865 (setup+render+diagnostic readback, not FPS)
+
+t=183ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=54.861 (setup+render+diagnostic readback, not FPS)
+
+t=200ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=67.451 (setup+render+diagnostic readback, not FPS)
+
+t=217ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=52.079 (setup+render+diagnostic readback, not FPS)
+
+t=233ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=54.869 (setup+render+diagnostic readback, not FPS)
+
+t=250ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=57.862 (setup+render+diagnostic readback, not FPS)
+
+t=267ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=54.576 (setup+render+diagnostic readback, not FPS)
+
+t=283ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=60.165 (setup+render+diagnostic readback, not FPS)
+
+t=300ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=53.985 (setup+render+diagnostic readback, not FPS)
+
+t=317ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=110.694 (setup+render+diagnostic readback, not FPS)
+
+t=320ms
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=59.426 (setup+render+diagnostic readback, not FPS)
+
+reduced
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125331 bytes=3509268 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=53.038 (setup+render+diagnostic readback, not FPS)
+
+steady
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=125007 bytes=3500196 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=54.215 (setup+render+diagnostic readback, not FPS)
+
+MOTION unique=21/21; reduced equals last; steady equals prior Crystal capture exactly; 320ms bounded.

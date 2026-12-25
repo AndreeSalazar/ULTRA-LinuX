@@ -881,3 +881,33 @@ Captura real grafito-vulkan-cristal.png, logs cristal y mate.
 Binario 118be79e777dd6dfba6c763a2e25e0417d8b07cd4d64e955ed70f8402257b40b.
 PNG 8bb733eed3e528c77ebcdde1c4f9ef30ae638111a1df364b7eeef8bef748ba48.
 Escena estática, A/EFI intactos, KMS Vulkan pendiente.
+
+## 0.22 - Motion Grafito: transiciones acotadas por evento
+
+Referencias oficiales consultadas 2026-12-25:
+Apple Motion https://developer.apple.com/design/human-interface-guidelines/motion
+Fluent timing https://learn.microsoft.com/es-es/windows/apps/design/motion/timing-and-easing
+Apple accesibilidad https://developer.apple.com/design/human-interface-guidelines/accessibility
+
+motion.rs política pura: track armado por evento, monotónico, devuelve
+frame final y luego None (sin timer ni daemon; todavía consumidor de
+laboratorio). Dock pulsa 5px/160ms, Centro de Control opacidad y
+traslación 12px/240ms con ease-out cúbico, reflejo por push constant
+4B/320ms; movimiento reducido entrega un estado final en una sola
+muestra. Sin animar de forma permanente ni exigir cambio de colores.
+No se afirma integración interactiva en vivo ni 60 FPS medidos.
+
+CLI --desktop-glass --motion-ms=0..320 [--reduced-motion] renderiza
+una muestra a PPM nuevo, 21 muestras Vulkan diferentes a intervalos
+nominales 60Hz, codificadas con FFmpeg H264 video silencioso 1280x720,
+1.85s (320ms animación + pausas de revisión), 108108 bytes.
+Regresión pixel exacta: modo Cristal estático idéntico a 0.21;
+movimiento reducido t=0 idéntico al último frame normal. Seis tests
+Linux verdes incluyendo 1000 ticks sin trabajo tras fin y rechazo de
+ticks repetidos/retroceso; no es prueba de tiempo de GPU física.
+Shader SPIR-V con push constant y escena original. Binary SHA
+23916da46254ce820c26dc4116d09bd25013573c283804e2e200b39eed6a0c30;
+MP4 1df0a6c922bb1bfb1d4d6d96450714b9041197ec4d97aae821dade481c4f1f3f.
+Evidencias grafito-vulkan-motion.mp4/.txt. Próximo conectar eventos
+reales a track, renderer reutilizable y atlas; seguir Vulkan DMA-BUF
+y KMS antes de perfil UEFI. A/EFI intactos.

@@ -4,6 +4,7 @@
 use ash::{vk, Entry};
 use std::{ffi::CStr, io::Write, time::Instant};
 mod desktop_scene;
+mod motion;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 1280;
 const H: u32 = 720;
@@ -133,11 +134,38 @@ fn rect(x: i32, y: i32, w: u32, h: u32) -> vk::Rect2D {
 }
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let phase_args: Vec<_> = args
+        .iter()
+        .filter_map(|a| a.strip_prefix("--motion-ms="))
+        .collect();
+    if phase_args.len() > 1 {
+        return Err("one motion time required".into());
+    }
+    let reduced = args.iter().any(|a| a == "--reduced-motion");
+    let mut track = motion::Track::default();
+    let frame = if let Some(t) = phase_args.first() {
+        let ms = t.parse::<u32>()?;
+        if ms > motion::SHEEN_MS {
+            return Err("motion time must be 0..320ms".into());
+        }
+        track.start(reduced);
+        track.tick(ms)
+    } else {
+        None
+    };
+    if (frame.is_some() || reduced) && !args.iter().any(|a| a == "--desktop-glass") {
+        return Err("motion requires --desktop-glass".into());
+    }
     if args.iter().any(|a| {
         !matches!(
             a.as_str(),
-            "--probe" | "--smoke" | "--desktop" | "--desktop-glass" | "--require-gpu"
-        )
+            "--probe"
+                | "--smoke"
+                | "--desktop"
+                | "--desktop-glass"
+                | "--require-gpu"
+                | "--reduced-motion"
+        ) && !a.starts_with("--motion-ms=")
     }) || args
         .iter()
         .filter(|a| {
@@ -376,7 +404,7 @@ fn main() -> Res<()> {
             None,
         )?;
         let vertex_count = if desktop {
-            let scene = desktop_scene::build(glass);
+            let scene = desktop_scene::build_frame(glass, frame);
             let count = scene.vertices.len() as u32;
             let bytes =
                 (scene.vertices.len() * std::mem::size_of::<desktop_scene::Vertex>()) as u64;
@@ -501,9 +529,14 @@ fn main() -> Res<()> {
                 .color_write_mask(vk::ColorComponentFlags::RGBA)];
             let blend =
                 vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachments);
-            l.pipeline_layout = l
-                .dev
-                .create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default(), None)?;
+            let push = [vk::PushConstantRange::default()
+                .stage_flags(vk::ShaderStageFlags::FRAGMENT)
+                .offset(0)
+                .size(4)];
+            l.pipeline_layout = l.dev.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&push),
+                None,
+            )?;
             let info = vk::GraphicsPipelineCreateInfo::default()
                 .stages(&stages)
                 .vertex_input_state(&vertex)
@@ -557,6 +590,14 @@ fn main() -> Res<()> {
             l.dev
                 .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, l.pipeline);
             l.dev.cmd_bind_vertex_buffers(cmd, 0, &[l.vertices], &[0]);
+            let sheen = frame.map_or(0., |f| f.sheen);
+            l.dev.cmd_push_constants(
+                cmd,
+                l.pipeline_layout,
+                vk::ShaderStageFlags::FRAGMENT,
+                0,
+                &sheen.to_le_bytes(),
+            );
             l.dev.cmd_draw(cmd, vertex_count, 1, 0, 0);
         } else {
             for (x, c) in [
