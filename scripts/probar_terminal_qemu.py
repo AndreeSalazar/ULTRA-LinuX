@@ -13,6 +13,7 @@ args.add_argument('--expected-base-sha',help='SHA-256 autorizado de una base ERO
 args.add_argument('--archivos', action='store_true',help='Valida ULTRA Archivos con motor Rust, en VM desechable.')
 args.add_argument('--explorer', action='store_true',help='Prueba el explorador COSMIC y Thunar en el mismo escritorio aislado.')
 args.add_argument('--auxiliares',action='store_true',help='Integra los cuatro auxiliares nativos de bajo consumo.')
+args.add_argument('--io',action='store_true',help='Valida los perfiles de E/S SATA y telemetría extendida.')
 args.add_argument('--package', action='store_true', help='Reempaqueta tras superar pruebas en un disco desechable nuevo.')
 args.add_argument('--installed',action='store_true',help='Prueba imagen empaquetada sin sobrescribir scripts instalados.')
 args.add_argument('--kernel', default='build/gestion-pc/ULTRA.EFI')
@@ -125,6 +126,12 @@ if opts.auxiliares:
   ('espacio-rust','ultra-espacio-vigilar','bin','ultra-espacio')]:
   files[f'usr/local/{location}/{exe}']=R/'build'/crate/exe
   files[f'usr/local/{location}/{wrapper}']=R/'src/rootfs/bin'/wrapper
+if opts.io:
+ for name in ('ultra','ultra-io-perfil','ultra-latencia','ultra-modo-juego'):
+  files['usr/local/bin/'+name]=R/'src/rootfs/bin'/name
+  files['tmp/ultra-io-pruebas/src/rootfs/bin/'+name]=R/'src/rootfs/bin'/name
+ for name in ('probar_io_perfil.py','probar_latencia.py'):
+  files['tmp/ultra-io-pruebas/scripts/'+name]=R/'scripts'/name
 bundle=B/'terminal.tar'
 with tarfile.open(bundle,'w') as tar:
  for dst,src in files.items():
@@ -213,6 +220,16 @@ try:
  command("ultra-entrar /usr/bin/python -c 'import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk'")
  command("ultra-entrar /usr/bin/bash -c 'test ! -e /usr/bin/foot; test $(readlink /usr/local/bin/foot) = ultra-terminal'")
  print('FOOT-AUSENTE',flush=True)
+ if opts.io:
+  for test in ('probar_io_perfil.py','probar_latencia.py'):
+   print(command('ultra-entrar /usr/bin/python -B /tmp/ultra-io-pruebas/scripts/'+test,60),flush=True)
+  checks='set +e; /usr/local/bin/ultra io estado; test $? -eq 1 || exit 1; setpriv --reuid=1000 --regid=1000 --clear-groups /usr/local/bin/ultra io probar kyber 30; test $? -eq 1'
+  print(command('ultra-entrar /usr/bin/bash -c '+shlex.quote(checks),30),flush=True)
+  sample='ultra latencia 10 >/tmp/io-capture.jsonl && ultra latencia analizar /tmp/io-capture.jsonl'
+  out=command('ultra-entrar /usr/bin/bash -c '+shlex.quote(sample),40)
+  for field in ('dirty_kib','writeback_kib','avg_queue'):assert field in out,field
+  print('IO-INSTALADO-REAL-OK',flush=True)
+
  print(command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/python /tmp/probar_terminal_acento.py',30),flush=True)
  out=command("ultra-entrar /usr/bin/bash -c '/tmp/terminal-tests-linux; /usr/bin/alacritty --version; /usr/local/bin/ultra-terminal --help; ldd /usr/bin/alacritty' ",60)
  print(out[-4000:],flush=True)

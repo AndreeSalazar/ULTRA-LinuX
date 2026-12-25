@@ -82,3 +82,19 @@ Pruebas de política y rollback con fixtures de sysfs; validación de telemetrí
 El código se integra en los constructores, sin cambiar la política de arranque.
 No se modifica A: ni se declara el perfil vencedor hasta validar al metal.
 La imagen anterior sigue activa; no se elimina ningún respaldo para hacer espacio.
+
+## Empaquetado validado
+
+El incremental experimental de erofs-utils 1.9.4 produjo SIGSEGV sobre una copia
+separada y se descartó; no se tocó A:. Registro local
+`build/io-qemu-20261225-135742/serial.log`. Se sustituyó por reconstrucción
+completa desde overlay de un EROFS montado de solo lectura, upper/work en qcow2
+nuevo y transferencia de la imagen por localhost con SHA en ambas puntas. Base
+`b3234657b27bf04949631790b249601d3530841495bda33f9041c5238393dcd1`.
+Imagen `build/io-qemu-20261225-140013/sistema-pc.erofs` 2920955904 bytes,
+SHA `efa41742186d58cb256ed86311d854b86cb0d7cc65635b7db1b1259e3a1a6138`.
+fsck, montaje y cmp de los tres archivos nuevos y elementos críticos existentes
+aprobados; solo 8192 bytes de aumento. Se retiró el stage temporal, no respaldos.
+19 pruebas Linux (9 guardia/perfiles + 10 latencia), incluida identidad con symlinks
+sysfs sintéticos; telemetría toma muestras reales en guest y el guardián rechaza
+una partición no identificada y usuario sin privilegios.
