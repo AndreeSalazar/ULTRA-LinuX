@@ -1,0 +1,14 @@
+   Compiling grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/compositor-rust/wayland-lab)
+    Finished `release` profile [optimized] target(s) in 0.69s
+     Running unittests src/main.rs (target/release/deps/grafito_wayland_lab-67f3d7f295a0cfab)
+
+running 5 tests
+test close_worker::tests::committed_request_ignores_cancel_but_not_deadline ... ok
+test close_worker::tests::cancellation_interrupts_wait ... ok
+test close_worker::tests::deadline_on_silent_socket ... ok
+GRAFITO_X11_HANDSHAKE_TIMEOUT elapsed_ms=60
+test close_worker::tests::x11_protocol_handshake_has_real_deadline ... ok
+GRAFITO_X11_QUEUE_STALL ticks=101 elapsed_ms=1019 reports=[Report { id: 1, xid: 1, outcome: Expired, elapsed_ms: 1000 }, Report { id: 2, xid: 2, outcome: Cancelled, elapsed_ms: 1000 }, Report { id: 3, xid: 3, outcome: Expired, elapsed_ms: 1000 }, Report { id: 4, xid: 4, outcome: Expired, elapsed_ms: 1000 }]
+test close_worker::tests::queue_bounded_and_deduplicated_while_peer_stalls ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s

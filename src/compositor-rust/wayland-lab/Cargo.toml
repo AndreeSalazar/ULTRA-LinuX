@@ -7,7 +7,7 @@ license = "GPL-2.0-only"
 [features]
 default = []
 egl = ["smithay/renderer_gl"]
-xwayland = ["smithay/xwayland", "dep:x11rb"]
+xwayland = ["smithay/xwayland", "dep:x11rb", "rustix/net", "rustix/process"]
 
 [dependencies]
 ultra-compositor-core = { path = "..", default-features = false }

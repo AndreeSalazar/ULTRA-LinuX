@@ -553,3 +553,48 @@ Siguiente: autenticación y ciclo seguro XWayland, cierre asíncrono
 acotado, popups/override redirect, foco mixto bajo cambios rápidos;
 salida DRM/KMS, EGL real, DMA-BUF/DRI3 y RTX física pendientes.
 A: y Hyprland intactos.
+
+## 0.12 — cierre X11 asíncrono y acotado (2026-12-25)
+
+Un worker se crea únicamente tras iniciar XWayland. Cola máxima
+4 solicitudes totales (en vuelo + pendientes), deduplicada por ID
+de ventana Grafito, try_send desde el event loop; no espera a X11.
+Caducidad absoluta 1000ms desde encolado, incluyendo espera en cola.
+Socket UNIX no bloqueante, poll con quantum máximo 25ms para
+cancelación, deadline en handshake y todas las lecturas/escrituras.
+Unmap/destroy cancela el trabajo vinculado a la ventana; al salir XWM
+se cancela la cola. Una petición ya enviada no se puede retirar:
+si su confirmación falla, resultado DeliveryUncertain y no reintento
+automático. No destruir ventana ni matar cliente; WM_DELETE_WINDOW
+validado como antes. La UI recibe resultados mediante try_recv.
+
+El worker usa exclusivamente el socket de filesystem del XWayland
+propio (/tmp/.X11-unix/Xn), verifica tipo socket, UID, dispositivo e
+inodo antes/después de conexión, no usa DISPLAY heredado, socket
+abstracto ni TCP. Esta comprobación no es autenticación X11 y no
+elimina todas las carreras de filesystem; sigue siendo laboratorio
+QEMU aislado. Falta cookie por sesión, gestión segura del socket y
+separar otros caminos XWM aún síncronos. No afirmar que cualquier
+bloqueo del servidor X11 ya es inocuo para todo el compositor.
+
+Cinco pruebas Linux de close_worker: socketpair real silencioso
+read deadline, handshake X11 silencioso vencido en 60ms, cancelación
+durante espera, cancelación después de commit conserva deadline y
+cola acotada/deduplicada bajo peer detenido. Caller de laboratorio
+101 ticks de 10ms durante 1019ms; 3 expiraciones y 1 cancelación,
+todas las respuestas a 1000ms. El tick es del test concurrente,
+no una medida de FPS ni del event loop de producción.
+cargo check --locked ambos perfiles sin/con egl,xwayland, OK.
+
+QEMU --x11-input: eventos reales ratón/teclado/foco y cierre
+no destructivo igual que antes. Pixman: solicitud sin protocolo
+refusada por worker en 0ms reportados, captura 901700px y cliente
+visible; solicitud registrada enviada en 1ms, cliente recibe
+WM_DELETE y cierra. EGL llvmpipe: ambos resultados 1ms, mismo
+ciclo y pixeles. Regresión Wayland sin XWayland: clic y A, 5 draws,
+PSS idle5360/activo8763 KiB. No worker en ruta Wayland nativa.
+Evidencias grafito-x11-worker-*; binario local
+build/grafito-x11-worker-transfer/grafito-wayland-lab SHA-256
+06716692727341cb540f0a07df51816db5fc2435ec5226770c0c247742560fae.
+Siguiente: Xauthority explícito y ciclo seguro, popups/override redirect,
+presentación GPU real. A: y Hyprland intactos.

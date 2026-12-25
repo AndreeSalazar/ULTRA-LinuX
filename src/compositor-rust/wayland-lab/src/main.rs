@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bounded headless Wayland laboratory. Not a login session or hardware backend.
 #![deny(unsafe_code)]
+#[cfg(feature = "xwayland")]
+mod close_worker;
 #[cfg(feature = "egl")]
 #[allow(unsafe_code)]
 mod egl_backend;
@@ -271,7 +273,7 @@ impl State {
                     }
                     #[cfg(feature = "xwayland")]
                     if let Some(x) = w.window.x11_surface() {
-                        return self.x11.safe_close(x);
+                        return self.x11.request_close(id, x);
                     }
                     false
                 }
@@ -967,6 +969,7 @@ fn main() -> Result<()> {
             if let Some(error) = state.x11.start_error.take() {
                 return Err(error.into());
             }
+            state.x11.poll_close();
         }
         if let Some(control) = shell_socket.as_ref() {
             for _ in 0..16 {

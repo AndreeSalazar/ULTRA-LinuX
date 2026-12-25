@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Optional, isolated XWayland laboratory. No host DISPLAY changes,
 //! no abstract X11 socket, clipboard bridge or production login.
+use super::close_worker::{CloseQueue, Outcome, Report, SocketIdentity, Submit};
 use super::{Result, State, Surface, MAX_WINDOWS};
 use smithay::{
     desktop::Window,
@@ -21,7 +22,8 @@ pub struct X11State {
     shell: Option<XWaylandShellState>,
     wm: Option<X11Wm>,
     pub start_error: Option<String>,
-    display: Option<u32>,
+    close: Option<CloseQueue>,
+    last_close: Option<Report>,
 }
 impl X11State {
     pub fn new(dh: &DisplayHandle, enabled: bool) -> Self {
@@ -29,7 +31,8 @@ impl X11State {
             shell: enabled.then(|| XWaylandShellState::new::<State>(dh)),
             wm: None,
             start_error: None,
-            display: None,
+            close: None,
+            last_close: None,
         }
     }
 }
@@ -80,7 +83,13 @@ pub fn start(dh: &DisplayHandle) -> Result<EventLoop<'static, State>> {
             } => match X11Wm::start_wm(inner.clone(), x11_socket, client.clone()) {
                 Ok(wm) => {
                     state.x11.wm = Some(wm);
-                    state.x11.display = Some(display_number);
+                    match SocketIdentity::capture(display_number).and_then(CloseQueue::spawn) {
+                        Ok(queue) => state.x11.close = Some(queue),
+                        Err(e) => {
+                            state.x11.start_error = Some(format!("X11 close worker startup: {e}"));
+                            return;
+                        }
+                    }
                     eprintln!("GRAFITO_X11_READY DISPLAY=:{display_number}");
                 }
                 Err(e) => state.x11.start_error = Some(format!("XWM startup failed: {e}")),
@@ -105,6 +114,9 @@ impl State {
                 }
             }
             let w = self.windows.remove(i);
+            if let Some(queue) = &self.x11.close {
+                queue.cancel(w.id);
+            }
             self.space.unmap_elem(&w.window);
             let _ = self.policy.unmap(w.id);
             self.reflow();
@@ -214,64 +226,57 @@ impl XwmHandler for State {
         for id in ids {
             self.x11_remove(id);
         }
-        self.x11.display = None;
+        self.x11.close = None;
         eprintln!("GRAFITO_X11_DISCONNECTED");
     }
 }
 
 impl X11State {
-    /// Never call Smithay X11Surface::close(): it may destroy a window
-    /// without WM_DELETE_WINDOW. Send only the ICCCM client message.
-    pub fn safe_close(&self, window: &X11Surface) -> bool {
+    /// Enqueue only; never wait for the X server on the compositor thread.
+    pub fn request_close(&mut self, id: u64, window: &X11Surface) -> bool {
+        if !window.alive() || !window.is_mapped() {
+            return false;
+        }
+        let Some(queue) = self.close.as_mut() else {
+            return false;
+        };
         let xid = window.window_id();
-        let result = (|| -> Result<bool> {
-            use x11rb::{
-                connection::Connection,
-                protocol::xproto::{AtomEnum, ClientMessageEvent, ConnectionExt, EventMask},
-            };
-            let Some(display) = self.display else {
-                return Ok(false);
-            };
-            if !window.alive() || !window.is_mapped() {
-                return Ok(false);
-            }
-            let (conn, _) = x11rb::connect(Some(&format!(":{display}")))?;
-            let protocols = conn.intern_atom(true, b"WM_PROTOCOLS")?.reply()?.atom;
-            let delete = conn.intern_atom(true, b"WM_DELETE_WINDOW")?.reply()?.atom;
-            if protocols == 0 || delete == 0 {
-                return Ok(false);
-            }
-            let reply = conn
-                .get_property(false, xid, protocols, AtomEnum::ATOM, 0, 128)?
-                .reply()?;
-            if reply.type_ != u32::from(AtomEnum::ATOM)
-                || reply.format != 32
-                || reply.bytes_after != 0
-                || !reply
-                    .value32()
-                    .is_some_and(|mut atoms| atoms.any(|a| a == delete))
-            {
-                return Ok(false);
-            }
-            let event = ClientMessageEvent::new(32, xid, protocols, [delete, 0, 0, 0, 0]);
-            conn.send_event(false, xid, EventMask::NO_EVENT, event)?
-                .check()?;
-            conn.flush()?;
-            Ok(true)
-        })();
-        match result {
-            Ok(true) => {
-                eprintln!("GRAFITO_X11_CLOSE_REQUEST xid={xid}");
+        match queue.request(id, xid) {
+            Submit::Queued => {
+                self.last_close = None;
+                eprintln!("GRAFITO_X11_CLOSE_QUEUED id={id} xid={xid}");
                 true
             }
-            Ok(false) => {
-                eprintln!("GRAFITO_X11_CLOSE_UNSUPPORTED xid={xid}");
+            Submit::Duplicate => {
+                eprintln!("GRAFITO_X11_CLOSE_DUPLICATE id={id}");
+                true
+            }
+            Submit::Full | Submit::Offline => {
+                eprintln!("GRAFITO_X11_CLOSE_QUEUE_REJECT id={id}");
                 false
             }
-            Err(e) => {
-                eprintln!("GRAFITO_X11_CLOSE_ERROR xid={xid} {e}");
-                false
+        }
+    }
+    pub fn poll_close(&mut self) {
+        let Some(queue) = self.close.as_mut() else {
+            return;
+        };
+        for report in queue.drain() {
+            match &report.outcome {
+                Outcome::Sent => eprintln!(
+                    "GRAFITO_X11_CLOSE_REQUEST xid={} ms={}",
+                    report.xid, report.elapsed_ms
+                ),
+                Outcome::Unsupported => eprintln!(
+                    "GRAFITO_X11_CLOSE_UNSUPPORTED xid={} ms={}",
+                    report.xid, report.elapsed_ms
+                ),
+                other => eprintln!(
+                    "GRAFITO_X11_CLOSE_RESULT xid={} outcome={other:?} ms={}",
+                    report.xid, report.elapsed_ms
+                ),
             }
+            self.last_close = Some(report);
         }
     }
 }
@@ -282,7 +287,7 @@ pub struct InputProbe {
 }
 impl InputProbe {
     pub fn done(&self) -> bool {
-        self.stage == 4
+        self.stage == 6
     }
     pub fn step(
         &mut self,
@@ -296,6 +301,30 @@ impl InputProbe {
             controls::{DesktopAction, WindowAction},
             input::InputEvent,
         };
+        if self.stage == 3 {
+            if let Some(report) = state.x11.last_close.take() {
+                if report.outcome != Outcome::Unsupported {
+                    return Err(
+                        format!("unexpected first close outcome {:?}", report.outcome).into(),
+                    );
+                }
+                self.stage = 4;
+                eprintln!("GRAFITO_X11_CLOSE_REFUSED_SAFELY");
+            }
+            return Ok(());
+        }
+        if self.stage == 5 {
+            if let Some(report) = state.x11.last_close.take() {
+                if report.outcome != Outcome::Sent {
+                    return Err(
+                        format!("unexpected armed close outcome {:?}", report.outcome).into(),
+                    );
+                }
+                self.stage = 6;
+                eprintln!("GRAFITO_X11_INPUT_PROBE_DONE");
+            }
+            return Ok(());
+        }
         let Some(x) = state
             .windows
             .iter()
@@ -341,24 +370,22 @@ impl InputProbe {
                 self.stage = 2;
             }
             2 if capture.with_file_name("x11-input.ok").is_file() => {
-                if state.action(
+                if !state.action(
                     DesktopAction::Window(WindowAction::Close),
                     SERIAL_COUNTER.next_serial(),
                 ) {
-                    return Err("unregistered WM_DELETE unexpectedly accepted".into());
+                    return Err("first close did not queue".into());
                 }
                 self.stage = 3;
-                eprintln!("GRAFITO_X11_CLOSE_REFUSED_SAFELY");
             }
-            3 if capture.with_file_name("x11-armed.ok").is_file() => {
+            4 if capture.with_file_name("x11-armed.ok").is_file() => {
                 if !state.action(
                     DesktopAction::Window(WindowAction::Close),
                     SERIAL_COUNTER.next_serial(),
                 ) {
                     return Err("WM_DELETE request failed".into());
                 }
-                self.stage = 4;
-                eprintln!("GRAFITO_X11_INPUT_PROBE_DONE");
+                self.stage = 5;
             }
             _ => {}
         }
