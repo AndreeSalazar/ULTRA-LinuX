@@ -1,0 +1,35 @@
+ultra:~# SELF_TEST PASS: two colors, truncated and empty rejected
+METAL: Perfil METAL rechazado: hipervisor detectado
+ultra:~# > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > IDLE Rss:              135464 kB
+IDLE Pss:              134095 kB
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 23.1.4, 256 bits)
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_MAP id=2
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=2 commits=2
+GRAFITO_DRAW pixels=64000
+GRAFITO_FRAME count=2 windows=2 commits=4
+ACTIVE Rss:              148760 kB
+ACTIVE Pss:              146804 kB
+PIXELS [32000, 32000]
+CAPTURE:(saved PNG)
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 23.1.4, 256 bits)
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_MAP id=2
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=2 commits=2
+GRAFITO_DRAW pixels=64000
+GRAFITO_FRAME count=2 windows=2 commits=4
+GRAFITO_CAPTURE one requested framebuffer
+GRAFITO_UNMAP id=2
+GRAFITO_UNMAP id=1
+GRAFITO_DRAW pixels=64000
+GRAFITO_FRAME count=3 windows=0 commits=4
+GRAFITO_RENDER_STATS draws=3 damage_pixels=1049600 captures=1 buffers=1
+GRAFITO_DONE frames=3 commits=4
+GRAFITO_DONE frames=3 commits=4
+GRAFITO_RENDER_STATS draws=3 damage_pixels=1049600 captures=1 buffers=1
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 23.1.4, 256 bits)
+GRAFITO-WAYLAND-OK

@@ -22,6 +22,7 @@ BUILD=(ROOT/'build').resolve()
 ap=argparse.ArgumentParser()
 ap.add_argument('--base',required=True)
 ap.add_argument('--binary',required=True)
+ap.add_argument('--metal-preflight',action='store_true',help='Verifica rechazo METAL dentro de QEMU antes del banco Wayland')
 ap.add_argument('--egl',action='store_true',help='Prueba backend EGL offscreen; no implica GPU fisica')
 ap.add_argument('--x11-crash',action='store_true',help='Falla deliberada solo del XWayland propio de la VM')
 ap.add_argument('--x11-input',action='store_true',help='Prueba foco, entrada y cierre ICCCM X11 reales')
@@ -56,6 +57,7 @@ directory.mkdir()
 bundle=directory/'probe.tar'
 with tarfile.open(bundle,'x') as tar:
     files=[('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]
+    if args.metal_preflight: files.append(('tmp/grafito-metal.py',ROOT/'scripts/grafito_metal.py'))
     if args.x11_crash: files.append(('tmp/grafito-x11-crash-probe.py',ROOT/'src/compositor-rust/wayland-lab/x11_crash_probe.py'))
     if args.x11_input: files.append(('tmp/grafito-x11-input-probe.py',ROOT/'src/compositor-rust/wayland-lab/x11_input_probe.py'))
     if args.xwayland: files.append(('tmp/grafito-xauth-probe.py',ROOT/'src/compositor-rust/wayland-lab/xauth_probe.py'))
@@ -120,6 +122,10 @@ try:
     command('stty -echo')
     command('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
     command("ultra-entrar /usr/bin/bash -c 'install -d -m 700 -o 1000 -g 1000 /tmp/grafito-test; ldd /tmp/grafito-wayland-lab'")
+    metal_report=""
+    if args.metal_preflight:
+        metal_report=command("ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c "+shlex.quote("python -B /tmp/grafito-metal.py --self-test && (python -B /tmp/grafito-metal.py > /tmp/grafito-test/metal.log 2>&1; test $? -eq 1) && grep -F 'Perfil METAL rechazado: hipervisor detectado' /tmp/grafito-test/metal.log"))
+        print(metal_report,flush=True)
     guest="""set -eu
 cd /tmp/grafito-test
 export XDG_RUNTIME_DIR=$PWD
@@ -368,7 +374,7 @@ echo GRAFITO-WAYLAND-OK
     if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-X11-INPUT-OK' if args.x11_input else 'GRAFITO-X11-CRASH-OK' if args.x11_crash else 'GRAFITO-XWAYLAND-OK' if args.xwayland else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
     ppm=zlib.decompress(base64.b64decode(match[1]))
     png(directory/'grafito-wayland-frame.png',ppm)
-    report=out.replace(match[0],'CAPTURE:(saved PNG)')
+    report=metal_report+out.replace(match[0],'CAPTURE:(saved PNG)')
     if args.latency:
         # Timestamps use CLOCK_MONOTONIC in the same isolated guest, not host wall clock.
         recv={int(i):int(t) for i,t in re.findall(r'GTK_LATENCY_RECV seq=(\d+) ns=(\d+)',out)}

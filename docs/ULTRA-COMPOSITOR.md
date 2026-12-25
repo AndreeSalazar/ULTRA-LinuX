@@ -648,3 +648,35 @@ Evidencia grafito-xauth-*. No guardar ni publicar credenciales.
 Siguiente: popups/override redirect, foco mixto rápido, arranque
 bajo demanda tras fallo con nueva cookie, presentación GPU real
 y DMA-BUF/DRI3; pruebas físicas RTX3060. A: y Hyprland intactos.
+
+## 0.14 - Perfil METAL EGL aislado (2026-12-25)
+
+El lanzador de verificación scripts/grafito_metal.py reutiliza el
+compositor Rust 0.13 con SHA-256 fijo (b2e0206a...6039a10).
+Selecciona un nodo render PCI de NVIDIA/AMD/Intel, registra BDF,
+vendor/device/driver; si hay varios exige --device explícito.
+Rechaza hipervisor detectable, root, permisos ausentes y render software
+(GRAFITO_REQUIRE_GPU=1). No reclama DRM master ni altera KMS, audio,
+Hyprland, permisos, arranque o A:. No usa DISPLAY ni socket del escritorio.
+No es todavía una sesión gráfica física ni una prueba de DMA-BUF/scanout.
+
+Primero compara la captura de 2048 píxeles GLES/Pixman exactamente.
+Luego arranca compositor EGL aislado, dos clientes reales wl_shm,
+exige ambos callbacks y al menos 30000 píxeles de cada color.
+Registra PSS, driver, renderer, captura PPM, logs y PASS/FAIL en un
+directorio único privado en HOME. Procesos acotados, limpieza de runtime
+privado; se puede ejecutar mientras Hyprland está activo. No mide FPS
+ni latencia input-to-photon. El script de diagnóstico usa Python;
+el compositor y el backend siguen en Rust.
+
+Perfil portátil preparado en C:\Users\Salazar\Grafito-METAL (3 archivos).
+Desde ULTRA, si Windows está montado en /windows:
+    python /windows/Users/Salazar/Grafito-METAL/metal.py
+Si hay varias GPU, especificar --device /dev/dri/renderD128 según salida.
+No ejecutar con sudo. Enviar informe.txt; un fallo de EGL deja logs.
+
+Self-test Windows y QEMU PASS (colores, captura truncada y vacía rechazadas).
+QEMU detecta hipervisor y rechaza el perfil METAL antes de EGL; banco EGL
+normal continúa con llvmpipe, 32000 píxeles por cliente, 3 draws y cierre.
+Evidencia grafito-metal-preflight-qemu.txt. GPU física pendiente de arranque
+en ULTRA. A: e imagen habitual sin cambios.
