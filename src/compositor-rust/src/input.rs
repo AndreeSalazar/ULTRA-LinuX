@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Device-independent input events; no Wayland, evdev or OS dependencies.
+//! Codes follow the lab's portable numerical event contract, not an ABI promise.
+use crate::{Desktop, Rect, WindowId};
+
+pub const KEY_MAX: u16 = 767;
+pub const BUTTON_FIRST: u16 = 0x110;
+pub const BUTTON_LAST: u16 = 0x117;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputEvent {
+    Move { x: i32, y: i32 },
+    Button { code: u16, pressed: bool },
+    Key { code: u16, pressed: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Routed {
+    pub event: InputEvent,
+    pub pointer: (i32, i32),
+    pub target: Option<WindowId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputError {
+    OutOfRange,
+    DuplicateTransition,
+    Output,
+}
+
+pub struct InputRouter {
+    pointer: (i32, i32),
+    keys: [bool; KEY_MAX as usize + 1],
+    buttons: [bool; (BUTTON_LAST - BUTTON_FIRST + 1) as usize],
+}
+
+impl Default for InputRouter {
+    fn default() -> Self {
+        Self {
+            pointer: (0, 0),
+            keys: [false; KEY_MAX as usize + 1],
+            buttons: [false; (BUTTON_LAST - BUTTON_FIRST + 1) as usize],
+        }
+    }
+}
+
+impl InputRouter {
+    /// Plan input routing using current visible geometry. The OS adapter additionally
+    /// verifies client surface hit-testing and implements the protocol's implicit grab.
+    pub fn route(
+        &mut self,
+        event: InputEvent,
+        desktop: &Desktop,
+        output: Rect,
+    ) -> Result<Routed, InputError> {
+        let left = i32::try_from(output.x()).map_err(|_| InputError::Output)?;
+        let top = i32::try_from(output.y()).map_err(|_| InputError::Output)?;
+        let right =
+            i32::try_from(output.x() + output.width() - 1).map_err(|_| InputError::Output)?;
+        let bottom =
+            i32::try_from(output.y() + output.height() - 1).map_err(|_| InputError::Output)?;
+        let placements = desktop.placements(output).map_err(|_| InputError::Output)?;
+        let event = match event {
+            InputEvent::Move { x, y } => {
+                self.pointer = (x.clamp(left, right), y.clamp(top, bottom));
+                InputEvent::Move {
+                    x: self.pointer.0,
+                    y: self.pointer.1,
+                }
+            }
+            InputEvent::Button { code, pressed } => {
+                if !(BUTTON_FIRST..=BUTTON_LAST).contains(&code) {
+                    return Err(InputError::OutOfRange);
+                }
+                transition(&mut self.buttons[(code - BUTTON_FIRST) as usize], pressed)?;
+                event
+            }
+            InputEvent::Key { code, pressed } => {
+                if code == 0 || code > KEY_MAX {
+                    return Err(InputError::OutOfRange);
+                }
+                transition(&mut self.keys[code as usize], pressed)?;
+                event
+            }
+        };
+        let target = if matches!(event, InputEvent::Key { .. }) {
+            desktop.focused()
+        } else {
+            placements.iter().rev().find_map(|p| {
+                let r = p.rect;
+                let (x, y) = self.pointer;
+                let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
+                (r.x() <= x && x < r.x() + r.width() && r.y() <= y && y < r.y() + r.height())
+                    .then_some(p.id)
+            })
+        };
+        Ok(Routed {
+            event,
+            pointer: self.pointer,
+            target,
+        })
+    }
+}
+
+fn transition(previous: &mut bool, next: bool) -> Result<(), InputError> {
+    if *previous == next {
+        return Err(InputError::DuplicateTransition);
+    }
+    *previous = next;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Workspace;
+    fn setup() -> (Desktop, Rect, InputRouter) {
+        let mut d = Desktop::default();
+        d.map(1, Workspace::new(1).unwrap()).unwrap();
+        d.map(2, Workspace::new(1).unwrap()).unwrap();
+        (
+            d,
+            Rect::new(0, 0, 1280, 720).unwrap(),
+            InputRouter::default(),
+        )
+    }
+    #[test]
+    fn motion_clamps_and_routes_to_visible_tile() {
+        let (d, r, mut i) = setup();
+        assert_eq!(
+            i.route(InputEvent::Move { x: 100, y: 100 }, &d, r)
+                .unwrap()
+                .target,
+            Some(1)
+        );
+        assert_eq!(
+            i.route(InputEvent::Move { x: 900, y: 100 }, &d, r)
+                .unwrap()
+                .target,
+            Some(2)
+        );
+        let a = i.route(InputEvent::Move { x: -1, y: 9999 }, &d, r).unwrap();
+        assert_eq!(a.pointer, (0, 719));
+        assert_eq!(a.target, None);
+    }
+    #[test]
+    fn key_tracks_focus_and_rejects_repeats_or_invalid_codes() {
+        let (mut d, r, mut i) = setup();
+        let down = InputEvent::Key {
+            code: 30,
+            pressed: true,
+        };
+        assert_eq!(i.route(down, &d, r).unwrap().target, Some(2));
+        assert_eq!(i.route(down, &d, r), Err(InputError::DuplicateTransition));
+        d.focus(1).unwrap();
+        assert_eq!(
+            i.route(
+                InputEvent::Key {
+                    code: 30,
+                    pressed: false
+                },
+                &d,
+                r
+            )
+            .unwrap()
+            .target,
+            Some(1)
+        );
+        assert_eq!(
+            i.route(
+                InputEvent::Key {
+                    code: 768,
+                    pressed: true
+                },
+                &d,
+                r
+            ),
+            Err(InputError::OutOfRange)
+        );
+    }
+    #[test]
+    fn buttons_validate_and_release() {
+        let (d, r, mut i) = setup();
+        i.route(InputEvent::Move { x: 100, y: 100 }, &d, r).unwrap();
+        assert_eq!(
+            i.route(
+                InputEvent::Button {
+                    code: 0x110,
+                    pressed: true
+                },
+                &d,
+                r
+            )
+            .unwrap()
+            .target,
+            Some(1)
+        );
+        assert_eq!(
+            i.route(
+                InputEvent::Button {
+                    code: 0x110,
+                    pressed: false
+                },
+                &d,
+                r
+            )
+            .unwrap()
+            .target,
+            Some(1)
+        );
+        assert_eq!(
+            i.route(
+                InputEvent::Button {
+                    code: 0x110,
+                    pressed: false
+                },
+                &d,
+                r
+            ),
+            Err(InputError::DuplicateTransition)
+        );
+        assert_eq!(
+            i.route(
+                InputEvent::Button {
+                    code: 13,
+                    pressed: true
+                },
+                &d,
+                r
+            ),
+            Err(InputError::OutOfRange)
+        );
+    }
+    #[test]
+    fn nonactive_workspace_cannot_receive_pointer() {
+        let (mut d, r, mut i) = setup();
+        d.switch(Workspace::new(2).unwrap());
+        assert_eq!(
+            i.route(InputEvent::Move { x: 100, y: 100 }, &d, r)
+                .unwrap()
+                .target,
+            None
+        );
+        assert_eq!(
+            i.route(
+                InputEvent::Key {
+                    code: 30,
+                    pressed: true
+                },
+                &d,
+                r
+            )
+            .unwrap()
+            .target,
+            None
+        );
+    }
+}

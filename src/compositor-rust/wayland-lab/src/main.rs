@@ -4,21 +4,26 @@
 use smithay::{
     backend::{
         allocator::Fourcc,
+        input::{ButtonState, KeyState, Keycode},
         renderer::{
             damage::OutputDamageTracker, element::surface::WaylandSurfaceRenderElement,
             pixman::PixmanRenderer, utils::on_commit_buffer_handler, Bind, ExportMem, Offscreen,
         },
     },
     delegate_compositor, delegate_output, delegate_shm, delegate_xdg_shell,
-    desktop::{Space, Window},
-    input::{SeatHandler, SeatState},
+    desktop::{Space, Window, WindowSurfaceType},
+    input::{
+        keyboard::FilterResult,
+        pointer::{ButtonEvent, MotionEvent},
+        Seat, SeatHandler, SeatState,
+    },
     output::{Mode, Output, PhysicalProperties, Subpixel},
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
         protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
-        Client, Display, ListeningSocket,
+        Client, Display, DisplayHandle, ListeningSocket, Resource,
     },
-    utils::{Rectangle, Serial, Transform},
+    utils::{Logical, Point, Rectangle, Serial, Transform, SERIAL_COUNTER},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -26,6 +31,13 @@ use smithay::{
             CompositorState,
         },
         output::{OutputHandler, OutputManagerState},
+        selection::{
+            data_device::{
+                set_data_device_focus, ClientDndGrabHandler, DataDeviceHandler, DataDeviceState,
+                ServerDndGrabHandler,
+            },
+            SelectionHandler,
+        },
         shell::xdg::{
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
             XdgToplevelSurfaceData,
@@ -39,7 +51,10 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use ultra_compositor_core::{Desktop, Rect, MAX_WINDOWS};
+use ultra_compositor_core::{
+    input::{InputEvent, InputRouter},
+    Desktop, Rect, MAX_WINDOWS,
+};
 const W: i32 = 1280;
 const H: i32 = 720;
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -58,6 +73,10 @@ struct Surface {
 }
 struct State {
     seats: SeatState<State>,
+    seat: Seat<State>,
+    data_device: DataDeviceState,
+    display_handle: DisplayHandle,
+    input: InputRouter,
     compositor: CompositorState,
     shm: ShmState,
     shell: XdgShellState,
@@ -70,6 +89,108 @@ struct State {
     frames: u64,
 }
 impl State {
+    fn surface_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        self.space
+            .element_under(pos)
+            .and_then(|(window, location)| {
+                window
+                    .surface_under(pos - location.to_f64(), WindowSurfaceType::ALL)
+                    .map(|(s, p)| (s, (p + location).to_f64()))
+            })
+    }
+    fn route_input(&mut self, event: InputEvent, time: u32) -> bool {
+        let Ok(output) = Rect::new(0, 0, W as u32, H as u32) else {
+            return false;
+        };
+        let Ok(routed) = self.input.route(event, &self.policy, output) else {
+            return false;
+        };
+        let pos: Point<f64, Logical> = (routed.pointer.0 as f64, routed.pointer.1 as f64).into();
+        let serial = SERIAL_COUNTER.next_serial();
+        match routed.event {
+            InputEvent::Move { .. } => {
+                let Some(pointer) = self.seat.get_pointer() else {
+                    return false;
+                };
+                let focus = self.surface_under(pos);
+                pointer.motion(
+                    self,
+                    focus,
+                    &MotionEvent {
+                        location: pos,
+                        serial,
+                        time,
+                    },
+                );
+                pointer.frame(self);
+            }
+            InputEvent::Button { code, pressed } => {
+                let Some(pointer) = self.seat.get_pointer() else {
+                    return false;
+                };
+                if pressed && !pointer.is_grabbed() {
+                    let actual = self.space.element_under(pos).map(|(w, _)| w.clone());
+                    if let Some(actual) = actual {
+                        if let Some(id) = self
+                            .windows
+                            .iter()
+                            .find(|s| s.window == actual)
+                            .map(|s| s.id)
+                        {
+                            if Some(id) != routed.target {
+                                return false;
+                            }
+                            let _ = self.policy.focus(id);
+                            self.space.raise_element(&actual, true);
+                            if let Some(kbd) = self.seat.get_keyboard() {
+                                let focused = actual.toplevel().map(|t| t.wl_surface().clone());
+                                kbd.set_focus(self, focused, serial);
+                            }
+                            for w in self.space.elements() {
+                                if let Some(t) = w.toplevel() {
+                                    t.send_pending_configure();
+                                }
+                            }
+                        }
+                    } else if let Some(kbd) = self.seat.get_keyboard() {
+                        kbd.set_focus(self, None, serial);
+                    }
+                }
+                pointer.button(
+                    self,
+                    &ButtonEvent {
+                        button: code as u32,
+                        state: if pressed {
+                            ButtonState::Pressed
+                        } else {
+                            ButtonState::Released
+                        },
+                        serial,
+                        time,
+                    },
+                );
+                pointer.frame(self);
+            }
+            InputEvent::Key { code, pressed } => {
+                let Some(kbd) = self.seat.get_keyboard() else {
+                    return false;
+                };
+                kbd.input::<(), _>(
+                    self,
+                    Keycode::new(code as u32 + 8),
+                    if pressed {
+                        KeyState::Pressed
+                    } else {
+                        KeyState::Released
+                    },
+                    serial,
+                    time,
+                    |_, _, _| FilterResult::Forward,
+                );
+            }
+        }
+        true
+    }
     fn reflow(&mut self) {
         let Ok(rect) = Rect::new(0, 0, W as u32, H as u32) else {
             return;
@@ -155,7 +276,22 @@ impl SeatHandler for State {
     fn seat_state(&mut self) -> &mut SeatState<Self> {
         &mut self.seats
     }
+    fn focus_changed(&mut self, seat: &Seat<Self>, focus: Option<&WlSurface>) {
+        let client = focus.and_then(|surface| self.display_handle.get_client(surface.id()).ok());
+        set_data_device_focus(&self.display_handle, seat, client);
+    }
 }
+impl SelectionHandler for State {
+    type SelectionUserData = ();
+}
+impl DataDeviceHandler for State {
+    fn data_device_state(&self) -> &DataDeviceState {
+        &self.data_device
+    }
+}
+impl ClientDndGrabHandler for State {}
+impl ServerDndGrabHandler for State {}
+smithay::delegate_data_device!(State);
 smithay::delegate_seat!(State);
 impl XdgShellHandler for State {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
@@ -269,12 +405,20 @@ impl RenderBackend for CpuPixman {
 fn main() -> Result<()> {
     let capture = std::env::args_os()
         .nth(1)
-        .ok_or("usage: grafito-wayland-lab OUTPUT.ppm [seconds]")?;
+        .ok_or("usage: grafito-wayland-lab OUTPUT.ppm [seconds] [--probe-input]")?;
     let seconds = std::env::args()
         .nth(2)
         .map(|s| s.parse::<u64>())
         .transpose()?
         .unwrap_or(20);
+    let probe_input = match std::env::args().nth(3).as_deref() {
+        None => false,
+        Some("--probe-input") => true,
+        _ => return Err("unknown mode".into()),
+    };
+    if std::env::args_os().count() > 4 {
+        return Err("too many arguments".into());
+    };
     if !(1..=120).contains(&seconds) {
         return Err("duration must be 1..120 seconds".into());
     }
@@ -287,8 +431,16 @@ fn main() -> Result<()> {
     }
     let mut display = Display::<State>::new()?;
     let dh = display.handle();
+    let mut seats = SeatState::<State>::new();
+    let mut seat = seats.new_wl_seat(&dh, "grafito-lab");
+    seat.add_keyboard(Default::default(), 200, 25)?;
+    seat.add_pointer();
     let mut state = State {
-        seats: SeatState::new(),
+        seats,
+        seat,
+        data_device: DataDeviceState::new::<State>(&dh),
+        display_handle: dh.clone(),
+        input: InputRouter::default(),
         compositor: CompositorState::new::<State>(&dh),
         shm: ShmState::new::<State>(&dh, vec![]),
         shell: XdgShellState::new::<State>(&dh),
@@ -329,6 +481,8 @@ fn main() -> Result<()> {
     let listener = ListeningSocket::bind("grafito-lab")?;
     let started = Instant::now();
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");
+    let mut probe_start: Option<Instant> = None;
+    let mut probe_stage = 0;
     while started.elapsed() < Duration::from_secs(seconds) {
         {
             use rustix::event::{poll, PollFd, PollFlags};
@@ -350,6 +504,42 @@ fn main() -> Result<()> {
                 .insert_client(stream, Arc::new(ClientState::default()))?;
         }
         display.dispatch_clients(&mut state)?;
+        // Explicit test source: fixed synthetic input goes only to this private
+        // lab socket, never to the host desktop or normal Wayland session.
+        if probe_input
+            && state.windows.len() == 1
+            && state.windows[0].window.geometry().size.w > 100
+        {
+            let since = probe_start.get_or_insert_with(Instant::now).elapsed();
+            let time = started.elapsed().as_millis() as u32;
+            if probe_stage == 0 && since >= Duration::from_millis(700) {
+                if !state.route_input(InputEvent::Move { x: 140, y: 140 }, time) {
+                    return Err("probe motion failed".into());
+                }
+                probe_stage = 1;
+            } else if probe_stage == 1 && since >= Duration::from_millis(950) {
+                for pressed in [true, false] {
+                    if !state.route_input(
+                        InputEvent::Button {
+                            code: 0x110,
+                            pressed,
+                        },
+                        time,
+                    ) {
+                        return Err("probe button failed".into());
+                    }
+                }
+                probe_stage = 2;
+            } else if probe_stage == 2 && since >= Duration::from_millis(1200) {
+                for pressed in [true, false] {
+                    if !state.route_input(InputEvent::Key { code: 30, pressed }, time) {
+                        return Err("probe key failed".into());
+                    }
+                }
+                probe_stage = 3;
+                eprintln!("GRAFITO_INPUT_SENT mouse+key");
+            }
+        }
         if state.policy.take_frame().is_some() {
             state.frames += 1;
             renderer.frame(&output, &state.space, &capture)?;

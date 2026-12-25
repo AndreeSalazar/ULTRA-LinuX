@@ -1,0 +1,38 @@
+IDLE Rss:                5356 kB
+IDLE Pss:                4129 kB
+GTK_WAYLAND_DISPLAY grafito-lab
+GTK_POINTER_OK 135.0 135.0
+GTK_KEY_OK
+GTK_INPUT_OK
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_FRAME count=1 windows=1 commits=1
+GRAFITO_FRAME count=2 windows=1 commits=2
+GRAFITO_FRAME count=3 windows=1 commits=4
+GRAFITO_INPUT_SENT mouse+key
+ACTIVE Rss:                9376 kB
+ACTIVE Pss:                5538 kB
+GTK Rss:               62116 kB
+GTK Pss:               56508 kB
+GTK_PIXELS [339272, 914]
+CAPTURE:(saved PNG)
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_FRAME count=1 windows=1 commits=1
+GRAFITO_FRAME count=2 windows=1 commits=2
+GRAFITO_FRAME count=3 windows=1 commits=4
+GRAFITO_INPUT_SENT mouse+key
+GRAFITO_FRAME count=4 windows=1 commits=5
+GRAFITO_UNMAP id=1
+GRAFITO_FRAME count=5 windows=0 commits=5
+GRAFITO_DONE frames=5 commits=5
+GTK_WAYLAND_DISPLAY grafito-lab
+GTK_POINTER_OK 135.0 135.0
+GTK_KEY_OK
+GTK_INPUT_OK
+GRAFITO_INPUT_SENT mouse+key
+GRAFITO_UNMAP id=1
+GTK_POINTER_OK 135.0 135.0
+GTK_KEY_OK
+GRAFITO_DONE frames=5 commits=5
+GRAFITO-GTK-OK

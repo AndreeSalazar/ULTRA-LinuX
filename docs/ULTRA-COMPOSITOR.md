@@ -146,3 +146,46 @@ No instalar en A: ni arrancar sesiones reales con esta versión. Todavía
 faltan teclado/ratón reales, gestión de ventanas compleja, popups,
 layer-shell, portapapeles, barras, shell, renderizado EGL/DRM/KMS y DMA-BUF,
 XWayland, compatibilidad NVIDIA y pruebas con terminal/navegador/juegos.
+
+## Entrada y GTK 0.3: eventos portables y una ventana nativa
+
+`src/compositor-rust/src/input.rs` contiene InputRouter, sin dependencias
+externas ni acceso a hardware: recibe eventos de posición, tecla y botón,
+limita coordenadas y códigos, rechaza duplicados y determina ventana
+visible/foco. Es reutilizable en otros sistemas (incluido BMO, con su
+propio adaptador de códigos); **no** es aún un driver ni el ABI de BMO.
+El adaptador Wayland comprueba además el hit-test de la superficie,
+encamina eventos a Smithay Seat, teclado XKB y puntero, y crea el global
+data-device. No se verificó clipboard/drag & drop todavía. Falta probar
+gestos, liberación al desconectar, varios monitores, atajos, foco
+entre clientes y reducir asignaciones de hit-test bajo entrada intensa.
+
+La fuente de prueba se activa explícitamente con `--probe-input`, inyecta
+un clic izquierdo y tecla A a la sesión privada, nunca al escritorio host.
+`gtk_probe.py` usa GTK 3 real y GDK_BACKEND=wayland. El cliente actualiza
+sus propias etiquetas al recibir eventos; no se dibuja ficticiamente
+el contenido desde el compositor. QEMU WHPX 2 vCPU/2GiB, GPT sintético
+snapshot, sin discos físicos, UID 1000; no se tocaron A: ni Hyprland.
+Se confirmó GTK_WAYLAND_DISPLAY grafito-lab, clic (135,135), tecla A,
+map/unmap y 5 frames/5 commits en 18 s. Framebuffer 1280x720,
+339272 píxeles del fondo y 914 del acento esperado. Captura real
+`evidencias/compositor-rust-2026-12-25/grafito-gtk-input-real.png`.
+
+| Proceso / fase (una ejecución) | PSS KiB | PSS MiB |
+| --- | ---: | ---: |
+| Grafito + seat, sin cliente | 4129 | 4,03 |
+| Grafito con ventana GTK | 5538 | 5,41 |
+| Cliente GTK3 separado | 56508 | 55,18 |
+
+Regresión dos clientes wl_shm con la nueva versión: color exacto 32000
+píxeles cada uno, 2 map/unmap, 5 frames para 4 commits; PSS 3904/4349 KiB
+en esa ejecución. Variaciones respecto a 0.2 **no** constituyen prueba de
+ahorro (carga, tiempo de captura y retención distintos). 14 pruebas del
+núcleo Rust (4 nuevas), Clippy local; binario Linux Rust 1.95 basado en
+Smithay 0.7.0 y Cargo.lock fijo, SHA256
+0e256d7dc7c391faafe668718faf9f67f13676e8e86e2c86299aca36a951c149.
+Prueba reproducible: añadir `--gtk` y usar binario nuevo en
+`scripts/probar_grafito_wayland_qemu.py`. Reportes GTK y regresión en
+evidencias. Siguiente fase: seat con eventos reales de backend anidado,
+entrada/atajos y dos apps completas, luego render EGL/DRM, layer-shell,
+XWayland y pruebas gaming. Sin activación del nuevo compositor.

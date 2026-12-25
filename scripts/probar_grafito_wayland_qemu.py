@@ -19,6 +19,7 @@ BUILD=(ROOT/'build').resolve()
 ap=argparse.ArgumentParser()
 ap.add_argument('--base',required=True)
 ap.add_argument('--binary',required=True)
+ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cliente GTK3 real')
 args=ap.parse_args()
 def checked(path, name):
     p=(ROOT/path).resolve()
@@ -36,7 +37,9 @@ directory=BUILD/('grafito-qemu-'+time.strftime('%Y%m%d-%H%M%S'))
 directory.mkdir()
 bundle=directory/'probe.tar'
 with tarfile.open(bundle,'x') as tar:
-    for dest,src in [('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]:
+    files=[('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]
+    if args.gtk:files.append(('tmp/grafito-gtk-probe.py',ROOT/'src/compositor-rust/wayland-lab/gtk_probe.py'))
+    for dest,src in files:
         info=tar.gettarinfo(str(src),dest)
         if not info.isreg():raise ValueError('Entrada no regular')
         info.uid=0;info.gid=0;info.mode=0o755
@@ -119,9 +122,38 @@ test "$(grep -c GRAFITO_UNMAP server.log)" -eq 2
 grep GRAFITO_DONE server.log
 echo GRAFITO-WAYLAND-OK
 """
+    if args.gtk:
+        guest="""set -eu
+cd /tmp/grafito-test
+export XDG_RUNTIME_DIR=$PWD
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 18 --probe-input > server.log 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for i in $(seq 1 50); do test -S grafito-lab && break; sleep .1; done
+test -S grafito-lab || { cat server.log; exit 1; }
+grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/IDLE /'
+GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python -B /tmp/grafito-gtk-probe.py > gtk.log 2>&1 &
+client=$!
+for i in $(seq 1 80); do test -f gtk-input.ok && break; sleep .1; done
+cat gtk.log server.log
+test -f gtk-input.ok
+sleep .8
+grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/ACTIVE /'
+grep -E '^(Pss|Rss):' /proc/$client/smaps_rollup | sed 's/^/GTK /'
+python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; colors=[bytes.fromhex("111419"),bytes.fromhex("38d3ec")]; counts=[sum(p[i:i+3]==c for i in range(0,len(p),3)) for c in colors]; print("GTK_PIXELS",counts); assert counts[0]>=10000 and counts[1]>=30; print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'
+wait "$client"
+wait "$server"
+cat server.log gtk.log
+grep 'GRAFITO_INPUT_SENT' server.log
+grep 'GRAFITO_UNMAP' server.log
+grep 'GTK_POINTER_OK' gtk.log
+grep 'GTK_KEY_OK' gtk.log
+grep 'GRAFITO_DONE' server.log
+echo GRAFITO-GTK-OK
+"""
     out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(guest),65)
     match=re.search(r'CAPTURE:([A-Za-z0-9+/=]+)',out)
-    if not match or 'GRAFITO-WAYLAND-OK' not in out:raise RuntimeError(out[-3000:])
+    if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
     ppm=zlib.decompress(base64.b64decode(match[1]))
     png(directory/'grafito-wayland-frame.png',ppm)
     report=out.replace(match[0],'CAPTURE:(saved PNG)')

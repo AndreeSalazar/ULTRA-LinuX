@@ -2,6 +2,8 @@
 //! Pure, bounded desktop policy; no Wayland, GPU or privileges in this layer.
 #![forbid(unsafe_code)]
 
+pub mod input;
+
 pub const WORKSPACES: usize = 9;
 pub const MAX_WINDOWS: usize = 256;
 pub type WindowId = u64;
