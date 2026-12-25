@@ -15,7 +15,7 @@ MENUS = {
     'menu': ('BMO-X // SUPER', 'c03bffff', [
         ('', 'Brave', 'Super+B', ['ultra-brave']),
         ('', 'Archivos', 'Super+E', ['thunar']),
-        ('', 'Terminal', 'Super+Enter', ['ultra-terminal']),
+        ('', 'Terminal', 'Ctrl+Alt+T', ['ultra-terminal']),
         ('', 'Buscar archivos', 'Super+F', ['ultra-buscar-archivos']),
         ('', 'Biblioteca PERSONAL', 'Super+Shift+F', ['ultra-personal','abrir']),
         ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
@@ -28,11 +28,11 @@ MENUS = {
         ('', 'Sonido: graves, EQ y 3D', 'Super+A', ['ultra-sonido','panel']),
         ('', 'Mouse y teclado', 'Super+M', ['ultra-entrada']),
         ('', 'VIGILANTE', 'Super+F10', ['ultra-vigilante','panel']),
-        ('', 'Atajos', 'Super+F1', ['ultra-super','atajos']),
+        ('', 'Centro de ayuda', 'Super+F1', ['ultra-terminal','--ayuda']),
         ('', 'Categorias', 'Super+Shift+Espacio', ['ultra-ambiente','menu']),
         ('', 'Aplicaciones recientes', 'Super+Shift+R', ['ultra-super','historial']),
-        ('', 'Personalizar', 'Super+Shift+P', ['ultra-personalizar','menu']),
-        ('', 'Discord', 'Super+D', ['ultra-discord']),
+        ('', 'Configuración', 'Super+I', ['ultra-super','ajustes']),
+        ('', 'Discord', 'Super+Shift+D', ['ultra-discord']),
         ('', 'USB: abrir, respaldar, expulsar', 'Super+U', ['ultra-usb','menu']),
         ('', 'Respaldo ahora', '', ['ultra-respaldo','crear']),
         ('', 'Sesion / encendido', '', ['ultra-sesion-control','menu']),
@@ -66,7 +66,7 @@ MENUS = {
         ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
         ('', 'Archivos', 'Super+E', ['thunar']),
         ('', 'Navegador', 'Super+B', ['ultra-brave']),
-        ('', 'Terminal', 'Super+Enter', ['ultra-terminal']),
+        ('', 'Terminal', 'Ctrl+Alt+T', ['ultra-terminal']),
         ('', 'Editor', 'Super+N', ['mousepad']),
         ('', 'Juegos', 'Super+J', ['ultra-juegos','menu']),
         ('', 'Capturas', 'Super+S', ['ultra-super','captura']),
@@ -77,11 +77,21 @@ MENUS = {
         ('', 'Resolucion / Hz', 'Super+P', ['ultra-pantallas','menu']),
         ('', 'Mouse y teclado', 'Super+M', ['ultra-entrada']),
         ('', 'Personalizar', 'Super+Shift+P', ['ultra-personalizar','menu']),
-        ('', 'Todos los atajos', 'Super+H', ['ultra-terminal','/usr/bin/less','/etc/ultra/AYUDA.txt']),
-        ('', 'Discord', 'Super+D', ['ultra-discord']),
+        ('', 'Todos los atajos', 'Super+H', ['ultra-terminal','--ayuda']),
+        ('', 'Discord', 'Super+Shift+D', ['ultra-discord']),
         ('', 'USB: abrir, respaldar, expulsar', 'Super+U', ['ultra-usb','menu']),
     ]),
 }
+MENUS['ajustes'] = ('ULTRA / Configuración', '5ad8ffff', [
+    ('', 'Apariencia y escritorio', '', ['ultra-personalizar','menu']),
+    ('', 'Mouse y teclado', 'Super+M', ['ultra-entrada']),
+    ('', 'Pantallas', 'Super+P', ['ultra-pantallas','menu']),
+    ('', 'Sonido', 'Super+A', ['ultra-sonido','panel']),
+    ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
+    ('', 'Energía CPU', 'Super+F8', ['ultra-energia','menu']),
+    ('', 'Dispositivos USB', 'Super+U', ['ultra-usb','menu']),
+    ('', 'Centro de ayuda', 'Super+F1', ['ultra-terminal','--ayuda']),
+])
 MENUS['escritorios'] = ('BMO-X // ESCRITORIOS', '3dff9aff', [
     ('', f'{i:02d} · {name}', f'Super+{i}', ['ultra-escritorio-ir',str(i)])
     for i,name in enumerate(('Trabajo','Web','Juegos','Archivos','Laboratorio',
@@ -174,7 +184,7 @@ def main():
             history(sys.argv[2])
         return
     if action=='estado-captura': return status()
-    if action not in MENUS and action != 'historial': raise ValueError('Uso: ultra-super menu|captura|atajos|historial')
+    if action not in MENUS and action != 'historial': raise ValueError('Uso: ultra-super menu|ajustes|captura|atajos|historial')
     command=recent() if action == 'historial' else selected(action)
     if command:
         if action=='captura': time.sleep(.2) # Release the menu grab before selecting/capturing.

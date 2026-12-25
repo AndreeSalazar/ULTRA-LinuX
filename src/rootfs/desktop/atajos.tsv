@@ -1,0 +1,48 @@
+1	Común	Ctrl + Alt + T	Abrir terminal	También Super + Enter. TERMINAL.RS.
+1	Común	Super + E	Abrir archivos	Thunar, gestor de archivos.
+1	Común	Super + I	Configuración	Pantalla, sonido, apariencia y dispositivos.
+1	Común	Alt + F2	Buscar aplicaciones	También Super + R.
+1	Común	Ctrl + Shift + Esc	Administrador de tareas	Ver CPU, memoria y gestionar procesos.
+1	ULTRA	Super + F1	Centro de ayuda	También Super + H. Super es la tecla Windows.
+1	ULTRA	Super + Espacio	Centro de aplicaciones	Panel de accesos rápidos.
+2	Común	Alt + Tab	Cambiar ventana	Alt + Shift + Tab invierte el sentido.
+2	Común	Alt + F4	Cerrar ventana	Solo la ventana activa.
+2	Común	Super + Tab	Escritorios	Elegir entre los nueve escritorios.
+2	ULTRA	Super + 1–9	Cambiar escritorio	Acceso directo al espacio de trabajo.
+2	ULTRA	Super + Shift + 1–9	Mover ventana	Traslada la ventana al escritorio indicado.
+2	ULTRA	Super + Flechas	Cambiar foco	Navegar entre ventanas en mosaico.
+2	ULTRA	Super + Ctrl + V	Flotante / mosaico	Alterna el modo de la ventana.
+2	ULTRA	Super + Arrastrar	Mover / redimensionar	Botón izquierdo mueve; derecho redimensiona.
+3	Común	Ctrl + C / X / V	Copiar, cortar y pegar	En el gestor de archivos y editores.
+3	Común	Ctrl + Shift + C / V	Copiar y pegar en terminal	Ctrl + C conserva la interrupción de procesos; usa el portapapeles del terminal.
+3	Común	Super + V	Historial de portapapeles	Texto, imágenes y pines locales.
+3	Común	Impr Pant	Capturar pantalla	Copia y guarda la captura.
+3	Común	Super + Shift + S	Capturar región	Selecciona con ratón; Esc cancela.
+3	Común	Alt + Impr Pant	Capturar ventana	Solo la ventana activa.
+3	ULTRA	Super + S	Menú de capturas	Abrir capturas y último resultado.
+4	Común	Ctrl + L	Escribir ruta	En Thunar.
+4	Común	F2 / Supr	Renombrar / papelera	En Thunar; si el volumen lo admite.
+4	Común	Super + P	Configurar pantallas	Resolución, frecuencia y escala; confirmar.
+4	Común	Teclas multimedia	Volumen y silencio	Control de audio maestro.
+4	ULTRA	Super + B	Navegador Brave	Perfil local de la sesión.
+4	ULTRA	Super + F	Buscar archivos	Por nombre y texto.
+4	ULTRA	Super + Ctrl + E	Carpetas BMO-X	Explorador de proyectos.
+4	ULTRA	Super + F7	Almacenamiento	Volúmenes, papelera, registros y respaldos.
+4	ULTRA	Super + A	Panel de sonido	Volumen, graves y ecualización.
+4	ULTRA	Super + M	Mouse y teclado	Velocidad, rueda y distribución.
+4	ULTRA	Super + U	Dispositivos USB	Abrir, respaldar o expulsar.
+5	ULTRA	Super + J	Biblioteca de juegos	Steam, Heronite y bibliotecas.
+5	ULTRA	Super + F9	Tarjetas de equipo	Mostrar u ocultar telemetría.
+5	ULTRA	Super + F10	Juego en vivo	CPU, RAM, GPU y juegos detectados.
+5	ULTRA	Super + F8	Energía y temperatura	Perfil de CPU.
+5	Comando	ultra salud	Salud de sistema	Memoria, OOM y último informe de discos.
+5	Comando	ultra latencia guardar	Registrar microtirones	Captura 60 s y guarda un archivo privado; vuelve al juego.
+5	Comando	ultra oom	Memoria y OOM	Contadores y presión del kernel.
+5	Comando	ultra diagnostico gta	Diagnóstico GTA Enhanced	Categorías del registro Epic/Heronite, sin exponer texto.
+6	ULTRA	Super + Shift + P	Apariencia	Personalizar colores, fondo, ventanas y barra.
+6	ULTRA	Super + Shift + A	Efectos visuales	Alternar vivos/reducidos.
+6	ULTRA	Super + Shift + I	Guardar incidente	Eventos del kernel y registros del momento.
+6	ULTRA	Super + Shift + M	Volver a consola	Finaliza Hyprland; no reinicia el PC.
+6	Comando	ultra estado	Estado general	Kernel, almacenamiento y software.
+6	Comando	ultra-respaldo crear	Crear respaldo	Guarda datos seleccionados en almacenamiento disponible.
+6	Comando	ultra-respaldo restaurar ARCHIVO	Restaurar respaldo	Extrae a una nueva carpeta, no sobrescribe originales.

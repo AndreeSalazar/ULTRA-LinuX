@@ -19,7 +19,7 @@ class Super(unittest.TestCase):
             self.assertEqual(app.selected('menu'),['ultra-terminal'])
         args=run.call_args.args[0]
         self.assertIn('--index',args);self.assertIn('--namespace=ultra-super-menu',args)
-        self.assertIn('Super+Enter',run.call_args.kwargs['input'])
+        self.assertIn('Ctrl+Alt+T',run.call_args.kwargs['input'])
         self.assertNotIn('shell',run.call_args.kwargs)
     def test_cancel_dispatches_nothing(self):
         with patch.object(app.subprocess,'run',return_value=subprocess.CompletedProcess([],1,'','')):
@@ -31,8 +31,18 @@ class Super(unittest.TestCase):
     def test_catalogue_has_matching_runtime_bindings(self):
         lua=(ROOT/'src/rootfs/desktop/hyprland.lua').read_text()
         for key,cmd in [('SUPER + SPACE','ultra-super menu'),('SUPER + SHIFT + SPACE','ultra-ambiente menu'),
-                        ('SUPER + F1','ultra-super atajos'),('SUPER + S','ultra-super captura')]:
+                        ('SUPER + F1','ultra-terminal --ayuda'),('SUPER + S','ultra-super captura')]:
             self.assertIn('hl.bind("'+key+'", hl.dsp.exec_cmd("'+cmd+'"))',lua)
+    def test_familiar_shortcuts_and_settings(self):
+        lua=(ROOT/'src/rootfs/desktop/hyprland.lua').read_text()
+        for key,cmd in [('SUPER + I','ultra-super ajustes'),('ALT + F2','ultra-personalizar lanzador'),
+                        ('CTRL + SHIFT + Escape','ultra-terminal --fullscreen --title=ULTRA-Tareas ultra-aplicaciones'),
+                        ('ALT + Print','ultra-captura ventana'),('SUPER + F1','ultra-terminal --ayuda')]:
+            self.assertEqual(lua.count('hl.bind("'+key+'",'),1)
+            self.assertIn('hl.bind("'+key+'", hl.dsp.exec_cmd("'+cmd+'"))',lua)
+        self.assertTrue(all(r[3] for r in app.MENUS['ajustes'][2]))
+        self.assertNotIn('hl.bind("SUPER + D",',lua)
+
     def test_input_shortcut_preserves_session_exit(self):
         lua=(ROOT/'src/rootfs/desktop/hyprland.lua').read_text()
         self.assertIn('hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd("ultra-entrada"))',lua)

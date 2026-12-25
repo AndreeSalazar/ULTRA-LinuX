@@ -53,8 +53,8 @@ OPCIONES = {
     'modojuego': ['auto', 'no'],
     'tarjetas': ['visibles', 'ocultas'],
 }
-DEFECTO = dict(acento='hielo', fondo='neon', imagen='', efectos='vivos', borde='gira', huecos='normal',
-               grosor='2', cursor='28', barra='normal', inactivas='100', esquinas='rectas', animacion='emergente',
+DEFECTO = dict(acento='hielo', fondo='neon', imagen='', efectos='vivos', borde='quieto', huecos='normal',
+               grosor='2', cursor='28', barra='normal', inactivas='100', esquinas='suaves', animacion='emergente',
                velocidad='normal', desenfoque='ligero', posicion='arriba', dock='visible', reloj='24h',
                avisos='arriba-derecha', letra='neon', sonidos='si', modojuego='auto', tarjetas='visibles')
 TITULOS = dict(acento='Acento', fondo='Fondo', efectos='Efectos', borde='Borde de la ventana activa',

@@ -105,7 +105,7 @@ if [[ $mode == menu ]]; then
         'Recuperar ultimo aviso') exec makoctl restore;;
         'Historial del portapapeles') exec ultra-portapapeles menu;;
         'Personalizar escritorio') exec ultra-personalizar menu;;
-        'Ayuda y atajos') exec ultra-terminal /usr/bin/less /etc/ultra/AYUDA.txt;;
+        'Ayuda y atajos') exec ultra-terminal --ayuda;;
         'Equipo en vivo') exec ultra-terminal --title='ULTRA / Equipo en vivo' watch -n 2 ultra-equipo texto;;
         'Administrador de aplicaciones') exec ultra-terminal --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones;;
         'Limpiar registros ULTRA antiguos') exec ultra-espacio revisar;;

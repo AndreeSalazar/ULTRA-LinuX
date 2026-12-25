@@ -18,5 +18,10 @@ with tempfile.TemporaryDirectory() as directory:
         assert cfg['colors']['cursor']['cursor']==accent
         assert cfg['colors']['bright']['blue']=='#5ad8ff'
         assert own.read_text()=='# personal\n'
+    css=Path('/etc/ultra/waybar.css').read_text()
+    changed=app['recolorear'](css,'#ff2a4f')
+    assert '#5ad8ff' not in changed and 'rgba(90, 216, 255,' not in changed
+    assert '#ff2a4f' in changed and 'rgba(255, 42, 79,' in changed
+    assert 'font-size: 23px' in css
     assert not (home/'.config/foot').exists()
 print('ACENTO-RUST-OK')

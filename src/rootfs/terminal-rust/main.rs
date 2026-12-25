@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! ULTRA terminal launcher. No shell expansion; child arguments retain OS bytes.
 use std::{env, ffi::{OsStr, OsString}, path::{Path, PathBuf}};
+mod ayuda;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Options {
@@ -90,6 +91,14 @@ fn status() {
 fn main() {
     let args: Vec<_> = env::args_os().skip(1).collect();
     if args == [OsString::from("--status")] { status(); return; }
+    if args == [OsString::from("--ayuda-texto")] { ayuda::text(); return; }
+    if args == [OsString::from("--ayuda-ui")] { let _=ayuda::ui(); return; }
+    if args == [OsString::from("--ayuda")] {
+        let opts=Options{fullscreen:true,title:Some("ULTRA / Centro de ayuda".into()),
+            command:vec!["/usr/local/bin/ultra-terminal".into(),"--ayuda-ui".into()],..Options::default()};
+        if let Err(e)=run(opts){eprintln!("ultra-terminal: {e}");std::process::exit(1);}
+        return;
+    }
     if args == [OsString::from("--help")] {
         println!("ultra-terminal [--hold] [--fullscreen] [--title TITULO] [--] [PROGRAMA ARG...]");
         return;

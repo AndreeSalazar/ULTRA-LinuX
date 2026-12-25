@@ -3,11 +3,11 @@
     "name": "hud",
     "layer": "top",
     "position": "top",
-    "height": 40,
-    "margin-top": 0,
-    "margin-left": 0,
-    "margin-right": 0,
-    "spacing": 4,
+    "height": 38,
+    "margin-top": 6,
+    "margin-left": 8,
+    "margin-right": 8,
+    "spacing": 2,
     "modules-left": [
       "custom/apps",
       "hyprland/workspaces",
@@ -28,7 +28,7 @@
     ],
     "custom/apps": {
       "format": "  BMO-X",
-      "tooltip-format": "Centro BMO-X · Super+Space",
+      "tooltip-format": "Centro BMO-X · Super+Espacio",
       "on-click": "ultra-super menu"
     },
     "hyprland/workspaces": {
@@ -62,7 +62,7 @@
     },
     "hyprland/window": {
       "format": "{title}",
-      "max-length": 24,
+      "max-length": 18,
       "separate-outputs": true
     },
     "clock": {
@@ -80,19 +80,19 @@
       },
       "interval": 3,
       "tooltip": true,
-      "tooltip-format": "CPU {usage}% · carga {load} · {avg_frequency} GHz\nClic: lo que mas consume y cerrarlo o frenarlo\nClic derecho: administrador ordenado por CPU",
+      "tooltip-format": "CPU {usage}% · carga {load} · {avg_frequency} GHz\nClic: procesos con más CPU\nClic derecho: administrador",
       "on-click": "ultra-aplicaciones rapido cpu",
       "on-click-right": "ultra-terminal --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones --orden cpu"
     },
     "memory": {
       "format": "<span color='#00f0ff' size='small'>RAM</span> {used:0.1f}G",
       "interval": 5,
-      "tooltip-format": "RAM: {used:0.2f} / {total:0.2f} GiB · {percentage}%\nClic: lo que mas memoria usa y cerrarlo o limitarlo\nClic derecho: administrador ordenado por RAM",
+      "tooltip-format": "RAM {used:0.2f} / {total:0.2f} GiB · {percentage}%\nClic: procesos con más memoria\nClic derecho: administrador",
       "on-click": "ultra-aplicaciones rapido ram",
       "on-click-right": "ultra-terminal --fullscreen --title='ULTRA / Aplicaciones' ultra-aplicaciones --orden ram"
     },
     "network": {
-      "format-ethernet": "<span color='#00f0ff' size='small'>NET</span> {ifname}",
+      "format-ethernet": "<span color='#00f0ff' size='small'>NET</span> LAN",
       "format-linked": "<span color='#00f0ff' size='small'>NET</span> SIN IP",
       "format-disconnected": "<span color='#ff2a4f' size='small'>NET</span> SIN ENLACE",
       "tooltip-format": "{ifname} · {ipaddr}/{cidr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}\nEnlace local; acceso a Internet sin comprobar",
@@ -100,9 +100,9 @@
     },
     "custom/ambiente": {
       "format": "",
-      "tooltip-format": "Alternar efectos · Super+Shift+A",
+      "tooltip-format": "Efectos · Super+Shift+A\nClic derecho: Configuración",
       "on-click": "ultra-ambiente alternar",
-      "on-click-right": "ultra-personalizar menu"
+      "on-click-right": "ultra-super ajustes"
     },
     "custom/autor": {
       "format": "EDDI",
@@ -136,10 +136,10 @@
     "name": "dock",
     "layer": "top",
     "position": "bottom",
-    "height": 56,
+    "height": 50,
     "width": 580,
-    "margin-bottom": 12,
-    "spacing": 4,
+    "margin-bottom": 10,
+    "spacing": 2,
     "exclusive": true,
     "modules-center": [
       "custom/super",
@@ -149,6 +149,7 @@
       "custom/terminal",
       "custom/editor",
       "custom/capture",
+      "custom/settings",
       "custom/help"
     ],
     "custom/browser": {
@@ -163,7 +164,7 @@
     },
     "custom/terminal": {
       "format": "",
-      "tooltip-format": "Terminal · Super+Enter",
+      "tooltip-format": "Terminal · Ctrl+Alt+T",
       "on-click": "ultra-terminal"
     },
     "custom/editor": {
@@ -173,8 +174,8 @@
     },
     "custom/help": {
       "format": "",
-      "tooltip-format": "Ayuda · Super+H",
-      "on-click": "ultra-terminal /usr/bin/less /etc/ultra/AYUDA.txt"
+      "tooltip-format": "Centro de ayuda · Super+F1",
+      "on-click": "ultra-terminal --ayuda"
     },
     "custom/games": {
       "format": "",
@@ -183,15 +184,20 @@
     },
     "custom/super": {
       "format": "",
-      "tooltip-format": "SUPER · Super+Espacio\nDerecho: atajos · Super+F1",
+      "tooltip-format": "Centro BMO-X · Super+Espacio\nClic derecho: Centro de ayuda",
       "on-click": "ultra-super menu",
-      "on-click-right": "ultra-super atajos"
+      "on-click-right": "ultra-terminal --ayuda"
     },
     "custom/capture": {
       "format": "",
       "tooltip-format": "Capturar · Super+S\nRegion: Super+Shift+S",
       "on-click": "ultra-super captura",
       "on-click-right": "ultra-captura abrir"
+    },
+    "custom/settings": {
+      "format": "",
+      "tooltip-format": "Configuración · Super+I",
+      "on-click": "ultra-super ajustes"
     }
   }
 ]
