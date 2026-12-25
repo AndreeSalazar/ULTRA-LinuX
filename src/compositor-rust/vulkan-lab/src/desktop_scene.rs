@@ -193,6 +193,89 @@ impl Scene {
         self.round(x + 2., y + 11., 44., 27., 4., a(c(0xffffff), 0.10));
         self.rect(x + 5., y + 11., 36., 1., a(c(0xffffff), 0.24));
     }
+    fn nav_icon(&mut self, x: f32, y: f32, kind: usize, col: Col) {
+        match kind {
+            0 => {
+                self.path(&[[x, y + 7.], [x + 7.5, y], [x + 15., y + 7.]], 1.6, col);
+                self.path(
+                    &[
+                        [x + 2., y + 6.],
+                        [x + 2., y + 15.],
+                        [x + 6., y + 15.],
+                        [x + 6., y + 10.],
+                        [x + 10., y + 10.],
+                        [x + 10., y + 15.],
+                        [x + 13., y + 15.],
+                        [x + 13., y + 6.],
+                    ],
+                    1.6,
+                    col,
+                )
+            }
+            1 => {
+                self.path(
+                    &[
+                        [x + 2., y + 1.],
+                        [x + 10., y + 1.],
+                        [x + 14., y + 5.],
+                        [x + 14., y + 15.],
+                        [x + 2., y + 15.],
+                        [x + 2., y + 1.],
+                    ],
+                    1.5,
+                    col,
+                );
+                for yy in [7., 11.] {
+                    self.line([x + 5., y + yy], [x + 11., y + yy], 1.2, col);
+                }
+            }
+            2 => self.path(
+                &[
+                    [x + 1., y + 5.],
+                    [x + 1., y + 2.],
+                    [x + 6., y + 2.],
+                    [x + 8., y + 5.],
+                    [x + 15., y + 5.],
+                    [x + 15., y + 14.],
+                    [x + 1., y + 14.],
+                    [x + 1., y + 5.],
+                ],
+                1.5,
+                col,
+            ),
+            3 => {
+                self.path(
+                    &[
+                        [x + 7.5, y + 1.],
+                        [x + 7.5, y + 11.],
+                        [x + 3., y + 7.],
+                        [x + 7.5, y + 11.],
+                        [x + 12., y + 7.],
+                    ],
+                    1.6,
+                    col,
+                );
+                self.path(
+                    &[
+                        [x + 1., y + 11.],
+                        [x + 1., y + 15.],
+                        [x + 14., y + 15.],
+                        [x + 14., y + 11.],
+                    ],
+                    1.5,
+                    col,
+                )
+            }
+            4 => {
+                self.round(x, y + 4., 15., 10., 4., col);
+                self.line([x + 3., y + 9.], [x + 7., y + 9.], 1.6, c(0x202329));
+                self.line([x + 5., y + 7.], [x + 5., y + 11.], 1.6, c(0x202329));
+                self.circle(x + 11., y + 8., 1., c(0x202329));
+                self.circle(x + 13., y + 10., 1., c(0x202329));
+            }
+            _ => {}
+        }
+    }
     fn icon(&mut self, x: f32, y: f32, kind: u8, base: u32) {
         let fg = c(0xeef3f7);
         self.round(x, y, 43., 43., 11., c(base));
@@ -277,7 +360,7 @@ pub fn build() -> Scene {
     let mut s = Scene::new();
     let white = c(0xe9eaed);
     let muted = c(0xa0a5ad);
-    let dim = c(0x727981);
+    let dim = c(0x9aa2ad);
     let mint = c(0x75ddce);
     // Quiet, original wallpaper: broad diagonal graphite folds, not a photo.
     s.gradient(0., 0., W, H, c(0x191c21), c(0x090b0f));
@@ -311,6 +394,8 @@ pub fn build() -> Scene {
     );
     s.text(52., 26., "Grafito", 16., true, white);
     s.text(128., 26., "Escritorio", 13., false, muted);
+    s.text(204., 26., "Ventanas", 13., false, muted);
+    s.round(427., 5., 340., 30., 9., c(0x1d2025));
     for i in 0..9 {
         let x = 436. + i as f32 * 36.;
         if i == 0 {
@@ -339,28 +424,63 @@ pub fn build() -> Scene {
     for (i, col) in [0xf27475, 0xeeb65f, 0x65c98a].into_iter().enumerate() {
         s.circle(x + 19. + i as f32 * 17., y + 24., 5.5, c(col));
     }
-    s.center(x + w / 2., y + 30., "Biblioteca", 15., true, white);
-    s.round(x + w - 122., y + 14., 103., 24., 7., c(0x181b20));
-    s.circle(x + w - 110., y + 25., 3.6, dim);
-    s.line([x + w - 108., y + 28.], [x + w - 104., y + 32.], 1.5, dim);
-    s.text(x + w - 98., y + 30., "Buscar", 12., false, dim);
+    s.round(x + 83., y + 12., 60., 25., 7., c(0x30343a));
+    s.path(
+        &[[x + 103., y + 18.], [x + 97., y + 24.], [x + 103., y + 30.]],
+        1.8,
+        white,
+    );
+    s.rect(x + 113., y + 16., 1., 16., c(0x454951));
+    s.path(
+        &[
+            [x + 124., y + 18.],
+            [x + 130., y + 24.],
+            [x + 124., y + 30.],
+        ],
+        1.8,
+        c(0x858b94),
+    );
+    s.text(x + 158., y + 29., "Biblioteca", 15., true, white);
+    // View switcher with grid selected, list unselected; quiet monochrome tools.
+    let gx = x + w - 248.;
+    s.round(gx, y + 12., 76., 25., 7., c(0x30343a));
+    s.round(gx + 2., y + 14., 35., 21., 5., c(0x46524f));
+    for i in 0..2 {
+        for j in 0..2 {
+            s.round(
+                gx + 11. + i as f32 * 8.,
+                y + 19. + j as f32 * 8.,
+                5.,
+                5.,
+                1.,
+                mint,
+            )
+        }
+    }
+    for i in 0..3 {
+        s.line(
+            [gx + 46., y + 18. + i as f32 * 6.],
+            [gx + 66., y + 18. + i as f32 * 6.],
+            1.5,
+            muted,
+        )
+    }
+    s.round(x + w - 154., y + 12., 135., 25., 7., c(0x171a20));
+    s.circle(x + w - 141., y + 23., 3.6, dim);
+    s.line([x + w - 139., y + 26.], [x + w - 135., y + 30.], 1.5, dim);
+    s.text(x + w - 129., y + 29., "Buscar", 12., false, dim);
     s.round(x + 1., y + 50., 174., h - 51., 13., c(0x202329));
     s.rect(x + 1., y + 50., 174., h - 64., c(0x202329));
     s.rect(x + 174., y + 50., 1., h - 51., c(0x34373d));
     s.text(x + 19., y + 77., "FAVORITOS", 10., true, dim);
-    let nav = [
-        ("Inicio", 0x75ddce),
-        ("Documentos", 0x82ade5),
-        ("Proyectos", 0xb8a0e8),
-        ("Descargas", 0xe9b86a),
-        ("Juegos", 0xe38f9d),
-    ];
-    for (i, (name, col)) in nav.iter().enumerate() {
+    let nav = ["Inicio", "Documentos", "Proyectos", "Descargas", "Juegos"];
+    for (i, name) in nav.iter().enumerate() {
         let yy = y + 93. + i as f32 * 40.;
         if i == 0 {
             s.round(x + 10., yy - 8., 153., 33., 7., c(0x31413f));
+            s.round(x + 10., yy - 6., 3., 29., 1.5, mint);
         }
-        s.round(x + 20., yy, 15., 15., 3., c(*col));
+        s.nav_icon(x + 20., yy, i, if i == 0 { mint } else { muted });
         s.text(
             x + 47.,
             yy + 13.,
@@ -376,6 +496,7 @@ pub fn build() -> Scene {
     let mx = x + 200.;
     s.text(mx, y + 91., "Inicio", 26., true, white);
     s.text(mx, y + 115., "Tus espacios, en orden.", 13., false, muted);
+    s.text(mx + 362., y + 115., "4 bibliotecas", 11., false, dim);
     s.text(mx, y + 157., "Bibliotecas", 13., true, white);
     let tiles = [
         ("Documentos", "Archivos personales", 0x76b4e9),
@@ -386,8 +507,8 @@ pub fn build() -> Scene {
     for (i, (name, sub, col)) in tiles.iter().enumerate() {
         let xx = mx + (i % 2) as f32 * 244.;
         let yy = y + 174. + (i / 2) as f32 * 106.;
-        s.round(xx, yy, 229., 94., 11., c(0x24282f));
-        s.round(xx + 1., yy + 1., 227., 92., 10., c(0x20242b));
+        s.round(xx, yy, 229., 94., 11., c(0x363b44));
+        s.round(xx + 1., yy + 1., 227., 92., 10., c(0x252a31));
         s.folder(xx + 15., yy + 16., c(*col));
         s.text(xx + 77., yy + 37., name, 15., true, white);
         s.text(xx + 77., yy + 60., sub, 11., false, muted);
@@ -396,7 +517,7 @@ pub fn build() -> Scene {
     s.text(
         mx,
         y + h - 18.,
-        "Vista de diseño · Grafito Shell",
+        "Inicio  /  Bibliotecas  ·  Vista de diseño",
         11.,
         false,
         dim,
@@ -408,7 +529,7 @@ pub fn build() -> Scene {
     s.text(
         px + 20.,
         py + 57.,
-        "Perfil visual · laboratorio",
+        "Apariencia y sistema · LAB",
         12.,
         false,
         muted,
@@ -429,7 +550,7 @@ pub fn build() -> Scene {
             s.rect(px + 68., yy + 46., pw - 88., 1., c(0x30343a));
         }
     }
-    s.text(px + 20., py + 293., "PALETA", 10., true, dim);
+    s.text(px + 20., py + 293., "ACENTOS DEL TEMA", 11., true, dim);
     for (i, col) in [0x171a20, 0x75ddce, 0x8bbee8, 0xb7a0e8, 0xe5b979, 0xf27475]
         .into_iter()
         .enumerate()
@@ -437,11 +558,22 @@ pub fn build() -> Scene {
         let xx = px + 20. + i as f32 * 47.;
         s.round(xx, py + 307., 35., 27., 7., c(0x3a3e46));
         s.round(xx + 1., py + 308., 33., 25., 6., c(col));
+        if i == 1 {
+            s.path(
+                &[
+                    [xx + 12., py + 320.],
+                    [xx + 16., py + 324.],
+                    [xx + 24., py + 315.],
+                ],
+                1.7,
+                c(0x172523),
+            );
+        }
     }
     // Dock: compact, centered, native geometry, no fake running apps.
-    let dx = 443.;
+    let dx = 436.;
     let dy = 640.;
-    let dw = 394.;
+    let dw = 408.;
     let dh = 65.;
     for i in (1..=7).rev() {
         let z = i as f32 * 2.;
@@ -462,14 +594,51 @@ pub fn build() -> Scene {
     .into_iter()
     .enumerate()
     {
-        s.icon(dx + 14. + i as f32 * 51., dy + 9., i as u8, base);
+        let extra = if i == 0 {
+            0.
+        } else if i >= 5 {
+            36.
+        } else {
+            18.
+        };
+        s.icon(dx + 14. + i as f32 * 50. + extra, dy + 9., i as u8, base);
     }
-    s.circle(dx + 14. + 2. * 51. + 21.5, dy + 58., 2., mint);
+    s.rect(dx + 69., dy + 15., 1., 33., c(0x596068));
+    s.rect(
+        dx + 14. + 4. * 50. + 18. + 43. + 12.,
+        dy + 15.,
+        1.,
+        33.,
+        c(0x596068),
+    );
+    s.circle(dx + 14. + 2. * 50. + 18. + 21.5, dy + 58., 2., mint);
     s
+}
+#[cfg(test)]
+fn contrast(a: Col, b: Col) -> f32 {
+    fn l(c: Col) -> f32 {
+        let f = |v: f32| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+    }
+    let (a, b) = (l(a), l(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn text_contrast() {
+        for bg in [0x14161a, 0x191b20, 0x202329, 0x252a31] {
+            assert!(contrast(c(0x9aa2ad), c(bg)) >= 4.5);
+            assert!(contrast(c(0xe9eaed), c(bg)) >= 4.5);
+        }
+    }
     #[test]
     fn scene_bounded() {
         let s = build();

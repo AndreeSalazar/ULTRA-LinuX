@@ -831,3 +831,32 @@ PPM nuevo en cwd, sin window system ni modificar el escritorio.
 Siguiente: iterar diseño con referencias, atlas de glifos/texturas,
 integración de superficies reales Wayland y Vulkan DMA-BUF/KMS.
 A/EFI y Hyprland intactos.
+
+## 0.20 - Refinamiento visual con referencias de diseño
+
+Referencias consultadas (2026-12-25):
+- Apple Dark Mode https://developer.apple.com/design/human-interface-guidelines/dark-mode
+- Apple Toolbars https://developer.apple.com/design/human-interface-guidelines/toolbars
+- GNOME Sidebars https://developer.gnome.org/hig/patterns/nav/sidebars.html
+- GNOME Browsing https://developer.gnome.org/hig/patterns/nav/browsing.html
+- KDE Icons https://develop.kde.org/hig/style/icons/
+- COSMIC UX https://system76.com/cosmic/ux
+
+Aplicado sin copiar assets externos: toolbar con retroceso/avance
+y selector grid/lista, buscador claro; sidebar con iconografía
+monocromática original y estado activo acentuado por color y borde,
+breadcrumb, recuento de bibliotecas, superficies elevadas más
+legibles, acento seleccionado con marca no solo color, dock centrado
+simétrico y separado en launcher/apps/utilidades. Texto secundario
+#9aa2ad contraste nominal 7.03, 6.68, 6.11, 5.60 sobre las cuatro
+bases de prueba; test umbral 4.5, no declaración de accesibilidad
+de toda la aplicación. Controles son todavía escena de diseño,
+no acciones interactivas; prioridad siguiente hit-testing/estado
+y atlas de glifos para evitar malla pesada de texto.
+
+Vulkan real software render 1280x720, 124983 vértices / 2999592 bytes
+en una llamada de dibujo, 68.513ms inicialización+readback (no FPS).
+Smoke conserva píxeles exactos; tres tests PASS. Binario
+9170ebc6e6398e4593455a6db71fbd7d1aaab78eff94bbf4f9fc16e44e929c94
+PNG c4e9e9037be8cc5ca467c4b6ff993090ac71de28cd7271b1e75df1f6b3cb0512.
+Evidencias grafito-vulkan-desktop-refined.png/.txt; A/EFI intactos.
