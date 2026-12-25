@@ -75,3 +75,39 @@ variantes normal/sin-puntero/optimizado y tar local de pruebas; los archivos
 en tmp/ solo se extraen después de medir. Los instaladores Rust se integran
 en ambos constructores. La instalación física se decide después de la
 validación de imagen. No se cambia A: ni se hace push para esta auditoría.
+## Evidencia posterior: Windows, durante el despliegue
+Imagen final EROFS 2920947712 bytes, SHA256
+`b3234657b27bf04949631790b249601d3530841495bda33f9041c5238393dcd1`.
+fsck y export verificados. Arranque independiente:
+`build/archivos-qemu-20261225-134026/serial.log` (hashes de binarios,
+terminal, portapapeles, explorador, centro, Super+número y rescate Cage).
+Instalación autorizada en A: 13:46 Lima; 22 archivos activos respaldados por
+SHA256 en C y tres respaldos previos conservados en A, más copia anterior
+activa adicional en A. EFI y datos íntegros, volumen Healthy. Recibo privado
+local `build/archivos-qemu-20261225-133539/instalacion.json`.
+
+Eddi informó un tirón de Windows mientras se construía QEMU. La captura
+después de recuperarse fue normal (CPU global 3–7%, RAM disponible 8267–8405
+MiB, cola de disco 0). La siguiente captura de 30 muestras, 13:44:27–13:45:34,
+durante la copia autorizada a A, registró 7666–8116 MiB disponibles y colas
+máximas A=1, C=0, D=0. Se calculó PERF_AVERAGE_TIMER con diferencias de
+numerador y base, dividido por Frequency_PerfTime; ver
+https://learn.microsoft.com/en-us/windows/win32/wmisdk/timer-algorithm-counter-types
+y https://learn.microsoft.com/en-us/windows/win32/perfctrs/calculating-counter-values.
+
+| Disco Windows | Lectura media | Escritura media | Escrituras | Escritura MiB/s |
+|---|---:|---:|---:|---:|
+| Disk 0, A:, Kingston SA400S37480G SATA | NA | 95,31 ms | 702 | 10,45 |
+| Disk 2, C:, Kingston SNV2S1000G NVMe | 0,33 ms | 0,22 ms | 1677 | 7,80 |
+| Disk 1, D:, Kingston SA400S37120GB SATA | NA | NA | 0 | 0 |
+
+El intervalo de escritura media máximo de A fue 102,41 ms (22
+operaciones), no latencia máxima individual. El Disk 0 de 480 GB tiene
+partición EFI de 600 MiB, A de 32 GiB y partición Linux de 414,5 GiB: encaja
+con sda3 /juegos del arranque físico. Raw local `build/auditoria-windows-20261225-1344.jsonl`.
+No hay correlación temporal con un tirón reportado dentro de esta captura:
+es evidencia de latencia alta de E/S en el mismo disco durante copia,
+no diagnóstico definitivo de daño físico, controlador ni kernel.
+Próxima comprobación al metal: `ultra latencia guardar` justo durante
+Brave+juego y anotar segundo del tirón; correlacionar PSI de E/S, disco,
+memoria y CPU. No deshabilitar OOM ni modificar el SSD a ciegas.
