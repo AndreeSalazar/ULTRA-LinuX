@@ -21,6 +21,7 @@ pub struct X11State {
     shell: Option<XWaylandShellState>,
     wm: Option<X11Wm>,
     pub start_error: Option<String>,
+    display: Option<u32>,
 }
 impl X11State {
     pub fn new(dh: &DisplayHandle, enabled: bool) -> Self {
@@ -28,6 +29,7 @@ impl X11State {
             shell: enabled.then(|| XWaylandShellState::new::<State>(dh)),
             wm: None,
             start_error: None,
+            display: None,
         }
     }
 }
@@ -78,6 +80,7 @@ pub fn start(dh: &DisplayHandle) -> Result<EventLoop<'static, State>> {
             } => match X11Wm::start_wm(inner.clone(), x11_socket, client.clone()) {
                 Ok(wm) => {
                     state.x11.wm = Some(wm);
+                    state.x11.display = Some(display_number);
                     eprintln!("GRAFITO_X11_READY DISPLAY=:{display_number}");
                 }
                 Err(e) => state.x11.start_error = Some(format!("XWM startup failed: {e}")),
@@ -94,6 +97,13 @@ impl State {
             .iter()
             .position(|w| w.window.x11_surface().is_some_and(|x| x.window_id() == xid))
         {
+            if let Some(kbd) = self.seat.get_keyboard() {
+                if kbd.current_focus().is_some_and(
+                    |focus| matches!(focus,super::KeyboardFocus::X11(x) if x.window_id()==xid),
+                ) {
+                    kbd.set_focus(self, None, smithay::utils::SERIAL_COUNTER.next_serial());
+                }
+            }
             let w = self.windows.remove(i);
             self.space.unmap_elem(&w.window);
             let _ = self.policy.unmap(w.id);
@@ -204,6 +214,154 @@ impl XwmHandler for State {
         for id in ids {
             self.x11_remove(id);
         }
+        self.x11.display = None;
         eprintln!("GRAFITO_X11_DISCONNECTED");
+    }
+}
+
+impl X11State {
+    /// Never call Smithay X11Surface::close(): it may destroy a window
+    /// without WM_DELETE_WINDOW. Send only the ICCCM client message.
+    pub fn safe_close(&self, window: &X11Surface) -> bool {
+        let xid = window.window_id();
+        let result = (|| -> Result<bool> {
+            use x11rb::{
+                connection::Connection,
+                protocol::xproto::{AtomEnum, ClientMessageEvent, ConnectionExt, EventMask},
+            };
+            let Some(display) = self.display else {
+                return Ok(false);
+            };
+            if !window.alive() || !window.is_mapped() {
+                return Ok(false);
+            }
+            let (conn, _) = x11rb::connect(Some(&format!(":{display}")))?;
+            let protocols = conn.intern_atom(true, b"WM_PROTOCOLS")?.reply()?.atom;
+            let delete = conn.intern_atom(true, b"WM_DELETE_WINDOW")?.reply()?.atom;
+            if protocols == 0 || delete == 0 {
+                return Ok(false);
+            }
+            let reply = conn
+                .get_property(false, xid, protocols, AtomEnum::ATOM, 0, 128)?
+                .reply()?;
+            if reply.type_ != u32::from(AtomEnum::ATOM)
+                || reply.format != 32
+                || reply.bytes_after != 0
+                || !reply
+                    .value32()
+                    .is_some_and(|mut atoms| atoms.any(|a| a == delete))
+            {
+                return Ok(false);
+            }
+            let event = ClientMessageEvent::new(32, xid, protocols, [delete, 0, 0, 0, 0]);
+            conn.send_event(false, xid, EventMask::NO_EVENT, event)?
+                .check()?;
+            conn.flush()?;
+            Ok(true)
+        })();
+        match result {
+            Ok(true) => {
+                eprintln!("GRAFITO_X11_CLOSE_REQUEST xid={xid}");
+                true
+            }
+            Ok(false) => {
+                eprintln!("GRAFITO_X11_CLOSE_UNSUPPORTED xid={xid}");
+                false
+            }
+            Err(e) => {
+                eprintln!("GRAFITO_X11_CLOSE_ERROR xid={xid} {e}");
+                false
+            }
+        }
+    }
+}
+#[derive(Default)]
+pub struct InputProbe {
+    stage: u8,
+    ready: Option<std::time::Duration>,
+}
+impl InputProbe {
+    pub fn done(&self) -> bool {
+        self.stage == 4
+    }
+    pub fn step(
+        &mut self,
+        state: &mut State,
+        capture: &Path,
+        elapsed: std::time::Duration,
+    ) -> Result<()> {
+        use smithay::utils::SERIAL_COUNTER;
+        use std::time::Duration;
+        use ultra_compositor_core::{
+            controls::{DesktopAction, WindowAction},
+            input::InputEvent,
+        };
+        let Some(x) = state
+            .windows
+            .iter()
+            .find(|w| w.window.x11_surface().is_some_and(|x| x.is_mapped()))
+            .and_then(|w| state.layout.iter().find(|p| p.id == w.id))
+        else {
+            return Ok(());
+        };
+        let r = x.rect;
+        let (px, py) = (r.x() + r.width() / 2, r.y() + r.height() / 2);
+        let since = elapsed.saturating_sub(*self.ready.get_or_insert(elapsed));
+        let time = elapsed.as_millis() as u32;
+        match self.stage {
+            0 if since >= Duration::from_millis(350) => {
+                if !state.route_input(
+                    InputEvent::Move {
+                        x: px as i32,
+                        y: py as i32,
+                    },
+                    time,
+                ) {
+                    return Err("X11 motion failed".into());
+                }
+                for pressed in [true, false] {
+                    if !state.route_input(
+                        InputEvent::Button {
+                            code: 0x110,
+                            pressed,
+                        },
+                        time,
+                    ) {
+                        return Err("X11 button failed".into());
+                    }
+                }
+                self.stage = 1;
+            }
+            1 if since >= Duration::from_millis(600) => {
+                for pressed in [true, false] {
+                    if !state.route_input(InputEvent::Key { code: 30, pressed }, time) {
+                        return Err("X11 key failed".into());
+                    }
+                }
+                self.stage = 2;
+            }
+            2 if capture.with_file_name("x11-input.ok").is_file() => {
+                if state.action(
+                    DesktopAction::Window(WindowAction::Close),
+                    SERIAL_COUNTER.next_serial(),
+                ) {
+                    return Err("unregistered WM_DELETE unexpectedly accepted".into());
+                }
+                self.stage = 3;
+                eprintln!("GRAFITO_X11_CLOSE_REFUSED_SAFELY");
+            }
+            3 if capture.with_file_name("x11-armed.ok").is_file() => {
+                if !state.action(
+                    DesktopAction::Window(WindowAction::Close),
+                    SERIAL_COUNTER.next_serial(),
+                ) {
+                    return Err("WM_DELETE request failed".into());
+                }
+                self.stage = 4;
+                eprintln!("GRAFITO_X11_INPUT_PROBE_DONE");
+            }
+            _ => {}
+        }
+        Ok(())
     }
 }

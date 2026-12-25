@@ -254,6 +254,7 @@ dependencies = [
  "rustix",
  "smithay",
  "ultra-compositor-core",
+ "x11rb",
 ]
 
 [[package]]

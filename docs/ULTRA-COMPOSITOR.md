@@ -512,3 +512,44 @@ en build/grafito-x11-transfer-v2/grafito-wayland-lab.
 Reproducir cargo build --release --locked --features egl,xwayland
 desde wayland-lab; banco --xwayland, opcional --egl; --gtk sin
 --xwayland para regresión nativa. A: y Hyprland intactos.
+
+## 0.11 — foco X11 e ICCCM sin cierre destructivo (2026-12-25)
+
+El target de teclado distingue Wayland nativo y X11; usa
+KeyboardTarget de Smithay para X11, de modo que se entrega tanto
+el foco X11 como el evento Wayland. El puntero conserva la
+ruta de superficie bajo el cursor. Al desmontar el X11 enfocado,
+se limpia el foco. No se da foco del portapapeles Wayland al
+servidor X11. Núcleo no_std/alloc opcional intacto.
+
+Cierre X11: conexión local al display propio del laboratorio,
+consulta WM_PROTOCOLS con un límite de 128 átomos y validación de
+tipo/formato/propiedad completa; únicamente envía ClientMessage
+WM_DELETE_WINDOW si está anunciado. Si no existe, rechaza.
+Nunca usa X11Surface::close, XDestroyWindow ni XKillClient.
+La conexión X11 síncrona todavía debe aislarse con timeout/worker
+antes de producción; el runtime de prueba NO proporciona por sí
+solo aislamiento X11 multiusuario. No publicar como sesión real.
+
+Prueba real QEMU --x11-input con cliente Xlib: recibió 7 categorías
+(expose, focus, pointer, buttonpress, buttonrelease, keypress,
+keyrelease), botón 1 y keysym 0x61. Se pidió Close inicialmente
+sin WM_DELETE_WINDOW: rechazo comprobado, cliente vivo, ventana
+visible y captura de 901700 píxeles verdes. El cliente anunció
+WM_DELETE posteriormente, recibió ClientMessage válido y él
+mismo cerró. Final 0 ventanas. Pixman y EGL llvmpipe pasaron,
+4 repintados cada uno, 3.626.700 píxeles dañados; sin afirmar GPU.
+El probe invoca la acción Close de la política, no el atajo físico.
+Regresión GTK Wayland sin --xwayland: clic y A confirmados, 5 draws,
+PSS 5193 KiB idle/8702 activo (muestra). Regresión mixta X11/Wayland:
+32000/448720 píxeles exactos, workspace 1→2→1 y unmap correcto,
+12 draws, PSS compositor12300 KiB y XWayland36688 KiB. Ambos procesos
+~47,84 MiB, excluyendo clientes y OS. Cargo check Linux sin/con
+egl,xwayland; cargo tree confirma core sin alloc. Binario SHA-256
+a2f038bf25c3e48377791d13787e6ffa476a3d17e84b2d67e5236080f2aea6d9,
+build/grafito-x11-input-transfer/grafito-wayland-lab.
+Evidencia grafito-x11-input-* y grafito-x11-011-*.
+Siguiente: autenticación y ciclo seguro XWayland, cierre asíncrono
+acotado, popups/override redirect, foco mixto bajo cambios rápidos;
+salida DRM/KMS, EGL real, DMA-BUF/DRI3 y RTX física pendientes.
+A: y Hyprland intactos.

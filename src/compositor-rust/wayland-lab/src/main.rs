@@ -4,8 +4,10 @@
 #[cfg(feature = "egl")]
 #[allow(unsafe_code)]
 mod egl_backend;
+mod focus;
 #[cfg(feature = "xwayland")]
 mod x11;
+use focus::KeyboardFocus;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::{
     backend::{
@@ -185,7 +187,7 @@ impl State {
                             let _ = self.policy.focus(id);
                             self.space.raise_element(&actual, true);
                             if let Some(kbd) = self.seat.get_keyboard() {
-                                let focused = actual.toplevel().map(|t| t.wl_surface().clone());
+                                let focused = KeyboardFocus::for_window(&actual);
                                 kbd.set_focus(self, focused, serial);
                             }
                             for w in self.space.elements() {
@@ -248,8 +250,7 @@ impl State {
                         .policy
                         .focused()
                         .and_then(|id| self.windows.iter().find(|w| w.id == id))
-                        .and_then(|w| w.window.toplevel())
-                        .map(|t| t.wl_surface().clone());
+                        .and_then(|w| KeyboardFocus::for_window(&w.window));
                     if let Some(kbd) = self.seat.get_keyboard() {
                         kbd.set_focus(self, focus, serial);
                     }
@@ -260,16 +261,19 @@ impl State {
                 }
                 Ok(WindowEffect::NoChange) => true,
                 Ok(WindowEffect::CloseClient(id)) => {
-                    if let Some(top) = self
-                        .windows
-                        .iter()
-                        .find(|w| w.id == id)
-                        .and_then(|w| w.window.toplevel())
-                    {
+                    let Some(w) = self.windows.iter().find(|w| w.id == id) else {
+                        return false;
+                    };
+                    if let Some(top) = w.window.toplevel() {
                         top.send_close();
                         eprintln!("GRAFITO_CLOSE_REQUEST id={id}");
+                        return true;
                     }
-                    true
+                    #[cfg(feature = "xwayland")]
+                    if let Some(x) = w.window.x11_surface() {
+                        return self.x11.safe_close(x);
+                    }
+                    false
                 }
                 Err(_) => false,
             },
@@ -481,14 +485,17 @@ impl ShmHandler for State {
 }
 impl OutputHandler for State {}
 impl SeatHandler for State {
-    type KeyboardFocus = WlSurface;
+    type KeyboardFocus = KeyboardFocus;
     type PointerFocus = WlSurface;
     type TouchFocus = WlSurface;
     fn seat_state(&mut self) -> &mut SeatState<Self> {
         &mut self.seats
     }
-    fn focus_changed(&mut self, seat: &Seat<Self>, focus: Option<&WlSurface>) {
-        let client = focus.and_then(|surface| self.display_handle.get_client(surface.id()).ok());
+    fn focus_changed(&mut self, seat: &Seat<Self>, focus: Option<&KeyboardFocus>) {
+        // Do not grant native Wayland clipboard focus to the X server.
+        let client = focus
+            .and_then(KeyboardFocus::native_surface)
+            .and_then(|surface| self.display_handle.get_client(surface.id()).ok());
         set_data_device_focus(&self.display_handle, seat, client);
     }
 }
@@ -707,6 +714,7 @@ fn main() -> Result<()> {
     let mut shell_status = false;
     let mut use_egl = false;
     let mut use_x11 = false;
+    let mut x11_input_probe = false;
     for flag in std::env::args().skip(3) {
         match flag.as_str() {
             "--probe-input" if !probe_input => probe_input = true,
@@ -717,8 +725,12 @@ fn main() -> Result<()> {
             "--shell-status" if !shell_status => shell_status = true,
             "--egl" if !use_egl => use_egl = true,
             "--xwayland" if !use_x11 => use_x11 = true,
+            "--x11-input-probe" if !x11_input_probe => x11_input_probe = true,
             _ => return Err("unknown or duplicate mode".into()),
         }
+    }
+    if x11_input_probe && (!use_x11 || !on_request || probe_input || window_probe || latency) {
+        return Err("X11 input probe requires isolated XWayland and on-demand capture".into());
     }
     if window_probe && (probe_input || latency) {
         return Err("choose one probe mode".into());
@@ -871,6 +883,8 @@ fn main() -> Result<()> {
     };
     let started = Instant::now();
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");
+    #[cfg(feature = "xwayland")]
+    let mut x11_probe = x11::InputProbe::default();
     let mut probe_start: Option<Instant> = None;
     let mut probe_stage = 0;
     let mut window_start: Option<Instant> = None;
@@ -978,6 +992,10 @@ fn main() -> Result<()> {
                     Err(e) => return Err(e.into()),
                 }
             }
+        }
+        #[cfg(feature = "xwayland")]
+        if x11_input_probe {
+            x11_probe.step(&mut state, &capture, started.elapsed())?;
         }
         // Explicit test source: fixed synthetic input goes only to this private
         // lab socket, never to the host desktop or normal Wayland session.
@@ -1131,6 +1149,10 @@ fn main() -> Result<()> {
             eprintln!("GRAFITO_CAPTURE one requested framebuffer");
         }
         display.flush_clients()?;
+    }
+    #[cfg(feature = "xwayland")]
+    if x11_input_probe && !x11_probe.done() {
+        return Err("X11 input/close probe incomplete".into());
     }
     if window_probe && window_stage != CHORDS.len() {
         return Err("window shortcut probe incomplete".into());

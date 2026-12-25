@@ -7,13 +7,14 @@ license = "GPL-2.0-only"
 [features]
 default = []
 egl = ["smithay/renderer_gl"]
-xwayland = ["smithay/xwayland"]
+xwayland = ["smithay/xwayland", "dep:x11rb"]
 
 [dependencies]
 ultra-compositor-core = { path = "..", default-features = false }
 smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "desktop", "renderer_pixman"] }
 rustix = { version = "1", features = ["event","time"] }
 pixman = "=0.2.1"
+x11rb = { version = "=0.13.2", optional = true }
 
 [profile.release]
 opt-level = 2
