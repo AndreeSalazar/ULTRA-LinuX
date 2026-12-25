@@ -195,6 +195,8 @@ def main():
     action=sys.argv[1] if len(sys.argv)>1 else 'menu'
     if action=='menu': os.execvp('ultra-portapapeles-ui',['ultra-portapapeles-ui'])
     if action=='vigilar':
+        native='/usr/local/bin/ultra-portapapeles-vigilar'
+        if os.access(native,os.X_OK): os.execv(native,[native])
         watch(); return
     if action not in ('guardar','listar','copiar','pin','eliminar','borrar','presupuesto','pausa'):
         raise ValueError('Accion desconocida')

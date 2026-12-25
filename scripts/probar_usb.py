@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """ultra-usb supervisor on a fake sysfs: no real disks are probed or mounted."""
+import io
 import importlib.machinery
 import importlib.util
 import json
@@ -174,6 +175,40 @@ class Requests(unittest.TestCase):
                     dict(good, accion='formatear'), dict(good, extra=1)):
             with self.assertRaises(ValueError): self.decode(bad, 101)
         with self.assertRaisesRegex(ValueError, 'caducada'): self.decode(good, 200)
+
+
+class Notifications(unittest.TestCase):
+    def test_connected_read_only_and_duplicate(self):
+        entry = {'dispositivo': 'sdb1', 'nombre': 'MEMORIA', 'bytes': 2048,
+                 'sistema': 'vfat', 'escritura': False}
+        state = {'unidades': [entry]}
+        with patch.object(app, 'notify') as send:
+            app.notify_changes({}, state)
+            app.notify_changes(state, state)
+        self.assertEqual(send.call_count, 1)
+        self.assertEqual(send.call_args.args[0], 'USB conectado: MEMORIA')
+        self.assertIn('2.0 KB vfat (solo lectura)', send.call_args.args[1])
+
+    def test_safe_eject_and_unexpected_unplug(self):
+        state = {'unidades': [{'dispositivo': 'sdb1', 'nombre': 'MEMORIA'}]}
+        with patch.object(app, 'notify') as send:
+            app.notify_changes(state, {'expulsados': ['sdb1']})
+            app.notify_changes(state, {'expulsados': []})
+        self.assertEqual(send.call_args_list[0].args, ('USB expulsado', 'MEMORIA: ya puedes retirarlo.'))
+        self.assertEqual(send.call_args_list[1].args[0], 'USB retirado sin expulsar')
+        self.assertEqual(send.call_args_list[1].args[2], 'critical')
+
+    def test_bounded_binary_frames(self):
+        old = b'{}'
+        new = b'{"unidades":[]}'
+        buffer = io.BytesIO(len(old).to_bytes(4, 'little')+old+len(new).to_bytes(4, 'little')+new)
+        self.assertEqual(app.read_snapshot(buffer), {})
+        self.assertEqual(app.read_snapshot(buffer), {'unidades': []})
+        with self.assertRaisesRegex(ValueError, 'demasiado grande'):
+            app.read_snapshot(io.BytesIO((1024*1024+1).to_bytes(4, 'little')))
+        with self.assertRaisesRegex(ValueError, 'incompleto'):
+            app.read_snapshot(io.BytesIO((5).to_bytes(4,'little')+b'{}'))
+        self.assertEqual(app.read_snapshot(io.BytesIO(b'\x00'*4))['unidades'], [])
 
 
 if __name__ == '__main__': unittest.main(verbosity=2)

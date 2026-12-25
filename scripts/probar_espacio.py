@@ -26,6 +26,31 @@ class Almacenamiento(unittest.TestCase):
         self.assertIn('100.00 GiB en total', report)
         self.assertIn('10.00 GiB de reserva', report)
 
+    def test_watcher_replaces_process_with_native_binary(self):
+        native = '/usr/local/bin/ultra-espacio-vigilar'
+        with patch.object(os, 'geteuid', return_value=1000, create=True), \
+             patch.object(app['sys'], 'argv', ['ultra-espacio', 'vigilar']), \
+             patch.object(os.path, 'isfile', return_value=True), \
+             patch.object(os, 'access', return_value=True), \
+             patch.object(os, 'execv', side_effect=RuntimeError('exec sentinel')) as execute:
+            with self.assertRaisesRegex(RuntimeError, 'exec sentinel'):
+                app['main']()
+        execute.assert_called_once_with(native, [native])
+
+    def test_watcher_fallback_preserves_low_space_episodes(self):
+        limit = 4 * 1024**3
+        alert = 'Quedan menos de 4 GiB en la carpeta de usuario. Revisa Almacenamiento con Super+F7.'
+        samples = iter([limit - 1, 0, limit, limit - 1])
+        alerts = []
+        with patch.object(os, 'geteuid', return_value=1000, create=True), \
+             patch.object(app['sys'], 'argv', ['ultra-espacio', 'vigilar']), \
+             patch.object(os.path, 'isfile', return_value=False), \
+             patch.dict(globals_app, available=lambda: next(samples), notify=alerts.append), \
+             patch.object(time, 'sleep', return_value=None):
+            with self.assertRaises(StopIteration):
+                app['main']()
+        self.assertEqual(alerts, [alert, alert])
+
     def test_only_confirmed_and_still_closed_log_is_removed(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

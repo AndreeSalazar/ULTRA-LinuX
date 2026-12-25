@@ -190,6 +190,9 @@ def main():
     elif action == 'limpiar':
         print('Espacio retirado de registros ULTRA antiguos:', file_size(clean(log_candidates())))
     elif action == 'vigilar':
+        native = '/usr/local/bin/ultra-espacio-vigilar'
+        if os.path.isfile(native) and os.access(native, os.X_OK):
+            os.execv(native, [native])
         previous = None
         while True:
             low = available() < 4 * 1024**3

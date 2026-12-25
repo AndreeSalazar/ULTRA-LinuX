@@ -58,3 +58,14 @@ La seleccion explicita de texto e imagen sigue tambien el
 [ejemplo de multiples tipos de cliphist](https://github.com/sentriz/cliphist#faq).
 
 [Entrega PC, pruebas y captura](../evidencias/entrada/2026-10-31/README.md).
+
+
+### Supervisor Rust residente
+
+El punto de entrada ultra-portapapeles vigilar ejecuta el supervisor Rust
+nativo cuando esta instalado. Solo mantiene los dos procesos wl-paste;
+espera senales con sigwait (sin sondeo en reposo), conserva sesiones
+separadas y termina sus grupos al cerrar o fallar. El helper SQLite se
+ejecuta por copia, sin cambiar cuotas, pines, tipos ni filtros sensibles.
+El script probar_portapapeles_vigilar.py valida el ciclo de vida con un
+wl-paste simulado en PATH de una sesion UID1000; no lee el portapapeles real.

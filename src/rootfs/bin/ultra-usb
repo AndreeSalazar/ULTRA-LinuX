@@ -304,23 +304,46 @@ def request(device):
     raise ValueError('el supervisor USB no respondio')
 
 
+def notify_changes(previous, current):
+    """Same notification contract for native and fallback watchers."""
+    known = {e['dispositivo']: e for e in previous.get('unidades', [])}
+    now = {e['dispositivo']: e for e in current.get('unidades', [])}
+    now_ejected = set(current.get('expulsados', []))
+    for device, entry in now.items():
+        if device not in known:
+            mode = '' if entry.get('escritura') else ' (solo lectura)'
+            notify(f'USB conectado: {entry["nombre"]}', f'{human(entry["bytes"])} {entry["sistema"]}{mode}. Super+U para abrir, respaldar o expulsar.')
+    for device, entry in known.items():
+        if device not in now:
+            if device in now_ejected: notify('USB expulsado', f'{entry["nombre"]}: ya puedes retirarlo.')
+            else: notify('USB retirado sin expulsar', f'{entry["nombre"]}: la proxima vez usa Super+U > Expulsar para no perder datos.', 'critical')
+
+
+def read_snapshot(source):
+    header = source.read(4)
+    if len(header) != 4: raise ValueError('cabecera USB incompleta')
+    length = int.from_bytes(header, 'little')
+    if length > 1024*1024: raise ValueError('estado USB demasiado grande')
+    data = source.read(length)
+    if len(data) != length: raise ValueError('estado USB incompleto')
+    try:
+        doc = json.loads(data)
+        if isinstance(doc, dict): return doc
+    except (ValueError, UnicodeError): pass
+    return {'activo': False, 'unidades': [], 'expulsados': []}
+
+
 def watch():
-    """Notify on changes; runs inside the desktop session."""
-    known = {e['dispositivo']: e for e in status().get('unidades', [])}
+    """Native event watcher, or legacy polling if the binary is absent."""
+    native = '/usr/local/bin/ultra-usb-watch'
+    try: os.execv(native, [native])
+    except OSError: pass
+    known = status()
     while True:
         time.sleep(2)
         doc = status()
-        now = {e['dispositivo']: e for e in doc.get('unidades', [])}
-        now_ejected = set(doc.get('expulsados', []))
-        for device, entry in now.items():
-            if device not in known:
-                mode = '' if entry.get('escritura') else ' (solo lectura)'
-                notify(f'USB conectado: {entry["nombre"]}', f'{human(entry["bytes"])} {entry["sistema"]}{mode}. Super+U para abrir, respaldar o expulsar.')
-        for device, entry in known.items():
-            if device not in now:
-                if device in now_ejected: notify('USB expulsado', f'{entry["nombre"]}: ya puedes retirarlo.')
-                else: notify('USB retirado sin expulsar', f'{entry["nombre"]}: la proxima vez usa Super+U > Expulsar para no perder datos.', 'critical')
-        known = now
+        notify_changes(known, doc)
+        known = doc
 
 
 def menu():
@@ -355,6 +378,8 @@ def main():
     if os.geteuid() != 1000: raise ValueError('abrir como usuario del escritorio')
     if args == ['estado']: print(json.dumps(status()))
     elif args == ['vigilar']: watch()
+    elif args == ['--notificar-cambio']:
+        notify_changes(read_snapshot(sys.stdin.buffer), read_snapshot(sys.stdin.buffer))
     elif args in ([], ['menu']): menu()
     elif len(args) == 2 and args[0] == 'expulsar' and DEVICE.fullmatch(args[1]): request(args[1])
     else: raise ValueError('Uso: ultra-usb menu|estado|vigilar|expulsar sdX1')

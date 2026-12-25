@@ -3,6 +3,9 @@
 # Bounded observer; its output stays in the privileged session directory.
 set -uo pipefail
 [[ $(id -u) == 0 ]] || exit 1
+if [[ -x /usr/local/libexec/ultra-medir-sesion-rust ]]; then
+    exec /usr/local/libexec/ultra-medir-sesion-rust "$@"
+fi
 mode=${1:-software}
 case "$mode" in nvidia|software) ;; *) exit 2;; esac
 once=${2:-}

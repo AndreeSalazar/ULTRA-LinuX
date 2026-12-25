@@ -12,6 +12,7 @@ args.add_argument('--ram', action='store_true',help='Valida el analizador RAM Ru
 args.add_argument('--expected-base-sha',help='SHA-256 autorizado de una base EROFS ya validada.')
 args.add_argument('--archivos', action='store_true',help='Valida ULTRA Archivos con motor Rust, en VM desechable.')
 args.add_argument('--explorer', action='store_true',help='Prueba el explorador COSMIC y Thunar en el mismo escritorio aislado.')
+args.add_argument('--auxiliares',action='store_true',help='Integra los cuatro auxiliares nativos de bajo consumo.')
 args.add_argument('--package', action='store_true', help='Reempaqueta tras superar pruebas en un disco desechable nuevo.')
 args.add_argument('--installed',action='store_true',help='Prueba imagen empaquetada sin sobrescribir scripts instalados.')
 args.add_argument('--kernel', default='build/gestion-pc/ULTRA.EFI')
@@ -115,6 +116,15 @@ if opts.ram:
  files['usr/local/bin/ultra']=R/'src/rootfs/bin/ultra'
  files['usr/local/bin/ultra-ram']=R/'build/ram-rust/ultra-ram'
  files['tmp/ram-tests-linux']=R/'build/ram-rust/pruebas-linux'
+
+if opts.auxiliares:
+ for crate,exe,location,wrapper in [
+  ('medicion-rust','ultra-medir-sesion-rust','libexec','ultra-medir-sesion'),
+  ('usb-rust','ultra-usb-watch','bin','ultra-usb'),
+  ('portapapeles-rust','ultra-portapapeles-vigilar','bin','ultra-portapapeles'),
+  ('espacio-rust','ultra-espacio-vigilar','bin','ultra-espacio')]:
+  files[f'usr/local/{location}/{exe}']=R/'build'/crate/exe
+  files[f'usr/local/{location}/{wrapper}']=R/'src/rootfs/bin'/wrapper
 bundle=B/'terminal.tar'
 with tarfile.open(bundle,'w') as tar:
  for dst,src in files.items():
@@ -634,6 +644,12 @@ sum=$(sha256sum "$image" | cut -d' ' -f1)
 dd if="$image" of=/dev/vdc bs=4M conv=fsync status=none
 printf 'IMAGEN-PC %s %s\\n' "$n" "$sum"
 """
+  if opts.auxiliares:
+   checks=[]
+   for location,exe in [('libexec','ultra-medir-sesion-rust'),('bin','ultra-usb-watch'),('bin','ultra-portapapeles-vigilar'),('bin','ultra-espacio-vigilar')]:
+    f=f'usr/local/{location}/{exe}'
+    checks.append(f'test -x "$root/{f}" && cmp "$root/{f}" "/tmp/nuevo/{f}"')
+   pack=pack.replace('n=$(stat -c %s "$image")', '\n'.join(checks)+'\nn=$(stat -c %s "$image")')
   ps=B/'empaquetar-terminal.sh';ps.write_text(pack,encoding='utf-8',newline='\n')
   put(ps,'/arch/tmp/empaquetar-terminal.sh')
   print('EMPAQUETANDO TERMINAL',flush=True)
@@ -647,7 +663,7 @@ printf 'IMAGEN-PC %s %s\\n' "$n" "$sum"
     part=src.read(min(remaining,4*1024**2));assert part
     h.update(part);dst.write(part);remaining-=len(part)
   assert h.hexdigest()==m[2]
-  (B/'imagen.json').write_text(json.dumps(dict(bytes=n,sha256=m[2],base='7d026241bf64147c77861f993698b81c2dbf58f25af413421ad3cb4b485f5cbf'),indent=2),encoding='utf-8')
+  (B/'imagen.json').write_text(json.dumps(dict(bytes=n,sha256=m[2],base=expected),indent=2),encoding='utf-8')
   print('EXPORT VERIFIED',dest,m[2],flush=True)
 
 finally:

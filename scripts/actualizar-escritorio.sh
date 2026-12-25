@@ -42,7 +42,11 @@ fi
 bash "$lab/rootfs/terminal-rust/instalar.sh" "$art/sistema-a" "$art"
 bash "$lab/rootfs/archivos-rust/instalar.sh" "$art/sistema-a" "$art"
 bash "$lab/rootfs/ram-rust/instalar.sh" "$art/sistema-a" "$art"
-{ find "$lab/rootfs/bin" "$lab/rootfs/desktop" "$lab/rootfs/fuentes" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum;
+bash "$lab/rootfs/medicion-rust/instalar.sh" "$art/sistema-a" "$art"
+bash "$lab/rootfs/usb-rust/instalar.sh" "$art/sistema-a" "$art"
+bash "$lab/rootfs/portapapeles-rust/instalar.sh" "$art/sistema-a" "$art"
+bash "$lab/rootfs/espacio-rust/instalar.sh" "$art/sistema-a" "$art"
+{ find "$lab/rootfs/bin" "$lab/rootfs/desktop" "$lab/rootfs/fuentes" "$lab/rootfs/medicion-rust" "$lab/rootfs/usb-rust" "$lab/rootfs/portapapeles-rust" "$lab/rootfs/espacio-rust" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum;
   sha256sum "$lab/actualizar-escritorio.sh"; } > fuentes-escritorio.sha256
 sudo install -m 0644 "$lab/rootfs/desktop/"* "$art/sistema-a/etc/ultra/"
 sudo install -D -m 0644 "$lab/rootfs/modprobe/ultra-nvidia.conf" "$art/sistema-a/etc/modprobe.d/ultra-nvidia.conf"
