@@ -1,0 +1,5 @@
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 19.1.7, 256 bits)
+GRAFITO_EGL_SMOKE_OK pixels=2048 exact_pixman_match=true top=[255, 0, 0, 255] bottom=[0, 0, 255, 255]
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 19.1.7, 256 bits)
+Error: "hardware GPU required; software renderer rejected"
+Error: "requested EGL device not enumerated"

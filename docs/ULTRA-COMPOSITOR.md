@@ -419,3 +419,47 @@ La prueba desktop inicia el sink virtual al 100%; la secuencia
 completa de boost permanece en --windows --audio.
 Hyprland y A: intactos; siguiente paso backend EGL, DRM/KMS
 y compatibilidad XWayland, después medir GPU y juegos en metal.
+
+## 0.9 — backend EGL/GLES offscreen opcional (2026-12-25)
+
+Grafito conserva Pixman por defecto. La feature opcional `egl`
+habilita Smithay GLES, con `--egl` explícito en la sesión de prueba.
+Inicialización EGL aislada en egl_backend.rs, un framebuffer
+persistente, el mismo OutputDamageTracker y la misma política no_std
+sin alloc. No se comparten contextos entre hilos; las llamadas unsafe
+se limitan al adaptador EGL/GL documentado, no al núcleo. El dispositivo
+se selecciona por render node o ruta DRM (`GRAFITO_EGL_DEVICE`).
+`GRAFITO_REQUIRE_GPU=1` rechaza ausencia de nodo y nombres conocidos
+de renderizado software, pero no equivale a demostrar rendimiento
+de hardware. Sin selección explícita, Mesa surfaceless permite el
+laboratorio CPU. No hay DRM master, KMS, salida real ni DMA-BUF
+anunciado a clientes; XWayland sigue pendiente.
+
+Linux cargo check --locked con y sin egl, ambos correctos; cargo tree
+confirma que el núcleo sigue sin alloc. Prueba `--egl-smoke`:
+2048 píxeles RGBA idénticos a Pixman con patrón top/bottom asimétrico;
+se detectó y corrigió una inversión vertical en readback. El modo
+GPU requerido rechazó llvmpipe y la ruta inexistente renderD999 también.
+Reproducir:
+`cargo build --release --locked --features egl --manifest-path src/compositor-rust/wayland-lab/Cargo.toml`
+y ejecutar grafito-wayland-lab --egl-smoke. Los logs de nube están en
+grafito-egl-smoke.txt.
+
+Banco QEMU idéntico, 2 vCPU/2 GiB, dos superficies layer-shell,
+dos ventanas, tres clientes GTK, workspace 2→1 y volumen virtual
+125% confirmado. EGL llvmpipe LLVM 23.1.4: 22 repintados,
+6.119.796 píxeles de daño, 142147 KiB PSS (138,82 MiB);
+segunda ejecución con etiqueta correcta: 21 draws, 7.981.036
+píxeles, 142559 KiB PSS (139,22 MiB). Pixman: 22 draws,
+6.900.594 píxeles, 8011 KiB PSS (7,82 MiB). Capturas reales,
+una por prueba. No inferir FPS ni latencia física; EGL por CPU
+consume mucho más en este entorno, por eso no sustituye Pixman
+por defecto. La UI de laboratorio muestra el backend seleccionado
+por el banco; la ejecución EGL verifica el backend en el log.
+Binario EGL/Pixman probado SHA-256:
+8256ecc7c30d803257df626c008f1375c5bc540501e8d24f4308ea30701bf153.
+Artefacto local build/grafito-egl-transfer/grafito-wayland-lab.
+Reproducir banco existente con --desktop --audio y --egl;
+omitir --egl para Pixman. A: y Hyprland intactos.
+Siguiente fase XWayland, backend anidado/presentación DRM/KMS
+y prueba real de RTX 3060 con GPU obligatoria.

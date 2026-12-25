@@ -22,6 +22,7 @@ BUILD=(ROOT/'build').resolve()
 ap=argparse.ArgumentParser()
 ap.add_argument('--base',required=True)
 ap.add_argument('--binary',required=True)
+ap.add_argument('--egl',action='store_true',help='Prueba backend EGL offscreen; no implica GPU fisica')
 ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cliente GTK3 real')
 ap.add_argument('--latency',action='store_true',help='Mide 24 eventos hasta el render del cliente GTK')
 ap.add_argument('--windows',action='store_true',help='Prueba atajos sobre dos clientes reales')
@@ -251,6 +252,11 @@ echo GRAFITO-WAYLAND-OK
 """
     if args.latency:
         guest=guest.replace("--probe-input --capture-on-request","--probe-input --capture-on-request --latency-probe").replace("GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python","GRAFITO_LATENCY=1 GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python")
+    guest=guest.replace("export XDG_RUNTIME_DIR=$PWD", "export XDG_RUNTIME_DIR=$PWD\nexport GRAFITO_LAB_RENDERER="+("egl" if args.egl else "pixman"))
+    if args.egl:
+        guest=guest.replace(" --capture-on-request", " --capture-on-request --egl")
+        guest=guest.replace("export XDG_RUNTIME_DIR=$PWD", "export XDG_RUNTIME_DIR=$PWD\nexport MESA_SHADER_CACHE_DISABLE=true")
+        guest=guest.replace("echo GRAFITO-WAYLAND-OK","grep -F 'GRAFITO_BACKEND egl renderer=' server.log\necho GRAFITO-WAYLAND-OK")
     out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups '+('/usr/bin/dbus-run-session -- ' if audio else '')+'/usr/bin/bash -c '+shlex.quote(guest),90 if audio else 65)
     match=re.search(r'CAPTURE:([A-Za-z0-9+/=]+)',out)
     if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
@@ -276,7 +282,7 @@ echo GRAFITO-WAYLAND-OK
         def summarize(field):
             v=sorted(x[field] for x in samples)
             return dict(min=v[0],median=statistics.median(v),p95=v[math.ceil(len(v)*.95)-1],p99=v[math.ceil(len(v)*.99)-1],max=v[-1])
-        metrics=dict(schema=1,scope='QEMU synthetic key injection to GTK traced paint and completed Pixman render; excludes physical input/display',
+        metrics=dict(schema=1,scope='QEMU synthetic key injection to GTK traced paint and completed '+('EGL' if args.egl else 'Pixman')+' render; excludes physical input/display',
             count=len(samples),summary={field:summarize(field) for field in ('input_to_client_ms','client_to_paint_ms','paint_to_render_ms','input_to_render_ms')},samples=samples)
         (directory/'latency.json').write_text(json.dumps(metrics,indent=2),encoding='utf-8')
         print('GRAFITO_LATENCY_VALID',json.dumps(metrics['summary']),flush=True)

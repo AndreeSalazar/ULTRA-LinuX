@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bounded headless Wayland laboratory. Not a login session or hardware backend.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
+#[cfg(feature = "egl")]
+#[allow(unsafe_code)]
+mod egl_backend;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::{
     backend::{
@@ -652,6 +655,12 @@ impl RenderBackend for CpuPixman {
     }
 }
 fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--egl-smoke") {
+        #[cfg(feature = "egl")]
+        return egl_backend::smoke();
+        #[cfg(not(feature = "egl"))]
+        return Err("EGL feature not compiled".into());
+    }
     let capture = std::env::args_os().nth(1).ok_or(
         "usage: grafito-wayland-lab OUTPUT.ppm [seconds] [--probe-input] [--capture-on-request]",
     )?;
@@ -666,6 +675,7 @@ fn main() -> Result<()> {
     let mut window_probe = false;
     let mut audio_control = false;
     let mut shell_status = false;
+    let mut use_egl = false;
     for flag in std::env::args().skip(3) {
         match flag.as_str() {
             "--probe-input" if !probe_input => probe_input = true,
@@ -674,6 +684,7 @@ fn main() -> Result<()> {
             "--window-probe" if !window_probe => window_probe = true,
             "--audio-control" if !audio_control => audio_control = true,
             "--shell-status" if !shell_status => shell_status = true,
+            "--egl" if !use_egl => use_egl = true,
             _ => return Err("unknown or duplicate mode".into()),
         }
     }
@@ -798,7 +809,17 @@ fn main() -> Result<()> {
     } else {
         None
     };
-    let mut renderer: Box<dyn RenderBackend> = Box::new(CpuPixman::new(&output)?);
+    let mut renderer: Box<dyn RenderBackend> = if use_egl {
+        #[cfg(feature = "egl")]
+        {
+            Box::new(egl_backend::EglBackend::new(&output)?)
+        }
+        #[cfg(not(feature = "egl"))]
+        return Err("EGL feature not compiled".into());
+    } else {
+        eprintln!("GRAFITO_BACKEND pixman");
+        Box::new(CpuPixman::new(&output)?)
+    };
     let listener = ListeningSocket::bind("grafito-lab")?;
     let started = Instant::now();
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");

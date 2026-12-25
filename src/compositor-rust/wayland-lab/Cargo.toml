@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-only"
 
+[features]
+default = []
+egl = ["smithay/renderer_gl"]
+
 [dependencies]
 ultra-compositor-core = { path = "..", default-features = false }
 smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "desktop", "renderer_pixman"] }

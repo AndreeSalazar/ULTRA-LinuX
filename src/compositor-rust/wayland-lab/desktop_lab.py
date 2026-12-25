@@ -64,6 +64,9 @@ def add(parent,child,expand=False):
 def write_marker(name,text):
     p=runtime/name
     if not p.exists():p.write_text(text,encoding="utf-8")
+def lab_renderer():
+    # The isolated harness selects and asserts the server backend.
+    return {"egl": "EGL/GLES", "pixman": "Pixman"}.get(os.environ.get("GRAFITO_LAB_RENDERER"), "no verificado")
 def status():
     try:return json.loads((runtime/"grafito-status.json").read_text())
     except (OSError,ValueError):return {}
@@ -109,7 +112,7 @@ def make_shell():
     add(foot,Gtk.Box(),True)
     add(foot,label("CABINA  /  SONIDO","brand"))
     add(foot,Gtk.Box(),True)
-    add(foot,label("WAYLAND  ·  PIXMAN","muted"))
+    add(foot,label("WAYLAND  ·  "+lab_renderer().upper(),"muted"))
     top.show_all();dock.show_all()
     stage=[0]
     last_active=[None]
@@ -155,7 +158,7 @@ def make_cabina():
     card=add(root,box(spacing=8,name="card"))
     add(card,label("COMPOSITOR","cyan"))
     state=add(card,label("Esperando datos…","label"))
-    add(card,label("Wayland  ·  Layer-shell  ·  Pixman","label"))
+    add(card,label("Wayland  ·  Layer-shell  ·  "+lab_renderer(),"label"))
     add(card,label("Salida de laboratorio 1280 × 720","muted"))
     add(card,label("GPU física: no conectada","muted"))
     add(root,Gtk.Box(),True)
