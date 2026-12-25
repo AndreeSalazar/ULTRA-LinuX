@@ -1,0 +1,7 @@
+target=x86_64-unknown-none
+size_bytes=4312
+sha256=8990D76B4B20F54B6BF93100839BE041C404B6771270A5B3975475D2B29CBCCD
+format=ELF64 ET_DYN static PIE, entry=0x1230
+PT_INTERP=absent DT_NEEDED=absent
+PT_DYNAMIC and relocations present, link proof only, not booted
+Reproduce: cargo build --release --locked --no-default-features --target x86_64-unknown-none --manifest-path src/compositor-rust/Cargo.toml --example nostd_smoke

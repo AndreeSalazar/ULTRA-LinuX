@@ -5,6 +5,10 @@ edition = "2021"
 license = "GPL-2.0-only"
 description = "Experimental deterministic window policy for ULTRA; no Wayland backend yet"
 
+[features]
+default = ["alloc"]
+alloc = []
+
 [lib]
 path = "src/lib.rs"
 
@@ -18,3 +22,11 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[[example]]
+name = "input_benchmark"
+required-features = ["alloc"]
+
+[[example]]
+name = "layout_benchmark"
+required-features = ["alloc"]

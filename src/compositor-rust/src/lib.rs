@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure, bounded desktop policy; no Wayland, GPU or privileges in this layer.
+#![no_std]
 #![forbid(unsafe_code)]
+
+#[cfg(feature = "alloc")]
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+#[cfg(feature = "alloc")]
+use alloc::vec::Vec;
 
 pub mod controls;
 pub mod input;
@@ -130,12 +138,135 @@ struct Window {
     workspace: Workspace,
     mode: Mode,
 }
+
+const EMPTY_WINDOW: Window = Window {
+    id: 0,
+    workspace: Workspace(1),
+    mode: Mode::Tiled,
+};
+
+/// Bounded dense window store; no allocation, no unsafe, insertion order preserved.
+struct WindowStore {
+    entries: [Window; MAX_WINDOWS],
+    len: usize,
+}
+impl Default for WindowStore {
+    fn default() -> Self {
+        Self {
+            entries: [EMPTY_WINDOW; MAX_WINDOWS],
+            len: 0,
+        }
+    }
+}
+impl core::ops::Deref for WindowStore {
+    type Target = [Window];
+    fn deref(&self) -> &Self::Target {
+        &self.entries[..self.len]
+    }
+}
+impl core::ops::DerefMut for WindowStore {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.entries[..self.len]
+    }
+}
+impl WindowStore {
+    fn push(&mut self, window: Window) -> Result<(), Error> {
+        if self.len >= MAX_WINDOWS {
+            return Err(Error::Capacity);
+        }
+        self.entries[self.len] = window;
+        self.len += 1;
+        Ok(())
+    }
+    fn remove(&mut self, i: usize) -> Option<Window> {
+        if i >= self.len {
+            return None;
+        }
+        let value = self.entries[i];
+        self.entries.copy_within(i + 1..self.len, i);
+        self.len -= 1;
+        self.entries[self.len] = EMPTY_WINDOW;
+        Some(value)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Placement {
     pub id: WindowId,
     pub rect: Rect,
     pub focused: bool,
     pub fullscreen: bool,
+}
+
+const EMPTY_PLACEMENT: Placement = Placement {
+    id: 0,
+    rect: Rect {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+    },
+    focused: false,
+    fullscreen: false,
+};
+
+/// Caller-owned fixed layout scratch. Reuse across updates; only initialized
+/// entries are exposed. The storage is bounded by MAX_WINDOWS.
+#[derive(Debug, Eq, PartialEq)]
+pub struct LayoutBuffer {
+    entries: [Placement; MAX_WINDOWS],
+    len: usize,
+}
+impl Default for LayoutBuffer {
+    fn default() -> Self {
+        Self {
+            entries: [EMPTY_PLACEMENT; MAX_WINDOWS],
+            len: 0,
+        }
+    }
+}
+impl LayoutBuffer {
+    pub fn as_slice(&self) -> &[Placement] {
+        &self.entries[..self.len]
+    }
+    pub fn clear(&mut self) {
+        self.len = 0;
+    }
+    fn push(&mut self, p: Placement) -> Result<(), Error> {
+        if self.len >= MAX_WINDOWS {
+            return Err(Error::Capacity);
+        }
+        self.entries[self.len] = p;
+        self.len += 1;
+        Ok(())
+    }
+}
+impl core::ops::Deref for LayoutBuffer {
+    type Target = [Placement];
+    fn deref(&self) -> &Self::Target {
+        self.as_slice()
+    }
+}
+
+// Both wrappers share the same tiling logic. The alloc adapter avoids
+// initializing the entire fixed buffer for callers that prefer a Vec.
+trait LayoutSink {
+    fn append(&mut self, p: Placement) -> Result<(), Error>;
+}
+impl LayoutSink for LayoutBuffer {
+    fn append(&mut self, p: Placement) -> Result<(), Error> {
+        self.push(p)
+    }
+}
+#[cfg(feature = "alloc")]
+impl LayoutSink for Vec<Placement> {
+    fn append(&mut self, p: Placement) -> Result<(), Error> {
+        if self.len() >= MAX_WINDOWS {
+            return Err(Error::Capacity);
+        }
+        self.push(p);
+        Ok(())
+    }
 }
 
 /// One pending frame at most, regardless of how many changes arrive per cycle.
@@ -164,7 +295,7 @@ impl FrameGate {
 
 pub struct Desktop {
     active: Workspace,
-    windows: Vec<Window>,
+    windows: WindowStore,
     focus: [Option<WindowId>; WORKSPACES],
     fullscreen: [Option<WindowId>; WORKSPACES],
     gate: FrameGate,
@@ -174,7 +305,7 @@ impl Default for Desktop {
     fn default() -> Self {
         Self {
             active: Workspace(1),
-            windows: Vec::new(),
+            windows: WindowStore::default(),
             focus: [None; WORKSPACES],
             fullscreen: [None; WORKSPACES],
             gate: FrameGate::default(),
@@ -245,7 +376,7 @@ impl Desktop {
             id,
             workspace: ws,
             mode: Mode::Tiled,
-        });
+        })?;
         if self.fullscreen[ws.index()].is_none() {
             self.focus[ws.index()] = Some(id);
         }
@@ -256,7 +387,7 @@ impl Desktop {
     }
     pub fn unmap(&mut self, id: WindowId) -> Result<(), Error> {
         let i = self.lookup(id)?;
-        let ws = self.windows.remove(i).workspace;
+        let ws = self.windows.remove(i).ok_or(Error::Missing)?.workspace;
         if self.fullscreen[ws.index()] == Some(id) {
             self.fullscreen[ws.index()] = None;
         }
@@ -286,26 +417,35 @@ impl Desktop {
         if let Some(id) = self.fullscreen[ws.index()] {
             return Some(id);
         }
-        let ids: Vec<_> = self
+        let focused = self.focused();
+        let mut ids = self
             .windows
             .iter()
             .filter(|w| w.workspace == ws)
-            .map(|w| w.id)
-            .collect();
-        if ids.is_empty() {
-            return None;
+            .map(|w| w.id);
+        let first = ids.next()?;
+        let mut last = first;
+        let mut prior = None;
+        let mut next = None;
+        for id in ids {
+            if Some(last) == focused {
+                next = Some(id);
+            }
+            if Some(id) == focused {
+                prior = Some(last);
+            }
+            last = id;
         }
-        let next = match self
-            .focused()
-            .and_then(|id| ids.iter().position(|&v| v == id))
-        {
-            Some(i) if backward => (i + ids.len() - 1) % ids.len(),
-            Some(i) => (i + 1) % ids.len(),
-            None => 0,
+        let selected = match focused {
+            Some(f) if backward && f == first => last,
+            Some(_) if backward => prior.unwrap_or(first),
+            Some(_) => next.unwrap_or(first),
+            None => first,
         };
-        let _ = self.focus(ids[next]);
-        Some(ids[next])
+        let _ = self.focus(selected);
+        Some(selected)
     }
+
     pub fn move_window(&mut self, id: WindowId, target: Workspace) -> Result<(), Error> {
         let i = self.lookup(id)?;
         let source = self.windows[i].workspace;
@@ -352,58 +492,79 @@ impl Desktop {
         Ok(())
     }
 
-    /// A deterministic split policy inspired by tiling, not a clone of Hyprland's
-    /// internal dwindle implementation. Floating windows are clipped to output.
-    pub fn placements(&self, output: Rect) -> Result<Vec<Placement>, Error> {
+    /// Deterministic split policy. No heap allocation, no temporary lists.
+    /// On failure the output buffer is empty (never a partial layout).
+    pub fn layout_into(&self, output: Rect, buffer: &mut LayoutBuffer) -> Result<(), Error> {
+        buffer.clear();
+        let result = self.layout_impl(output, buffer);
+        if result.is_err() {
+            buffer.clear();
+        }
+        result
+    }
+
+    fn layout_impl<S: LayoutSink>(&self, output: Rect, buffer: &mut S) -> Result<(), Error> {
         let ws = self.active;
         if let Some(id) = self.fullscreen[ws.index()] {
-            return Ok(vec![Placement {
+            return buffer.append(Placement {
                 id,
                 rect: output,
                 focused: true,
                 fullscreen: true,
-            }]);
+            });
         }
-        let mut tiled: Vec<WindowId> = Vec::new();
-        let mut floating = Vec::new();
-        for w in self.windows.iter().filter(|w| w.workspace == ws) {
-            match w.mode {
-                Mode::Tiled => tiled.push(w.id),
-                Mode::Floating(r) => floating.push((w.id, r)),
-            }
-        }
-        let mut result = Vec::with_capacity(tiled.len() + floating.len());
-        if !tiled.is_empty() {
+        let tiled_count = self
+            .windows
+            .iter()
+            .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
+            .count();
+        if tiled_count != 0 {
             let mut rest = output.inset(self.gap)?;
-            for (i, &id) in tiled.iter().enumerate() {
-                let r = if i + 1 == tiled.len() {
+            for (i, w) in self
+                .windows
+                .iter()
+                .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
+                .enumerate()
+            {
+                let r = if i + 1 == tiled_count {
                     rest
                 } else {
                     let (a, b) = rest.split(self.gap)?;
                     rest = b;
                     a
                 };
-                result.push(Placement {
-                    id,
+                buffer.append(Placement {
+                    id: w.id,
                     rect: r,
-                    focused: self.focused() == Some(id),
+                    focused: self.focused() == Some(w.id),
                     fullscreen: false,
-                });
+                })?;
             }
         }
-        for (id, w) in floating {
-            let width = w.width.min(output.width);
-            let height = w.height.min(output.height);
-            let x = w.x.clamp(output.x, output.x + output.width - width);
-            let y = w.y.clamp(output.y, output.y + output.height - height);
-            result.push(Placement {
-                id,
-                rect: Rect::new(x, y, width, height)?,
-                focused: self.focused() == Some(id),
-                fullscreen: false,
-            });
+        for w in self.windows.iter().filter(|w| w.workspace == ws) {
+            if let Mode::Floating(r) = w.mode {
+                let width = r.width.min(output.width);
+                let height = r.height.min(output.height);
+                let x = r.x.clamp(output.x, output.x + output.width - width);
+                let y = r.y.clamp(output.y, output.y + output.height - height);
+                buffer.append(Placement {
+                    id: w.id,
+                    rect: Rect::new(x, y, width, height)?,
+                    focused: self.focused() == Some(w.id),
+                    fullscreen: false,
+                })?;
+            }
         }
-        Ok(result)
+        Ok(())
+    }
+
+    /// Compatibility adapter for existing alloc-capable clients.
+    /// New compositors should retain a LayoutBuffer and call layout_into.
+    #[cfg(feature = "alloc")]
+    pub fn placements(&self, output: Rect) -> Result<Vec<Placement>, Error> {
+        let mut buffer = Vec::with_capacity(self.len());
+        self.layout_impl(output, &mut buffer)?;
+        Ok(buffer)
     }
 }
 #[cfg(test)]
@@ -411,6 +572,11 @@ mod tests {
     use super::*;
     fn ws(n: u8) -> Workspace {
         Workspace::new(n).unwrap()
+    }
+    fn layout(d: &Desktop, rect: Rect) -> Result<LayoutBuffer, Error> {
+        let mut out = LayoutBuffer::default();
+        d.layout_into(rect, &mut out)?;
+        Ok(out)
     }
     fn output() -> Rect {
         Rect::new(0, 0, 1920, 1080).unwrap()
@@ -439,7 +605,7 @@ mod tests {
         let mut d = Desktop::default();
         d.map(1, ws(2)).unwrap();
         assert!(!d.pending_frame());
-        assert!(d.placements(output()).unwrap().is_empty());
+        assert!(layout(&d, output()).unwrap().is_empty());
         d.switch(ws(2));
         assert_eq!(d.focused(), Some(1));
         assert!(d.take_frame().is_some());
@@ -463,7 +629,7 @@ mod tests {
         for id in 1..=6 {
             d.map(id, ws(1)).unwrap();
         }
-        let r = d.placements(output()).unwrap();
+        let r = layout(&d, output()).unwrap();
         assert_eq!(r.len(), 6);
         for (i, a) in r.iter().enumerate() {
             assert!(output().contains(a.rect));
@@ -477,7 +643,7 @@ mod tests {
         let mut d = Desktop::default();
         d.map(1, ws(1)).unwrap();
         assert_eq!(
-            d.placements(Rect::new(0, 0, 2, 2).unwrap()),
+            layout(&d, Rect::new(0, 0, 2, 2).unwrap()),
             Err(Error::Geometry)
         );
         assert_eq!(Rect::new(u32::MAX, 0, 2, 2), Err(Error::Geometry));
@@ -489,8 +655,8 @@ mod tests {
         d.map(2, ws(1)).unwrap();
         d.toggle_fullscreen(1).unwrap();
         assert_eq!(
-            d.placements(output()).unwrap(),
-            vec![Placement {
+            layout(&d, output()).unwrap().as_slice(),
+            &[Placement {
                 id: 1,
                 rect: output(),
                 focused: true,
@@ -499,10 +665,10 @@ mod tests {
         );
         assert_eq!(d.focus(2), Err(Error::Inactive));
         d.switch(ws(2));
-        assert!(d.placements(output()).unwrap().is_empty());
+        assert!(layout(&d, output()).unwrap().is_empty());
         d.switch(ws(1));
         d.toggle_fullscreen(1).unwrap();
-        assert_eq!(d.placements(output()).unwrap().len(), 2);
+        assert_eq!(layout(&d, output()).unwrap().len(), 2);
     }
     #[test]
     fn move_and_unmap_restore_focus() {
@@ -514,7 +680,7 @@ mod tests {
         assert_eq!(d.focused(), Some(1));
         d.switch(ws(3));
         assert_eq!(d.focused(), Some(2));
-        assert!(!d.placements(output()).unwrap()[0].fullscreen);
+        assert!(!layout(&d, output()).unwrap()[0].fullscreen);
         d.unmap(2).unwrap();
         assert!(d.focused().is_none());
     }
@@ -524,7 +690,7 @@ mod tests {
         d.map(1, ws(1)).unwrap();
         d.set_mode(1, Mode::Floating(Rect::new(1900, 1000, 400, 500).unwrap()))
             .unwrap();
-        assert!(output().contains(d.placements(output()).unwrap()[0].rect));
+        assert!(output().contains(layout(&d, output()).unwrap()[0].rect));
     }
     #[test]
     fn focus_cycle_wraps() {
@@ -533,5 +699,52 @@ mod tests {
         d.map(2, ws(1)).unwrap();
         assert_eq!(d.cycle(false), Some(1));
         assert_eq!(d.cycle(true), Some(2));
+    }
+    #[test]
+    fn layout_recovers_after_capacity_and_geometry_errors() {
+        let mut d = Desktop::default();
+        for id in 1..=MAX_WINDOWS as u64 {
+            d.map(id, ws(1)).unwrap();
+        }
+        let mut buffer = LayoutBuffer::default();
+        assert_eq!(d.layout_into(output(), &mut buffer), Err(Error::Geometry));
+        assert!(buffer.is_empty());
+        for id in 1..=MAX_WINDOWS as u64 - 2 {
+            d.unmap(id).unwrap();
+        }
+        d.layout_into(output(), &mut buffer).unwrap();
+        assert_eq!(buffer.len(), 2);
+        assert_eq!(buffer[0].id, 255);
+        assert_eq!(buffer[1].id, 256);
+        assert!(d.map(999, ws(2)).is_ok());
+    }
+    #[test]
+    fn dense_remove_keeps_order_and_reuses_slot() {
+        let mut d = Desktop::default();
+        let mut buffer = LayoutBuffer::default();
+        d.map(1, ws(1)).unwrap();
+        d.map(2, ws(1)).unwrap();
+        d.map(3, ws(1)).unwrap();
+        d.unmap(2).unwrap();
+        d.map(4, ws(1)).unwrap();
+        d.layout_into(output(), &mut buffer).unwrap();
+        assert_eq!([buffer[0].id, buffer[1].id, buffer[2].id], [1, 3, 4]);
+        d.focus(1).unwrap();
+        assert_eq!(d.cycle(true), Some(4));
+    }
+    #[cfg(feature = "alloc")]
+    #[test]
+    fn alloc_compatibility_matches_fixed_layout() {
+        let mut d = Desktop::default();
+        let mut buffer = LayoutBuffer::default();
+        d.map(10, ws(1)).unwrap();
+        d.map(20, ws(1)).unwrap();
+        d.set_mode(20, Mode::Floating(Rect::new(10, 20, 80, 90).unwrap()))
+            .unwrap();
+        d.layout_into(output(), &mut buffer).unwrap();
+        assert_eq!(
+            d.placements(output()).unwrap().as_slice(),
+            buffer.as_slice()
+        );
     }
 }

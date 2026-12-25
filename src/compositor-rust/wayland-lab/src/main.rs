@@ -61,7 +61,7 @@ use ultra_compositor_core::{
         apply_window, AudioAction, DesktopAction, ShortcutDecision, Shortcuts, WindowEffect,
     },
     input::{InputEvent, InputRouter},
-    Desktop, Placement, Rect, MAX_WINDOWS,
+    Desktop, LayoutBuffer, Rect, MAX_WINDOWS,
 };
 const W: i32 = 1280;
 const H: i32 = 720;
@@ -90,7 +90,7 @@ struct State {
     data_device: DataDeviceState,
     display_handle: DisplayHandle,
     input: InputRouter,
-    layout: Vec<Placement>,
+    layout: LayoutBuffer,
     shortcuts: Shortcuts,
     audio: Option<std::sync::mpsc::SyncSender<AudioAction>>,
     compositor: CompositorState,
@@ -326,10 +326,10 @@ impl State {
     }
     fn reflow(&mut self) {
         let Some(rect) = self.area() else { return };
-        let Ok(placements) = self.policy.placements(rect) else {
+        if self.policy.layout_into(rect, &mut self.layout).is_err() {
+            eprintln!("GRAFITO_LAYOUT_REJECT");
             return;
-        };
-        self.layout = placements;
+        }
         // Real visibility follows the selected workspace/fullscreen; retain the client object.
         for window in &self.windows {
             if !self.layout.iter().any(|p| p.id == window.id) {
@@ -342,7 +342,7 @@ impl State {
                 }
             }
         }
-        for p in &self.layout {
+        for p in self.layout.iter() {
             let Some(w) = self.windows.iter().find(|w| w.id == p.id) else {
                 continue;
             };
@@ -741,7 +741,7 @@ fn main() -> Result<()> {
         data_device: DataDeviceState::new::<State>(&dh),
         display_handle: dh.clone(),
         input: InputRouter::default(),
-        layout: Vec::new(),
+        layout: LayoutBuffer::default(),
         shortcuts: Shortcuts::default(),
         audio,
         compositor: CompositorState::new::<State>(&dh),

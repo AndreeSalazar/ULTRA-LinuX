@@ -1,0 +1,13 @@
+Windows, 500000 events, 8 windows, 7 rounds, checksum=966159
+desktop_bytes=8512 layout_bytes=8200 input_bytes=784
+run=1 alloc_ns=120190200 fixed_ns=76689300 cached_ns=9810800
+run=2 alloc_ns=122180600 fixed_ns=77660700 cached_ns=8536100
+run=3 alloc_ns=120837400 fixed_ns=74674700 cached_ns=8595700
+run=4 alloc_ns=121962200 fixed_ns=74761900 cached_ns=8210200
+run=5 alloc_ns=120852200 fixed_ns=73527500 cached_ns=7292800
+run=6 alloc_ns=120825300 fixed_ns=74308900 cached_ns=7021200
+run=7 alloc_ns=123162500 fixed_ns=71651000 cached_ns=10383900
+median_alloc_ns=120852200 median_fixed_ns=74674700 median_cached_ns=8536100
+Old binary baseline median_alloc_ns=118782000 median_cached_ns=7262600
+Old binary repeat median_alloc_ns=139981700 median_cached_ns=8632200
+Reproduce: cargo run --release --locked --manifest-path src/compositor-rust/Cargo.toml --example layout_benchmark

@@ -126,7 +126,7 @@ impl Shortcuts {
         }
         self.held[ix] = pressed;
         if !pressed {
-            return if std::mem::replace(&mut self.captured[ix], false) {
+            return if core::mem::replace(&mut self.captured[ix], false) {
                 ShortcutDecision::Consume
             } else {
                 ShortcutDecision::Forward
@@ -308,8 +308,8 @@ mod tests {
         apply_window(&mut d, WindowAction::Switch(ws(2))).unwrap();
         assert_eq!(d.focused(), Some(2));
         apply_window(&mut d, WindowAction::Fullscreen).unwrap();
-        let p = d
-            .placements(crate::Rect::new(0, 0, 1280, 720).unwrap())
+        let mut p = crate::LayoutBuffer::default();
+        d.layout_into(crate::Rect::new(0, 0, 1280, 720).unwrap(), &mut p)
             .unwrap();
         assert!(p[0].fullscreen);
         assert_eq!(

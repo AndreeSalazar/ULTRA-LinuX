@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use ultra_compositor_core::{Desktop, Rect, Workspace};
+use ultra_compositor_core::{Desktop, LayoutBuffer, Rect, Workspace};
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.as_slice() != ["--demo"] {
@@ -17,7 +17,9 @@ fn main() {
         d.active().number(),
         d.len()
     );
-    for w in d.placements(view).unwrap() {
+    let mut layout = LayoutBuffer::default();
+    d.layout_into(view, &mut layout).unwrap();
+    for w in layout.iter() {
         println!(
             "id={} x={} y={} width={} height={} focused={}",
             w.id,

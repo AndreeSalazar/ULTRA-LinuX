@@ -382,3 +382,40 @@ y el binario `build/grafito-desktop-lab/target/release/grafito-wayland-lab`.
 A: y Hyprland permanecen intactos. Próxima fase: backend EGL
 anidado/entrada real, UI shell nativa ligera, audio por aplicación,
 DRM/KMS y XWayland, comprobar juegos y medir con la misma carga.
+
+## 0.8 — núcleo portable sin allocator (2026-12-25)
+
+El núcleo de Grafito usa `#![no_std]`, prohíbe unsafe y mantiene
+256 ventanas y placements en almacenamiento fijo. `layout_into`
+reutiliza el buffer del llamador, `route_cached` evita recomputar
+el mosaico por evento y `alloc` conserva la interfaz Vec opcional.
+Wayland enlaza con default-features=false. No implica que todo
+Wayland, Smithay, PipeWire o el compositor sean freestanding.
+Pruebas: 23 núcleo + 1 audio con alloc; 22 núcleo + 1 audio
+sin alloc en Windows; 22 núcleo sin alloc en Linux; Clippy limpio.
+El ejemplo nostd_smoke enlaza ELF64 x86_64-unknown-none sin
+allocator, PT_INTERP ni DT_NEEDED, 4312 bytes; PIE con metadatos
+dinámicos/relocaciones, entrada 0x1230. No es un arranque BMO.
+El ejemplo usa una excepción acotada a no_mangle en el símbolo
+ABI _start, no bloques unsafe; el núcleo conserva forbid.
+
+Benchmark Windows, 500.000 eventos, 8 ventanas, 7 rondas
+alternando orden, checksum 966159: mediana 120,852 ms API Vec,
+74,675 ms buffer fijo y 8,536 ms layout cacheado. Binario anterior
+118,782 y 139,982 ms en dos mediciones (cacheado 7,263 y
+8,632 ms respectivamente). Mejora 1,59–1,87x en reconstrucción
+del layout para esta carga; no mide latencia de pantalla ni
+rendimiento de juego. Estructuras fijas Desktop 8512 B,
+LayoutBuffer 8200 B, InputRouter 784 B; una capacidad fija puede
+costar más memoria que un Vec para pocas ventanas.
+Evidencia: grafito-nostd-benchmark.txt y grafito-nostd-elf.txt.
+
+QEMU real del prototipo Wayland: 2 superficies layer-shell,
+2 toplevels, 3 clientes, workspace 2→1 y audio virtual 125%.
+21 repintados/22 s, un repintado durante 2 s de reposo, PSS
+7339 KiB (7,17 MiB) del compositor; captura y reporte adjuntos.
+No prueba GPU, sonido físico, input-to-photon ni BMO en metal.
+La prueba desktop inicia el sink virtual al 100%; la secuencia
+completa de boost permanece en --windows --audio.
+Hyprland y A: intactos; siguiente paso backend EGL, DRM/KMS
+y compatibilidad XWayland, después medir GPU y juegos en metal.

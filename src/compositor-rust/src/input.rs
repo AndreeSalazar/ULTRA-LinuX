@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Device-independent input events; no Wayland, evdev or OS dependencies.
 //! Codes follow the lab's portable numerical event contract, not an ABI promise.
-use crate::{Desktop, Placement, Rect, WindowId};
+use crate::{Desktop, LayoutBuffer, Placement, Rect, WindowId};
 
 pub const KEY_MAX: u16 = 767;
 pub const BUTTON_FIRST: u16 = 0x110;
@@ -53,8 +53,29 @@ impl InputRouter {
         desktop: &Desktop,
         output: Rect,
     ) -> Result<Routed, InputError> {
-        let placements = desktop.placements(output).map_err(|_| InputError::Output)?;
-        self.route_cached(event, &placements, desktop.focused(), output)
+        #[cfg(feature = "alloc")]
+        {
+            let placements = desktop.placements(output).map_err(|_| InputError::Output)?;
+            self.route_cached(event, &placements, desktop.focused(), output)
+        }
+        #[cfg(not(feature = "alloc"))]
+        {
+            let mut buffer = LayoutBuffer::default();
+            self.route_into(event, desktop, output, &mut buffer)
+        }
+    }
+    /// Reuse geometry storage; no allocation even without the alloc feature.
+    pub fn route_into(
+        &mut self,
+        event: InputEvent,
+        desktop: &Desktop,
+        output: Rect,
+        buffer: &mut LayoutBuffer,
+    ) -> Result<Routed, InputError> {
+        desktop
+            .layout_into(output, buffer)
+            .map_err(|_| InputError::Output)?;
+        self.route_cached(event, buffer.as_slice(), desktop.focused(), output)
     }
     /// Hot path: caller refreshes layout only after geometry/workspace changes.
     /// No heap allocation or tiling computation during event routing.
@@ -272,7 +293,8 @@ mod tests {
         let mut b = InputRouter::default();
         for ws in [1, 2, 1] {
             d.switch(Workspace::new(ws).unwrap());
-            let layout = d.placements(r).unwrap();
+            let mut layout = LayoutBuffer::default();
+            d.layout_into(r, &mut layout).unwrap();
             for n in 0..1000 {
                 let e = InputEvent::Move {
                     x: n * 37 % 1400 - 60,

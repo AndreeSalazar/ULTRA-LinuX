@@ -206,6 +206,8 @@ echo GRAFITO-AUDIO-VIRTUAL-OK
             guest=guest.replace("export XDG_RUNTIME_DIR=$PWD","export XDG_RUNTIME_DIR=$PWD\n"+setup,1).replace("--window-probe","--window-probe --audio-control").replace("trap 'kill \"$server\" 2>/dev/null || true' EXIT","",1)
             guest=guest.replace("echo GRAFITO-WINDOWS-OK","grep -F 'GRAFITO_AUDIO_OK raise volume=105 muted=false' server.log\ngrep -F 'GRAFITO_AUDIO_OK lower volume=100 muted=false' server.log\ngrep -F 'GRAFITO_AUDIO_OK mute volume=100 muted=true' server.log\n/usr/local/bin/grafito-audio --test-sink \"$sink\" status | grep -F 'volume=100 muted=true'\necho GRAFITO-AUDIO-SHORTCUTS-OK\necho GRAFITO-WINDOWS-OK")
     if args.desktop:
+        # The desktop regression only needs a verified 100% virtual starting state.
+        setup=setup.split('/usr/local/bin/grafito-audio --test-sink "$sink" boost 500',1)[0]
         guest="""set -eu
 cd /tmp/grafito-test
 export XDG_RUNTIME_DIR=$PWD
