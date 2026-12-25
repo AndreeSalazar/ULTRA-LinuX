@@ -7,7 +7,7 @@ Super = tecla Windows. Abre el panel visual con Super+F1 o Super+H.
   Ctrl + Alt + T | Abrir terminal
     También Super + Enter. TERMINAL.RS.
   Super + E | Abrir archivos
-    Thunar, gestor de archivos.
+    ULTRA Archivos, motor Rust. Super + Alt + E conserva el clásico.
   Super + I | Configuración
     Pantalla, sonido, apariencia y dispositivos.
   Alt + F2 | Buscar aplicaciones y ajustes
@@ -98,6 +98,9 @@ Super = tecla Windows. Abre el panel visual con Super+F1 o Super+H.
     Contadores y presión del kernel.
   ultra diagnostico gta | Diagnóstico GTA Enhanced
     Categorías del registro Epic/Heronite, sin exponer texto.
+
+  ultra ram | Consumo RAM real
+    PSS proporcional y caché, sin servicio residente.
 
 6. Apariencia y recuperación
 -----------------------------------

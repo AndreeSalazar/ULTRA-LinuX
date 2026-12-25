@@ -13,7 +13,7 @@ from pathlib import Path
 PAGES = ('Aplicaciones', 'Ajustes', 'Escritorios', 'Ayuda')
 APPS = [
     ('web-browser-symbolic', 'Brave', 'Navegación', 'Super+B', ('ultra-brave',)),
-    ('system-file-manager-symbolic', 'Archivos', 'Documentos y carpetas', 'Super+E', ('thunar',)),
+    ('system-file-manager-symbolic', 'Archivos', 'Documentos y carpetas', 'Super+E', ('ultra-archivos',)),
     ('utilities-terminal-symbolic', 'Terminal', 'TERMINAL.RS', 'Ctrl+Alt+T', ('ultra-terminal',)),
     ('applications-games-symbolic', 'Juegos', 'Steam, Epic y GOG', 'Super+J', ('ultra-juegos','menu')),
     ('accessories-text-editor-symbolic', 'Editor', 'Edición de texto', 'Super+N', ('mousepad',)),
@@ -29,6 +29,7 @@ SETTINGS = [
     ('drive-removable-media-symbolic', 'Dispositivos USB', 'Abrir, respaldar y expulsar', 'Super+U', ('ultra-usb','menu')),
     ('preferences-system-symbolic', 'Administrador de tareas', 'CPU, memoria, aplicaciones', 'Ctrl+Shift+Esc', ('ultra-terminal','--fullscreen','ultra-aplicaciones')),
     ('dialog-information-symbolic', 'Modo visual ligero', 'Activar o reducir efectos', 'Super+Shift+A', ('ultra-ambiente','alternar')),
+    ('utilities-system-monitor-symbolic', 'Consumo RAM', 'Memoria disponible, caché y procesos', 'ultra ram', ('ultra-terminal','--hold','ultra','ram')),
     ('dialog-information-symbolic', 'Salud del sistema', 'Memoria, OOM y almacenamiento', '', ('ultra-terminal','--hold','ultra','salud')),
     ('folder-documents-symbolic', 'Respaldos', 'Crear una copia de seguridad', '', ('ultra-terminal','--hold','ultra-respaldo','crear')),
     ('help-browser-symbolic', 'Centro de ayuda', 'Guía completa en Rust', 'Super+F1', ('ultra-terminal','--ayuda')),

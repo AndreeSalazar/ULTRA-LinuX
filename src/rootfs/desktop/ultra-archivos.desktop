@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ULTRA Archivos
+Comment=Explorador de archivos con motor Rust
+Exec=/usr/local/bin/ultra-archivos %f
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+MimeType=inode/directory;

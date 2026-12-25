@@ -160,7 +160,7 @@
     "custom/files": {
       "format": "",
       "tooltip-format": "Archivos · Super+E",
-      "on-click": "thunar"
+      "on-click": "ultra-archivos"
     },
     "custom/terminal": {
       "format": "",

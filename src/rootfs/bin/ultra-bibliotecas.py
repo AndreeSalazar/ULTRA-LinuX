@@ -994,7 +994,7 @@ def ui(action=None):
         if item is None:
             return
         if action == 'open':
-            subprocess.Popen(['thunar', item['path']])
+            subprocess.Popen(['ultra-archivos', item['path']])
         else:
             if item['kind'] == 'steam':
                 raise ValueError('usa Steam para iniciar los juegos de esa biblioteca con su AppID y Proton')
@@ -1052,7 +1052,7 @@ def import_gog():
     if item.get('path') != str(expected) or not expected.is_dir():
         raise ValueError('carpeta preparada no valida')
     # Heroic owns its import format/account catalogue; do not invent installs.
-    subprocess.Popen(['thunar', str(expected)])
+    subprocess.Popen(['ultra-archivos', str(expected)])
     subprocess.run(['notify-send', 'GOG / importar archivos existentes',
                     'En Heronite: selecciona el juego de tu cuenta e importa la carpeta abierta: '+str(expected)], check=False)
     subprocess.Popen(['/usr/local/bin/ultra-heronite', 'biblioteca'],

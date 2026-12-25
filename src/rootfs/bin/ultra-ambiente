@@ -66,14 +66,14 @@ if [[ $mode == menu ]]; then
     case $choice in
         'Buscar aplicaciones') exec ultra-personalizar lanzador;;
         'Navegador Brave') exec ultra-brave;;
-        Archivos) exec thunar;;
+        Archivos) exec ultra-archivos;;
         'Carpetas BMO-X') exec ultra-carpetas;;
         'Panel de discos y preparacion') exec ultra-terminal --fullscreen --title='ULTRA / Discos y bibliotecas' /usr/local/bin/ultra-discos panel;;
         'Biblioteca PERSONAL') exec ultra-personal abrir;;
         Almacenamiento) exec ultra-espacio panel;;
         'Carpetas guardadas') exec ultra-terminal --hold /usr/local/bin/ultra-bibliotecas estado;;
         'Windows NVMe (solo lectura)') exec ultra-windows;;
-        'Explorar discos (solo lectura)') exec thunar /discos;;
+        'Explorar discos (solo lectura)') exec ultra-archivos /discos;;
         'Resolucion, Hz y escala') exec ultra-pantallas menu;;
         'Informe Vulkan y OpenGL') exec ultra-terminal --hold /usr/local/bin/ultra-graficos informe;;
         'Cubo Vulkan') exec ultra-graficos cubo;;

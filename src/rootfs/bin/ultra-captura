@@ -145,7 +145,7 @@ def main():
     modo = sys.argv[1] if len(sys.argv) > 1 else 'region'
     if modo == 'abrir':
         CARPETA.mkdir(parents=True,exist_ok=True)
-        os.execvp('thunar',['thunar',str(CARPETA.resolve(strict=True))])
+        os.execvp('ultra-archivos',['ultra-archivos',str(CARPETA.resolve(strict=True))])
     if modo == 'estado': print(json.dumps(estado()));return
     if modo == 'menu': os.execvp('ultra-super', ['ultra-super', 'captura'])
     destino = capturar(modo)

@@ -84,7 +84,7 @@ def open_library():
             except (FileExistsError, PermissionError):
                 # Thunar can still show the volume if a name is already in use.
                 continue
-    os.execvp('thunar', ['thunar', str(USER_DIR)])
+    os.execvp('ultra-archivos', ['ultra-archivos', str(USER_DIR)])
 
 
 def main():

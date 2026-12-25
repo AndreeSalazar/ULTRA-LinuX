@@ -342,7 +342,7 @@ def menu():
     if result.returncode or not value.isdecimal() or not 0 <= int(value) < len(actions): return
     action, entry = actions[int(value)]
     if action == 'abrir':
-        subprocess.Popen(['thunar', entry['ruta']], start_new_session=True)
+        subprocess.Popen(['ultra-archivos', entry['ruta']], start_new_session=True)
     elif action == 'respaldar':
         subprocess.Popen(['ultra-respaldo', 'usb', entry['dispositivo']], start_new_session=True)
     else:

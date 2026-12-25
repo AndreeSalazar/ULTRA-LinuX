@@ -165,10 +165,10 @@ def panel():
         elif action == 'Revisar archivos grandes':
             subprocess.run(['ultra-buscar-archivos', '--grandes'], check=False)
         elif action == 'Papelera':
-            subprocess.Popen(['thunar', 'trash:///'], start_new_session=True)
+            subprocess.Popen(['ultra-archivos', 'trash:///'], start_new_session=True)
             return
         elif action == 'Ver respaldos' and os.path.ismount(PERSONAL) and BACKUPS.is_dir():
-            subprocess.Popen(['thunar', str(BACKUPS)], start_new_session=True)
+            subprocess.Popen(['ultra-archivos', str(BACKUPS)], start_new_session=True)
             return
         else:
             return

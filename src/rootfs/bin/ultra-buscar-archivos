@@ -142,7 +142,7 @@ def browse(path, *, select=False):
         if result.returncode == 0:
             return
         path = path.parent
-    subprocess.Popen(['thunar', str(path)], start_new_session=True)
+    subprocess.Popen(['ultra-archivos', str(path)], start_new_session=True)
 
 
 def preview(path):

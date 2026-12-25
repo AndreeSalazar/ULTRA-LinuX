@@ -1,0 +1,298 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""ULTRA Archivos: native GTK view, on-demand Rust filesystem engine.
+The GUI never interprets file names as commands. All mutations run off the UI thread.
+"""
+import os, sys, subprocess, urllib.parse, datetime
+from concurrent.futures import ThreadPoolExecutor
+MOTOR='/usr/local/bin/ultra-archivos-motor'
+PAGE=200
+def label(raw):
+    return raw.decode('utf-8','replace')
+def uri(path):
+    return 'file://'+urllib.parse.quote_from_bytes(path,safe='/')
+def from_uri(value):
+    p=urllib.parse.urlsplit(value)
+    if p.scheme!='file' or p.netloc not in ('','localhost') or p.query or p.fragment:
+        raise ValueError('Solo rutas locales')
+    raw=urllib.parse.unquote_to_bytes(p.path)
+    if not raw.startswith(b'/') or b'\0' in raw: raise ValueError('Ruta inválida')
+    return raw
+def parse(data):
+    lines=data.splitlines()
+    head=lines[0].split(b'\t')
+    if len(head)!=4 or head[0]!=b'ULTRA1': raise ValueError('Protocolo motor inválido')
+    total,omitted,capped=map(int,head[1:]); rows=[]
+    for line in lines[1:]:
+        kind,size,stamp,n=line.split(b'\t')
+        raw=bytes.fromhex(n.decode('ascii'))
+        if not raw or b'/' in raw or b'\0' in raw or raw in (b'.',b'..'):
+            raise ValueError('Nombre de motor inválido')
+        rows.append((int(kind),int(size),int(stamp),raw))
+    return total,omitted,capped,rows
+def engine(args, timeout=None):
+    r=subprocess.run([MOTOR,*args],capture_output=True,timeout=timeout,check=False)
+    if r.returncode: raise RuntimeError(r.stderr.decode('utf-8','replace').strip()[:500] or 'Operación no completada')
+    return r.stdout
+def human(size):
+    v=float(size)
+    for u in ('B','KiB','MiB','GiB','TiB'):
+        if v<1024 or u=='TiB': return f'{int(v)} {u}' if u=='B' else f'{v:.1f} {u}'
+        v/=1024
+def local_arg(a):
+    return from_uri(a) if a.startswith('file://') else os.path.abspath(os.fsencode(a))
+def classic(path=None):
+    argv=['/usr/bin/thunar']
+    if path: argv.append(os.fsdecode(path))
+    os.execv(argv[0],argv)
+def main():
+    if os.geteuid()!=1000: raise SystemExit('Abrir como usuario del escritorio')
+    args=sys.argv[1:]
+    if len(args)>2 or (args and args[0].startswith('-') and args[0]!='--clasico'):
+        raise SystemExit('Uso: ultra-archivos [ruta] | --clasico [ruta]')
+    if args and args[0]=='--clasico': classic(os.fsencode(args[1]) if len(args)>1 else None)
+    if len(args)>1: raise SystemExit('Una carpeta por invocación')
+    if args and args[0]=='trash:///': classic(b'trash:///')
+    initial=local_arg(args[0]) if args else os.fsencode(os.path.expanduser('~'))
+    if not os.path.isdir(initial):
+        if os.path.isfile(initial): initial=os.path.dirname(initial)
+        else: raise SystemExit('Carpeta no disponible')
+    try:
+        import gi
+        gi.require_version('Gtk','3.0')
+        from gi.repository import Gtk,Gdk,Gio,GLib
+        GLib.set_prgname('ultra-archivos')
+        if not Gtk.init_check()[0] or not os.access(MOTOR,os.X_OK): classic(initial)
+    except (ImportError,AttributeError,ValueError): classic(initial)
+    pool=ThreadPoolExecutor(max_workers=2,thread_name_prefix='ultra-files')
+    class Page:
+        def __init__(self,path):
+            self.path=path; self.back=[];self.forward=[];self.query='';self.offset=0;self.hidden=False;self.generation=0;self.total=0
+            self.store=Gtk.ListStore(str,str,str,str,str,str)
+            self.tree=Gtk.TreeView(model=self.store);self.tree.set_headers_visible(True)
+            self.tree.get_selection().set_mode(Gtk.SelectionMode.MULTIPLE)
+            pix=Gtk.CellRendererPixbuf();txt=Gtk.CellRendererText();col=Gtk.TreeViewColumn('Nombre')
+            col.pack_start(pix,False);col.add_attribute(pix,'icon-name',0);col.pack_start(txt,True);col.add_attribute(txt,'text',1)
+            col.set_expand(True);self.tree.append_column(col)
+            for title,index in [('Tipo',2),('Tamaño',3),('Modificado',4)]:
+                c=Gtk.TreeViewColumn(title,Gtk.CellRendererText(),text=index);c.set_resizable(True);self.tree.append_column(c)
+            self.scroll=Gtk.ScrolledWindow();self.scroll.add(self.tree)
+        def selected(self):
+            model,paths=self.tree.get_selection().get_selected_rows()
+            return [os.path.join(self.path,bytes.fromhex(model[p][5])) for p in paths]
+    class Files(Gtk.Window):
+        def __init__(self):
+            super().__init__(title='ULTRA Archivos');self.set_default_size(1050,650);self.set_position(Gtk.WindowPosition.CENTER)
+            self.get_style_context().add_class('ultra-files');self.pages=[];self.busy=False;self.cut=False;self.clip=[];self.clip_exported=False;self.query_timer=0;self.updating=False;self.dead=False
+            self.connect('delete-event',self.closing);self.connect('destroy',self.destroyed);self.connect('key-press-event',self.key)
+            provider=Gtk.CssProvider();provider.load_from_path('/etc/ultra/archivos.css')
+            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_USER+1)
+            head=Gtk.HeaderBar();head.set_title('ULTRA Archivos');head.set_subtitle('Motor Rust · Grafito');head.set_show_close_button(True);self.set_titlebar(head)
+            root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.add(root)
+            toolbar=Gtk.Box(spacing=5);toolbar.get_style_context().add_class('files-toolbar');root.pack_start(toolbar,False,False,0)
+            self.back=self.button(toolbar,'go-previous-symbolic','Atrás (Alt+←)',lambda:self.travel(-1))
+            self.fwd=self.button(toolbar,'go-next-symbolic','Adelante (Alt+→)',lambda:self.travel(1))
+            self.button(toolbar,'go-up-symbolic','Arriba (Alt+↑)',self.parent)
+            self.address=Gtk.Entry();self.address.set_placeholder_text('Ruta local');self.address.connect('activate',self.address_go);toolbar.pack_start(self.address,True,True,0)
+            self.search=Gtk.SearchEntry();self.search.set_placeholder_text('Buscar en carpeta');self.search.set_width_chars(23);self.search.connect('search-changed',self.query_changed);toolbar.pack_start(self.search,False,False,0)
+            self.button(toolbar,'view-refresh-symbolic','Actualizar (F5)',self.refresh)
+            self.button(toolbar,'list-add-symbolic','Nueva pestaña (Ctrl+T)',lambda:self.new_tab(self.page.path))
+            actions=Gtk.Box(spacing=5);actions.get_style_context().add_class('files-toolbar');root.pack_start(actions,False,False,0)
+            for icon,title,tip,fn in [
+                ('folder-new-symbolic','Nuevo','Nueva carpeta (Ctrl+Shift+N)',self.mkdir),
+                ('edit-copy-symbolic','Copiar','Copiar (Ctrl+C)',lambda:self.copy(False)),
+                ('edit-cut-symbolic','Cortar','Cortar (Ctrl+X)',lambda:self.copy(True)),
+                ('edit-paste-symbolic','Pegar','Pegar (Ctrl+V)',self.paste),
+                ('document-edit-symbolic','Renombrar','Renombrar (F2)',self.rename),
+                ('user-trash-symbolic','Papelera','Enviar a papelera (Supr)',self.trash),
+                ('view-reveal-symbolic','Ocultos','Mostrar ocultos (Ctrl+H)',self.hidden),
+                ('system-file-manager-symbolic','Clásico','Abrir clásico',self.open_classic)]:
+                b=Gtk.Button();b.set_tooltip_text(tip);row=Gtk.Box(spacing=5);row.pack_start(Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.BUTTON),False,False,0);row.pack_start(Gtk.Label(label=title),False,False,0);b.add(row);b.connect('clicked',lambda _,func=fn:func());actions.pack_start(b,False,False,0)
+            body=Gtk.Box(spacing=0);root.pack_start(body,True,True,0)
+            side=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=3);side.get_style_context().add_class('files-sidebar');side.set_size_request(195,-1)
+            side_scroll=Gtk.ScrolledWindow();side_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);side_scroll.set_size_request(195,-1);side_scroll.add(side);body.pack_start(side_scroll,False,False,0)
+            def section(title):
+                l=Gtk.Label(label=title);l.set_xalign(0);l.get_style_context().add_class('files-section');side.pack_start(l,False,False,5)
+            def place(icon,title,path):
+                if not os.path.isdir(path):return
+                button=Gtk.Button();box=Gtk.Box(spacing=9);box.pack_start(Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.BUTTON),False,False,0)
+                lab=Gtk.Label(label=title);lab.set_xalign(0);box.pack_start(lab,True,True,0);button.add(box)
+                button.connect('clicked',lambda _:self.navigate(os.fsencode(path)));side.pack_start(button,False,False,0)
+            home=os.path.expanduser('~')
+            section('BIBLIOTECA');place('user-home-symbolic','Inicio',home)
+            for icon,title,names in [('folder-documents-symbolic','Documentos',('Documentos','Documents')),('folder-download-symbolic','Descargas',('Descargas','Downloads')),('folder-pictures-symbolic','Imágenes',('Imágenes','Pictures')),('folder-videos-symbolic','Vídeos',('Vídeos','Videos')),('folder-music-symbolic','Música',('Música','Music'))]:
+                path=next((os.path.join(home,n) for n in names if os.path.isdir(os.path.join(home,n))),None)
+                if path:place(icon,title,path)
+            section('ALMACENAMIENTO');place('drive-harddisk-symbolic','Sistema','/');place('applications-games-symbolic','Juegos','/juegos');place('drive-harddisk-symbolic','Discos','/discos');place('drive-harddisk-symbolic','Windows','/windows');place('folder-symbolic','Personal','/personal')
+            side.pack_start(Gtk.Box(),True,True,0)
+            button=Gtk.Button(label='Papelera / clásico');button.connect('clicked',lambda _:subprocess.Popen(['/usr/bin/thunar','trash:///']));side.pack_start(button,False,False,0)
+            self.notebook=Gtk.Notebook();self.notebook.set_scrollable(True);self.notebook.connect('switch-page',self.switched);body.pack_start(self.notebook,True,True,0)
+            actions=Gtk.Box(spacing=5);actions.get_style_context().add_class('files-toolbar');root.pack_start(actions,False,False,0)
+            self.status=Gtk.Label(label='Preparando…');self.status.set_xalign(0);actions.pack_start(self.status,True,True,8)
+            self.button(actions,'go-previous-symbolic','Página anterior',lambda:self.paginate(-1))
+            self.button(actions,'go-next-symbolic','Página siguiente',lambda:self.paginate(1))
+            self.new_tab(initial);self.show_all();GLib.idle_add(lambda:(self.page.tree.grab_focus(),False)[1])
+        @property
+        def page(self):
+            i=self.notebook.get_current_page()
+            return self.pages[i if i>=0 else 0]
+        def button(self,box,icon,tip,fn):
+            b=Gtk.Button();b.set_image(Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.BUTTON));b.set_tooltip_text(tip)
+            b.connect('clicked',lambda _:fn());box.pack_start(b,False,False,0);return b
+        def set_status(self,text):self.status.set_text(text)
+        def new_tab(self,path):
+            p=Page(path);self.pages.append(p)
+            tab=Gtk.Box(spacing=5);tab.label=Gtk.Label(label=label(os.path.basename(path) or b'/'));tab.pack_start(tab.label,True,True,0)
+            b=Gtk.Button();b.set_relief(Gtk.ReliefStyle.NONE);b.set_image(Gtk.Image.new_from_icon_name('window-close-symbolic',Gtk.IconSize.MENU));b.connect('clicked',lambda _:self.close_tab(p));tab.pack_start(b,False,False,0);tab.show_all()
+            p.tab=tab.label;p.tree.connect('row-activated',lambda _,r,c:self.open_selected(p));p.tree.connect('button-press-event',self.context)
+            self.notebook.append_page(p.scroll,tab);self.notebook.set_current_page(len(self.pages)-1);p.scroll.show_all();self.sync()
+        def close_tab(self,p):
+            if len(self.pages)==1:self.close();return
+            i=self.pages.index(p);p.generation+=1;self.pages.pop(i);self.notebook.remove_page(i);self.sync()
+        def switched(self,*_):
+            if self.pages:GLib.idle_add(self.sync)
+        def sync(self):
+            if self.dead or not self.pages:return False
+            self.updating=True;p=self.page;self.address.set_text(label(p.path));self.search.set_text(p.query);p.tab.set_text(label(os.path.basename(p.path) or b'/'))
+            self.back.set_sensitive(bool(p.back));self.fwd.set_sensitive(bool(p.forward));self.updating=False;self.load(p);return False
+        def focus_address(self):self.address.grab_focus();self.address.select_region(0,-1)
+        def address_go(self,_):
+            try:self.navigate(local_arg(self.address.get_text()));self.page.tree.grab_focus()
+            except Exception as e:self.error(str(e))
+        def navigate(self,path,record=True):
+            if not os.path.isdir(path):self.error('Carpeta no disponible');return
+            p=self.page
+            if path==p.path:self.refresh();return
+            if record:p.back.append(p.path);p.forward.clear()
+            p.path=path;p.offset=0;p.query='';self.sync()
+        def travel(self,d):
+            p=self.page;src=p.back if d<0 else p.forward;dst=p.forward if d<0 else p.back
+            if src:
+                target=src[-1]
+                if not os.path.isdir(target):self.error('La carpeta ya no existe');return
+                src.pop();dst.append(p.path);self.navigate(target,False)
+        def parent(self):self.navigate(os.path.dirname(self.page.path) or b'/')
+        def refresh(self):self.load(self.page)
+        def hidden(self):p=self.page;p.hidden=not p.hidden;p.offset=0;self.refresh()
+        def paginate(self,d):
+            p=self.page;new=p.offset+d*PAGE
+            if 0<=new<p.total:p.offset=new;self.refresh()
+        def query_changed(self,_):
+            if self.updating:return
+            if self.query_timer:GLib.source_remove(self.query_timer)
+            p=self.page;query=self.search.get_text()
+            def apply():
+                self.query_timer=0
+                if self.dead or p is not self.page:return False
+                p.query=query;p.offset=0;self.load(p);return False
+            self.query_timer=GLib.timeout_add(180,apply)
+        def load(self,p):
+            p.generation+=1;token=p.generation;path=p.path;query=p.query;hidden=p.hidden;off=p.offset
+            if p is self.page:self.set_status('Leyendo · Rust…')
+            f=pool.submit(lambda:parse(engine(['lista',path,query,str(int(hidden)),str(off),str(PAGE)],30)))
+            f.add_done_callback(lambda result:GLib.idle_add(self.loaded,p,token,result))
+        def loaded(self,p,token,f):
+            if self.dead or p not in self.pages or p.generation!=token:return False
+            try:total,omitted,capped,rows=f.result()
+            except Exception as e:
+                if p is self.page:self.set_status('No se pudo leer: '+str(e)[:120])
+                return False
+            p.total=total;p.store.clear()
+            if p.offset>=total and p.offset:p.offset=max(0,(total-1)//PAGE*PAGE);self.load(p);return False
+            kinds=[('folder-symbolic','Carpeta'),('text-x-generic-symbolic','Archivo'),('emblem-symbolic-link-symbolic','Enlace'),('dialog-question-symbolic','Otro')]
+            for kind,size,stamp,name in rows:
+                icon,typ=kinds[kind] if 0<=kind<4 else kinds[3]
+                date=datetime.datetime.fromtimestamp(stamp).strftime('%d/%m/%Y %H:%M') if stamp else ''
+                p.store.append([icon,label(name),typ,human(size) if kind==1 else '—',date,name.hex()])
+            if p is self.page:self.set_status(f'{total} elementos · {p.offset+1 if total else 0}–{min(total,p.offset+PAGE)}'+(' · límite de lectura' if capped else '')+(f' · {omitted} omitidos' if omitted else ''))
+            return False
+        def open_selected(self,p):
+            items=p.selected()
+            if len(items)!=1:return
+            path=items[0]
+            if os.path.isdir(path):self.navigate(path)
+            else:
+                try:Gio.AppInfo.launch_default_for_uri(uri(path),None)
+                except GLib.Error as e:self.error(str(e))
+        def context(self,tree,event):
+            if event.button!=3:return False
+            hit=tree.get_path_at_pos(int(event.x),int(event.y))
+            if hit and not tree.get_selection().path_is_selected(hit[0]):
+                tree.get_selection().unselect_all();tree.get_selection().select_path(hit[0])
+            menu=Gtk.Menu()
+            for text,fn in [('Abrir',lambda:self.open_selected(self.page)),('Copiar',lambda:self.copy(False)),('Cortar',lambda:self.copy(True)),('Pegar',self.paste),('Renombrar',self.rename),('Nueva carpeta',self.mkdir),('Enviar a papelera',self.trash),('Abrir en clásico',self.open_classic)]:
+                item=Gtk.MenuItem(label=text);item.connect('activate',lambda _,func=fn:func());menu.append(item)
+            menu.show_all();menu.popup_at_pointer(event);return True
+        def error(self,text):
+            d=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.ERROR,buttons=Gtk.ButtonsType.CLOSE,text=text[:600]);d.run();d.destroy()
+        def prompt(self,title,value=''):
+            d=Gtk.Dialog(title=title,transient_for=self,modal=True);d.add_buttons('Cancelar',Gtk.ResponseType.CANCEL,'Aceptar',Gtk.ResponseType.OK)
+            e=Gtk.Entry();e.set_text(value);e.set_activates_default(True);e.set_margin_top(14);e.set_margin_bottom(14);e.set_margin_start(14);e.set_margin_end(14);d.get_content_area().add(e);d.set_default_response(Gtk.ResponseType.OK);d.show_all();e.grab_focus();e.select_region(0,-1)
+            r=d.run();v=e.get_text();d.destroy();return os.fsencode(v) if r==Gtk.ResponseType.OK and v else None
+        def operate(self,commands):
+            if not commands or self.busy:return
+            self.busy=True;self.set_status('Operación en curso · Rust…')
+            def job():
+                errors=[]
+                for command in commands:
+                    try:engine(command)
+                    except Exception as e:errors.append(str(e))
+                return errors
+            f=pool.submit(job);f.add_done_callback(lambda r:GLib.idle_add(self.finish,r))
+        def finish(self,f):
+            self.busy=False
+            if self.dead:return False
+            self.refresh()
+            errors=f.result()
+            if errors:self.error('\n'.join(errors[:8]))
+            return False
+        def copy(self,cut):
+            items=self.page.selected()
+            if not items:return
+            self.cut=cut;self.clip=items;self.clip_exported=False
+            try:subprocess.run(['/usr/bin/wl-copy','--type','text/uri-list'],input=('\r\n'.join(map(uri,items))+'\r\n').encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=2,check=True);self.clip_exported=True
+            except Exception:pass
+            self.set_status(f'{len(items)} elemento(s) preparado(s) para '+('mover' if cut else 'copiar'))
+        def paste(self):
+            try:
+                r=subprocess.run(['/usr/bin/wl-paste','--type','text/uri-list'],capture_output=True,timeout=2)
+                items=[from_uri(s) for s in r.stdout.decode('utf-8').splitlines() if s and not s.startswith('#')] if r.returncode==0 else []
+            except Exception:items=[]
+            if not items and not self.clip_exported:items=self.clip
+            if not items:self.set_status("El portapapeles no contiene archivos");return
+            move=self.cut and items==self.clip;self.operate([['mover' if move else 'copiar',p,self.page.path] for p in items])
+            if move:self.cut=False;self.clip=[];self.clip_exported=True
+        def mkdir(self):
+            name=self.prompt('Nueva carpeta')
+            if name:self.operate([['mkdir',self.page.path,name]])
+        def rename(self):
+            items=self.page.selected()
+            if len(items)!=1:return
+            name=self.prompt('Renombrar',label(os.path.basename(items[0])))
+            if name:self.operate([['renombrar',items[0],name]])
+        def trash(self):
+            items=self.page.selected()
+            if not items:return
+            d=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.OK_CANCEL,text=f'¿Enviar {len(items)} elemento(s) a la papelera?')
+            d.format_secondary_text('No se ofrecerá borrado permanente si la papelera no está disponible.');r=d.run();d.destroy()
+            if r==Gtk.ResponseType.OK:self.operate([['papelera',p] for p in items])
+        def open_classic(self):subprocess.Popen(['/usr/bin/thunar',self.page.path])
+        def closing(self,*_):
+            if self.busy:self.error('Espera a que termine la operación.');return True
+            return False
+        def destroyed(self,*_):self.dead=True;pool.shutdown(wait=False,cancel_futures=True);Gtk.main_quit()
+        def key(self,_,e):
+            k=Gdk.keyval_name(e.keyval);ctrl=bool(e.state&Gdk.ModifierType.CONTROL_MASK);alt=bool(e.state&Gdk.ModifierType.MOD1_MASK);shift=bool(e.state&Gdk.ModifierType.SHIFT_MASK)
+            if ctrl and isinstance(self.get_focus(),Gtk.Entry) and k.lower() in ('c','x','v','a'):return False
+            fn=None
+            if ctrl:
+                fn={'l':self.focus_address,'f':lambda:self.search.grab_focus(),'t':lambda:self.new_tab(self.page.path),'w':lambda:self.close_tab(self.page),'h':self.hidden,'c':lambda:self.copy(False),'x':lambda:self.copy(True),'v':self.paste,'a':lambda:self.page.tree.get_selection().select_all()}.get(k.lower())
+                if shift and k.lower()=='n':fn=self.mkdir
+            elif alt:fn={'Left':lambda:self.travel(-1),'Right':lambda:self.travel(1),'Up':self.parent}.get(k)
+            elif k=='F2':fn=self.rename
+            elif k=='F5':fn=self.refresh
+            elif k=='Delete':fn=self.trash
+            if fn:fn();return True
+            return False
+    Files();Gtk.main()
+if __name__=='__main__':main()

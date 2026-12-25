@@ -1,0 +1,19 @@
+/* ULTRA Archivos — graphite; scoped to its own window. */
+window.ultra-files { background: #101114; color: #e4e7ec; }
+.ultra-files headerbar { background: #16181c; padding: 9px; border-bottom: 1px solid #30343c; }
+.ultra-files headerbar .title { font-size: 13pt; font-weight: 700; }
+.ultra-files headerbar .subtitle { color: #9ca4b2; }
+.ultra-files .files-toolbar { background: #16181c; padding: 8px; border-bottom: 1px solid #282c34; }
+.ultra-files .files-toolbar button { min-width: 28px; min-height: 28px; padding: 4px; border-radius: 7px; color: #c8d3de; }
+.ultra-files .files-toolbar entry { background: #101114; border-radius: 8px; min-height: 30px; padding: 3px 8px; }
+.ultra-files .files-sidebar { background: #15171b; padding: 14px 10px; border-right: 1px solid #2b3039; }
+.ultra-files .files-sidebar button { background: transparent; border: 1px solid transparent; padding: 9px 8px; border-radius: 7px; }
+.ultra-files .files-sidebar button:hover { background: #25303a; border-color: #314655; }
+.ultra-files .files-section { color: #88a8ba; font-size: 9pt; font-weight: 700; padding: 5px 8px; letter-spacing: 1px; }
+.ultra-files notebook header { background: #16181c; border-bottom: 1px solid #282c34; }
+.ultra-files notebook tab { padding: 7px 12px; background: #16181c; }
+.ultra-files notebook tab:checked { background: #222830; border-bottom: 2px solid #5ad8ff; }
+.ultra-files treeview { background: #101114; color: #e4e7ec; }
+.ultra-files treeview:selected { background: #253a46; color: #f0f2f6; }
+.ultra-files treeview header button { background: #181b20; color: #aab3c0; border: 0; border-right: 1px solid #30343c; border-radius: 0; padding: 7px; }
+.ultra-files treeview.view { padding: 3px; }

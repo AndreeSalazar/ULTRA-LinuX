@@ -283,7 +283,7 @@ def main():
                + (f' ({", ".join(tipos)})' if tipos else '') + f', {len(resumen["registros"]["guardados"])} registros. Revísalo antes de compartir.')
         print(destino)
     elif accion == 'abrir':
-        carpeta_segura(CARPETA); subprocess.Popen(['thunar', str(CARPETA)])
+        carpeta_segura(CARPETA); subprocess.Popen(['ultra-archivos', str(CARPETA)])
     else:
         raise ValueError('uso: ultra-incidente [guardar [nota]]|medir [nota]|abrir')
 

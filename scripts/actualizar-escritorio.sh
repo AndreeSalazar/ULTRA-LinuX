@@ -40,6 +40,8 @@ if sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" 
     sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" -R --noconfirm foot
 fi
 bash "$lab/rootfs/terminal-rust/instalar.sh" "$art/sistema-a" "$art"
+bash "$lab/rootfs/archivos-rust/instalar.sh" "$art/sistema-a" "$art"
+bash "$lab/rootfs/ram-rust/instalar.sh" "$art/sistema-a" "$art"
 { find "$lab/rootfs/bin" "$lab/rootfs/desktop" "$lab/rootfs/fuentes" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum;
   sha256sum "$lab/actualizar-escritorio.sh"; } > fuentes-escritorio.sha256
 sudo install -m 0644 "$lab/rootfs/desktop/"* "$art/sistema-a/etc/ultra/"
@@ -53,7 +55,7 @@ sudo install -m 0755 "$lab/rootfs/bin/ultra-reparar-juegos" "$art/sistema-a/usr/
 for helper in ultra-preparar-windows ultra-preparar-warframe ultra-preparar-bibliotecas ultra-bibliotecas.py ultra-iniciar-escritorio ultra-crear-fondo ultra-preparar-limites ultra-salud ultra-comprobar-datos ultra-vigilar-almacenamiento ultra-personal; do
     sudo install -m 0755 "$lab/rootfs/bin/$helper" "$art/sistema-a/usr/local/libexec/$helper"
 done
-for helper in ultra-graficos ultra-windows ultra-steam-warframe ultra-bibliotecas ultra-pantallas ultra-discos ultra-personalizar ultra-aplicaciones ultra-espacio ultra-incidente ultra-captura ultra-centro ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas ultra-usb ultra-respaldo ultra-sonido ultra-personal; do
+for helper in ultra-graficos ultra-windows ultra-steam-warframe ultra-bibliotecas ultra-pantallas ultra-discos ultra-personalizar ultra-aplicaciones ultra-espacio ultra-incidente ultra-captura ultra-centro ultra-archivos ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas ultra-usb ultra-respaldo ultra-sonido ultra-personal; do
     sudo install -m 0755 "$lab/rootfs/bin/$helper" "$art/sistema-a/usr/local/bin/$helper"
 done
 for helper in "$lab/rootfs/bin/"*; do

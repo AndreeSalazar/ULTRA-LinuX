@@ -199,7 +199,7 @@ def dashboard(lib):
                             state = snapshot(lib)
                             active = [r for r in state['folders'] if r['status']=='activa']
                             item = lib.choose('Abrir carpeta', [(r['relative'],r) for r in active])
-                            if item: subprocess.Popen(['thunar',item['path']])
+                            if item: subprocess.Popen(['ultra-archivos',item['path']])
                     except (OSError, ValueError, subprocess.SubprocessError) as error:
                         last_error = str(error)
                     finally:

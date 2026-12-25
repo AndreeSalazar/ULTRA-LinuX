@@ -34,5 +34,16 @@ with tempfile.TemporaryDirectory() as directory:
     assert migrated['fondo']=='grafito' and migrated['acento']=='hielo'
     assert migrated['cursor']=='48' and migrated['modojuego']=='auto'
     assert (backup/'personal.json.bak').read_bytes()==previous
+    run=home/'runtime';run.mkdir();os.environ['XDG_RUNTIME_DIR']=str(run)
+    if hasattr(app['vigilar'],'__call__'):
+        app['vigilar'](intervalo=0,vueltas=1)
+        assert not (run/'ultra-fondo-auto.lock').exists()
+        # The old or future image may use the unoptimized watcher. Only require
+        # the on-demand lock after its source declares the feature.
+        import inspect
+        if 'ultra-fondo-auto.lock' in inspect.getsource(app['vigilar']):
+            migrated['fondo']='auto';profile.write_text(json.dumps(migrated))
+            app['vigilar'](intervalo=0,vueltas=1)
+            assert (run/'ultra-fondo-auto.lock').is_file()
     assert not (home/'.config/foot').exists()
 print('ACENTO-RUST-OK')

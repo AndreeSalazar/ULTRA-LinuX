@@ -480,7 +480,7 @@ def main():
     elif action=='marcar': mark()
     elif action=='detener': safe_dir(RUNTIME); (RUNTIME/'detener').touch()
     elif action=='exportar': export()
-    elif action=='registros': safe_dir(ARCHIVE); subprocess.Popen(['/usr/bin/thunar',str(ARCHIVE)])
+    elif action=='registros': safe_dir(ARCHIVE); subprocess.Popen(['/usr/local/bin/ultra-archivos',str(ARCHIVE)])
     else: raise ValueError('accion de diagnostico desconocida')
 
 

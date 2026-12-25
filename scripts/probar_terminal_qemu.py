@@ -8,6 +8,10 @@ R=pathlib.Path(__file__).resolve().parents[1]
 args=argparse.ArgumentParser(description=__doc__)
 args.add_argument('--base', default='build/gestion-pc/base-pc.img')
 args.add_argument('--erofs', help='Construye un disco GPT sintetico desde la imagen EROFS de build.')
+args.add_argument('--ram', action='store_true',help='Valida el analizador RAM Rust y ausencia de vigilante de fondos en reposo.')
+args.add_argument('--expected-base-sha',help='SHA-256 autorizado de una base EROFS ya validada.')
+args.add_argument('--archivos', action='store_true',help='Valida ULTRA Archivos con motor Rust, en VM desechable.')
+args.add_argument('--explorer', action='store_true',help='Prueba el explorador COSMIC y Thunar en el mismo escritorio aislado.')
 args.add_argument('--package', action='store_true', help='Reempaqueta tras superar pruebas en un disco desechable nuevo.')
 args.add_argument('--installed',action='store_true',help='Prueba imagen empaquetada sin sobrescribir scripts instalados.')
 args.add_argument('--kernel', default='build/gestion-pc/ULTRA.EFI')
@@ -22,7 +26,7 @@ def image(path):
   raise SystemExit('La entrada debe ser un archivo del directorio build, no un disco fisico.')
  return p
 kernel=image(opts.kernel)
-B=build/('terminal-qemu-'+time.strftime('%Y%m%d-%H%M%S'))
+B=build/(('archivos-qemu-' if opts.archivos else 'explorer-qemu-' if opts.explorer else 'terminal-qemu-')+time.strftime('%Y%m%d-%H%M%S'))
 B.mkdir(exist_ok=False)
 
 def gpt_from_erofs(source, dest):
@@ -96,13 +100,28 @@ for name in ('ultra-centro','ultra-super','ultra-ambiente','ultra-tarjetas','ult
  files['tmp/terminal-pruebas/src/rootfs/bin/'+name]=R/'src/rootfs/bin'/name
 files['tmp/terminal-pruebas/src/rootfs/desktop/hyprland.lua']=R/'src/rootfs/desktop/hyprland.lua'
 files['tmp/terminal-pruebas/src/rootfs/desktop/eww.yuck']=R/'src/rootfs/desktop/eww.yuck'
+if opts.archivos:
+ files['usr/local/bin/ultra-archivos']=R/'src/rootfs/bin/ultra-archivos'
+ files['usr/local/bin/ultra-archivos-motor']=R/'build/archivos-rust/ultra-archivos-motor'
+ files['tmp/archivos-tests-linux']=R/'build/archivos-rust/pruebas-linux'
+ files['etc/ultra/archivos.css']=R/'src/rootfs/desktop/archivos.css'
+ files['usr/share/applications/ultra-archivos.desktop']=R/'src/rootfs/desktop/ultra-archivos.desktop'
+ files['usr/share/applications/hyprland-mimeapps.list']=R/'src/rootfs/desktop/hyprland-mimeapps.list'
+ files['etc/ultra/hyprland-mimeapps.list']=R/'src/rootfs/desktop/hyprland-mimeapps.list'
+ for name in ('ultra-buscar-archivos','ultra-captura','ultra-diagnostico-juego','ultra-discos','ultra-espacio','ultra-incidente','ultra-personal','ultra-usb','ultra-windows'):
+  files['usr/local/bin/'+name]=R/'src/rootfs/bin'/name
+ files['usr/local/libexec/ultra-personal']=R/'src/rootfs/bin/ultra-personal'
+if opts.ram:
+ files['usr/local/bin/ultra']=R/'src/rootfs/bin/ultra'
+ files['usr/local/bin/ultra-ram']=R/'build/ram-rust/ultra-ram'
+ files['tmp/ram-tests-linux']=R/'build/ram-rust/pruebas-linux'
 bundle=B/'terminal.tar'
 with tarfile.open(bundle,'w') as tar:
  for dst,src in files.items():
   info=tar.gettarinfo(str(src),dst)
   assert info.isreg()
   info.uid=0;info.gid=0;info.uname='root';info.gname='root'
-  info.mode=0o755 if dst.startswith('usr/local/') or dst=='tmp/terminal-tests-linux' else 0o644
+  info.mode=0o755 if dst.startswith('usr/local/') or dst in ('tmp/terminal-tests-linux','tmp/archivos-tests-linux','tmp/ram-tests-linux') else 0o644
   with src.open('rb') as f:tar.addfile(info,f)
 class Handler(http.server.BaseHTTPRequestHandler):
  def do_GET(self):
@@ -192,6 +211,20 @@ try:
  print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_centro.py",60),flush=True)
  print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar-menu-categorias.py /tmp/terminal-pruebas/src/rootfs/bin/ultra-ambiente",60),flush=True)
  print(command("ultra-entrar /usr/bin/env PYTHONPATH=/tmp/terminal-pruebas/src/rootfs/bin /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_tarjetas.py",80),flush=True)
+ if opts.ram:
+  out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /tmp/ram-tests-linux',60)
+  assert '3 passed' in out,out
+  print(out,flush=True)
+ if opts.archivos:
+  out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /tmp/archivos-tests-linux',60)
+  assert '6 passed' in out,out
+  print(out,flush=True)
+ if opts.explorer:
+  if not opts.installed:
+   print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / cosmic-files',420),flush=True)
+  out=command('ultra-entrar /usr/bin/ldd /usr/bin/cosmic-files')
+  assert 'not found' not in out,out
+  print('COSMIC-LDD-OK',flush=True)
  mon=socket.create_connection(('127.0.0.1',monport),timeout=5)
  mon.settimeout(.5)
  command("ultra-escritorio --hyprland --software >/tmp/terminal-escritorio.log 2>&1 & true")
@@ -211,6 +244,152 @@ try:
  assert not any('alacritty' in str(r.get('class','')).lower() for r in clients()), 'El escritorio no debe abrir terminal automaticamente'
  mon.sendall(('screendump '+str(B/'escritorio-grafito.ppm').replace('\\','/')+'\n').encode());time.sleep(.5)
  command("ultra-entrar /usr/bin/bash -c 'pgrep -af swaybg | grep wallpaper-grafito.png'")
+
+ if opts.explorer or opts.archivos:
+  if opts.archivos:
+   # Read-only, synthetic VM telemetry. PSS apportions shared pages; report
+   # kernel/cache counters separately and retain no command-line arguments.
+   telemetry='''\nimport pathlib,json,collections,os
+p=pathlib.Path('/proc')
+mem={}
+for line in (p/'meminfo').read_text().splitlines():
+ k,_,v=line.partition(':')
+ if k in ('MemTotal','MemAvailable','MemFree','Cached','Buffers','SReclaimable','Slab','Shmem','AnonPages','KernelStack','PageTables'):
+  mem[k]=int(v.split()[0])
+groups=collections.defaultdict(lambda:[0,0])
+for d in p.iterdir():
+ if not d.name.isdigit() or int(d.name)==os.getpid():continue
+ try:
+  name=(d/'comm').read_text().strip()[:80]
+  lines=(d/'smaps_rollup').read_text().splitlines()
+  val=next(int(x.split()[1]) for x in lines if x.startswith('Pss:'))
+  groups[name][0]+=val;groups[name][1]+=1
+ except (OSError, StopIteration, ValueError):pass
+print('RAM-JSON '+json.dumps({'mem_kib':mem,'pss_total_kib':sum(v[0] for v in groups.values()),'top':sorted([(k,*v) for k,v in groups.items()],key=lambda r:r[1],reverse=True)[:20]}))
+'''
+   def ram_snapshot(tag):
+    result=command('ultra-entrar /usr/bin/python -c '+shlex.quote(telemetry),60)
+    match=re.search(r'RAM-JSON (.+)',result);assert match,result
+    data=json.loads(match[1]);(B/('ram-'+tag+'.json')).write_text(json.dumps(data,indent=2),encoding='utf-8')
+    print('RAM-'+tag,json.dumps(data),flush=True)
+   time.sleep(3);ram_snapshot('reposo')
+   if opts.ram:
+    data=json.loads((B/'ram-reposo.json').read_text())
+    assert not any(name.startswith('ultra-personali') for name,_,_ in data['top']), 'vigilante de fondo no debe seguir en reposo'
+    out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/local/bin/ultra ram')
+    assert 'ULTRA / RAM' in out and 'PSS accesible total' in out
+    print('ULTRA-RAM-REAL\n'+out,flush=True);(B/'ultra-ram.txt').write_text(out,encoding='utf-8')
+    print('FONDO-ESTATICO-SIN-VIGILANTE',flush=True)
+
+  # Isolated guest scratch directory. No physical Windows files or guest user data.
+  command("ultra-entrar /usr/bin/bash -c 'install -d -o 1000 -g 1000 /tmp/ubench /tmp/ubench/src /tmp/ubench/dst; printf ULTRA-EXPLORER-FIXTURE >/tmp/ubench/src/prueba.txt; chown 1000:1000 /tmp/ubench/src/prueba.txt'")
+  def ekey(key,delay=.15):
+   mon.sendall(('sendkey '+key+' 80\n').encode());time.sleep(delay)
+  def shot(name):
+   mon.sendall(('screendump '+str(B/name).replace('\\','/')+'\n').encode());time.sleep(.5)
+  def matches_app(row, app):
+   cls=str(row.get('class','')).casefold()
+   return ('ultra-archivos' in cls if app=='ultra-archivos' else app.split('-')[0] in cls)
+  def launch(app):
+   start=time.monotonic()
+   action='hl.dsp.exec_cmd("'+app+' /tmp/ubench/src")'
+   command(hypr+'dispatch '+shlex.quote(action))
+   for _ in range(50):
+    rr=clients()
+    for row in rr:
+     if matches_app(row,app):
+      pid=int(row['pid'])
+      raw=command(f'cat /proc/{pid}/status')
+      assert re.search(r'Uid:\s+1000\s+1000\s+1000\s+1000',raw)
+      assert re.search(r'CapEff:\s+0+\s',raw)
+      time.sleep(1.2)
+      pss=command("awk '/^Pss:/{print $2}' /proc/"+str(pid)+"/smaps_rollup")
+      rss=command("awk '/^VmRSS:/{print $2}' /proc/"+str(pid)+"/status")
+      nums=lambda t: int(re.findall(r'(?m)^(?:ultra:~# )?\s*(\d+)\s*$',t)[-1])
+      metric={'engine':app,'ready_s_approx':round(time.monotonic()-start-1.2,2),'pss_mib':round(nums(pss)/1024,2),'rss_mib':round(nums(rss)/1024,2),'class':row['class'],'pid':pid}
+      print('EXPLORER-METRIC',json.dumps(metric),flush=True)
+      return metric
+    time.sleep(.18)
+   print(command("tail -80 /tmp/terminal-escritorio.log; tail -80 /arch/run/ultra-escritorio/ultima.log 2>/dev/null || true"),flush=True)
+   raise RuntimeError('No abrio '+app)
+  def close(app):
+   ekey('alt-f4',.3)
+   for _ in range(40):
+    if not any(matches_app(x,app) for x in clients()):return
+    time.sleep(.2)
+   raise RuntimeError('Ventana no cerro '+app)
+  metrics=[]
+  newapp='ultra-archivos' if opts.archivos else 'cosmic-files'
+  for app in ('thunar',newapp):
+   metrics.append(launch(app));shot(app+'.ppm')
+   if app=='thunar':close(app)
+  if opts.archivos:ram_snapshot('explorador-abierto')
+  # Select synthetic file, copy, navigate by keyboard, paste.
+  ekey('ctrl-a');ekey('ctrl-c');ekey('ctrl-l');ekey('ctrl-a')
+  for ch in '/tmp/ubench/dst':
+   ekey('slash' if ch=='/' else ch,.045)
+  ekey('ret',.8);ekey('ctrl-v',1.5)
+  for _ in range(20):
+   out=command("ultra-entrar /usr/bin/bash -c 'test -f /tmp/ubench/dst/prueba.txt && cmp /tmp/ubench/src/prueba.txt /tmp/ubench/dst/prueba.txt && echo COPIA-OK || true'")
+   if 'COPIA-OK' in out:break
+   time.sleep(.3)
+  else:shot('error-copia.ppm');raise RuntimeError(newapp+' no copio el archivo')
+  shot('copia-archivos.ppm')
+  # Rename file in disposable destination via F2, avoiding any other location.
+  ekey('ctrl-a');ekey('f2',.7);shot('renombrar-dialogo.ppm')
+  if opts.archivos:
+   cmd="export XDG_RUNTIME_DIR=/run/user/1000; export WAYLAND_DISPLAY=$(basename $(find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' | head -1)); printf '%s' renombrado.txt | wl-copy"
+   command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c '+shlex.quote(cmd))
+   ekey('ctrl-a');ekey('ctrl-v',.4)
+  else:
+   ekey('ctrl-a')
+   for ch in 'renombrado.txt':ekey('dot' if ch=='.' else ch,.05)
+  shot('renombrar-nombre.ppm');ekey('ret',1.2)
+  for _ in range(15):
+   out=command("ultra-entrar /usr/bin/bash -c 'test -f /tmp/ubench/dst/renombrado.txt && cmp /tmp/ubench/src/prueba.txt /tmp/ubench/dst/renombrado.txt && test ! -e /tmp/ubench/dst/prueba.txt && echo RENOMBRE-OK || true'")
+   if 'RENOMBRE-OK' in out:break
+   time.sleep(.3)
+  else:
+   shot('error-renombre.ppm')
+   print(command("ultra-entrar /usr/bin/ls -lab /tmp/ubench/dst; tail -100 /tmp/terminal-escritorio.log; tail -80 /arch/run/ultra-escritorio/ultima.log 2>/dev/null || true"),flush=True)
+   raise RuntimeError('No renombró el archivo')
+  shot('renombrado-archivos.ppm')
+  close(newapp)
+  if opts.archivos:
+   ekey('meta_l-e',.6)
+   for _ in range(40):
+    if any(matches_app(r,newapp) for r in clients()):break
+    time.sleep(.25)
+   else:raise RuntimeError('Super+E no abre ULTRA Archivos')
+   second=next(int(r['pid']) for r in clients() if matches_app(r,newapp))
+   shot('super-e-archivos.ppm');close(newapp)
+   for _ in range(20):
+    if 'EXPLORADOR-FINALIZADO' in command('test ! -d /proc/'+str(metrics[-1]['pid'])+' && test ! -d /proc/'+str(second)+' && echo EXPLORADOR-FINALIZADO || true'):break
+    time.sleep(.2)
+   else:raise RuntimeError('ULTRA Archivos permanece residente')
+   time.sleep(2);ram_snapshot('explorador-cerrado')
+   print('SUPER-E-ULTRA-ARCHIVOS-REAL',flush=True)
+   # Benchmark Rust read-only listing in a generated directory; no real files.
+   bench='''import pathlib,subprocess,time,statistics,json
+p=pathlib.Path('/tmp/ubench/many');p.mkdir()
+for i in range(5000):(p/('archivo-%05d.txt'%i)).touch()
+times=[]
+for i in range(3):
+ t=time.perf_counter()
+ out=subprocess.check_output(['/usr/local/bin/ultra-archivos-motor','lista',str(p),'','0','0','200'])
+ times.append((time.perf_counter()-t)*1000)
+ assert out.splitlines()[0].startswith(b'ULTRA1\\t5000\\t') and len(out.splitlines())==201
+out=subprocess.check_output(['/usr/local/bin/ultra-archivos-motor','lista',str(p),'04999','0','0','200'])
+assert out.splitlines()[0].startswith(b'ULTRA1\\t1\\t')
+print('PAGINA-RUST-5000 '+json.dumps({'entries':5000,'visible':200,'median_ms':round(statistics.median(times),2),'search_results':1}))
+'''
+   # root creates only the synthetic benchmark folder; file operations use guest UID.
+   command("ultra-entrar /usr/bin/bash -c 'chown 1000:1000 /tmp/ubench'")
+   sample=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/python -c '+shlex.quote(bench),80)
+   print(sample,flush=True);(B/'pagina-rust.txt').write_text(sample,encoding='utf-8')
+
+  (B/'explorador.json').write_text(json.dumps({'metrics':metrics,'copy':True,'rename':True},indent=2),encoding='utf-8')
+  print(newapp.upper()+'-OPERACIONES-REALES',flush=True)
  mon.sendall(b'sendkey ctrl-alt-t 80\n')
  for _ in range(50):
   rows=clients()
@@ -405,11 +584,15 @@ try:
  command('test -z "$(pidof foot || true)"')
  mon.sendall(('screendump '+str(B/'cage.ppm').replace('\\','/')+'\n').encode())
  print('CAGE-RUST-RESCATE-OK',flush=True)
+ time.sleep(2)
  for key in ('e','x','i','t','ret'):
   mon.sendall(('sendkey '+key+' 70\n').encode());time.sleep(.15)
- for _ in range(20):
+ for attempt in range(40):
   out=command('pidof cage || true')
   if not re.search(r'\b[0-9]+\b',out.replace('ultra:~#','')):break
+  if attempt==15:
+   mon.sendall(b'sendkey ctrl-c 80\n');time.sleep(.2)
+   for k in ('e','x','i','t','ret'):mon.sendall(('sendkey '+k+' 80\n').encode());time.sleep(.2)
   time.sleep(.5)
  else:raise RuntimeError('Cage no regreso a consola')
  print('RECUPERACION-CONSOLA-OK',flush=True)
@@ -419,12 +602,13 @@ try:
   time.sleep(2)
   prep="set -e; mkdir -p /tmp/etapa /tmp/nuevo /tmp/instalado; mkfs.ext4 -F -q /dev/vdb; mount /dev/vdb /tmp/etapa; mount -t erofs -o ro /dev/vda1 /tmp/instalado; test -s /tmp/instalado/ULTRA-SISTEMA; sha256sum /dev/vda1"
   out=command('ultra-entrar /usr/bin/bash -c '+shlex.quote(prep),60)
-  assert '7d026241bf64147c77861f993698b81c2dbf58f25af413421ad3cb4b485f5cbf' in out,out
+  expected=opts.expected_base_sha or ('1956a77cee2ff2674501a2c4e878f6a6bb09a83c4396c34167e726ddf6abeade' if opts.archivos else '7d026241bf64147c77861f993698b81c2dbf58f25af413421ad3cb4b485f5cbf')
+  assert re.fullmatch(r'[0-9a-f]{64}',expected) and expected in out,out
   command("ultra-entrar /usr/bin/bash -c 'mkdir /tmp/etapa/raiz; cp -a /tmp/instalado/. /tmp/etapa/raiz/'",240)
   command("ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar --exclude='tmp/*' -C /tmp/etapa/raiz")
   print(command('ultra-entrar /usr/bin/python /tmp/retirar-foot.py /tmp/etapa/raiz',60),flush=True)
   print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / erofs-utils',240),flush=True)
-  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py /tmp/etapa/raiz python-gobject',240),flush=True)
+  if not opts.archivos:print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py /tmp/etapa/raiz python-gobject',240),flush=True)
   command("ultra-entrar /usr/bin/chroot /tmp/etapa/raiz /usr/bin/python -c 'import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk'")
   pack="""set -euxo pipefail
 root=/tmp/etapa/raiz

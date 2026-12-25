@@ -1,5 +1,5 @@
 1	Común	Ctrl + Alt + T	Abrir terminal	También Super + Enter. TERMINAL.RS.
-1	Común	Super + E	Abrir archivos	Thunar, gestor de archivos.
+1	Común	Super + E	Abrir archivos	ULTRA Archivos, motor Rust. Super + Alt + E conserva el clásico.
 1	Común	Super + I	Configuración	Pantalla, sonido, apariencia y dispositivos.
 1	Común	Alt + F2	Buscar aplicaciones y ajustes	También Super + R; Super + Ctrl + R abre el lanzador rápido.
 1	Común	Ctrl + Shift + Esc	Administrador de tareas	Ver CPU, memoria y gestionar procesos.
@@ -37,6 +37,7 @@
 5	ULTRA	Super + F8	Energía y temperatura	Perfil de CPU.
 5	Comando	ultra salud	Salud de sistema	Memoria, OOM y último informe de discos.
 5	Comando	ultra latencia guardar	Registrar microtirones	Captura 60 s y guarda un archivo privado; vuelve al juego.
+5	Comando	ultra ram	Consumo RAM real	PSS proporcional y caché, sin servicio residente.
 5	Comando	ultra oom	Memoria y OOM	Contadores y presión del kernel.
 5	Comando	ultra diagnostico gta	Diagnóstico GTA Enhanced	Categorías del registro Epic/Heronite, sin exponer texto.
 6	ULTRA	Super + Shift + P	Apariencia	Personalizar colores, fondo, ventanas y barra.

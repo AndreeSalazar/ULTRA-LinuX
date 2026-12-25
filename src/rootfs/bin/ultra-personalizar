@@ -7,6 +7,7 @@ copias del tema en ~/.config/ultra/tema-personal/ y se aplican en vivo.
 Sin elecciones guardadas no se genera nada: el escritorio usa /etc/ultra tal cual.
 """
 import json
+import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -443,6 +444,7 @@ def aplicar(estado, reiniciar=True):
     ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'mako')
     lanzar('mako', '--config', str(rutas['MAKO_CONF']))
     lanzar('ultra-tarjetas', 'recargar' if estado['tarjetas'] == 'visibles' else 'parar')
+    if estado['fondo']=='auto': lanzar('ultra-personalizar','vigilar')
     return rutas
 
 
@@ -459,7 +461,7 @@ def restablecer():
     if os.environ.get('WAYLAND_DISPLAY'):
         ejecutar('ultra-fondo-vivo', 'parar')
         lanzar('ultra-tarjetas', 'recargar')
-        ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'swaybg'); lanzar('swaybg', '-i', str(ETC / 'wallpaper.svg'), '-m', 'fill')
+        ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'swaybg'); lanzar('swaybg', '-i', str(ETC / 'wallpaper-grafito.png' if (ETC/'wallpaper-grafito.png').is_file() else ETC/'wallpaper.svg'), '-m', 'fill')
         ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'waybar'); lanzar('waybar', '-c', str(ETC / 'waybar.jsonc'), '-s', str(ETC / 'waybar.css'))
         ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'mako'); lanzar('mako', '--config', str(ETC / 'mako.conf'))
 
@@ -531,23 +533,30 @@ def juego(accion):
         raise ValueError('uso: ultra-personalizar juego entrar|salir')
 
 
-def vigilar(intervalo=300, vueltas=None):
-    """Con fondo auto, cambia Neon/Demonio al pasar las 7:00 y las 19:00. En juego espera."""
-    ultimo = None
-    while vueltas is None or vueltas > 0:
-        estado, existe = leer_estado()
-        if existe and estado['fondo'] == 'auto':
-            ahora = fondo_efectivo(estado)
-            base = runtime()
-            en_juego = base is not None and (base / 'ultra-modo-juego').exists()
-            if ultimo is not None and ahora != ultimo and not en_juego:
-                poner_fondo(rutas_fondo(estado)); ultimo = ahora
-            elif ultimo is None:
-                ultimo = ahora  # La sesion ya arranco con el fondo correcto.
-        else:
-            ultimo = None
-        if vueltas is not None: vueltas -= 1
-        if vueltas != 0: time.sleep(intervalo)
+def vigilar(intervalo=30, vueltas=None):
+    """Solo auto necesita vigilar. Sin daemon para fondos estáticos.
+    Un bloqueo de sesión evita duplicados al cambiar de perfil.
+    """
+    estado, existe = leer_estado()
+    if not existe or estado['fondo'] != 'auto': return
+    base=runtime()
+    if base is None: return
+    lock=os.open(base/'ultra-fondo-auto.lock',os.O_CREAT|os.O_WRONLY|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
+    try:
+        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: return
+        ultimo=None
+        while vueltas is None or vueltas>0:
+            estado, existe=leer_estado()
+            if not existe or estado['fondo']!='auto': return
+            ahora=fondo_efectivo(estado)
+            en_juego=(base/'ultra-modo-juego').exists()
+            if ultimo is not None and ahora!=ultimo and not en_juego:
+                poner_fondo(rutas_fondo(estado));ultimo=ahora
+            elif ultimo is None: ultimo=ahora
+            if vueltas is not None: vueltas-=1
+            if vueltas!=0: time.sleep(intervalo)
+    finally: os.close(lock)
 
 
 # ---------- Perfiles ----------

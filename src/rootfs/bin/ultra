@@ -24,6 +24,7 @@ case "$*" in
         fi
         exit "$result" ;;
     'diagnostico gta') exec /usr/bin/python3 -I /usr/local/bin/ultra-diagnostico-gta ;;
+    ram) exec /usr/local/bin/ultra-ram ;;
     oom) exec /usr/bin/python3 -I /usr/local/bin/ultra-oom ;;
     salud)
         /usr/bin/python3 -I /usr/local/bin/ultra-oom
@@ -53,6 +54,7 @@ case "$*" in
     ''|ayuda|--help)
         echo 'ultra estado              Versiones, memoria virtual y almacenamiento'
         echo 'ultra diagnostico gta     Resumen seguro del ultimo intento Epic/Heronite'
+        echo 'ultra ram                 RAM, cache y procesos PSS (Rust, solo lectura)'
         echo 'ultra oom                 Presion, limites y eventos OOM (solo lectura)'
         echo 'ultra salud               OOM y ultimo informe de almacenamiento'
         echo 'ultra latencia guardar    Captura 60s, guarda y resume automaticamente'

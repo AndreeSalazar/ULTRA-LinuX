@@ -14,7 +14,7 @@ import time
 MENUS = {
     'menu': ('BMO-X // SUPER', 'c03bffff', [
         ('', 'Brave', 'Super+B', ['ultra-brave']),
-        ('', 'Archivos', 'Super+E', ['thunar']),
+        ('', 'Archivos', 'Super+E', ['ultra-archivos']),
         ('', 'Terminal', 'Ctrl+Alt+T', ['ultra-terminal']),
         ('', 'Buscar archivos', 'Super+F', ['ultra-buscar-archivos']),
         ('', 'Biblioteca PERSONAL', 'Super+Shift+F', ['ultra-personal','abrir']),
@@ -48,7 +48,7 @@ MENUS = {
         ('', 'Cambiar de ventana', 'Alt+Tab / Alt+Shift+Tab', None),
         ('', 'Cerrar ventana', 'Alt+F4', None),
         ('', 'Abrir terminal', 'Ctrl+Alt+T', ['ultra-terminal']),
-        ('', 'Abrir archivos', 'Super+E', ['thunar']),
+        ('', 'Abrir archivos', 'Super+E', ['ultra-archivos']),
         ('', 'Copiar, cortar y pegar', 'Ctrl+C / Ctrl+X / Ctrl+V', None),
         ('', 'Renombrar en Thunar', 'F2', None),
         ('', 'Escribir ruta en Thunar', 'Ctrl+L', None),
@@ -64,7 +64,7 @@ MENUS = {
         ('', 'Buscar archivos', 'Super+F', ['ultra-buscar-archivos']),
         ('', 'Biblioteca PERSONAL', 'Super+Shift+F', ['ultra-personal','abrir']),
         ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
-        ('', 'Archivos', 'Super+E', ['thunar']),
+        ('', 'Archivos', 'Super+E', ['ultra-archivos']),
         ('', 'Navegador', 'Super+B', ['ultra-brave']),
         ('', 'Terminal', 'Ctrl+Alt+T', ['ultra-terminal']),
         ('', 'Editor', 'Super+N', ['mousepad']),

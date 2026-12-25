@@ -12,7 +12,7 @@ if [[ $action == menu ]]; then
         'Ver juegos y consumo en vivo') exec ultra-terminal --title='ULTRA / Juegos en vivo' ultra-juegos-vivo panel;;
         'Activar HUD para nuevos lanzamientos') action=activar;;
         'Desactivar HUD para nuevos lanzamientos') action=desactivar;;
-        'Abrir registros de FPS') mkdir -p "$HOME/.cache/ultra/rendimiento"; exec thunar "$HOME/.cache/ultra/rendimiento";;
+        'Abrir registros de FPS') mkdir -p "$HOME/.cache/ultra/rendimiento"; exec ultra-archivos "$HOME/.cache/ultra/rendimiento";;
         *) exit 0;;
     esac
 fi
