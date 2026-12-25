@@ -598,3 +598,53 @@ build/grafito-x11-worker-transfer/grafito-wayland-lab SHA-256
 06716692727341cb540f0a07df51816db5fc2435ec5226770c0c247742560fae.
 Siguiente: Xauthority explícito y ciclo seguro, popups/override redirect,
 presentación GPU real. A: y Hyprland intactos.
+
+## 0.13 — Xauthority privada y recuperación de XWayland (2026-12-25)
+
+XWayland de laboratorio usa display fijo :90 (falla si ocupado),
+cookie aleatoria de 128 bits obtenida de getrandom y Xauthority
+binario limitado a ese display. Directorio 0700, archivo 0600,
+creación exclusiva, verifica propietario/tipo y no registra el
+secreto. Wrapper Rust privado (symlink al propio binario) valida
+argumentos de Smithay, ejecuta /usr/bin/Xwayland con -auth y
+-nolisten tcp; sin socket abstracto ni cambio de DISPLAY global.
+El worker ICCCM conecta mediante socket local verificado y envía
+explícitamente la cookie de la propia sesión, no XAUTHORITY ajeno.
+No se presenta como aislamiento contra procesos del mismo UID que
+puedan leer credenciales; los clientes X11 autorizados comparten
+el servidor y sigue siendo laboratorio VM. No se habilita X11
+por defecto ni se altera el núcleo no_std. Sin reinicio automático.
+
+Al desconectarse XWM, Grafito retira las ventanas X11 de la
+política, cancela worker, después de dispatch deja caer el event
+loop X11 y el WM, revoca la credencial, libera socket y lock,
+deshabilita global XWayland y conserva event loop Wayland.
+Los archivos de la sesión se eliminan por nombre exacto, sin
+borrado recursivo. No confundir con aislamiento de Ring 0.
+
+Ocho tests Linux (5 worker + 3 formato/argumentos/privacidad y
+limpieza Xauthority), cargo check ambos perfiles, sin alloc.
+QEMU Pixman y EGL: XOpenDisplay sin credencial rechazado,
+cookie incorrecta rechazada, directorio/archivo privados,
+ausencia de listener TCP en puerto 6090; cliente autorizado recibe
+input, WM_DELETE seguro, cierre normal limpia credencial/socket/lock.
+Mixto X11/Wayland normal (primer binario) píxeles 448720/32000,
+workspace 1→2→1 y retirada X11 correcta. Sin XWayland, GTK nativo
+ratón/A correcto. Binario inicial SHA
+dbb34efa0ee127259e4c7d8443e3ca3115cea291b871b5558f57479d0fe20b8f.
+
+Prueba de fallo en binario final: SIGKILL dirigido mediante pidfd
+únicamente a hijo XWayland verificado de la VM, con ventana X11
+y Wayland visibles. XIO error esperado en cliente X11; compositor
+detecta disconnect, elimina inmediatamente credencial/socket/lock,
+deja ventana Wayland visible y admite un nuevo cliente nativo
+con frame callback después de la caída (ID3). 13 repintados,
+17 frames, 10 commits, termina normalmente. No se reinicia Grafito
+ni el sistema. Repetición final --x11-input --egl y --gtk PASS.
+GTK final PSS idle5266/activo8859 KiB; no compara GPU física.
+Binario final build/grafito-xauth-transfer-v2/grafito-wayland-lab
+SHA b2e0206adbf230f411aeeaa821d92c990fb54df91e461fd6fcdfbfa6c6039a10.
+Evidencia grafito-xauth-*. No guardar ni publicar credenciales.
+Siguiente: popups/override redirect, foco mixto rápido, arranque
+bajo demanda tras fallo con nueva cookie, presentación GPU real
+y DMA-BUF/DRI3; pruebas físicas RTX3060. A: y Hyprland intactos.

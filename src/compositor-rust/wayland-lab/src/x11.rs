@@ -2,6 +2,7 @@
 //! Optional, isolated XWayland laboratory. No host DISPLAY changes,
 //! no abstract X11 socket, clipboard bridge or production login.
 use super::close_worker::{CloseQueue, Outcome, Report, SocketIdentity, Submit};
+use super::xauth::{AuthSession, DISPLAY};
 use super::{Result, State, Surface, MAX_WINDOWS};
 use smithay::{
     desktop::Window,
@@ -24,6 +25,8 @@ pub struct X11State {
     pub start_error: Option<String>,
     close: Option<CloseQueue>,
     last_close: Option<Report>,
+    auth: Option<AuthSession>,
+    pub disconnected: bool,
 }
 impl X11State {
     pub fn new(dh: &DisplayHandle, enabled: bool) -> Self {
@@ -33,6 +36,8 @@ impl X11State {
             start_error: None,
             close: None,
             last_close: None,
+            auth: None,
+            disconnected: false,
         }
     }
 }
@@ -54,26 +59,35 @@ pub fn check_lab(capture: &Path) -> Result<()> {
     }
     Ok(())
 }
-pub fn start(dh: &DisplayHandle) -> Result<EventLoop<'static, State>> {
+pub fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<EventLoop<'static, State>> {
+    let runtime = std::path::PathBuf::from(
+        std::env::var_os("XDG_RUNTIME_DIR").ok_or("private runtime required")?,
+    );
+    let auth = AuthSession::prepare(&runtime)?;
+    let path = auth.path_env()?;
+    let cookie = auth.cookie();
     let loop_ = EventLoop::<State>::try_new()?;
     let handle = loop_.handle();
     let (server, client) = XWayland::spawn(
         dh,
-        None,
+        Some(DISPLAY),
         [
-            ("LIBGL_ALWAYS_SOFTWARE", "1"),
-            ("MESA_SHADER_CACHE_DISABLE", "true"),
-            ("XWAYLAND_NO_GLAMOR", "1"),
+            ("LIBGL_ALWAYS_SOFTWARE".into(), "1".into()),
+            ("MESA_SHADER_CACHE_DISABLE".into(), "true".into()),
+            ("XWAYLAND_NO_GLAMOR".into(), "1".into()),
             (
-                "__EGL_VENDOR_LIBRARY_FILENAMES",
-                "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+                "__EGL_VENDOR_LIBRARY_FILENAMES".into(),
+                "/usr/share/glvnd/egl_vendor.d/50_mesa.json".into(),
             ),
+            (std::ffi::OsString::from("PATH"), path),
+            ("GRAFITO_X11_LAUNCH".into(), "1".into()),
         ],
         false,
         Stdio::null(),
         Stdio::inherit(),
         |_| (),
     )?;
+    state.auth = Some(auth);
     let inner = handle.clone();
     handle
         .insert_source(server, move |event, _, state| match event {
@@ -83,7 +97,9 @@ pub fn start(dh: &DisplayHandle) -> Result<EventLoop<'static, State>> {
             } => match X11Wm::start_wm(inner.clone(), x11_socket, client.clone()) {
                 Ok(wm) => {
                     state.x11.wm = Some(wm);
-                    match SocketIdentity::capture(display_number).and_then(CloseQueue::spawn) {
+                    match SocketIdentity::capture(display_number)
+                        .and_then(|socket| CloseQueue::spawn(socket, cookie))
+                    {
                         Ok(queue) => state.x11.close = Some(queue),
                         Err(e) => {
                             state.x11.start_error = Some(format!("X11 close worker startup: {e}"));
@@ -91,6 +107,7 @@ pub fn start(dh: &DisplayHandle) -> Result<EventLoop<'static, State>> {
                         }
                     }
                     eprintln!("GRAFITO_X11_READY DISPLAY=:{display_number}");
+                    eprintln!("GRAFITO_X11_AUTH_PRIVATE");
                 }
                 Err(e) => state.x11.start_error = Some(format!("XWM startup failed: {e}")),
             },
@@ -227,11 +244,23 @@ impl XwmHandler for State {
             self.x11_remove(id);
         }
         self.x11.close = None;
+        self.x11.disconnected = true;
         eprintln!("GRAFITO_X11_DISCONNECTED");
     }
 }
 
 impl X11State {
+    /// Called outside the event callback after dropping the XWayland event loop.
+    pub fn finish_disconnect(&mut self, dh: &DisplayHandle) {
+        self.close = None;
+        self.wm = None;
+        self.auth = None;
+        if let Some(shell) = self.shell.as_ref() {
+            dh.disable_global::<State>(shell.global());
+        }
+        self.disconnected = false;
+        eprintln!("GRAFITO_X11_CLEANED_NATIVE_STILL_RUNNING");
+    }
     /// Enqueue only; never wait for the X server on the compositor thread.
     pub fn request_close(&mut self, id: u64, window: &X11Surface) -> bool {
         if !window.alive() || !window.is_mapped() {

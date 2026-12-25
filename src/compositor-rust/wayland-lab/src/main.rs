@@ -9,6 +9,8 @@ mod egl_backend;
 mod focus;
 #[cfg(feature = "xwayland")]
 mod x11;
+#[cfg(feature = "xwayland")]
+mod xauth;
 use focus::KeyboardFocus;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::{
@@ -694,6 +696,10 @@ impl RenderBackend for CpuPixman {
     }
 }
 fn main() -> Result<()> {
+    #[cfg(feature = "xwayland")]
+    if xauth::is_launcher() {
+        return xauth::launch();
+    }
     if std::env::args().nth(1).as_deref() == Some("--egl-smoke") {
         #[cfg(feature = "egl")]
         return egl_backend::smoke();
@@ -879,7 +885,7 @@ fn main() -> Result<()> {
     let listener = ListeningSocket::bind("grafito-lab")?;
     #[cfg(feature = "xwayland")]
     let mut xloop = if use_x11 {
-        Some(x11::start(&dh)?)
+        Some(x11::start(&dh, &mut state.x11)?)
     } else {
         None
     };
@@ -970,6 +976,13 @@ fn main() -> Result<()> {
                 return Err(error.into());
             }
             state.x11.poll_close();
+        }
+        #[cfg(feature = "xwayland")]
+        if state.x11.disconnected {
+            // Release the XWayland source (including its socket/lock) only
+            // after dispatch completes. Keep the native event loop alive.
+            drop(xloop.take());
+            state.x11.finish_disconnect(&dh);
         }
         if let Some(control) = shell_socket.as_ref() {
             for _ in 0..16 {

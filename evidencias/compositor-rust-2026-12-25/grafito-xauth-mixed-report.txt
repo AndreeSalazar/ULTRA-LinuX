@@ -1,0 +1,78 @@
+ultra:~# > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > GRAFITO_X11_READY DISPLAY=:90
+Authorization required, but no authorization protocol specified
+
+XAUTH_NO_COOKIE_DENIED
+Invalid MIT-MAGIC-COOKIE-1 key
+XAUTH_WRONG_COOKIE_DENIED
+XAUTH_PRIVATE_MODE_OK TCP_LISTENER_ABSENT
+X11_COMPOSITOR Rss:               17972 kB
+X11_COMPOSITOR Pss:               12403 kB
+X11_MIXED_STATUS {'workspace': 1, 'windows': 2, 'visible': 2, 'layers': 0, 'width': 1280, 'height': 720}
+XWAYLAND_PROCESS 90 Pss:               36524 kB
+X11_CLIENT Rss:               14108 kB
+X11_CLIENT Pss:                9656 kB
+WAYLAND_CLIENT Rss:               12048 kB
+WAYLAND_CLIENT Pss:                7685 kB
+X11_WORKSPACE_ROUNDTRIP {'workspace': 2, 'windows': 2, 'visible': 0, 'layers': 0, 'width': 1280, 'height': 720} {'workspace': 1, 'windows': 2, 'visible': 2, 'layers': 0, 'width': 1280, 'height': 720}
+MIXED_PIXELS [32000, 448720]
+CAPTURE:(saved PNG)
+GRAFITO_X11_UNMAP id=1 xid=4194305
+X11_REMOVAL_NATIVE_SURVIVES {'workspace': 1, 'windows': 1, 'visible': 1, 'layers': 0, 'width': 1280, 'height': 720}
+X11_EXPOSE_OK
+X11_CLIENT_UNMAP
+GRAFITO_BACKEND pixman
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+Disabling glamor and dri3 support, XWAYLAND_NO_GLAMOR is set
+Failed to initialize glamor, falling back to sw
+(II) IGLX: Loaded and initialized swrast
+(II) GLX: Initialized DRISWRAST GL provider for screen 0
+GRAFITO_X11_READY DISPLAY=:90
+GRAFITO_X11_AUTH_PRIVATE
+The XKEYBOARD keymap compiler (xkbcomp) reports:
+> Warning:          Unsupported maximum keycode 709, clipping.
+>                   X11 cannot support keycodes above 255.
+> Warning:          Virtual modifier Hyper multiply defined
+>                   Using 0, ignoring 0
+> Warning:          Virtual modifier ScrollLock multiply defined
+>                   Using 0, ignoring 0
+Errors from xkbcomp are not fatal to the X server
+GRAFITO_X11_MAP id=1 xid=4194305
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=1 commits=0
+GRAFITO_X11_ASSOCIATED xid=4194305
+GRAFITO_FRAME count=2 windows=1 commits=1
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=3 windows=1 commits=2
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=4 windows=1 commits=3
+GRAFITO_MAP id=2
+GRAFITO_FRAME count=5 windows=2 commits=4
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=6 windows=2 commits=5
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=7 windows=2 commits=6
+GRAFITO_DRAW pixels=448720
+GRAFITO_FRAME count=8 windows=2 commits=7
+GRAFITO_DRAW pixels=448720
+GRAFITO_FRAME count=9 windows=2 commits=8
+GRAFITO_WINDOW action=Switch(Workspace(2)) active=2 visible=0 fullscreen=false ids=[]
+GRAFITO_SHELL_SWITCH 2
+GRAFITO_DRAW pixels=480720
+GRAFITO_FRAME count=10 windows=2 commits=8
+GRAFITO_WINDOW action=Switch(Workspace(1)) active=1 visible=2 fullscreen=false ids=[1, 2]
+GRAFITO_SHELL_SWITCH 1
+GRAFITO_DRAW pixels=480720
+GRAFITO_FRAME count=11 windows=2 commits=8
+GRAFITO_CAPTURE one requested framebuffer
+GRAFITO_X11_UNMAP id=1 xid=4194305
+GRAFITO_DRAW pixels=480720
+GRAFITO_FRAME count=12 windows=1 commits=8
+GRAFITO_UNMAP id=2
+GRAFITO_DRAW pixels=32000
+GRAFITO_FRAME count=13 windows=0 commits=8
+GRAFITO_RENDER_STATS draws=11 damage_pixels=6900000 captures=1 buffers=1
+GRAFITO_DONE frames=13 commits=8
+(EE) failed to read Wayland events: Broken pipe
+GRAFITO_XAUTH_CLEANUP_OK
+GRAFITO-XWAYLAND-OK
+GRAFITO-WAYLAND-OK

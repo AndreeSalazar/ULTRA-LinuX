@@ -1,0 +1,63 @@
+ultra:~# > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > GRAFITO_X11_READY DISPLAY=:90
+Authorization required, but no authorization protocol specified
+
+XAUTH_NO_COOKIE_DENIED
+Invalid MIT-MAGIC-COOKIE-1 key
+XAUTH_WRONG_COOKIE_DENIED
+XAUTH_PRIVATE_MODE_OK TCP_LISTENER_ABSENT
+GRAFITO_X11_CLOSE_REFUSED_SAFELY
+X11_REFUSED_CLOSE_SURVIVES {'workspace': 1, 'windows': 1, 'visible': 1, 'layers': 0, 'width': 1280, 'height': 720}
+X11_INPUT_PIXELS 901700
+CAPTURE:(saved PNG)
+GRAFITO_X11_UNMAP id=1 xid=4194305
+X11_CLOSED_BY_CLIENT {'workspace': 1, 'windows': 0, 'visible': 0, 'layers': 0, 'width': 1280, 'height': 720}
+X11_BUTTON_OK 4 1
+X11_BUTTON_OK 5 1
+X11_FOCUS_OK
+X11_KEY_OK 2 0x61
+X11_KEY_OK 3 0x61
+X11_INPUT_OK ['buttonpress', 'buttonrelease', 'expose', 'focus', 'keypress', 'keyrelease', 'pointer']
+X11_ARMED_AFTER_REFUSAL
+X11_WM_DELETE_OK
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 23.1.4, 256 bits)
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+Disabling glamor and dri3 support, XWAYLAND_NO_GLAMOR is set
+Failed to initialize glamor, falling back to sw
+(II) IGLX: Loaded and initialized swrast
+(II) GLX: Initialized DRISWRAST GL provider for screen 0
+GRAFITO_X11_READY DISPLAY=:90
+GRAFITO_X11_AUTH_PRIVATE
+The XKEYBOARD keymap compiler (xkbcomp) reports:
+> Warning:          Unsupported maximum keycode 709, clipping.
+>                   X11 cannot support keycodes above 255.
+> Warning:          Virtual modifier Hyper multiply defined
+>                   Using 0, ignoring 0
+> Warning:          Virtual modifier ScrollLock multiply defined
+>                   Using 0, ignoring 0
+Errors from xkbcomp are not fatal to the X server
+GRAFITO_X11_MAP id=1 xid=4194305
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=1 commits=0
+GRAFITO_X11_ASSOCIATED xid=4194305
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=2 windows=1 commits=2
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=3 windows=1 commits=3
+GRAFITO_X11_CLOSE_QUEUED id=1 xid=4194305
+GRAFITO_X11_CLOSE_UNSUPPORTED xid=4194305 ms=0
+GRAFITO_X11_CLOSE_REFUSED_SAFELY
+GRAFITO_CAPTURE one requested framebuffer
+GRAFITO_X11_CLOSE_QUEUED id=1 xid=4194305
+GRAFITO_X11_CLOSE_REQUEST xid=4194305 ms=0
+GRAFITO_X11_INPUT_PROBE_DONE
+GRAFITO_X11_UNMAP id=1 xid=4194305
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=4 windows=0 commits=4
+GRAFITO_RENDER_STATS draws=4 damage_pixels=3626700 captures=1 buffers=1
+GRAFITO_DONE frames=4 commits=4
+(EE) failed to read Wayland events: Broken pipe
+GRAFITO-X11-INPUT-OK
+GRAFITO_XAUTH_CLEANUP_OK
+GRAFITO-XWAYLAND-OK
+GRAFITO_BACKEND egl renderer=llvmpipe (LLVM 23.1.4, 256 bits)
+GRAFITO-WAYLAND-OK

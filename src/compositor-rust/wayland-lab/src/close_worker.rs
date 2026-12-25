@@ -111,8 +111,8 @@ pub struct CloseQueue {
     pending: Vec<Slot>,
 }
 impl CloseQueue {
-    pub fn spawn(socket: SocketIdentity) -> io::Result<Self> {
-        Self::spawn_with(move |job| execute(&socket, job))
+    pub fn spawn(socket: SocketIdentity, cookie: [u8; 16]) -> io::Result<Self> {
+        Self::spawn_with(move |job| execute(&socket, job, &cookie))
     }
     fn spawn_with(execute: impl Fn(&Job) -> Outcome + Send + 'static) -> io::Result<Self> {
         let (tx, work) = mpsc::sync_channel::<Job>(CAPACITY);
@@ -302,6 +302,7 @@ fn connect(
     socket: &SocketIdentity,
     job: &Job,
     committed: Arc<AtomicBool>,
+    cookie: &[u8; 16],
 ) -> Result<RustConnection<DeadlineStream>, Box<dyn std::error::Error>> {
     check(job.expires, &job.cancel)?;
     socket.verify()?;
@@ -329,13 +330,18 @@ fn connect(
         job.cancel.clone(),
         committed,
     )?;
-    // The isolated VM has no Xauthority yet. Before production, pass its per-session cookie.
-    Ok(RustConnection::connect_to_stream(stream, 0)?)
+    // Use only the exact cookie generated for our local lab session.
+    Ok(RustConnection::connect_to_stream_with_auth_info(
+        stream,
+        0,
+        super::xauth::PROTOCOL.to_vec(),
+        cookie.to_vec(),
+    )?)
 }
-fn execute(socket: &SocketIdentity, job: &Job) -> Outcome {
+fn execute(socket: &SocketIdentity, job: &Job, cookie: &[u8; 16]) -> Outcome {
     let committed = Arc::new(AtomicBool::new(false));
     let work = (|| -> Result<bool, Box<dyn std::error::Error>> {
-        let conn = connect(socket, job, committed.clone())?;
+        let conn = connect(socket, job, committed.clone(), cookie)?;
         let protocols = conn.intern_atom(true, b"WM_PROTOCOLS")?.reply()?.atom;
         let delete = conn.intern_atom(true, b"WM_DELETE_WINDOW")?.reply()?.atom;
         if protocols == 0 || delete == 0 {
