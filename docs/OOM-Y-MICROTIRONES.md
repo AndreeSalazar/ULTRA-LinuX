@@ -126,3 +126,13 @@ Pruebas de fuente: 5 OOM, 9 latencia, 2 GTA; QEMU 3 GiB comprueba el
 calculo de reserva para 2/8/16/32 GiB, techo no ampliable, cuota CPU,
 cierre OOM aislado y 97 muestras en 10 s. Los 10 tests de respaldo pasan
 en el Linux real de la VM, incluyendo flock, rotacion y restauracion.
+
+Imagen candidata 25 dic.: 2.912.436.224 bytes, SHA-256
+51c378359a8d91a8a8cfc6fa9116cd885823fbc6466f3d54e217787786adf20f.
+Base: imagen PC instalada del dia anterior. fsck.erofs y comparacion de
+nueve scripts correctos; arranque independiente con el mismo EFI y
+verificacion de hashes sin copiar parches al invitado. OOM, CPU, 98
+muestras en diez segundos, ultra salud, diagnostico GTA sin registro
+y captura automatica de 60 segundos como UID1000: correctos.
+Aun no instalada en A:; requiere confirmacion y respaldo. No incluye
+un nuevo EFI ni zram activo ni SUPER GRAFO compilado.
