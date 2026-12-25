@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 
 HOME=Path(os.environ['HOME'])
-VERSION='neon-1'
+VERSION='grafito-2'
 FILES={'fuzzel/fuzzel.ini':'fuzzel.ini',
        'gtk-3.0/gtk.css':'gtk.css','gtk-3.0/settings.ini':'gtk-settings.ini',
        'gtk-4.0/gtk.css':'gtk.css','gtk-4.0/settings.ini':'gtk-settings.ini'}
@@ -19,6 +19,21 @@ def atomic(path,raw):
         os.replace(name,path)
     finally:
         if os.path.exists(name): os.unlink(name)
+
+def migrate_visual(config,backup):
+    target=config/'ultra/personal.json'
+    if not target.exists(): return
+    if target.resolve()!=target or target.stat().st_uid!=os.getuid(): raise ValueError('perfil visual redirigido o ajeno')
+    with target.open('rb') as f: raw=f.read(65537)
+    if len(raw)>65536: raise ValueError('perfil visual demasiado grande')
+    try: state=json.loads(raw)
+    except ValueError: return
+    if not isinstance(state,dict): return
+    old=backup/'personal.json.bak'
+    if not old.exists(): atomic(old,raw)
+    # The user requested the new graphite appearance; preserve unrelated settings.
+    state.update(fondo='grafito',acento='hielo',borde='quieto',desenfoque='no',letra='clasica',esquinas='suaves')
+    atomic(target,(json.dumps(state,ensure_ascii=False)+'\n').encode('utf-8'))
 
 def apply():
     if os.geteuid()!=1000: raise ValueError('se requiere usuario ultra')
@@ -38,6 +53,7 @@ def apply():
             if len(raw)>1048576: raise ValueError('configuracion visual demasiado grande')
             atomic(old,raw)
         atomic(target,(Path('/etc/ultra')/source).read_bytes()); saved.append(relative)
+    migrate_visual(config,backup)
     atomic(marker,(json.dumps(dict(version=VERSION,files=saved))+'\n').encode())
 
 if __name__=='__main__':

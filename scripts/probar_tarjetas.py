@@ -99,7 +99,8 @@ def main():
             assert r.returncode == 0, (args, r.stderr)
             return reg.read_text()
 
-        llamadas = correr('iniciar')
+        assert 'open tarjetas' not in correr('iniciar')
+        llamadas = correr('alternar')
         assert 'eww --config /etc/ultra open tarjetas' in llamadas and 'update abierto=true' in llamadas
         (tmp / 'abierta').touch()
         llamadas = correr('alternar'); assert 'update abierto=false' in llamadas and 'close tarjetas' in llamadas and ' kill' in llamadas

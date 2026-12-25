@@ -27,9 +27,9 @@
       "custom/logout"
     ],
     "custom/apps": {
-      "format": "  BMO-X",
-      "tooltip-format": "Centro BMO-X · Super+Espacio",
-      "on-click": "ultra-super menu"
+      "format": "  ULTRA",
+      "tooltip-format": "ULTRA Desktop · Super+Espacio",
+      "on-click": "ultra-centro apps"
     },
     "hyprland/workspaces": {
       "format": "{icon}",
@@ -102,7 +102,7 @@
       "format": "",
       "tooltip-format": "Efectos · Super+Shift+A\nClic derecho: Configuración",
       "on-click": "ultra-ambiente alternar",
-      "on-click-right": "ultra-super ajustes"
+      "on-click-right": "ultra-centro ajustes"
     },
     "custom/autor": {
       "format": "EDDI",
@@ -137,7 +137,7 @@
     "layer": "top",
     "position": "bottom",
     "height": 50,
-    "width": 580,
+    "width": 660,
     "margin-bottom": 10,
     "spacing": 2,
     "exclusive": true,
@@ -184,8 +184,8 @@
     },
     "custom/super": {
       "format": "",
-      "tooltip-format": "Centro BMO-X · Super+Espacio\nClic derecho: Centro de ayuda",
-      "on-click": "ultra-super menu",
+      "tooltip-format": "ULTRA Desktop · Super+Espacio\nClic derecho: Centro de ayuda",
+      "on-click": "ultra-centro apps",
       "on-click-right": "ultra-terminal --ayuda"
     },
     "custom/capture": {
@@ -197,7 +197,18 @@
     "custom/settings": {
       "format": "",
       "tooltip-format": "Configuración · Super+I",
-      "on-click": "ultra-super ajustes"
+      "on-click": "ultra-centro ajustes"
+    },
+    "modules-right": [
+      "wlr/taskbar"
+    ],
+    "wlr/taskbar": {
+      "format": "{icon}",
+      "icon-size": 22,
+      "icon-theme": "ULTRA-Nucleo",
+      "tooltip-format": "{title}",
+      "on-click": "activate",
+      "all-outputs": false
     }
   }
 ]

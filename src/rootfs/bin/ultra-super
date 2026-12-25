@@ -105,7 +105,7 @@ def selected(action, menu=None):
     result = subprocess.run(['fuzzel','--dmenu','--index','--only-match','--no-sort',
         '--namespace=ultra-super-'+action, '--width=56', '--lines='+str(min(10,len(rows))),
         '--prompt='+title+' / ', '--border-color='+color, '--prompt-color='+color,
-        '--selection-color='+color, '--selection-text-color=06050aff'],
+        '--selection-color=253a46ff', '--selection-text-color=e4e7ecff'],
         input=text,text=True,capture_output=True,check=False)
     if result.returncode != 0:
         return None

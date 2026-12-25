@@ -23,7 +23,7 @@ kernel_before=$(sha256sum bzImage-tiny64)
 rm -f build-complete
 if [[ $modo == completo ]]; then
 sudo pacman --config "$art/pacman-sistema.conf" --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" \
-        -S --needed --noconfirm papirus-icon-theme otf-font-awesome ttf-jetbrains-mono rustup gcc git alacritty pkgconf grim slurp wl-clipboard cliphist python-pillow gtk3 gtk-layer-shell libdbusmenu-gtk3 mako libnotify gawk procps-ng lib32-libxtst lib32-libxrandr mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret \
+        -S --needed --noconfirm papirus-icon-theme otf-font-awesome ttf-jetbrains-mono rustup gcc git alacritty pkgconf grim slurp wl-clipboard cliphist python-pillow python-gobject gtk3 gtk-layer-shell libdbusmenu-gtk3 mako libnotify gawk procps-ng lib32-libxtst lib32-libxrandr mesa-utils vulkan-validation-layers xdg-desktop-portal-gtk gnome-keyring libsecret \
         gvfs xdg-user-dirs ristretto pragha
 bash "$lab/instalar-eww.sh" "$art/sistema-a" "$art" "$base"
 bash "$lab/instalar-carpetas.sh" "$art/sistema-a" "$art" "$base"
@@ -53,7 +53,7 @@ sudo install -m 0755 "$lab/rootfs/bin/ultra-reparar-juegos" "$art/sistema-a/usr/
 for helper in ultra-preparar-windows ultra-preparar-warframe ultra-preparar-bibliotecas ultra-bibliotecas.py ultra-iniciar-escritorio ultra-crear-fondo ultra-preparar-limites ultra-salud ultra-comprobar-datos ultra-vigilar-almacenamiento ultra-personal; do
     sudo install -m 0755 "$lab/rootfs/bin/$helper" "$art/sistema-a/usr/local/libexec/$helper"
 done
-for helper in ultra-graficos ultra-windows ultra-steam-warframe ultra-bibliotecas ultra-pantallas ultra-discos ultra-personalizar ultra-aplicaciones ultra-espacio ultra-incidente ultra-captura ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas ultra-usb ultra-respaldo ultra-sonido ultra-personal; do
+for helper in ultra-graficos ultra-windows ultra-steam-warframe ultra-bibliotecas ultra-pantallas ultra-discos ultra-personalizar ultra-aplicaciones ultra-espacio ultra-incidente ultra-captura ultra-centro ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas ultra-usb ultra-respaldo ultra-sonido ultra-personal; do
     sudo install -m 0755 "$lab/rootfs/bin/$helper" "$art/sistema-a/usr/local/bin/$helper"
 done
 for helper in "$lab/rootfs/bin/"*; do

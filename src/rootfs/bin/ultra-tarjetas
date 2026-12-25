@@ -246,7 +246,7 @@ def activas():
         datos_ = json.loads(PERSONAL.read_text()[:65536]) if PERSONAL.is_file() and not PERSONAL.is_symlink() else {}
     except (OSError, ValueError):
         datos_ = {}
-    return not isinstance(datos_, dict) or datos_.get('tarjetas', 'visibles') != 'ocultas'
+    return isinstance(datos_, dict) and datos_.get('tarjetas', 'ocultas') != 'ocultas'
 
 
 def carpeta():

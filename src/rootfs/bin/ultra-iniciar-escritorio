@@ -10,7 +10,7 @@ hyprctl setcursor ULTRA-Nucleo 28 || echo 'AMARILLO [CURSOR]: se conserva el cur
 ultra-entrada restaurar >> "$XDG_RUNTIME_DIR/ultra-entrada.log" 2>&1 &
 ultra-puntero-red >> "$XDG_RUNTIME_DIR/ultra-puntero-red.log" 2>&1 &
 # Personalizacion del usuario (ultra-personalizar); sin ella, el tema del sistema.
-fondo=/etc/ultra/wallpaper.png fondo_modo=fill vivo= vivo_acento=#5ad8ff vivo_imagen= estilo=/etc/ultra/waybar.css barras=/etc/ultra/waybar.jsonc avisos=/etc/ultra/mako.conf
+fondo=/etc/ultra/wallpaper-grafito.png fondo_modo=fill vivo= vivo_acento=#5ad8ff vivo_imagen= estilo=/etc/ultra/waybar.css barras=/etc/ultra/waybar.jsonc avisos=/etc/ultra/mako.conf
 [[ -f $fondo ]] || fondo=/etc/ultra/wallpaper.svg
 while IFS='=' read -r clave valor; do
     case $clave in
@@ -36,5 +36,4 @@ ultra-tarjetas iniciar >> "$XDG_RUNTIME_DIR/ultra-tarjetas.log" 2>&1 &
 ultra-personalizar sonar inicio >/dev/null 2>&1 &
 ultra-discos auto >> "$XDG_RUNTIME_DIR/ultra-discos-inicio.log" 2>&1 &
 ultra-pantallas restaurar >> "$XDG_RUNTIME_DIR/ultra-pantallas-inicio.log" 2>&1 &
-ultra-terminal --title=ULTRA-Terminal &
 wait

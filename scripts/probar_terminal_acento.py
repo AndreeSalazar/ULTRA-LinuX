@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Run as guest UID 1000; no changes to the existing user's home."""
-import os, tempfile, runpy, tomllib
+import os, tempfile, runpy, tomllib, json
 from pathlib import Path
 with tempfile.TemporaryDirectory() as directory:
     os.environ['HOME']=directory
@@ -23,5 +23,16 @@ with tempfile.TemporaryDirectory() as directory:
     assert '#5ad8ff' not in changed and 'rgba(90, 216, 255,' not in changed
     assert '#ff2a4f' in changed and 'rgba(255, 42, 79,' in changed
     assert 'font-size: 23px' in css
+    # A real migrated preference is backed up byte-for-byte, not lost.
+    profile=home/'.config/ultra/personal.json'
+    previous=b'{"fondo":"neon","acento":"violeta","cursor":"48","modojuego":"auto"}'
+    profile.write_bytes(previous)
+    backup=home/'.config/ultra/test-backup';backup.mkdir()
+    theme=runpy.run_path('/usr/local/bin/ultra-tema')
+    theme['migrate_visual'](home/'.config',backup)
+    migrated=json.loads(profile.read_text())
+    assert migrated['fondo']=='grafito' and migrated['acento']=='hielo'
+    assert migrated['cursor']=='48' and migrated['modojuego']=='auto'
+    assert (backup/'personal.json.bak').read_bytes()==previous
     assert not (home/'.config/foot').exists()
 print('ACENTO-RUST-OK')

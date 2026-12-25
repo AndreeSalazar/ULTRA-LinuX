@@ -12,9 +12,9 @@ hl.config({
     general = { gaps_in = 5, gaps_out = 10, border_size = 2, layout = "dwindle" },
     decoration = {
         rounding = 6,
-        blur = { enabled = vivo, size = 3, passes = 1 },
+        blur = { enabled = false, size = 3, passes = 1 },
         -- Brillo hielo en la ventana activa; sombra negra en las demas.
-        shadow = { enabled = vivo, range = 18, render_power = 3, color = "rgba(5ad8ff40)", color_inactive = "rgba(00000099)" },
+        shadow = { enabled = vivo, range = 18, render_power = 3, color = "rgba(00000070)", color_inactive = "rgba(00000099)" },
     },
     animations = { enabled = vivo },
     input = { kb_layout = "us", follow_mouse = 1, accel_profile = "flat" },
@@ -31,6 +31,7 @@ hl.window_rule({
     match = { class = "^(REDlauncher[.]exe|REDprelauncher[.]exe)$" },
     float = true, center = true,
 })
+hl.window_rule({ name = "ultra-centro", match = { title = "^ULTRA Desktop$" }, float = true, center = true })
 hl.window_rule({ name = "ultra-entrada", match = { class = "^ultra-entrada$" }, float = true, center = true })
 hl.window_rule({ name = "ultra-portapapeles", match = { class = "^ultra-portapapeles$" }, float = true, center = true })
 hl.window_rule({
@@ -57,8 +58,8 @@ hl.animation({ leaf = "border", enabled = true, speed = 3, bezier = "ultraEase" 
 -- con efectos reducidos (Super+Shift+A) se detiene junto con el resto de animaciones.
 hl.animation({ leaf = "borderangle", enabled = false, speed = 60, bezier = "lineal", style = "loop" })
 hl.config({ general = { col = {
-    active_border = { colors = {"rgba(5ad8ffff)", "rgba(ff2a4fff)", "rgba(00f0ffff)"}, angle = 45 },
-    inactive_border = "rgba(2a2733ff)",
+    active_border = { colors = {"rgba(5ad8ffff)"}, angle = 45 },
+    inactive_border = "rgba(30343cff)",
 } } })
 hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/local/libexec/ultra-iniciar-escritorio")
@@ -69,10 +70,11 @@ end)
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("ultra-terminal"))
 hl.bind("SUPER + M", hl.dsp.exec_cmd("ultra-entrada"))
 hl.bind("SUPER + CTRL + M", hl.dsp.exec_cmd("ultra-entrada"))
-hl.bind("ALT + F2", hl.dsp.exec_cmd("ultra-personalizar lanzador"))
-hl.bind("SUPER + I", hl.dsp.exec_cmd("ultra-super ajustes"))
+hl.bind("ALT + F2", hl.dsp.exec_cmd("ultra-centro buscar"))
+hl.bind("SUPER + I", hl.dsp.exec_cmd("ultra-centro ajustes"))
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("ultra-terminal --fullscreen --title=ULTRA-Tareas ultra-aplicaciones"))
-hl.bind("SUPER + R", hl.dsp.exec_cmd("ultra-personalizar lanzador"))
+hl.bind("SUPER + R", hl.dsp.exec_cmd("ultra-centro buscar"))
+hl.bind("SUPER + CTRL + R", hl.dsp.exec_cmd("ultra-personalizar lanzador"))
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("ultra-super historial"))
 hl.bind("SUPER + E", hl.dsp.exec_cmd("thunar"))
 hl.bind("SUPER + F", hl.dsp.exec_cmd("ultra-buscar-archivos"))
@@ -85,10 +87,10 @@ hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("ultra-discord"))
 hl.bind("SUPER + U", hl.dsp.exec_cmd("ultra-usb menu"))
 hl.bind("SUPER + G", hl.dsp.exec_cmd("ultra-brave brave://gpu"))
 hl.bind("SUPER + H", hl.dsp.exec_cmd("ultra-terminal --ayuda"))
-hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("ultra-super menu"))
+hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("ultra-centro apps"))
 hl.bind("SUPER + SHIFT + SPACE", hl.dsp.exec_cmd("ultra-ambiente menu"))
 hl.bind("SUPER + F1", hl.dsp.exec_cmd("ultra-terminal --ayuda"))
-hl.bind("SUPER + Tab", hl.dsp.exec_cmd("ultra-super escritorios"))
+hl.bind("SUPER + Tab", hl.dsp.exec_cmd("ultra-centro escritorios"))
 hl.bind("SUPER + S", hl.dsp.exec_cmd("ultra-super captura"))
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("ultra-ambiente alternar"))
 hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("ultra-personalizar menu"))

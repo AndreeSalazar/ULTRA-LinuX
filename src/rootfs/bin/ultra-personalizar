@@ -32,7 +32,7 @@ ACENTOS = {'hielo': '#5ad8ff', 'amarillo': '#fcee0a', 'cyan': '#00f0ff', 'rojo':
            'verde': '#3dff9a', 'violeta': '#c03bff', 'coral': '#ff7a90', 'blanco': '#ece9dc'}
 OPCIONES = {
     'acento': list(ACENTOS) + ['propio'],
-    'fondo': ['neon', 'ciudad-cyan', 'ciudad-violeta', 'ciudad-verde', 'demonio', 'vivo', 'vivo-demonio', 'ciudad-3d', 'auto', 'nucleo', 'imagen', 'imagen-viva', 'liso'],
+    'fondo': ['grafito', 'neon', 'ciudad-cyan', 'ciudad-violeta', 'ciudad-verde', 'demonio', 'vivo', 'vivo-demonio', 'ciudad-3d', 'auto', 'nucleo', 'imagen', 'imagen-viva', 'liso'],
     'efectos': ['vivos', 'reducidos'],
     'borde': ['gira', 'quieto'],
     'huecos': ['compacto', 'normal', 'amplio'],
@@ -53,10 +53,10 @@ OPCIONES = {
     'modojuego': ['auto', 'no'],
     'tarjetas': ['visibles', 'ocultas'],
 }
-DEFECTO = dict(acento='hielo', fondo='neon', imagen='', efectos='vivos', borde='quieto', huecos='normal',
+DEFECTO = dict(acento='hielo', fondo='grafito', imagen='', efectos='vivos', borde='quieto', huecos='normal',
                grosor='2', cursor='28', barra='normal', inactivas='100', esquinas='suaves', animacion='emergente',
-               velocidad='normal', desenfoque='ligero', posicion='arriba', dock='visible', reloj='24h',
-               avisos='arriba-derecha', letra='neon', sonidos='si', modojuego='auto', tarjetas='visibles')
+               velocidad='normal', desenfoque='no', posicion='arriba', dock='visible', reloj='24h',
+               avisos='arriba-derecha', letra='clasica', sonidos='basicos', modojuego='auto', tarjetas='ocultas')
 TITULOS = dict(acento='Acento', fondo='Fondo', efectos='Efectos', borde='Borde de la ventana activa',
                huecos='Huecos entre ventanas', grosor='Grosor del borde', cursor='Tamano del cursor',
                barra='Tamano de la barra', inactivas='Opacidad de ventanas inactivas', esquinas='Esquinas',
@@ -65,7 +65,8 @@ TITULOS = dict(acento='Acento', fondo='Fondo', efectos='Efectos', borde='Borde d
                letra='Letra de la interfaz', sonidos='Sonidos del sistema', modojuego='Modo juego automatico', tarjetas='Tarjetas de equipo (eww)')
 # Perfiles de un toque: se parte del defecto y se cambian solo estas claves.
 PERFILES = {
-    'neon-hielo': {},
+    'grafito': {},
+    'neon-hielo': dict(fondo='neon', letra='neon', sonidos='si', tarjetas='visibles', desenfoque='ligero'),
     'neon-cyan': dict(acento='cyan', fondo='ciudad-cyan', efectos='reducidos', borde='quieto'),
     'neon-violeta': dict(acento='violeta', fondo='ciudad-violeta', efectos='reducidos', borde='quieto'),
     'neon-verde': dict(acento='verde', fondo='ciudad-verde', efectos='reducidos', borde='quieto'),
@@ -210,7 +211,7 @@ def generar(estado):
     tamanos = {'15': letra, '17': letra + 2, '23': reloj}
     css = re.sub(r'font-size: (15|17|23)px', lambda m: f'font-size: {tamanos[m.group(1)]}px', css)
     barra_familia, aviso_familia, lanzador_familia = LETRAS[estado['letra']]
-    css = css.replace('"Rajdhani", "DejaVu Sans Condensed"', barra_familia)
+    css = css.replace('"DejaVu Sans", "DejaVu Sans Condensed"', barra_familia)
     if estado['letra'] != 'neon': css = css.replace('"Chakra Petch", "DejaVu Sans"', barra_familia)
     abajo, con_dock = estado['posicion'] == 'abajo', estado['dock'] == 'visible'
     lineas = []
@@ -238,7 +239,7 @@ def generar(estado):
         final.append(dock)
     final += [b for b in barras if b.get('name') not in ('hud', 'dock')]
     escribir(TEMA / 'waybar.jsonc', json.dumps(final, ensure_ascii=False, indent=2) + '\n')
-    mako = recolorear((ETC / 'mako.conf').read_text(), acento).replace('font=Chakra Petch 11', f'font={aviso_familia} 11')
+    mako = recolorear((ETC / 'mako.conf').read_text(), acento).replace('font=DejaVu Sans 10', f'font={aviso_familia} 10')
     ancla = {'arriba-derecha': 'top-right', 'arriba-centro': 'top-center', 'abajo-derecha': 'bottom-right'}[estado['avisos']]
     arriba = 90 if (abajo and con_dock) else (12 if abajo else 48)
     debajo = 52 if abajo else (90 if con_dock else 12)
@@ -273,6 +274,10 @@ def rutas_fondo(estado, hora=None):
     fondo = fondo_efectivo(estado, hora)
     base = ETC / 'wallpaper.png'
     rutas = dict(FONDO=base if base.is_file() else ETC / 'wallpaper.svg', FONDO_MODO='fill')
+    if fondo == 'grafito':
+        grafito=ETC/'wallpaper-grafito.png'
+        rutas['FONDO']=grafito if grafito.is_file() else rutas['FONDO']
+        return rutas
     if fondo in ('ciudad-cyan','ciudad-violeta','ciudad-verde'):
         path=ETC/f'wallpaper-{fondo}.png'
         if path.is_file(): rutas['FONDO']=path
@@ -353,10 +358,10 @@ def lua_hyprland(estado, modo=None):
     vivo = modo_efectos(estado, modo) == 'vivo'
     tam, pasadas = DESENFOQUE[estado['desenfoque']]
     si = lambda v: 'true' if v else 'false'
-    lua = ('hl.config({general={gaps_in=%d,gaps_out=%d,border_size=%s,col={active_border={colors={"rgba(%sff)","rgba(ff2a4fff)","rgba(00f0ffff)"},angle=45}}},'
-           'decoration={rounding=%d,inactive_opacity=%.2f,shadow={enabled=%s,color="rgba(%s40)"},blur={enabled=%s,size=%d,passes=%d}},'
+    lua = ('hl.config({general={gaps_in=%d,gaps_out=%d,border_size=%s,col={active_border={colors={"rgba(%sff)"},angle=45}}},'
+           'decoration={rounding=%d,inactive_opacity=%.2f,shadow={enabled=%s,color="rgba(00000070)"},blur={enabled=%s,size=%d,passes=%d}},'
            'animations={enabled=%s}})'
-           % (dentro, fuera, estado['grosor'], acento, ESQUINAS[estado['esquinas']], opacidad, si(vivo), acento,
+           % (dentro, fuera, estado['grosor'], acento, ESQUINAS[estado['esquinas']], opacidad, si(vivo),
               si(vivo and estado['desenfoque'] != 'no'), tam, pasadas, si(vivo)))
     factor = VELOCIDAD[estado['velocidad']]
     for hoja, base, estilo in (('windows', 4, ESTILO[estado['animacion']]), ('windowsOut', 2, 'popin 94%'), ('windowsMove', 3.5, None),
@@ -604,7 +609,7 @@ def avisar(texto):
 
 
 def menu_perfiles(acento):
-    fabrica = {'neon-hielo': 'Neon hielo', 'demonio': 'Demonio', 'ciudad-3d': 'Ciudad 3D', 'sobrio': 'Sobrio', 'minimal': 'Minimal', 'ahorro': 'Ahorro (fondo quieto, sin tarjetas)', 'juego': 'Juego'}
+    fabrica = {'grafito': 'Grafito negro', 'neon-hielo': 'Neon hielo', 'demonio': 'Demonio', 'ciudad-3d': 'Ciudad 3D', 'sobrio': 'Sobrio', 'minimal': 'Minimal', 'ahorro': 'Ahorro (fondo quieto, sin tarjetas)', 'juego': 'Juego'}
     while True:
         propios = perfiles_propios()
         filas = [f'Aplicar: {t}' for t in fabrica.values()] + [f'Aplicar: {n} (tuyo)' for n in propios]

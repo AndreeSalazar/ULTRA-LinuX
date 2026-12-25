@@ -1,0 +1,27 @@
+/* ULTRA Desktop / Grafito. Shared typography, restrained emphasis. */
+window.ultra-desktop, window.ultra-desktop .background { background: #101114; color: #e4e7ec; }
+.ultra-desktop, .ultra-desktop label { font-family: "DejaVu Sans"; font-size: 11pt; color: #e4e7ec; }
+.ultra-desktop .ultra-header { background: #16181c; border: 0; border-bottom: 1px solid #30343c; padding: 10px; border-radius: 12px 12px 0 0; }
+.ultra-desktop .ultra-header .title { font-size: 13pt; font-weight: 700; letter-spacing: 0; }
+.ultra-desktop .ultra-header .subtitle { color: #9ca4b2; font-size: 9pt; }
+.ultra-desktop searchentry { background: #101114; color: #e4e7ec; border: 1px solid #323741; border-radius: 8px; padding: 6px 8px; box-shadow: none; }
+.ultra-desktop searchentry:focus { border-color: #5ad8ff; }
+.ultra-desktop .ultra-side { padding: 20px 12px; background: #15171b; border-right: 1px solid #282c34; }
+.ultra-desktop .ultra-brand { font-size: 20pt; font-weight: 800; color: #e4e7ec; padding: 0 10px; }
+.ultra-desktop .ultra-kicker { font-size: 8pt; letter-spacing: 1px; color: #5ad8ff; padding: 0 10px 24px; }
+.ultra-desktop button.ultra-nav { padding: 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #b4becb; }
+.ultra-desktop button.ultra-nav:hover { background: #22262d; }
+.ultra-desktop button.ultra-nav.ultra-selected { background: #202933; border-color: #314655; color: #5ad8ff; }
+.ultra-desktop .ultra-body { padding: 20px 22px 24px; background: #101114; }
+.ultra-desktop .ultra-title { font-size: 22pt; font-weight: 700; color: #f0f2f6; }
+.ultra-desktop .ultra-section { font-size: 12pt; font-weight: 700; color: #cbd5e1; padding-top: 10px; }
+.ultra-desktop .ultra-muted { color: #9ca4b2; font-size: 9pt; }
+.ultra-desktop .ultra-key { color: #a5cfe3; font-size: 8pt; font-family: "JetBrains Mono"; }
+.ultra-desktop .ultra-card-title { font-size: 11pt; font-weight: 700; }
+.ultra-desktop button.ultra-card { padding: 13px; min-height: 104px; border-radius: 10px; background: #1a1d22; border: 1px solid #2e323a; color: #e4e7ec; }
+.ultra-desktop button.ultra-card image { color: #b7dce8; }
+.ultra-desktop button.ultra-card:hover, .ultra-desktop button.ultra-card:focus { background: #232a31; border-color: #5ad8ff; box-shadow: none; }
+.ultra-desktop button.ultra-card.ultra-active { background: #1c2a32; border-color: #5ad8ff; }
+.ultra-desktop .ultra-key-row { background: #171a1e; border-radius: 7px; border: 1px solid #282d35; padding: 9px 12px; }
+.ultra-desktop flowboxchild { padding: 0; background: transparent; }
+.ultra-desktop scrollbar slider { border-radius: 8px; background: #363c46; }

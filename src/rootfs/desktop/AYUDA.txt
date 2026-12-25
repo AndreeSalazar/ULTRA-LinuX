@@ -10,14 +10,14 @@ Super = tecla Windows. Abre el panel visual con Super+F1 o Super+H.
     Thunar, gestor de archivos.
   Super + I | Configuración
     Pantalla, sonido, apariencia y dispositivos.
-  Alt + F2 | Buscar aplicaciones
-    También Super + R.
+  Alt + F2 | Buscar aplicaciones y ajustes
+    También Super + R; Super + Ctrl + R abre el lanzador rápido.
   Ctrl + Shift + Esc | Administrador de tareas
     Ver CPU, memoria y gestionar procesos.
   Super + F1 | Centro de ayuda
     También Super + H. Super es la tecla Windows.
   Super + Espacio | Centro de aplicaciones
-    Panel de accesos rápidos.
+    Aplicaciones instaladas, ajustes, escritorios y ayuda.
 
 2. Ventanas y escritorios
 -----------------------------------
@@ -26,7 +26,7 @@ Super = tecla Windows. Abre el panel visual con Super+F1 o Super+H.
   Alt + F4 | Cerrar ventana
     Solo la ventana activa.
   Super + Tab | Escritorios
-    Elegir entre los nueve escritorios.
+    Vista de actividad y selección entre nueve escritorios.
   Super + 1–9 | Cambiar escritorio
     Acceso directo al espacio de trabajo.
   Super + Shift + 1–9 | Mover ventana

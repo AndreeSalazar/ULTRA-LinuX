@@ -30,12 +30,12 @@ class Super(unittest.TestCase):
                 with self.assertRaises(ValueError):app.selected('menu')
     def test_catalogue_has_matching_runtime_bindings(self):
         lua=(ROOT/'src/rootfs/desktop/hyprland.lua').read_text()
-        for key,cmd in [('SUPER + SPACE','ultra-super menu'),('SUPER + SHIFT + SPACE','ultra-ambiente menu'),
+        for key,cmd in [('SUPER + SPACE','ultra-centro apps'),('SUPER + SHIFT + SPACE','ultra-ambiente menu'),
                         ('SUPER + F1','ultra-terminal --ayuda'),('SUPER + S','ultra-super captura')]:
             self.assertIn('hl.bind("'+key+'", hl.dsp.exec_cmd("'+cmd+'"))',lua)
     def test_familiar_shortcuts_and_settings(self):
         lua=(ROOT/'src/rootfs/desktop/hyprland.lua').read_text()
-        for key,cmd in [('SUPER + I','ultra-super ajustes'),('ALT + F2','ultra-personalizar lanzador'),
+        for key,cmd in [('SUPER + I','ultra-centro ajustes'),('ALT + F2','ultra-centro buscar'),
                         ('CTRL + SHIFT + Escape','ultra-terminal --fullscreen --title=ULTRA-Tareas ultra-aplicaciones'),
                         ('ALT + Print','ultra-captura ventana'),('SUPER + F1','ultra-terminal --ayuda')]:
             self.assertEqual(lua.count('hl.bind("'+key+'",'),1)

@@ -1,0 +1,269 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""ULTRA Desktop: on-demand graphical hub. No background service, no shell eval."""
+import json
+import os
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+# The desktop launcher hands executable selection to Gio; built-ins use fixed argv.
+# User-entered search is data only.
+PAGES = ('Aplicaciones', 'Ajustes', 'Escritorios', 'Ayuda')
+APPS = [
+    ('web-browser-symbolic', 'Brave', 'Navegación', 'Super+B', ('ultra-brave',)),
+    ('system-file-manager-symbolic', 'Archivos', 'Documentos y carpetas', 'Super+E', ('thunar',)),
+    ('utilities-terminal-symbolic', 'Terminal', 'TERMINAL.RS', 'Ctrl+Alt+T', ('ultra-terminal',)),
+    ('applications-games-symbolic', 'Juegos', 'Steam, Epic y GOG', 'Super+J', ('ultra-juegos','menu')),
+    ('accessories-text-editor-symbolic', 'Editor', 'Edición de texto', 'Super+N', ('mousepad',)),
+    ('edit-find-symbolic', 'Buscar archivos', 'Buscar texto y nombres', 'Super+F', ('ultra-buscar-archivos',)),
+]
+SETTINGS = [
+    ('preferences-desktop-wallpaper-symbolic', 'Apariencia', 'Colores, fondo, ventanas y panel', 'Super+Shift+P', ('ultra-personalizar','menu')),
+    ('preferences-desktop-display-symbolic', 'Pantallas', 'Resolución, frecuencia y escala', 'Super+P', ('ultra-pantallas','menu')),
+    ('input-keyboard-symbolic', 'Mouse y teclado', 'Distribución, velocidad y rueda', 'Super+M', ('ultra-entrada',)),
+    ('audio-volume-high-symbolic', 'Sonido', 'Volumen, salidas y ecualización', 'Super+A', ('ultra-sonido','panel')),
+    ('drive-harddisk-symbolic', 'Almacenamiento', 'Unidades, espacio y registros', 'Super+F7', ('ultra-espacio','panel')),
+    ('battery-symbolic', 'Energía', 'Perfiles de CPU y temperatura', 'Super+F8', ('ultra-energia','menu')),
+    ('drive-removable-media-symbolic', 'Dispositivos USB', 'Abrir, respaldar y expulsar', 'Super+U', ('ultra-usb','menu')),
+    ('preferences-system-symbolic', 'Administrador de tareas', 'CPU, memoria, aplicaciones', 'Ctrl+Shift+Esc', ('ultra-terminal','--fullscreen','ultra-aplicaciones')),
+    ('dialog-information-symbolic', 'Modo visual ligero', 'Activar o reducir efectos', 'Super+Shift+A', ('ultra-ambiente','alternar')),
+    ('dialog-information-symbolic', 'Salud del sistema', 'Memoria, OOM y almacenamiento', '', ('ultra-terminal','--hold','ultra','salud')),
+    ('folder-documents-symbolic', 'Respaldos', 'Crear una copia de seguridad', '', ('ultra-terminal','--hold','ultra-respaldo','crear')),
+    ('help-browser-symbolic', 'Centro de ayuda', 'Guía completa en Rust', 'Super+F1', ('ultra-terminal','--ayuda')),
+]
+NAMES = ('Trabajo','Web','Juegos','Archivos','Laboratorio','Libre','Libre','Libre','Libre')
+SECTIONS = ('Inicio rápido','Ventanas y escritorios','Captura y portapapeles','Archivos y dispositivos','Juegos y diagnóstico','Apariencia y recuperación')
+
+
+def fold(s):
+    return ''.join(c for c in unicodedata.normalize('NFD',s.casefold()) if unicodedata.category(c)!='Mn')
+
+
+def matches(query, fields):
+    target=fold(' '.join(fields)); return all(w in target for w in fold(query).split())
+
+
+def read_json(argv):
+    try:
+        r=subprocess.run(argv,check=True,capture_output=True,timeout=2)
+        return json.loads(r.stdout) if len(r.stdout)<2*1024*1024 else None
+    except (OSError, ValueError, subprocess.SubprocessError): return None
+
+
+def workspace_data(clients, active):
+    """Only nine known workspace IDs become actions. Titles are display-only text."""
+    rows={n:[] for n in range(1,10)}
+    for obj in clients[:500] if isinstance(clients,list) else []:
+        if not isinstance(obj,dict) or obj.get('mapped',True) is False: continue
+        workspace=obj.get('workspace')
+        n=workspace.get('id') if isinstance(workspace,dict) else None
+        if type(n) is not int or n not in rows: continue
+        title=obj.get('title') or obj.get('class') or 'Ventana'
+        if isinstance(title,str) and title != 'ULTRA Desktop':
+            rows[n].append(' '.join(title.split())[:140])
+    current=active.get('id') if isinstance(active,dict) else None
+    return [(n,NAMES[n-1],n==current,rows[n]) for n in rows]
+
+
+def catalog():
+    try:
+        path=Path('/etc/ultra/atajos.tsv')
+        if path.stat().st_size>65536: return []
+        rows=[line.split('\t') for line in path.read_text(encoding='utf-8').splitlines()]
+        return [(SECTIONS[int(p)-1],kind,key,title,detail) for p,kind,key,title,detail in rows if p in tuple('123456')]
+    except (OSError, ValueError, IndexError): return []
+
+
+def fallback(page):
+    argv={'Ajustes':['ultra-super','ajustes'],'Escritorios':['ultra-super','escritorios'],
+          'Ayuda':['ultra-terminal','--ayuda'],'Aplicaciones':['ultra-personalizar','lanzador']}[page]
+    os.execvp(argv[0],argv)
+
+
+def main():
+    if os.geteuid()!=1000: raise SystemExit('Abrir como usuario del escritorio')
+    page={'apps':'Aplicaciones','ajustes':'Ajustes','escritorios':'Escritorios','ayuda':'Ayuda','buscar':'Aplicaciones'}.get(sys.argv[1] if len(sys.argv)==2 else 'apps')
+    if page is None: raise SystemExit('Uso: ultra-centro apps|ajustes|escritorios|ayuda|buscar')
+    try:
+        import gi
+        gi.require_version('Gtk','3.0')
+        from gi.repository import Gtk, Gdk, Gio, GLib, Pango
+    except (ImportError, ValueError, AttributeError): fallback(page)
+    GLib.set_prgname('ultra-centro')
+    if not Gtk.init_check()[0]: fallback(page)
+    css=Gtk.CssProvider()
+    style=Path('/etc/ultra/centro.css').read_text()
+    try:
+        accent=subprocess.run(['ultra-personalizar','acento'],capture_output=True,text=True,timeout=1).stdout.strip()
+        if len(accent)==8 and all(c in '0123456789abcdefABCDEF' for c in accent):
+            style=style.replace('#5ad8ff','#'+accent[:6])
+    except (OSError,subprocess.SubprocessError): pass
+    css.load_from_data(style.encode('utf-8'))
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_USER+1)
+
+    class Center(Gtk.Window):
+        def __init__(self):
+            super().__init__(title='ULTRA Desktop')
+            self.set_default_size(920,600); self.set_position(Gtk.WindowPosition.CENTER)
+            self.get_style_context().add_class('ultra-desktop')
+            self.connect('destroy',Gtk.main_quit)
+            self.connect('key-press-event',self.keys)
+            header=Gtk.HeaderBar(); header.set_show_close_button(True)
+            header.set_title('ULTRA Desktop'); header.set_subtitle('Centro de control')
+            header.get_style_context().add_class('ultra-header')
+            self.set_titlebar(header)
+            self.search=Gtk.SearchEntry(); self.search.set_placeholder_text('Buscar aplicaciones, ajustes o atajos…')
+            self.search.set_size_request(335,-1)
+            self.search.connect('search-changed',lambda _:self.render())
+            self.search.connect('activate',lambda _:self.first())
+            header.pack_end(self.search)
+            main=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=0)
+            self.add(main)
+            side=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8); side.set_size_request(196,-1)
+            side.get_style_context().add_class('ultra-side'); main.pack_start(side,False,False,0)
+            logo=self.label('ULTRA', 'ultra-brand'); side.pack_start(logo,False,False,0)
+            caption=self.label('DESKTOP  /  GRAFITO','ultra-kicker'); side.pack_start(caption,False,False,0)
+            self.nav={}
+            for name,icon in zip(PAGES,('view-grid-symbolic','emblem-system-symbolic','view-paged-symbolic','help-browser-symbolic')):
+                btn=Gtk.Button(); btn.set_relief(Gtk.ReliefStyle.NONE)
+                btn.get_style_context().add_class('ultra-nav')
+                box=Gtk.Box(spacing=10); box.pack_start(Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.BUTTON),False,False,0)
+                box.pack_start(self.label(name),True,True,0); btn.add(box)
+                btn.connect('clicked',lambda _,name=name:self.switch(name)); side.pack_start(btn,False,False,0); self.nav[name]=btn
+            side.pack_start(Gtk.Box(),True,True,0)
+            side.pack_start(self.label('Esc  ·  cerrar\nTab  ·  navegar\nEnter  ·  abrir','ultra-muted'),False,False,0)
+            viewport=Gtk.ScrolledWindow(); viewport.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+            self.body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12); self.body.get_style_context().add_class('ultra-body')
+            viewport.add(self.body); main.pack_start(viewport,True,True,0)
+            self.page=page; self.actions=[]; self.app_entries=[]
+            for app in Gio.AppInfo.get_all():
+                try:
+                    name=app.get_display_name()
+                    if app.should_show() and name:
+                        self.app_entries.append((app,name,app.get_description() or 'Aplicación instalada'))
+                except Exception: continue
+            self.app_entries.sort(key=lambda row:fold(row[1]))
+            self.app_entries=self.app_entries[:300]
+            self.render(); self.show_all()
+            if len(sys.argv)==2 and sys.argv[1]=='buscar': self.search.grab_focus()
+
+        def label(self,text,style=None):
+            lab=Gtk.Label(label=text); lab.set_xalign(0); lab.set_line_wrap(True)
+            lab.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            if style: lab.get_style_context().add_class(style)
+            return lab
+
+        def keys(self,_,event):
+            if event.keyval==Gdk.KEY_Escape: self.destroy(); return True
+            if event.keyval==Gdk.KEY_f and event.state & Gdk.ModifierType.CONTROL_MASK:
+                self.search.grab_focus(); return True
+            return False
+
+        def switch(self,name):
+            self.page=name; self.search.set_text(''); self.render()
+
+        def run(self,argv):
+            try:
+                subprocess.Popen(argv,stdin=subprocess.DEVNULL,start_new_session=True)
+                self.destroy()
+            except OSError as err: self.error(str(err))
+
+        def launch(self,app):
+            try: app.launch([],None)
+            except GLib.Error as err: self.error(str(err)); return
+            self.destroy()
+
+        def error(self,message):
+            dialog=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.ERROR,
+                buttons=Gtk.ButtonsType.CLOSE,text='No se pudo abrir')
+            dialog.format_secondary_text(message[:350]); dialog.run(); dialog.destroy()
+
+        def title(self,name,description):
+            self.body.pack_start(self.label(name,'ultra-title'),False,False,0)
+            self.body.pack_start(self.label(description,'ultra-muted'),False,False,0)
+
+        def grid(self,columns):
+            box=Gtk.FlowBox(); box.set_selection_mode(Gtk.SelectionMode.NONE)
+            box.set_homogeneous(True); box.set_min_children_per_line(columns)
+            box.set_max_children_per_line(columns); box.set_column_spacing(10); box.set_row_spacing(10)
+            self.body.pack_start(box,False,False,0); return box
+
+        def card(self,grid,icon,title,description,key,action,active=False):
+            btn=Gtk.Button(); btn.set_relief(Gtk.ReliefStyle.NONE)
+            btn.get_style_context().add_class('ultra-card')
+            if active: btn.get_style_context().add_class('ultra-active')
+            box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7)
+            img=Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG) if isinstance(icon,str) else Gtk.Image.new_from_gicon(icon,Gtk.IconSize.DIALOG)
+            img.set_pixel_size(24); img.set_halign(Gtk.Align.START); box.pack_start(img,False,False,0)
+            lab=self.label(title,'ultra-card-title'); box.pack_start(lab,False,False,0)
+            lab=self.label(description,'ultra-muted'); lab.set_lines(3); lab.set_ellipsize(Pango.EllipsizeMode.END)
+            box.pack_start(lab,False,False,0)
+            if key: box.pack_start(self.label(key,'ultra-key'),False,False,0)
+            btn.add(box); btn.connect('clicked',lambda _:action()); grid.add(btn); self.actions.append(action)
+
+        def fixed(self,rows,columns):
+            grid=self.grid(columns)
+            for icon,name,detail,key,argv in rows:
+                self.card(grid,icon,name,detail,key,lambda argv=argv:self.run(argv))
+
+        def apps(self,query=''):
+            chosen=[a for a in self.app_entries if matches(query,(a[1],a[2]))]
+            if chosen:
+                self.body.pack_start(self.label('Aplicaciones instaladas','ultra-section'),False,False,0)
+                grid=self.grid(3)
+                for app,title,detail in chosen[:90]:
+                    self.card(grid,app.get_icon() or 'application-x-executable-symbolic',title,detail,'',lambda app=app:self.launch(app))
+                if len(chosen)>90: self.body.pack_start(self.label('Escribe una búsqueda para encontrar más aplicaciones.','ultra-muted'),False,False,0)
+
+        def render(self):
+            for child in self.body.get_children(): child.destroy()
+            for name,button in self.nav.items():
+                ctx=button.get_style_context()
+                if name==self.page: ctx.add_class('ultra-selected')
+                else: ctx.remove_class('ultra-selected')
+            self.actions=[]; query=self.search.get_text().strip()
+            if query:
+                self.title('Buscar','Resultados en aplicaciones, configuración y atajos')
+                found=[row for row in APPS+SETTINGS if matches(query,row[1:4])]
+                if found: self.fixed(found,3)
+                self.apps(query)
+                self.help_rows(query,limit=8)
+                if not self.actions and len(self.body.get_children())<=2: self.body.pack_start(self.label('Sin coincidencias. Prueba otra palabra.','ultra-muted'),False,False,0)
+            elif self.page=='Aplicaciones':
+                self.title('Aplicaciones','Accesos frecuentes y programas instalados')
+                self.fixed(APPS,3); self.apps()
+            elif self.page=='Ajustes':
+                self.title('Configuración','Control del escritorio, dispositivos y sistema')
+                self.fixed(SETTINGS,3)
+            elif self.page=='Escritorios':
+                self.title('Escritorios','Vista de actividad · selecciona un espacio para cambiar')
+                grid=self.grid(3)
+                for n,name,active,titles in workspace_data(read_json(['hyprctl','-j','clients']),read_json(['hyprctl','-j','activeworkspace'])):
+                    desc=('Activo · ' if active else '')+str(len(titles))+' ventanas'
+                    if titles: desc+='\n'+'\n'.join(titles[:2])
+                    self.card(grid,'view-paged-symbolic',f'{n:02}  {name}',desc,f'Super+{n}',lambda n=n:self.run(('ultra-escritorio-ir',str(n))),active)
+            else:
+                self.title('Ayuda y atajos','Super es la tecla Windows. Convenciones comunes y accesos ULTRA.')
+                self.fixed([SETTINGS[-1]],1); self.help_rows('')
+            self.body.show_all()
+
+        def help_rows(self,query,limit=60):
+            rows=[r for r in catalog() if matches(query,r)][:limit]
+            if rows:
+                self.body.pack_start(self.label('Atajos y comandos','ultra-section'),False,False,0)
+            for section,kind,key,title,detail in rows:
+                line=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4); line.get_style_context().add_class('ultra-key-row')
+                line.pack_start(self.label(f'{key}   ·   {title}','ultra-card-title'),False,False,0)
+                line.pack_start(self.label(f'{kind}  /  {detail}','ultra-muted'),False,False,0)
+                self.body.pack_start(line,False,False,0)
+
+        def first(self):
+            if self.actions: self.actions[0]()
+
+    Center()
+    Gtk.main()
+
+
+if __name__=='__main__': main()

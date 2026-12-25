@@ -247,7 +247,7 @@ if [[ -n $cmdline ]]; then
         # Fondo vivo: Pillow genera el bucle en el home; rsvg-convert (librsvg) pasa el SVG a imagen.
         python-pillow
         # Tarjetas eww: bibliotecas de ejecucion (eww se compila en instalar-eww.sh).
-        gtk3 gtk-layer-shell libdbusmenu-gtk3 webkit2gtk-4.1 libxkbcommon-x11)
+        python-gobject gtk3 gtk-layer-shell libdbusmenu-gtk3 webkit2gtk-4.1 libxkbcommon-x11)
     # W3a, pc profile only: NVIDIA's userspace and the GPU firmware, the same version as the
     # nvidia-open module built above. The generic image stays without it: the safety net.
     [[ $perfil = pc ]] && arch_pkgs+=("nvidia-utils=$nv_ver")
@@ -351,7 +351,7 @@ if [[ -n $cmdline ]]; then
     sudo install -m 0755 "$lab/rootfs/bin/ultra" "$sistema/usr/local/bin/"
     sudo install -m 0644 "$lab/rootfs/bin/ultra-brave.py" "$sistema/usr/local/libexec/"
     sudo install -m 0755 "$lab/rootfs/bin/ultra-ambiente" "$sistema/usr/local/bin/ultra-ambiente"
-    for helper in ultra-diagnostico-gta ultra-oom ultra-latencia ultra-audio ultra-juegos ultra-heronite ultra-bibliotecas ultra-steam-warframe ultra-graficos ultra-windows ultra-hora ultra-pantallas ultra-discos ultra-hud ultra-juegos-vivo ultra-vigilante ultra-gog-cyberpunk ultra-diagnostico-juego ultra-equipo ultra-tema ultra-aplicaciones ultra-espacio ultra-personalizar ultra-incidente ultra-captura ultra-super ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/bin/$helper"; done
+    for helper in ultra-diagnostico-gta ultra-oom ultra-latencia ultra-audio ultra-juegos ultra-heronite ultra-bibliotecas ultra-steam-warframe ultra-graficos ultra-windows ultra-hora ultra-pantallas ultra-discos ultra-hud ultra-juegos-vivo ultra-vigilante ultra-gog-cyberpunk ultra-diagnostico-juego ultra-equipo ultra-tema ultra-aplicaciones ultra-espacio ultra-personalizar ultra-incidente ultra-captura ultra-super ultra-centro ultra-portapapeles ultra-modo-juego ultra-fondo-vivo ultra-tarjetas; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/bin/$helper"; done
     sudo install -m 0755 "$lab/rootfs/bin/ultra-energia" "$sistema/usr/local/bin/ultra-energia"
     for helper in steam ultra-entrada ultra-escritorio-ir ultra-hud-heronite ultra-puntero-red ultra-steam-protocolo ultra-discord ultra-sesion-control ultra-usb ultra-respaldo ultra-sonido ultra-personal ultra-actualizar; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/bin/$helper"; done
     for helper in ultra-cpu-control ultra_termica.py; do sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/libexec/$helper"; done

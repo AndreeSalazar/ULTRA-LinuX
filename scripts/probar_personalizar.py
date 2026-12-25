@@ -61,10 +61,11 @@ def main():
         # Sin elecciones: no genera nada y el escritorio usa /etc/ultra.
         assert correr('rutas')[0] == '' and correr('acento')[0] == '' and not tema.exists()
         # Acento amarillo: todo el tema cambia y nada queda en hielo.
+        correr('poner', 'fondo', 'neon')  # preserve previous theme as a selectable profile
         _, cmds = correr('poner', 'acento', 'amarillo')
         css = (tema / 'waybar.css').read_text()
         assert '#fcee0a' in css and '#5ad8ff' not in css and 'rgba(252, 238, 10,' in css
-        assert 'fcee0aff' in (tema / 'mako.conf').read_text() and 'fcee0aff' in (tema / 'fuzzel.ini').read_text()
+        assert '#414855ff' in (tema / 'mako.conf').read_text() and 'fcee0aff' in (tema / 'fuzzel.ini').read_text()
         fondo = (tema / 'fondo.svg').read_text()
         assert fondo.startswith('<svg') and '#fcee0a' in fondo
         lua = next(c for c in cmds if c[:2] == ['hyprctl', 'eval'])[2]
@@ -92,7 +93,7 @@ def main():
         assert 'border-top: 2px solid' in hud and 'border-bottom' not in hud
         assert '"JetBrains Mono", "DejaVu Sans Mono"' in (tema / 'waybar.css').read_text()
         mako = (tema / 'mako.conf').read_text()
-        assert 'anchor=bottom-right' in mako and 'outer-margin=12,0,52' in mako and 'font=JetBrains Mono 11' in mako
+        assert 'anchor=bottom-right' in mako and 'outer-margin=12,0,52' in mako and 'font=JetBrains Mono 10' in mako
         # Dock visible con barra abajo: el dock sube y los avisos lo esquivan.
         correr('poner', 'dock', 'visible'); correr('poner', 'avisos', 'arriba-derecha')
         barras = json.loads((tema / 'waybar.jsonc').read_text())
@@ -158,7 +159,7 @@ def main():
         # Un personal.json corrupto o manipulado vuelve a valores seguros.
         (home / '.config/ultra/personal.json').write_text(json.dumps(dict(acento='$(rm -rf ~)', huecos='9999', fondo='imagen', imagen='/etc/shadow')))
         rutas = correr('rutas')[0]
-        assert '#5ad8ff' in (tema / 'waybar.css').read_text() and f'FONDO={RAIZ / "src/rootfs/desktop/wallpaper.svg"}' in rutas
+        assert '#5ad8ff' in (tema / 'waybar.css').read_text() and f'FONDO={RAIZ / "src/rootfs/desktop/wallpaper-grafito.png"}' in rutas
         # Terminal: seleccion y cursor siguen al acento; la paleta del usuario no se toca.
         correr('poner', 'acento', 'rojo')
         import tomllib

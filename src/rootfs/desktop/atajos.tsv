@@ -1,13 +1,13 @@
 1	Común	Ctrl + Alt + T	Abrir terminal	También Super + Enter. TERMINAL.RS.
 1	Común	Super + E	Abrir archivos	Thunar, gestor de archivos.
 1	Común	Super + I	Configuración	Pantalla, sonido, apariencia y dispositivos.
-1	Común	Alt + F2	Buscar aplicaciones	También Super + R.
+1	Común	Alt + F2	Buscar aplicaciones y ajustes	También Super + R; Super + Ctrl + R abre el lanzador rápido.
 1	Común	Ctrl + Shift + Esc	Administrador de tareas	Ver CPU, memoria y gestionar procesos.
 1	ULTRA	Super + F1	Centro de ayuda	También Super + H. Super es la tecla Windows.
-1	ULTRA	Super + Espacio	Centro de aplicaciones	Panel de accesos rápidos.
+1	ULTRA	Super + Espacio	Centro de aplicaciones	Aplicaciones instaladas, ajustes, escritorios y ayuda.
 2	Común	Alt + Tab	Cambiar ventana	Alt + Shift + Tab invierte el sentido.
 2	Común	Alt + F4	Cerrar ventana	Solo la ventana activa.
-2	Común	Super + Tab	Escritorios	Elegir entre los nueve escritorios.
+2	Común	Super + Tab	Escritorios	Vista de actividad y selección entre nueve escritorios.
 2	ULTRA	Super + 1–9	Cambiar escritorio	Acceso directo al espacio de trabajo.
 2	ULTRA	Super + Shift + 1–9	Mover ventana	Traslada la ventana al escritorio indicado.
 2	ULTRA	Super + Flechas	Cambiar foco	Navegar entre ventanas en mosaico.

@@ -81,18 +81,18 @@ files={
  'tmp/retirar-foot.py': R/'src/rootfs/terminal-rust/retirar-foot.py',
  'tmp/probar_terminal_acento.py': R/'scripts/probar_terminal_acento.py',
 }
-for name in ('ultra-ambiente','ultra-aplicaciones','ultra-bibliotecas.py','ultra-energia','ultra-graficos','ultra-hud','ultra-juegos','ultra-super','ultra-tarjetas','ultra-personalizar','ultra-tema'):
+for name in ('ultra-centro','ultra-ambiente','ultra-aplicaciones','ultra-bibliotecas.py','ultra-energia','ultra-graficos','ultra-hud','ultra-juegos','ultra-super','ultra-tarjetas','ultra-personalizar','ultra-tema'):
  location='usr/local/libexec' if name=='ultra-bibliotecas.py' else 'usr/local/bin'
  files[location+'/'+name]=R/'src/rootfs/bin'/name
 files['usr/local/libexec/ultra-iniciar-escritorio']=R/'src/rootfs/bin/ultra-iniciar-escritorio'
 for name in ('ultra-menu','ultra-cliente'):
  files['usr/local/libexec/'+name]=R/'src/rootfs/bin'/name
-for name in ('alacritty.toml','terminal-bashrc','hyprland.lua','waybar.jsonc','waybar.css','fuzzel.ini','mako.conf','atajos.tsv','AYUDA.txt','MangoHud.conf','ultra-actualizar.desktop'):
+for name in ('alacritty.toml','terminal-bashrc','hyprland.lua','waybar.jsonc','waybar.css','fuzzel.ini','mako.conf','gtk.css','gtk-settings.ini','centro.css','wallpaper-grafito.png','atajos.tsv','AYUDA.txt','MangoHud.conf','ultra-actualizar.desktop'):
  files['etc/ultra/'+name]=R/'src/rootfs/desktop'/name
 files['usr/share/applications/ultra-actualizar.desktop']=R/'src/rootfs/desktop/ultra-actualizar.desktop'
-for name in ('probar_super.py','probar-menu-categorias.py','probar_tarjetas.py'):
+for name in ('probar_super.py','probar-menu-categorias.py','probar_tarjetas.py','probar_centro.py'):
  files['tmp/terminal-pruebas/scripts/'+name]=R/'scripts'/name
-for name in ('ultra-super','ultra-ambiente','ultra-tarjetas','ultra_termica.py'):
+for name in ('ultra-centro','ultra-super','ultra-ambiente','ultra-tarjetas','ultra_termica.py'):
  files['tmp/terminal-pruebas/src/rootfs/bin/'+name]=R/'src/rootfs/bin'/name
 files['tmp/terminal-pruebas/src/rootfs/desktop/hyprland.lua']=R/'src/rootfs/desktop/hyprland.lua'
 files['tmp/terminal-pruebas/src/rootfs/desktop/eww.yuck']=R/'src/rootfs/desktop/eww.yuck'
@@ -179,6 +179,9 @@ try:
   command('ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar -C /')
   command("ultra-entrar /usr/bin/bash -c 'test -x /usr/bin/alacritty'")
   print(command("ultra-entrar /usr/bin/bash -c 'touch /run/ultra-terminal-laboratorio; python /tmp/retirar-foot.py /'",60),flush=True)
+ if not opts.installed:
+  print(command("ultra-entrar /usr/bin/bash -c 'python -c \"import gi; gi.require_version(\\\"Gtk\\\",\\\"3.0\\\"); from gi.repository import Gtk\" || python /tmp/paquetes.py / python-gobject'",240),flush=True)
+ command("ultra-entrar /usr/bin/python -c 'import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk'")
  command("ultra-entrar /usr/bin/bash -c 'test ! -e /usr/bin/foot; test $(readlink /usr/local/bin/foot) = ultra-terminal'")
  print('FOOT-AUSENTE',flush=True)
  print(command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/python /tmp/probar_terminal_acento.py',30),flush=True)
@@ -186,6 +189,7 @@ try:
  print(out[-4000:],flush=True)
  assert '10 passed' in out and 'not found' not in out and 'alacritty ' in out.lower()
  print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_super.py",60),flush=True)
+ print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_centro.py",60),flush=True)
  print(command("ultra-entrar /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar-menu-categorias.py /tmp/terminal-pruebas/src/rootfs/bin/ultra-ambiente",60),flush=True)
  print(command("ultra-entrar /usr/bin/env PYTHONPATH=/tmp/terminal-pruebas/src/rootfs/bin /usr/bin/python -B /tmp/terminal-pruebas/scripts/probar_tarjetas.py",80),flush=True)
  mon=socket.create_connection(('127.0.0.1',monport),timeout=5)
@@ -199,9 +203,19 @@ try:
    return json.loads(out[start:end+1]) if start>=0 and end>=start else []
   except (ValueError,RuntimeError):return []
  for _ in range(50):
+  out=command('pidof waybar || true')
+  if re.search(r'\b[0-9]+\b',out.replace('ultra:~#','')):break
+  time.sleep(.5)
+ else:raise RuntimeError('Waybar missing')
+ time.sleep(2)
+ assert not any('alacritty' in str(r.get('class','')).lower() for r in clients()), 'El escritorio no debe abrir terminal automaticamente'
+ mon.sendall(('screendump '+str(B/'escritorio-grafito.ppm').replace('\\','/')+'\n').encode());time.sleep(.5)
+ command("ultra-entrar /usr/bin/bash -c 'pgrep -af swaybg | grep wallpaper-grafito.png'")
+ mon.sendall(b'sendkey ctrl-alt-t 80\n')
+ for _ in range(50):
   rows=clients()
   if any('alacritty' in str(r.get('class','')).lower() for r in rows):break
-  time.sleep(1)
+  time.sleep(.5)
  else:
   print(command("tail -60 /tmp/terminal-escritorio.log; tail -80 /arch/run/ultra-escritorio/ultima.log 2>/dev/null || true"),flush=True)
   raise RuntimeError('Alacritty window missing')
@@ -313,23 +327,63 @@ try:
  else:raise RuntimeError('ayuda no cerro')
  print('AYUDA-RUST-REAL',flush=True)
  key('meta_l-i')
- for _ in range(20):
-  out=command('pidof fuzzel || true')
-  if re.search(r'\b[0-9]+\b',out.replace('ultra:~#','')):break
-  time.sleep(.4)
- else:raise RuntimeError('Configuracion no abrio')
- time.sleep(.5);snapshot('ajustes.ppm')
+ assert wait_title('ULTRA Desktop'), 'Centro grafico de ajustes no abrio'
+ time.sleep(1);snapshot('ajustes.ppm')
+ center=next(r for r in clients() if r.get('title')=='ULTRA Desktop')
+ centerpid=int(center['pid'])
+ info=command(f'cat /proc/{centerpid}/status')
+ rss=re.search(r'VmRSS:\s+(\d+)\s+kB',info)
+ assert rss and re.search(r'Uid:\s+1000\s+1000\s+1000\s+1000',info)
+ print('CENTRO-RSS-MIB',round(int(rss[1])/1024,2),flush=True)
  key('esc')
+ for _ in range(15):
+  if 'CENTRO-FINALIZADO' in command(f'test ! -d /proc/{centerpid} && echo CENTRO-FINALIZADO || true'):break
+  time.sleep(.2)
+ else:raise RuntimeError('El centro sigue residente al cerrarlo')
+ print('CENTRO-FINALIZADO',flush=True)
+ assert not any(r.get('title')=='ULTRA Desktop' for r in clients()),'Centro de ajustes no cerro'
+ key('meta_l-spc')
+ assert wait_title('ULTRA Desktop'), 'Aplicaciones no abrio'
+ time.sleep(.8);snapshot('aplicaciones.ppm')
+ key('esc')
+ assert not any(r.get('title')=='ULTRA Desktop' for r in clients()),'Aplicaciones no cerro'
+ key('meta_l-tab')
+ assert wait_title('ULTRA Desktop'), 'Vista de escritorios no abrio'
+ time.sleep(.8);snapshot('escritorios.ppm')
+ key('esc')
+ assert not any(r.get('title')=='ULTRA Desktop' for r in clients()),'Escritorios no cerro'
  key('ctrl-shift-esc')
  assert wait_title('ULTRA-Tareas')
  key('alt-f4')
  key('alt-f2')
- for _ in range(20):
-  out=command('pidof fuzzel || true')
-  if re.search(r'\b[0-9]+\b',out.replace('ultra:~#','')):break
-  time.sleep(.4)
- else:raise RuntimeError('Lanzador no abrio')
- key('esc')
+ assert wait_title('ULTRA Desktop'), 'Busqueda no abrio'
+ key('t');key('e');key('r');key('m')
+ time.sleep(.7);snapshot('buscar.ppm')
+ key('ret')
+ assert not any(r.get('title')=='ULTRA Desktop' for r in clients()),'Busqueda no cerro'
+ # Real desktop switching: compositor-reported workspace is authoritative.
+ for num in (2,9,1):
+  key('meta_l-'+str(num))
+  for _ in range(15):
+   out=command(hypr+'-j activeworkspace')
+   try:
+    data=json.loads(out[out.index('{'):out.rindex('}')+1])
+    if data.get('id')==num:break
+   except (ValueError,KeyError):pass
+   time.sleep(.2)
+  else:raise RuntimeError('Super+numero no cambio de escritorio: '+str(num))
+ print('SUPER-NUMEROS-REALES',flush=True)
+ out=command(hypr+'-j activewindow')
+ active=json.loads(out[out.index('{'):out.rindex('}')+1])
+ assert active.get('address') and active.get('workspace',{}).get('id')==1
+ key('meta_l-shift-2')
+ for _ in range(15):
+  moved=next((r for r in clients() if r.get('address')==active['address']),{})
+  if moved.get('workspace',{}).get('id')==2:break
+  time.sleep(.2)
+ else:raise RuntimeError('Mover ventana con Super+Shift+2 no funciono')
+ print('SUPER-MOVER-VENTANA-REAL',flush=True)
+ print('GRAFITO-CENTRO-GTK-REAL',flush=True)
  print('ATAJOS-COMUNES-REALES',flush=True)
 
  # Close the synthetic Hyprland session; exercise the older EFI's Cage entry
@@ -370,11 +424,15 @@ try:
   command("ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar --exclude='tmp/*' -C /tmp/etapa/raiz")
   print(command('ultra-entrar /usr/bin/python /tmp/retirar-foot.py /tmp/etapa/raiz',60),flush=True)
   print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / erofs-utils',240),flush=True)
+  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py /tmp/etapa/raiz python-gobject',240),flush=True)
+  command("ultra-entrar /usr/bin/chroot /tmp/etapa/raiz /usr/bin/python -c 'import gi; gi.require_version(\"Gtk\",\"3.0\"); from gi.repository import Gtk'")
   pack="""set -euxo pipefail
 root=/tmp/etapa/raiz
 image=/tmp/etapa/terminal.erofs
 test -x "$root/usr/bin/alacritty"
 test -x "$root/usr/local/bin/ultra-terminal"
+test -x "$root/usr/local/bin/ultra-centro"
+test -s "$root/etc/ultra/wallpaper-grafito.png"
 test ! -e "$root/usr/bin/foot"
 test "$(readlink "$root/usr/local/bin/foot")" = ultra-terminal
 mkfs.erofs --quiet --workers=2 -zlz4hc,level=8 -T 0 "$image" "$root"

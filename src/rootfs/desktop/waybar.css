@@ -1,20 +1,20 @@
 /* ULTRA · Neon / Office. Static, legible panel; no idle animation loops. */
-* { font-family: "Rajdhani", "DejaVu Sans Condensed", "Font Awesome 7 Free", "Font Awesome 7 Brands"; font-size: 15px; font-weight: 600; min-height: 0; border-radius: 0; }
-window#waybar { background: transparent; color: #ece9dc; }
-window#waybar.hud > box { background: rgba(12, 14, 22, .97); border-bottom: 2px solid #5ad8ff; border-radius: 8px; padding: 0 6px; box-shadow: 0 2px 14px rgba(90, 216, 255, .10); }
+* { font-family: "DejaVu Sans", "DejaVu Sans Condensed", "Font Awesome 7 Free", "Font Awesome 7 Brands"; font-size: 15px; font-weight: 600; min-height: 0; border-radius: 0; }
+window#waybar { background: transparent; color: #e4e7ec; }
+window#waybar.hud > box { background: rgba(18, 20, 24, .98); border-bottom: 2px solid #343b46; border-radius: 8px; padding: 0 6px; box-shadow: 0 2px 14px rgba(0, 0, 0, .32); }
 tooltip { background: #10131c; border: 1px solid #5ad8ff; border-radius: 8px; }
-tooltip label { color: #ece9dc; padding: 8px; font-family: "Chakra Petch", "DejaVu Sans"; font-weight: 500; font-size: 13px; }
+tooltip label { color: #e4e7ec; padding: 8px; font-family: "Chakra Petch", "DejaVu Sans"; font-weight: 500; font-size: 13px; }
 #custom-apps { color: #5ad8ff; font-size: 17px; font-weight: 700; letter-spacing: 1px; padding: 0 14px; background: #151c29; border-radius: 6px; margin: 3px 2px; }
 #custom-apps:hover { color: #bff3ff; background: #172a36; }
 #workspaces { margin: 4px 6px 4px 4px; }
-#workspaces button { font-family: "JetBrains Mono", "DejaVu Sans Mono"; font-size: 12px; color: #ece9dc; min-width: 24px; padding: 0 4px; margin: 0 2px; border-radius: 6px; border-bottom: 2px solid transparent; background: transparent; transition: background-color 150ms ease, color 150ms ease; }
+#workspaces button { font-family: "JetBrains Mono", "DejaVu Sans Mono"; font-size: 12px; color: #e4e7ec; min-width: 24px; padding: 0 4px; margin: 0 2px; border-radius: 6px; border-bottom: 2px solid transparent; background: transparent; transition: background-color 150ms ease, color 150ms ease; }
 #workspaces button.empty { color: #778092; }
 #workspaces button.active { background: rgba(90, 216, 255,.16); color: #5ad8ff; font-weight: 700; border-bottom-color: #5ad8ff; }
 #workspaces button.urgent { color: #ff2a4f; border-bottom-color: #ff2a4f; }
 #workspaces button:hover { background: rgba(90, 216, 255,.10); color: #bff3ff; }
 #window { font-family: "Chakra Petch", "DejaVu Sans"; font-weight: 500; font-size: 14px; color: #a19eae; padding: 0 8px; }
-#clock { font-size: 23px; font-weight: 700; letter-spacing: 1px; color: #ece9dc; padding: 0 10px; }
-#custom-equipo, #cpu, #memory, #network, #pulseaudio, #custom-autor { padding: 0 9px; color: #ece9dc; font-size: 15px; border-radius: 5px; }
+#clock { font-size: 23px; font-weight: 700; letter-spacing: 1px; color: #e4e7ec; padding: 0 10px; }
+#custom-equipo, #cpu, #memory, #network, #pulseaudio, #custom-autor { padding: 0 9px; color: #e4e7ec; font-size: 15px; border-radius: 5px; }
 #custom-equipo { color: #5ad8ff; }
 #custom-equipo:hover, #cpu:hover, #memory:hover, #custom-autor:hover { color: #bff3ff; background: rgba(90, 216, 255,.10); }
 #cpu.alerta, #network.disconnected, #network.linked, #pulseaudio.muted { color: #ff2a4f; }
@@ -23,13 +23,19 @@ tooltip label { color: #ece9dc; padding: 8px; font-family: "Chakra Petch", "Deja
 #custom-ambiente:hover { color: #bff3ff; background: rgba(0,240,255,.10); }
 #custom-logout { color: #ff2a4f; font-size: 16px; padding: 0 12px; border-radius: 6px; margin: 3px 2px; background: rgba(255,42,79,.10); }
 #custom-logout:hover { color: #ff6b85; background: rgba(255,42,79,.18); }
-window#waybar.dock > box { background: rgba(12,14,22,.96); border-top: 2px solid #5ad8ff; border-radius: 12px; padding: 5px 10px; box-shadow: 0 -2px 14px rgba(90, 216, 255,.10); }
+window#waybar.dock > box { background: rgba(18, 20, 24, .98); border-top: 2px solid #343b46; border-radius: 12px; padding: 5px 10px; box-shadow: 0 -2px 14px rgba(90, 216, 255,.10); }
 .dock #custom-super, .dock #custom-capture, .dock #custom-browser, .dock #custom-games, .dock #custom-files, .dock #custom-terminal, .dock #custom-editor, .dock #custom-help, .dock #custom-settings {
  font-size: 23px; min-width: 32px; padding: 6px 12px; margin: 0 2px; background: transparent; border: 1px solid transparent; border-radius: 8px; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
-#custom-browser, #custom-files, #custom-editor, #custom-settings { color: #00f0ff; }
-#custom-games, #custom-terminal { color: #5ad8ff; }
-#custom-help { color: #a19eae; }
-#custom-super { color: #c03bff; }
-#custom-capture { color: #3dff9a; }
+#custom-browser, #custom-files, #custom-editor, #custom-settings { color: #d0d8e1; }
+#custom-games, #custom-terminal { color: #d0d8e1; }
+#custom-help { color: #b4becb; }
+#custom-super { color: #5ad8ff; }
+#custom-capture { color: #d0d8e1; }
 .dock #custom-super:hover, .dock #custom-capture:hover, .dock #custom-browser:hover, .dock #custom-games:hover, .dock #custom-files:hover, .dock #custom-terminal:hover, .dock #custom-editor:hover, .dock #custom-help:hover, .dock #custom-settings:hover { color: #bff3ff; background: #172a36; border-color: #5ad8ff; }
+
+#taskbar { border-left: 1px solid #343b46; margin-left: 5px; padding-left: 8px; }
+#taskbar button { background: transparent; border-radius: 7px; border-bottom: 2px solid transparent; padding: 4px 8px; margin: 0 2px; }
+#taskbar button.active { background: #253a46; border-bottom-color: #5ad8ff; }
+#taskbar button:hover { background: #24303a; }
+#taskbar button.urgent { border-bottom-color: #ff2a4f; }
