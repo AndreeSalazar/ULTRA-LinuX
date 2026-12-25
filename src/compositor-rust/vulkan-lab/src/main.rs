@@ -5,6 +5,7 @@ use ash::{vk, Entry};
 use std::{ffi::CStr, io::Write, time::Instant};
 mod desktop_scene;
 mod motion;
+mod options;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 1280;
 const H: u32 = 720;
@@ -134,58 +135,24 @@ fn rect(x: i32, y: i32, w: u32, h: u32) -> vk::Rect2D {
 }
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let phase_args: Vec<_> = args
-        .iter()
-        .filter_map(|a| a.strip_prefix("--motion-ms="))
-        .collect();
-    if phase_args.len() > 1 {
-        return Err("one motion time required".into());
+    let opts = options::parse(&args)?;
+    if opts.mode == options::Mode::Help {
+        println!("{}", options::HELP);
+        return Ok(());
     }
-    let reduced = args.iter().any(|a| a == "--reduced-motion");
+    if opts.mode == options::Mode::Version {
+        println!("Grafito Vulkan lab 0.23");
+        return Ok(());
+    }
     let mut track = motion::Track::default();
-    let frame = if let Some(t) = phase_args.first() {
-        let ms = t.parse::<u32>()?;
-        if ms > motion::SHEEN_MS {
-            return Err("motion time must be 0..320ms".into());
-        }
-        track.start(reduced);
+    let frame = opts.motion_ms.and_then(|ms| {
+        track.start(opts.reduced_motion);
         track.tick(ms)
-    } else {
-        None
-    };
-    if (frame.is_some() || reduced) && !args.iter().any(|a| a == "--desktop-glass") {
-        return Err("motion requires --desktop-glass".into());
-    }
-    if args.iter().any(|a| {
-        !matches!(
-            a.as_str(),
-            "--probe"
-                | "--smoke"
-                | "--desktop"
-                | "--desktop-glass"
-                | "--require-gpu"
-                | "--reduced-motion"
-        ) && !a.starts_with("--motion-ms=")
-    }) || args
-        .iter()
-        .filter(|a| {
-            matches!(
-                a.as_str(),
-                "--probe" | "--smoke" | "--desktop" | "--desktop-glass"
-            )
-        })
-        .count()
-        != 1
-    {
-        return Err(
-            "usage: grafito-vulkan-lab --probe|--smoke|--desktop|--desktop-glass [--require-gpu]"
-                .into(),
-        );
-    }
-    let glass = args.iter().any(|x| x == "--desktop-glass");
-    let desktop = glass || args.iter().any(|x| x == "--desktop");
-    let smoke = desktop || args.iter().any(|x| x == "--smoke");
-    let require = args.iter().any(|x| x == "--require-gpu");
+    });
+    let glass = matches!(opts.mode, options::Mode::Desktop(options::Theme::Cristal));
+    let desktop = matches!(opts.mode, options::Mode::Desktop(_));
+    let smoke = desktop || opts.mode == options::Mode::Smoke;
+    let require = opts.require_gpu;
     // SAFETY: dynamically load Vulkan loader, owned instance/device and
     // resources, one queue, bounded sizes, no untrusted SPIR-V or input code.
     unsafe {

@@ -911,3 +911,30 @@ MP4 1df0a6c922bb1bfb1d4d6d96450714b9041197ec4d97aae821dade481c4f1f3f.
 Evidencias grafito-vulkan-motion.mp4/.txt. Próximo conectar eventos
 reales a track, renderer reutilizable y atlas; seguir Vulkan DMA-BUF
 y KMS antes de perfil UEFI. A/EFI intactos.
+
+## 0.23 - Cristal predeterminado y portada técnica actualizada
+
+Elección aprobada por Eddi: --desktop selecciona Cristal, --desktop-glass
+alias compatible, --desktop-matte conserva el acabado sobrio.
+Parser independiente del loader Vulkan con help/version, validación de
+argumentos, tiempo de movimiento y modo reducido. Nueve tests Linux PASS;
+capturas default Cristal, Mate explícito y movimiento reducido iguales
+píxel por píxel a las referencias 0.21/0.20/0.22 respectivamente.
+Binario 332432586264bfb641fb9f2823b454812fd63f7338835e31b1bc61246451a097.
+Evidencia grafito-vulkan-default.txt. Las transiciones siguen siendo
+muestras del laboratorio, no sesiones gráficas instaladas.
+
+README principal reorganizado: captura real, vídeo, arquitectura,
+matriz de pruebas/limitaciones, instrucciones del laboratorio, licencias
+y referencias; se conserva íntegro el contenido anterior en
+docs/README-HISTORICO-2026-12-25.md con enlaces relativos rebajados.
+32 enlaces locales del README y 127 del histórico verificados sin faltantes.
+
+Perfil portátil nuevo: desde ULTRA, usuario normal:
+    python /windows/Users/Salazar/Grafito-METAL/escritorio.py
+Opcional --mate, --movimiento-ms=160, --reducido con tiempo.
+Verifica hash, GPU física, PPM y resultado; guarda captura/informe
+en HOME privado. No reclama DRM master, no modifica desktop activo,
+no arranca automáticamente ni sustituye Hyprland. A/EFI intactos.
+La prueba física Vulkan aún pendiente. Siguiente interop KMS y
+superficies/controles interactivos mediante un renderer persistente.
