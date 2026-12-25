@@ -1,0 +1,98 @@
+536870916
+dbus-daemon[85]: [session uid=1000 pid=85 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.3' (uid=1000 pid=90 comm="wireplumber")
+dbus-daemon[85]: [session uid=1000 pid=85 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
+fuse: bad mount point `/root/.gvfs': Permission denied
+E 15:25:29.704768             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 15:25:29.708219             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+  * node.name = "grafito_test"
+E 15:25:29.741417             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 15:25:29.744003             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+Volume: 1.00
+E 15:25:29.772272             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 15:25:29.784125             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+volume=100 muted=false
+volume=500 muted=false
+volume=495 muted=false
+volume=495 muted=true
+volume=150 muted=true
+volume=150 muted=true
+Error: "invalid gain"
+volume=150 muted=false
+volume=100 muted=false
+GRAFITO-AUDIO-VIRTUAL-OK
+dbus-daemon[85]: [session uid=1000 pid=85 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.44' (uid=1000 pid=276 comm="python -B /tmp/grafito-desktop-lab.py shell --demo")
+
+(process:299): dconf-CRITICAL **: 15:25:31.337: unable to create directory '/root/.cache/dconf': Permission denied.  dconf will not work properly.
+
+(process:299): dconf-CRITICAL **: 15:25:31.345: unable to create directory '/root/.cache/dconf': Permission denied.  dconf will not work properly.
+dbus-daemon[85]: [session uid=1000 pid=85 pidfd=5] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[305]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1000 pid=276 comm="python -B /tmp/grafito-desktop-lab.py shell --demo")
+dbus-daemon[305]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+GRAFITO_PANEL_AUDIO_STATE volume=100 muted=False
+GRAFITO_PANEL_AUDIO_STATE volume=125 muted=False
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_LAYER_MAP namespace=grafito-topbar
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=0 commits=1
+GRAFITO_LAYER_MAP namespace=grafito-dock
+GRAFITO_FRAME count=2 windows=0 commits=2
+GRAFITO_DRAW pixels=125440
+GRAFITO_FRAME count=3 windows=0 commits=4
+GRAFITO_DRAW pixels=24650
+GRAFITO_FRAME count=4 windows=0 commits=5
+GRAFITO_MAP id=1
+GRAFITO_FRAME count=5 windows=1 commits=6
+GRAFITO_DRAW pixels=777240
+GRAFITO_FRAME count=6 windows=1 commits=7
+GRAFITO_MAP id=2
+GRAFITO_FRAME count=7 windows=2 commits=8
+GRAFITO_DRAW pixels=777240
+GRAFITO_FRAME count=8 windows=2 commits=9
+GRAFITO_DRAW pixels=774180
+GRAFITO_FRAME count=9 windows=2 commits=10
+GRAFITO_DRAW pixels=86642
+GRAFITO_FRAME count=10 windows=2 commits=11
+GRAFITO_WINDOW action=Switch(Workspace(2)) active=2 visible=0 fullscreen=false ids=[]
+GRAFITO_SHELL_SWITCH 2
+GRAFITO_DRAW pixels=774180
+GRAFITO_FRAME count=11 windows=2 commits=11
+GRAFITO_DRAW pixels=8534
+GRAFITO_FRAME count=12 windows=2 commits=12
+GRAFITO_WINDOW action=Switch(Workspace(1)) active=1 visible=2 fullscreen=false ids=[1, 2]
+GRAFITO_SHELL_SWITCH 1
+GRAFITO_DRAW pixels=774180
+GRAFITO_FRAME count=13 windows=2 commits=14
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=14 windows=2 commits=15
+GRAFITO_DRAW pixels=387396
+GRAFITO_FRAME count=15 windows=2 commits=16
+GRAFITO_DRAW pixels=86642
+GRAFITO_FRAME count=16 windows=2 commits=17
+GRAFITO_DRAW pixels=11118
+GRAFITO_FRAME count=17 windows=2 commits=18
+GRAFITO_DRAW pixels=39342
+GRAFITO_FRAME count=18 windows=2 commits=19
+layer-shell 2, workspace 2 and back to 1
+GTK cabina ready
+UI boost 125% confirmed by PipeWire
+{"workspace":1,"windows":2,"visible":2,"layers":2,"width":1280,"height":720}
+GRAFITO_DESKTOP_IDLE_DRAWS count=0 seconds=2
+COMPOSITOR Rss:               11352 kB
+COMPOSITOR Pss:                7524 kB
+CLIENT 276 Rss:               59244 kB
+CLIENT 276 Pss:               33642 kB
+CLIENT 316 Rss:               59516 kB
+CLIENT 316 Pss:               34205 kB
+CLIENT 318 Rss:               60116 kB
+CLIENT 318 Pss:               34774 kB
+DESKTOP_PIXELS [105962, 253120, 3564]
+CAPTURE:(saved PNG)
+volume=125 muted=false
+GRAFITO_SHELL_SWITCH 2
+GRAFITO_SHELL_SWITCH 1
+GRAFITO_RENDER_STATS draws=20 damage_pixels=7286940 captures=1 buffers=1
+GRAFITO_LAYER_UNMAP
+GRAFITO_LAYER_UNMAP
+GRAFITO-DESKTOP-OK
+GRAFITO-WAYLAND-OK

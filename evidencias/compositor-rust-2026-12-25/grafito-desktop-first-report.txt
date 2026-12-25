@@ -1,0 +1,447 @@
+536870916
+dbus-daemon[86]: [session uid=1000 pid=86 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.3' (uid=1000 pid=91 comm="wireplumber")
+dbus-daemon[86]: [session uid=1000 pid=86 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
+fuse: bad mount point `/root/.gvfs': Permission denied
+E 15:23:37.541101             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 15:23:37.544273             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+  * node.name = "grafito_test"
+E 15:23:37.575744             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 15:23:37.584152             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+Volume: 1.00
+E 15:23:37.608388             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 15:23:37.616686             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+volume=100 muted=false
+volume=500 muted=false
+volume=495 muted=false
+volume=495 muted=true
+volume=150 muted=true
+volume=150 muted=true
+Error: "invalid gain"
+volume=150 muted=false
+volume=100 muted=false
+GRAFITO-AUDIO-VIRTUAL-OK
+dbus-daemon[86]: [session uid=1000 pid=86 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.44' (uid=1000 pid=277 comm="python -B /tmp/grafito-desktop-lab.py shell --demo")
+
+(process:300): dconf-CRITICAL **: 15:23:39.172: unable to create directory '/root/.cache/dconf': Permission denied.  dconf will not work properly.
+dbus-daemon[86]: [session uid=1000 pid=86 pidfd=5] Successfully activated service 'org.a11y.Bus'
+
+(process:300): dconf-CRITICAL **: 15:23:39.182: unable to create directory '/root/.cache/dconf': Permission denied.  dconf will not work properly.
+dbus-daemon[306]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1000 pid=277 comm="python -B /tmp/grafito-desktop-lab.py shell --demo")
+dbus-daemon[306]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+GRAFITO_PANEL_AUDIO_STATE volume=100 muted=False
+GRAFITO_PANEL_AUDIO_STATE volume=125 muted=False
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_LAYER_MAP namespace=grafito-topbar
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=0 commits=1
+GRAFITO_LAYER_MAP namespace=grafito-dock
+GRAFITO_FRAME count=2 windows=0 commits=2
+GRAFITO_DRAW pixels=125440
+GRAFITO_FRAME count=3 windows=0 commits=4
+GRAFITO_DRAW pixels=23358
+GRAFITO_FRAME count=4 windows=0 commits=5
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=5 windows=0 commits=6
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=6 windows=0 commits=7
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=7 windows=0 commits=8
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=8 windows=0 commits=9
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=9 windows=0 commits=10
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=10 windows=0 commits=11
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=11 windows=0 commits=12
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=12 windows=0 commits=13
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=13 windows=0 commits=14
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=14 windows=0 commits=15
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=15 windows=0 commits=16
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=16 windows=0 commits=17
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=17 windows=0 commits=18
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=18 windows=0 commits=19
+GRAFITO_MAP id=1
+GRAFITO_FRAME count=19 windows=1 commits=20
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=20 windows=1 commits=21
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=21 windows=1 commits=22
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=22 windows=1 commits=23
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=23 windows=1 commits=24
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=24 windows=1 commits=25
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=25 windows=1 commits=26
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=26 windows=1 commits=27
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=27 windows=1 commits=28
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=28 windows=1 commits=29
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=29 windows=1 commits=30
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=30 windows=1 commits=31
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=31 windows=1 commits=32
+GRAFITO_DRAW pixels=777240
+GRAFITO_FRAME count=32 windows=1 commits=33
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=33 windows=1 commits=34
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=34 windows=1 commits=35
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=35 windows=1 commits=36
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=36 windows=1 commits=37
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=37 windows=1 commits=38
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=38 windows=1 commits=39
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=39 windows=1 commits=40
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=40 windows=1 commits=41
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=41 windows=1 commits=42
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=42 windows=1 commits=43
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=43 windows=1 commits=44
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=44 windows=1 commits=45
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=45 windows=1 commits=46
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=46 windows=1 commits=47
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=47 windows=1 commits=48
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=48 windows=1 commits=49
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=49 windows=1 commits=50
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=50 windows=1 commits=51
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=51 windows=1 commits=52
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=52 windows=1 commits=53
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=53 windows=1 commits=54
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=54 windows=1 commits=55
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=55 windows=1 commits=56
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=56 windows=1 commits=57
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=57 windows=1 commits=58
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=58 windows=1 commits=59
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=59 windows=1 commits=60
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=60 windows=1 commits=61
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=61 windows=1 commits=62
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=62 windows=1 commits=63
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=63 windows=1 commits=64
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=64 windows=1 commits=65
+GRAFITO_DRAW pixels=1292
+GRAFITO_FRAME count=65 windows=1 commits=66
+GRAFITO_MAP id=2
+GRAFITO_FRAME count=66 windows=2 commits=67
+GRAFITO_DRAW pixels=777240
+GRAFITO_FRAME count=67 windows=2 commits=68
+GRAFITO_DRAW pixels=774180
+GRAFITO_FRAME count=68 windows=2 commits=69
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=69 windows=2 commits=70
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=70 windows=2 commits=71
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=71 windows=2 commits=72
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=72 windows=2 commits=73
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=73 windows=2 commits=74
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=74 windows=2 commits=75
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=75 windows=2 commits=76
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=76 windows=2 commits=77
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=77 windows=2 commits=78
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=78 windows=2 commits=79
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=79 windows=2 commits=80
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=80 windows=2 commits=81
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=81 windows=2 commits=82
+GRAFITO_WINDOW action=Switch(Workspace(2)) active=2 visible=0 fullscreen=false ids=[]
+GRAFITO_SHELL_SWITCH 2
+GRAFITO_DRAW pixels=774180
+GRAFITO_FRAME count=82 windows=2 commits=82
+GRAFITO_DRAW pixels=8534
+GRAFITO_FRAME count=83 windows=2 commits=83
+GRAFITO_WINDOW action=Switch(Workspace(1)) active=1 visible=2 fullscreen=false ids=[1, 2]
+GRAFITO_SHELL_SWITCH 1
+GRAFITO_DRAW pixels=774180
+GRAFITO_FRAME count=84 windows=2 commits=85
+GRAFITO_DRAW pixels=8534
+GRAFITO_FRAME count=85 windows=2 commits=86
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=86 windows=2 commits=87
+GRAFITO_DRAW pixels=386784
+GRAFITO_FRAME count=87 windows=2 commits=88
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=88 windows=2 commits=89
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=89 windows=2 commits=90
+GRAFITO_DRAW pixels=387396
+GRAFITO_FRAME count=90 windows=2 commits=91
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=91 windows=2 commits=92
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=92 windows=2 commits=93
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=93 windows=2 commits=94
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=94 windows=2 commits=95
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=95 windows=2 commits=96
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=96 windows=2 commits=97
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=97 windows=2 commits=98
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=98 windows=2 commits=99
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=99 windows=2 commits=100
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=100 windows=2 commits=101
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=101 windows=2 commits=102
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=102 windows=2 commits=103
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=103 windows=2 commits=104
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=104 windows=2 commits=105
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=105 windows=2 commits=106
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=106 windows=2 commits=107
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=107 windows=2 commits=108
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=108 windows=2 commits=109
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=109 windows=2 commits=110
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=110 windows=2 commits=111
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=111 windows=2 commits=112
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=112 windows=2 commits=113
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=113 windows=2 commits=114
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=114 windows=2 commits=115
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=115 windows=2 commits=116
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=116 windows=2 commits=117
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=117 windows=2 commits=118
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=118 windows=2 commits=119
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=119 windows=2 commits=120
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=120 windows=2 commits=121
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=121 windows=2 commits=122
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=122 windows=2 commits=123
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=123 windows=2 commits=124
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=124 windows=2 commits=125
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=125 windows=2 commits=126
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=126 windows=2 commits=127
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=127 windows=2 commits=128
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=128 windows=2 commits=129
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=129 windows=2 commits=130
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=130 windows=2 commits=131
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=131 windows=2 commits=132
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=132 windows=2 commits=133
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=133 windows=2 commits=134
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=134 windows=2 commits=135
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=135 windows=2 commits=136
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=136 windows=2 commits=137
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=137 windows=2 commits=138
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=138 windows=2 commits=139
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=139 windows=2 commits=140
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=140 windows=2 commits=141
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=141 windows=2 commits=142
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=142 windows=2 commits=143
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=143 windows=2 commits=144
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=144 windows=2 commits=145
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=145 windows=2 commits=146
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=146 windows=2 commits=147
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=147 windows=2 commits=148
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=148 windows=2 commits=149
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=149 windows=2 commits=150
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=150 windows=2 commits=151
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=151 windows=2 commits=152
+GRAFITO_DRAW pixels=86642
+GRAFITO_FRAME count=152 windows=2 commits=153
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=153 windows=2 commits=154
+GRAFITO_DRAW pixels=50368
+GRAFITO_FRAME count=154 windows=2 commits=156
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=155 windows=2 commits=157
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=156 windows=2 commits=158
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=157 windows=2 commits=159
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=158 windows=2 commits=160
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=159 windows=2 commits=161
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=160 windows=2 commits=162
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=161 windows=2 commits=163
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=162 windows=2 commits=164
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=163 windows=2 commits=165
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=164 windows=2 commits=166
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=165 windows=2 commits=167
+GRAFITO_DRAW pixels=39342
+GRAFITO_FRAME count=166 windows=2 commits=168
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=167 windows=2 commits=169
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=168 windows=2 commits=170
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=169 windows=2 commits=171
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=170 windows=2 commits=172
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=171 windows=2 commits=173
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=172 windows=2 commits=174
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=173 windows=2 commits=175
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=174 windows=2 commits=176
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=175 windows=2 commits=177
+GRAFITO_DRAW pixels=8534
+GRAFITO_FRAME count=176 windows=2 commits=178
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=177 windows=2 commits=179
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=178 windows=2 commits=180
+GRAFITO_DRAW pixels=47784
+GRAFITO_FRAME count=179 windows=2 commits=181
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=180 windows=2 commits=182
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=181 windows=2 commits=183
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=182 windows=2 commits=184
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=183 windows=2 commits=185
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=184 windows=2 commits=186
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=185 windows=2 commits=187
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=186 windows=2 commits=188
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=187 windows=2 commits=189
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=188 windows=2 commits=190
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=189 windows=2 commits=191
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=190 windows=2 commits=192
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=191 windows=2 commits=193
+GRAFITO_DRAW pixels=2584
+GRAFITO_FRAME count=192 windows=2 commits=194
+GRAFITO_DRAW pixels=41926
+GRAFITO_FRAME count=193 windows=2 commits=196
+layer-shell 2, workspace 2 and back to 1
+GTK cabina ready
+UI boost 125% confirmed by PipeWire
+{"workspace":1,"windows":2,"visible":2,"layers":2,"width":1280,"height":720}
+COMPOSITOR Rss:               10884 kB
+COMPOSITOR Pss:                7260 kB
+CLIENT 277 Rss:               59240 kB
+CLIENT 277 Pss:               34055 kB
+CLIENT 316 Rss:               59904 kB
+CLIENT 316 Pss:               34574 kB
+CLIENT 319 Rss:               59804 kB
+CLIENT 319 Pss:               34664 kB
+DESKTOP_PIXELS [105953, 253083, 3628]
+CAPTURE:(saved PNG)
+volume=125 muted=false
+GRAFITO_SHELL_SWITCH 2
+GRAFITO_SHELL_SWITCH 1
+GRAFITO_RENDER_STATS draws=259 damage_pixels=10445120 captures=1 buffers=1
+GRAFITO_LAYER_UNMAP
+GRAFITO_LAYER_UNMAP
+GRAFITO-DESKTOP-OK
+GRAFITO-WAYLAND-OK

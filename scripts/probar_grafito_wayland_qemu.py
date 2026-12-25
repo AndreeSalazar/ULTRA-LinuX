@@ -25,11 +25,13 @@ ap.add_argument('--binary',required=True)
 ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cliente GTK3 real')
 ap.add_argument('--latency',action='store_true',help='Mide 24 eventos hasta el render del cliente GTK')
 ap.add_argument('--windows',action='store_true',help='Prueba atajos sobre dos clientes reales')
+ap.add_argument('--desktop',action='store_true',help='Prueba barra layer-shell, cabina y panel audio GTK real')
 ap.add_argument('--audio',help='Binario de mezclador para salida virtual PipeWire en el banco de ventanas')
 args=ap.parse_args()
 if args.latency:args.gtk=True
-if args.windows and args.gtk:ap.error('choose one mode')
-if args.audio and not args.windows:ap.error('--audio requiere --windows')
+if sum((args.windows,args.desktop,args.gtk))>1:ap.error('choose one mode')
+if args.desktop and not args.audio:ap.error('--desktop requires virtual audio binary')
+if args.audio and not (args.windows or args.desktop):ap.error('--audio requiere --windows o --desktop')
 def checked(path, name):
     p=(ROOT/path).resolve()
     if not p.is_relative_to(BUILD) or not p.is_file() or p.name!=name:
@@ -49,6 +51,7 @@ bundle=directory/'probe.tar'
 with tarfile.open(bundle,'x') as tar:
     files=[('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]
     if audio:files.append(('usr/local/bin/grafito-audio',audio))
+    if args.desktop:files.append(('tmp/grafito-desktop-lab.py',ROOT/'src/compositor-rust/wayland-lab/desktop_lab.py'))
     if args.gtk:files.append(('tmp/grafito-gtk-probe.py',ROOT/'src/compositor-rust/wayland-lab/gtk_probe.py'))
     for dest,src in files:
         info=tar.gettarinfo(str(src),dest)
@@ -169,12 +172,12 @@ grep 'GTK_KEY_OK' gtk.log
 grep 'GRAFITO_DONE' server.log
 echo GRAFITO-GTK-OK
 """
-    if args.windows:
+    if args.windows or args.desktop:
         guest=guest.replace("--capture-on-request","--capture-on-request --window-probe").replace("touch frame.request","for i in $(seq 1 60); do grep -q GRAFITO_WINDOW_PROBE_DONE server.log && break; sleep .05; done\ngrep -q GRAFITO_WINDOW_PROBE_DONE server.log\ntouch frame.request",1)
         guest=guest.replace("echo GRAFITO-WAYLAND-OK","grep -q 'active=1 visible=1' server.log\ngrep -q 'active=2 visible=1 fullscreen=true' server.log\ngrep -q 'active=2 visible=0' server.log\ngrep -q 'active=1 visible=2' server.log\ngrep -q GRAFITO_CLOSE_REQUEST server.log\necho GRAFITO-WINDOWS-OK\necho GRAFITO-WAYLAND-OK")
         if audio:
-            setup="""export HOME=$PWD/home XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state
-mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME"
+            setup="""export HOME=$PWD/home XDG_CONFIG_HOME=$PWD/config XDG_STATE_HOME=$PWD/state XDG_CACHE_HOME=$PWD/cache
+mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME"
 pipewire > pipewire.log 2>&1 & pw=$!
 pipewire-pulse > pulse.log 2>&1 & pulse=$!
 wireplumber > wireplumber.log 2>&1 & wp=$!
@@ -202,6 +205,48 @@ echo GRAFITO-AUDIO-VIRTUAL-OK
 """
             guest=guest.replace("export XDG_RUNTIME_DIR=$PWD","export XDG_RUNTIME_DIR=$PWD\n"+setup,1).replace("--window-probe","--window-probe --audio-control").replace("trap 'kill \"$server\" 2>/dev/null || true' EXIT","",1)
             guest=guest.replace("echo GRAFITO-WINDOWS-OK","grep -F 'GRAFITO_AUDIO_OK raise volume=105 muted=false' server.log\ngrep -F 'GRAFITO_AUDIO_OK lower volume=100 muted=false' server.log\ngrep -F 'GRAFITO_AUDIO_OK mute volume=100 muted=true' server.log\n/usr/local/bin/grafito-audio --test-sink \"$sink\" status | grep -F 'volume=100 muted=true'\necho GRAFITO-AUDIO-SHORTCUTS-OK\necho GRAFITO-WINDOWS-OK")
+    if args.desktop:
+        guest="""set -eu
+cd /tmp/grafito-test
+export XDG_RUNTIME_DIR=$PWD
+""" +setup+"""
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 22 --capture-on-request --shell-status > server.log 2>&1 &
+server=$!
+for i in $(seq 1 60); do test -S grafito-lab && test -S grafito-control.sock && break; sleep .1; done
+test -S grafito-control.sock || { cat server.log; exit 1; }
+export GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab
+python -B /tmp/grafito-desktop-lab.py shell --demo > shell.log 2>&1 &
+shellpid=$!
+for i in $(seq 1 50); do grep -q 'GRAFITO_LAYER_MAP namespace=grafito-dock' server.log && break; sleep .1; done
+grep -q 'GRAFITO_LAYER_MAP namespace=grafito-topbar' server.log || { cat shell.log server.log; exit 1; }
+grep -q 'GRAFITO_LAYER_MAP namespace=grafito-dock' server.log || { cat shell.log server.log; exit 1; }
+python -B /tmp/grafito-desktop-lab.py cabina > cabina.log 2>&1 &
+cab=$!
+sleep .15
+python -B /tmp/grafito-desktop-lab.py audio --demo > audio.log 2>&1 &
+panel=$!
+for i in $(seq 1 90); do test -f desktop-shell.ok && test -f desktop-cabina.ok && test -f desktop-audio.ok && break; sleep .1; done
+cat shell.log cabina.log audio.log server.log
+test -f desktop-shell.ok && test -f desktop-cabina.ok && test -f desktop-audio.ok
+cat desktop-shell.ok desktop-cabina.ok desktop-audio.ok
+sleep .6
+touch frame.request
+for i in $(seq 1 40); do test -f frame.ppm && break; sleep .05; done
+test -f frame.ppm
+cat grafito-status.json
+before=$(grep -c '^GRAFITO_DRAW' server.log); sleep 2; after=$(grep -c '^GRAFITO_DRAW' server.log); echo "GRAFITO_DESKTOP_IDLE_DRAWS count=$((after-before)) seconds=2"
+grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/COMPOSITOR /'
+for pid in "$shellpid" "$cab" "$panel"; do grep -E '^(Pss|Rss):' /proc/$pid/smaps_rollup | sed "s/^/CLIENT $pid /"; done
+python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; colors=[bytes.fromhex("0c1015"),bytes.fromhex("1c222b"),bytes.fromhex("39d1e5")]; counts=[sum(p[i:i+3]==c for i in range(0,len(p),3)) for c in colors]; print("DESKTOP_PIXELS",counts); assert counts[0]>=5000 and counts[1]>=10000 and counts[2]>=30; print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'
+/usr/local/bin/grafito-audio --test-sink "$sink" status | grep -F 'volume=125 muted=false'
+wait "$cab"; wait "$panel"; wait "$shellpid"; wait "$server"
+grep 'GRAFITO_SHELL_SWITCH 2' server.log
+grep 'GRAFITO_SHELL_SWITCH 1' server.log
+grep -E 'GRAFITO_RENDER_STATS .*captures=1 buffers=1' server.log
+grep 'GRAFITO_LAYER_UNMAP' server.log
+echo GRAFITO-DESKTOP-OK
+echo GRAFITO-WAYLAND-OK
+"""
     if args.latency:
         guest=guest.replace("--probe-input --capture-on-request","--probe-input --capture-on-request --latency-probe").replace("GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python","GRAFITO_LATENCY=1 GDK_BACKEND=wayland WAYLAND_DISPLAY=grafito-lab python")
     out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups '+('/usr/bin/dbus-run-session -- ' if audio else '')+'/usr/bin/bash -c '+shlex.quote(guest),90 if audio else 65)

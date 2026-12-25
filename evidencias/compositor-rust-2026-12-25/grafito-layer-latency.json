@@ -1,0 +1,301 @@
+{
+  "schema": 1,
+  "scope": "QEMU synthetic key injection to GTK traced paint and completed Pixman render; excludes physical input/display",
+  "count": 24,
+  "summary": {
+    "input_to_client_ms": {
+      "min": 0.4086,
+      "median": 0.6420999999999999,
+      "p95": 1.2838,
+      "p99": 1.9809,
+      "max": 1.9809
+    },
+    "client_to_paint_ms": {
+      "min": 0.4308,
+      "median": 0.64605,
+      "p95": 1.6603,
+      "p99": 2.6092,
+      "max": 2.6092
+    },
+    "paint_to_render_ms": {
+      "min": 2.8889,
+      "median": 3.87335,
+      "p95": 15.9888,
+      "p99": 16.2349,
+      "max": 16.2349
+    },
+    "input_to_render_ms": {
+      "min": 4.2588,
+      "median": 5.491,
+      "p95": 17.4586,
+      "p99": 17.9985,
+      "max": 17.9985
+    }
+  },
+  "samples": [
+    {
+      "seq": 1,
+      "inject_ns": 3694585903,
+      "receive_ns": 3695081703,
+      "paint_ns": 3697690903,
+      "render_ns": 3700579803,
+      "input_to_client_ms": 0.4958,
+      "client_to_paint_ms": 2.6092,
+      "paint_to_render_ms": 2.8889,
+      "input_to_render_ms": 5.9939
+    },
+    {
+      "seq": 2,
+      "inject_ns": 3801746803,
+      "receive_ns": 3802274503,
+      "paint_ns": 3802792803,
+      "render_ns": 3806650503,
+      "input_to_client_ms": 0.5277,
+      "client_to_paint_ms": 0.5183,
+      "paint_to_render_ms": 3.8577,
+      "input_to_render_ms": 4.9037
+    },
+    {
+      "seq": 3,
+      "inject_ns": 3907696503,
+      "receive_ns": 3908129403,
+      "paint_ns": 3908570203,
+      "render_ns": 3920414403,
+      "input_to_client_ms": 0.4329,
+      "client_to_paint_ms": 0.4408,
+      "paint_to_render_ms": 11.8442,
+      "input_to_render_ms": 12.7179
+    },
+    {
+      "seq": 4,
+      "inject_ns": 4021841503,
+      "receive_ns": 4022466903,
+      "paint_ns": 4023698303,
+      "render_ns": 4027353203,
+      "input_to_client_ms": 0.6254,
+      "client_to_paint_ms": 1.2314,
+      "paint_to_render_ms": 3.6549,
+      "input_to_render_ms": 5.5117
+    },
+    {
+      "seq": 5,
+      "inject_ns": 4129723803,
+      "receive_ns": 4130521603,
+      "paint_ns": 4130952403,
+      "render_ns": 4134150203,
+      "input_to_client_ms": 0.7978,
+      "client_to_paint_ms": 0.4308,
+      "paint_to_render_ms": 3.1978,
+      "input_to_render_ms": 4.4264
+    },
+    {
+      "seq": 6,
+      "inject_ns": 4235182103,
+      "receive_ns": 4235590703,
+      "paint_ns": 4236068203,
+      "render_ns": 4239774803,
+      "input_to_client_ms": 0.4086,
+      "client_to_paint_ms": 0.4775,
+      "paint_to_render_ms": 3.7066,
+      "input_to_render_ms": 4.5927
+    },
+    {
+      "seq": 7,
+      "inject_ns": 4341207503,
+      "receive_ns": 4341650803,
+      "paint_ns": 4342104603,
+      "render_ns": 4345921203,
+      "input_to_client_ms": 0.4433,
+      "client_to_paint_ms": 0.4538,
+      "paint_to_render_ms": 3.8166,
+      "input_to_render_ms": 4.7137
+    },
+    {
+      "seq": 8,
+      "inject_ns": 4447226803,
+      "receive_ns": 4447668303,
+      "paint_ns": 4448196503,
+      "render_ns": 4451731803,
+      "input_to_client_ms": 0.4415,
+      "client_to_paint_ms": 0.5282,
+      "paint_to_render_ms": 3.5353,
+      "input_to_render_ms": 4.505
+    },
+    {
+      "seq": 9,
+      "inject_ns": 4552813503,
+      "receive_ns": 4553255503,
+      "paint_ns": 4553741503,
+      "render_ns": 4559123803,
+      "input_to_client_ms": 0.442,
+      "client_to_paint_ms": 0.486,
+      "paint_to_render_ms": 5.3823,
+      "input_to_render_ms": 6.3103
+    },
+    {
+      "seq": 10,
+      "inject_ns": 4661019403,
+      "receive_ns": 4662303203,
+      "paint_ns": 4662917203,
+      "render_ns": 4666483103,
+      "input_to_client_ms": 1.2838,
+      "client_to_paint_ms": 0.614,
+      "paint_to_render_ms": 3.5659,
+      "input_to_render_ms": 5.4637
+    },
+    {
+      "seq": 11,
+      "inject_ns": 4768419303,
+      "receive_ns": 4769312603,
+      "paint_ns": 4770178003,
+      "render_ns": 4774330003,
+      "input_to_client_ms": 0.8933,
+      "client_to_paint_ms": 0.8654,
+      "paint_to_render_ms": 4.152,
+      "input_to_render_ms": 5.9107
+    },
+    {
+      "seq": 12,
+      "inject_ns": 4875812703,
+      "receive_ns": 4876432603,
+      "paint_ns": 4876987603,
+      "render_ns": 4880150203,
+      "input_to_client_ms": 0.6199,
+      "client_to_paint_ms": 0.555,
+      "paint_to_render_ms": 3.1626,
+      "input_to_render_ms": 4.3375
+    },
+    {
+      "seq": 13,
+      "inject_ns": 4981412803,
+      "receive_ns": 4982429903,
+      "paint_ns": 4983176403,
+      "render_ns": 4999411303,
+      "input_to_client_ms": 1.0171,
+      "client_to_paint_ms": 0.7465,
+      "paint_to_render_ms": 16.2349,
+      "input_to_render_ms": 17.9985
+    },
+    {
+      "seq": 14,
+      "inject_ns": 5101190103,
+      "receive_ns": 5101968203,
+      "paint_ns": 5102659903,
+      "render_ns": 5118648703,
+      "input_to_client_ms": 0.7781,
+      "client_to_paint_ms": 0.6917,
+      "paint_to_render_ms": 15.9888,
+      "input_to_render_ms": 17.4586
+    },
+    {
+      "seq": 15,
+      "inject_ns": 5220535303,
+      "receive_ns": 5222516203,
+      "paint_ns": 5224146103,
+      "render_ns": 5227935603,
+      "input_to_client_ms": 1.9809,
+      "client_to_paint_ms": 1.6299,
+      "paint_to_render_ms": 3.7895,
+      "input_to_render_ms": 7.4003
+    },
+    {
+      "seq": 16,
+      "inject_ns": 5330029803,
+      "receive_ns": 5330699703,
+      "paint_ns": 5331428903,
+      "render_ns": 5335899703,
+      "input_to_client_ms": 0.6699,
+      "client_to_paint_ms": 0.7292,
+      "paint_to_render_ms": 4.4708,
+      "input_to_render_ms": 5.8699
+    },
+    {
+      "seq": 17,
+      "inject_ns": 5437908503,
+      "receive_ns": 5438534003,
+      "paint_ns": 5439211503,
+      "render_ns": 5443353303,
+      "input_to_client_ms": 0.6255,
+      "client_to_paint_ms": 0.6775,
+      "paint_to_render_ms": 4.1418,
+      "input_to_render_ms": 5.4448
+    },
+    {
+      "seq": 18,
+      "inject_ns": 5545160303,
+      "receive_ns": 5546072403,
+      "paint_ns": 5546687003,
+      "render_ns": 5550630603,
+      "input_to_client_ms": 0.9121,
+      "client_to_paint_ms": 0.6146,
+      "paint_to_render_ms": 3.9436,
+      "input_to_render_ms": 5.4703
+    },
+    {
+      "seq": 19,
+      "inject_ns": 5651781903,
+      "receive_ns": 5652440603,
+      "paint_ns": 5653495703,
+      "render_ns": 5658345303,
+      "input_to_client_ms": 0.6587,
+      "client_to_paint_ms": 1.0551,
+      "paint_to_render_ms": 4.8496,
+      "input_to_render_ms": 6.5634
+    },
+    {
+      "seq": 20,
+      "inject_ns": 5759844703,
+      "receive_ns": 5760593003,
+      "paint_ns": 5762253303,
+      "render_ns": 5766803603,
+      "input_to_client_ms": 0.7483,
+      "client_to_paint_ms": 1.6603,
+      "paint_to_render_ms": 4.5503,
+      "input_to_render_ms": 6.9589
+    },
+    {
+      "seq": 21,
+      "inject_ns": 5868249903,
+      "receive_ns": 5868813703,
+      "paint_ns": 5869812003,
+      "render_ns": 5873701003,
+      "input_to_client_ms": 0.5638,
+      "client_to_paint_ms": 0.9983,
+      "paint_to_render_ms": 3.889,
+      "input_to_render_ms": 5.4511
+    },
+    {
+      "seq": 22,
+      "inject_ns": 5975119403,
+      "receive_ns": 5975611503,
+      "paint_ns": 5976078303,
+      "render_ns": 5979378203,
+      "input_to_client_ms": 0.4921,
+      "client_to_paint_ms": 0.4668,
+      "paint_to_render_ms": 3.2999,
+      "input_to_render_ms": 4.2588
+    },
+    {
+      "seq": 23,
+      "inject_ns": 6080714803,
+      "receive_ns": 6081702503,
+      "paint_ns": 6082172603,
+      "render_ns": 6085857803,
+      "input_to_client_ms": 0.9877,
+      "client_to_paint_ms": 0.4701,
+      "paint_to_render_ms": 3.6852,
+      "input_to_render_ms": 5.143
+    },
+    {
+      "seq": 24,
+      "inject_ns": 6188846503,
+      "receive_ns": 6189807003,
+      "paint_ns": 6191273403,
+      "render_ns": 6196150803,
+      "input_to_client_ms": 0.9605,
+      "client_to_paint_ms": 1.4664,
+      "paint_to_render_ms": 4.8774,
+      "input_to_render_ms": 7.3043
+    }
+  ]
+}

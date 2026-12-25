@@ -322,3 +322,63 @@ Wayland SHA256 35d30ad06761ba9f370828da7a10079fcfeb675f38f1ab0a3e5505fef061802f.
 A: y Hyprland intactos. Siguiente: panel audio real, mezcla por aplicación,
 limitador DSP/filtros existentes, dispositivos y eventos físicos;
 backend EGL/DRM, layer-shell y XWayland sin sustituir Hyprland todavía.
+
+## Capa visual 0.7: shell y paneles reales de laboratorio
+
+Se incorpora wlr-layer-shell de Smithay (cap 8 superficies), mapeo
+y destrucción de capas, zona exclusiva para barra/dock y callbacks
+de frame. Referencia [GtkLayerShell](https://github.com/wmww/gtk-layer-shell/blob/master/examples/simple-example.py).
+La política de mosaico usa área no exclusiva acotada al output.
+El estado y control del shell son opcionales: `--shell-status`
+exporta JSON local atómico y socket Unix datagrama en runtime
+privado (modo sin acceso ajeno). Único comando:
+`workspace:1` ... `workspace:9`, hasta 16 datagramas/ciclo; no
+expansión shell ni comandos arbitrarios. El prototipo no es una
+API de producción; faltan recuperación del socket al reiniciar,
+gestión de varios monitores, fullscreen con capa oculta, popups,
+atajos reales de hardware, portal y control de sesión.
+
+`desktop_lab.py` es interfaz de laboratorio GTK3, no una captura
+ficticia. Tres procesos clientes independientes: shell (barra
+superior exclusiva 48px y dock inferior 50px, 9 selectores,
+RAM/hora), Cabina (MemTotal-MemAvailable de invitado, estado
+de workspace) y Sonido (lee y usa CLI Rust grafito-audio por
+subproceso acotado fuera del hilo GTK). No hay datos simulados
+de GPU. Tema negro grafito, acento cyan y botones limpios.
+El panel demuestra control maestro con salida virtual, no DSP
+ni mezclador por aplicación. Modo --demo pulsa el botón GTK 125%
+y los selectores 2/1 mediante señales del toolkit; el servidor
+recibe comandos del socket y la UI refleja sus respuestas.
+No fue una prueba de ratón físico. PipeWire confirmó 125% real.
+
+QEMU WHPX 2 vCPU, 2 GiB, GPT snapshot, UID1000, audio virtual
+grafito_test, no disco físico, no salida audible. Dos capas reales,
+dos toplevels y tres clientes; cambio 1->2->1 y restauración de
+mosaico, salida de audio confirmada. Capturas 1280x720 en
+`grafito-desktop-first.png` y `grafito-desktop-optimized.png`,
+reportes en la misma carpeta de evidencias. Binario Linux SHA256
+e872ec026c4bcd94384743ddb9764c6b51394f66a258101a898f09dc4c89a086.
+
+El primer render mostró 259 draws en 22s, muchos daños de widgets
+pequeños debido a animaciones y actualización redundante de CSS.
+Desactivamos animaciones GTK en los clientes de laboratorio,
+cambios de clase solo si workspace cambia, textos solo si distintos,
+progreso si delta >=1%, Cabina telemetría a 1s. Repetición 20 draws
+en 22s (92,28% menos), área acumulada 10.445.120 ->7.286.940
+píxeles (30,24% menos); 0 repintados durante 2s estable en
+esa prueba. No equivale a medir energía o FPS. La captura
+conserva disposición y respuesta de botones. PSS compositor
+7524 KiB=7,35 MiB, clientes shell/Cabina/Sonido 33642/34205/34774
+KiB: suma 107,56 MiB de estos cuatro procesos, PipeWire y OS aparte.
+No comparar con escritorio completo de Hyprland ni con la RAM
+física del usuario; Gtk/Python es una presentación experimental.
+Regresión GTK sin shell: 24 teclas correlacionadas, mediana
+5,491ms, P95 17,459ms; datos en `grafito-layer-latency.json`.
+Una ejecución no atribuye causa ni afirma mejora de latencia.
+
+Reproducir en el banco QEMU verificado con `--desktop --audio
+build/grafito-controls-lab-v2/target/release/grafito-audio`
+y el binario `build/grafito-desktop-lab/target/release/grafito-wayland-lab`.
+A: y Hyprland permanecen intactos. Próxima fase: backend EGL
+anidado/entrada real, UI shell nativa ligera, audio por aplicación,
+DRM/KMS y XWayland, comprobar juegos y medir con la misma carga.

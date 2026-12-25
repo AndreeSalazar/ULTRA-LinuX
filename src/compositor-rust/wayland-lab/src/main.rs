@@ -12,7 +12,7 @@ use smithay::{
         },
     },
     delegate_compositor, delegate_output, delegate_shm, delegate_xdg_shell,
-    desktop::{Space, Window, WindowSurfaceType},
+    desktop::{layer_map_for_output, LayerSurface, Space, Window, WindowSurfaceType},
     input::{
         keyboard::FilterResult,
         pointer::{ButtonEvent, MotionEvent},
@@ -21,7 +21,7 @@ use smithay::{
     output::{Mode, Output, PhysicalProperties, Subpixel},
     reexports::wayland_server::{
         backend::{ClientData, ClientId, DisconnectReason},
-        protocol::{wl_buffer, wl_seat, wl_surface::WlSurface},
+        protocol::{wl_buffer, wl_output, wl_seat, wl_surface::WlSurface},
         Client, Display, DisplayHandle, ListeningSocket, Resource,
     },
     utils::{Logical, Point, Rectangle, Serial, Transform, SERIAL_COUNTER},
@@ -38,6 +38,10 @@ use smithay::{
                 ServerDndGrabHandler,
             },
             SelectionHandler,
+        },
+        shell::wlr_layer::{
+            Layer, LayerSurface as WlrLayerSurface, LayerSurfaceData, WlrLayerShellHandler,
+            WlrLayerShellState,
         },
         shell::xdg::{
             PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
@@ -93,6 +97,8 @@ struct State {
     shm: ShmState,
     shell: XdgShellState,
     _output_manager: OutputManagerState,
+    layer_shell: WlrLayerShellState,
+    status_path: Option<std::path::PathBuf>,
     policy: Desktop,
     windows: Vec<Surface>,
     next_id: u64,
@@ -102,6 +108,20 @@ struct State {
 }
 impl State {
     fn surface_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        if let Some(output) = self.space.outputs().next() {
+            let map = layer_map_for_output(output);
+            for layer in [Layer::Overlay, Layer::Top] {
+                if let Some(surface) = map.layer_under(layer, pos) {
+                    if let Some(geo) = map.layer_geometry(surface) {
+                        if let Some((s, p)) =
+                            surface.surface_under(pos - geo.loc.to_f64(), WindowSurfaceType::ALL)
+                        {
+                            return Some((s, (p + geo.loc).to_f64()));
+                        }
+                    }
+                }
+            }
+        }
         self.space
             .element_under(pos)
             .and_then(|(window, location)| {
@@ -266,10 +286,46 @@ impl State {
             }
         }
     }
+    fn area(&self) -> Option<Rect> {
+        let full = Rect::new(0, 0, W as u32, H as u32).ok()?;
+        if let Some(output) = self.space.outputs().next() {
+            let zone = layer_map_for_output(output).non_exclusive_zone();
+            if let (Ok(x), Ok(y), Ok(w), Ok(h)) = (
+                u32::try_from(zone.loc.x),
+                u32::try_from(zone.loc.y),
+                u32::try_from(zone.size.w),
+                u32::try_from(zone.size.h),
+            ) {
+                if let Ok(r) = Rect::new(x, y, w, h) {
+                    if full.contains(r) {
+                        return Some(r);
+                    }
+                }
+            }
+        }
+        Some(full)
+    }
+    fn export_status(&self) {
+        if let Some(path) = self.status_path.as_ref() {
+            let layers = self
+                .space
+                .outputs()
+                .next()
+                .map(|o| layer_map_for_output(o).layers().count())
+                .unwrap_or(0);
+            let json=format!("{{\"workspace\":{},\"windows\":{},\"visible\":{},\"layers\":{},\"width\":{},\"height\":{}}}\n",
+                self.policy.active().number(),self.windows.len(),self.layout.len(),layers,W,H);
+            let tmp = path.with_extension("tmp");
+            if std::fs::write(&tmp, json)
+                .and_then(|_| std::fs::rename(tmp, path))
+                .is_err()
+            {
+                eprintln!("GRAFITO_STATUS_WRITE_FAILED");
+            }
+        }
+    }
     fn reflow(&mut self) {
-        let Ok(rect) = Rect::new(0, 0, W as u32, H as u32) else {
-            return;
-        };
+        let Some(rect) = self.area() else { return };
         let Ok(placements) = self.policy.placements(rect) else {
             return;
         };
@@ -307,6 +363,7 @@ impl State {
                 }
             }
         }
+        self.export_status();
     }
 }
 fn initial(surface: &WlSurface) -> bool {
@@ -337,6 +394,32 @@ impl CompositorHandler for State {
         let mut root = surface.clone();
         while let Some(parent) = get_parent(&root) {
             root = parent;
+        }
+        let out = self.space.outputs().next().cloned();
+        if let Some(output) = out {
+            let mut map = layer_map_for_output(&output);
+            if let Some(layer) = map
+                .layer_for_surface(&root, WindowSurfaceType::TOPLEVEL)
+                .cloned()
+            {
+                let configured = with_states(&root, |states| {
+                    states
+                        .data_map
+                        .get::<LayerSurfaceData>()
+                        .and_then(|d| d.lock().ok().map(|s| s.initial_configure_sent))
+                        .unwrap_or(false)
+                });
+                let moved = map.arrange();
+                if !configured {
+                    layer.layer_surface().send_configure();
+                }
+                drop(map);
+                if moved || !configured {
+                    self.reflow();
+                }
+                self.policy.invalidate_output();
+                return;
+            }
         }
         if let Some(w) = self
             .windows
@@ -440,6 +523,59 @@ delegate_compositor!(State);
 delegate_shm!(State);
 delegate_output!(State);
 delegate_xdg_shell!(State);
+impl WlrLayerShellHandler for State {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.layer_shell
+    }
+    fn new_layer_surface(
+        &mut self,
+        surface: WlrLayerSurface,
+        wl_output: Option<wl_output::WlOutput>,
+        _: Layer,
+        namespace: String,
+    ) {
+        let Some(output) = wl_output
+            .as_ref()
+            .and_then(Output::from_resource)
+            .or_else(|| self.space.outputs().next().cloned())
+        else {
+            surface.send_close();
+            return;
+        };
+        let mut map = layer_map_for_output(&output);
+        if map.layers().count() >= 8 {
+            surface.send_close();
+            return;
+        }
+        if map
+            .map_layer(&LayerSurface::new(surface, namespace.clone()))
+            .is_ok()
+        {
+            eprintln!("GRAFITO_LAYER_MAP namespace={namespace}");
+        }
+        drop(map);
+        self.reflow();
+        self.policy.invalidate_output();
+    }
+    fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        let out = self.space.outputs().next().cloned();
+        if let Some(output) = out {
+            let mut map = layer_map_for_output(&output);
+            let mapped = map
+                .layers()
+                .find(|l| l.layer_surface() == &surface)
+                .cloned();
+            if let Some(l) = mapped {
+                map.unmap_layer(&l);
+                eprintln!("GRAFITO_LAYER_UNMAP");
+            }
+            drop(map);
+            self.reflow();
+            self.policy.invalidate_output();
+        }
+    }
+}
+smithay::delegate_layer_shell!(State);
 
 trait RenderBackend {
     fn render(&mut self, output: &Output, space: &Space<Window>) -> Result<Option<u64>>;
@@ -529,6 +665,7 @@ fn main() -> Result<()> {
     let mut latency = false;
     let mut window_probe = false;
     let mut audio_control = false;
+    let mut shell_status = false;
     for flag in std::env::args().skip(3) {
         match flag.as_str() {
             "--probe-input" if !probe_input => probe_input = true,
@@ -536,6 +673,7 @@ fn main() -> Result<()> {
             "--latency-probe" if !latency => latency = true,
             "--window-probe" if !window_probe => window_probe = true,
             "--audio-control" if !audio_control => audio_control = true,
+            "--shell-status" if !shell_status => shell_status = true,
             _ => return Err("unknown or duplicate mode".into()),
         }
     }
@@ -610,6 +748,8 @@ fn main() -> Result<()> {
         shm: ShmState::new::<State>(&dh, vec![]),
         shell: XdgShellState::new::<State>(&dh),
         _output_manager: OutputManagerState::new_with_xdg_output::<State>(&dh),
+        layer_shell: WlrLayerShellState::new::<State>(&dh),
+        status_path: shell_status.then(|| capture.with_file_name("grafito-status.json")),
         policy: Desktop::default(),
         windows: vec![],
         next_id: 1,
@@ -639,6 +779,25 @@ fn main() -> Result<()> {
     );
     output.set_preferred(mode);
     state.space.map_output(&output, (0, 0));
+    state.export_status();
+    let shell_socket = if shell_status {
+        use std::os::unix::fs::PermissionsExt;
+        let runtime = std::path::PathBuf::from(
+            std::env::var_os("XDG_RUNTIME_DIR").ok_or("private runtime required")?,
+        );
+        let parent = capture.parent().ok_or("capture parent required")?;
+        if parent.canonicalize()? != runtime.canonicalize()?
+            || std::fs::metadata(&runtime)?.permissions().mode() & 0o077 != 0
+        {
+            return Err("shell requires private runtime directory".into());
+        }
+        let path = runtime.join("grafito-control.sock");
+        let socket = std::os::unix::net::UnixDatagram::bind(path)?;
+        socket.set_nonblocking(true)?;
+        Some(socket)
+    } else {
+        None
+    };
     let mut renderer: Box<dyn RenderBackend> = Box::new(CpuPixman::new(&output)?);
     let listener = ListeningSocket::bind("grafito-lab")?;
     let started = Instant::now();
@@ -672,17 +831,24 @@ fn main() -> Result<()> {
     while started.elapsed() < Duration::from_secs(seconds) {
         {
             use rustix::event::{poll, PollFd, PollFlags};
-            let mut fds = [
-                PollFd::new(&listener, PollFlags::IN),
-                PollFd::new(&display, PollFlags::IN),
-            ];
-            poll(
-                &mut fds,
-                Some(&rustix::event::Timespec {
-                    tv_sec: 0,
-                    tv_nsec: 50_000_000,
-                }),
-            )?;
+            let timeout = rustix::event::Timespec {
+                tv_sec: 0,
+                tv_nsec: 50_000_000,
+            };
+            if let Some(control) = shell_socket.as_ref() {
+                let mut fds = [
+                    PollFd::new(&listener, PollFlags::IN),
+                    PollFd::new(&display, PollFlags::IN),
+                    PollFd::new(control, PollFlags::IN),
+                ];
+                poll(&mut fds, Some(&timeout))?;
+            } else {
+                let mut fds = [
+                    PollFd::new(&listener, PollFlags::IN),
+                    PollFd::new(&display, PollFlags::IN),
+                ];
+                poll(&mut fds, Some(&timeout))?;
+            }
         }
         while let Some(stream) = listener.accept()? {
             let _ = display
@@ -690,6 +856,31 @@ fn main() -> Result<()> {
                 .insert_client(stream, Arc::new(ClientState::default()))?;
         }
         display.dispatch_clients(&mut state)?;
+        if let Some(control) = shell_socket.as_ref() {
+            for _ in 0..16 {
+                let mut buf = [0u8; 32];
+                match control.recv(&mut buf) {
+                    Ok(n)
+                        if n == 11
+                            && &buf[..10] == b"workspace:"
+                            && (b'1'..=b'9').contains(&buf[10]) =>
+                    {
+                        if let Ok(ws) = ultra_compositor_core::Workspace::new(buf[10] - b'0') {
+                            state.action(
+                                DesktopAction::Window(
+                                    ultra_compositor_core::controls::WindowAction::Switch(ws),
+                                ),
+                                SERIAL_COUNTER.next_serial(),
+                            );
+                            eprintln!("GRAFITO_SHELL_SWITCH {}", ws.number());
+                        }
+                    }
+                    Ok(_) => eprintln!("GRAFITO_SHELL_REJECT"),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                    Err(e) => return Err(e.into()),
+                }
+            }
+        }
         // Explicit test source: fixed synthetic input goes only to this private
         // lab socket, never to the host desktop or normal Wayland session.
         if probe_input
@@ -820,6 +1011,11 @@ fn main() -> Result<()> {
             }
             for w in state.space.elements() {
                 w.send_frame(&output, started.elapsed(), Some(Duration::ZERO), |_, _| {
+                    Some(output.clone())
+                });
+            }
+            for l in layer_map_for_output(&output).layers() {
+                l.send_frame(&output, started.elapsed(), Some(Duration::ZERO), |_, _| {
                     Some(output.clone())
                 });
             }
