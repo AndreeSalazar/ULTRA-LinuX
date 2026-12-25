@@ -30,4 +30,8 @@ if [[ ${ULTRA_COMPOSITOR:-cage} == hyprland ]]; then
     fi
     exec /usr/bin/bash /usr/local/libexec/ultra-hyprland direct
 fi
+if [[ ${ULTRA_RENDER_MODE:-} == software ]]; then
+    unset __EGL_VENDOR_LIBRARY_FILENAMES
+    export LIBGL_ALWAYS_SOFTWARE=1
+fi
 exec cage -D -s -- "$@"

@@ -1,5 +1,8 @@
 # ULTRA TERMINAL.RS
 
+**Estado actual:** Foot retirado a petición de Eddi. Las referencias a
+Foot como rescate más abajo corresponden a la primera candidata no instalada.
+
 El terminal interactivo de ULTRA cambia de Foot (C) a Alacritty (Rust),
 con un lanzador propio escrito en Rust estándar. No se reimplementa el
 emulador VT ni se afirma que todas las bibliotecas de gráficos y fuentes
@@ -54,3 +57,30 @@ tarjetas EWW, ventana Alacritty UID1000 sin capacidades, copiar/pegar exactos
 con hardware de entrada virtual. No se sustituyeron componentes de la
 imagen durante esa validación (solo fixtures en /tmp). A: no modificada
 en esta segunda etapa; pendiente aprobación. Sigue siendo el mismo EFI.
+
+## Etapa definitiva sin Foot (25 dic., 12:05)
+
+Eddi solicitó reemplazar y retirar por completo el terminal gráfico anterior.
+Retirar solo los 103 archivos exclusivos del paquete Foot, comprobar que
+ningún otro paquete depende de él, eliminar su registro local y conservar
+intactos los archivos personales. Si pacman está disponible usar su
+desinstalación normal; en el laboratorio mínimo se usa el inventario de
+paquetes. `/usr/bin/foot` no existe. El único nombre antiguo que queda es
+`/usr/local/bin/foot -> ultra-terminal`, enlace necesario porque el EFI
+anterior llama a foot sin argumentos en la recuperación. No carga el
+programa antiguo. Cage usa Alacritty y la consola de núcleo permanece.
+
+Sin motor duplicado. La personalización crea un TOML administrado por ULTRA
+en HOME, respeta el TOML Alacritty explícito y no modifica archivos Foot
+históricos de usuarios. El control de selección/cursor rojo/cian, preservación
+de configuración explícita y paleta pasó como UID1000.
+
+Imagen final sin Foot: build/terminal-qemu-20261225-121021/sistema-pc.erofs
+(2.917.396.480 bytes, 446.464 menos que la candidata anterior).
+SHA-256 7d026241bf64147c77861f993698b81c2dbf58f25af413421ad3cb4b485f5cbf.
+Validación independiente de imagen empaquetada: todos los hashes, ausencia
+del ejecutable Foot, alias correcto, prueba de acento, 7 Rust, 9 Super, 11
+menús y tarjetas EWW, copiar/pegar por teclado/ratón virtual, Cage con EFI
+antiguo y retorno a consola por exit. Sin cambio de EFI. En metal aún debe
+probarse el driver NVIDIA y las partidas; no se afirma mejora de FPS por
+eliminar un terminal inactivo.

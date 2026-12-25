@@ -245,7 +245,7 @@ def main():
             command('ultra-entrar /usr/bin/umount /run/brave-espacio')
             command(user+"/usr/bin/bash -c 'echo PERSISTENCIA-C-NVME > \"$HOME/prueba-c.txt\"'")
             command('ultra-escritorio --hyprland --software > /tmp/almacen-c-sesion.log 2>&1 &')
-            check(wait_app('foot',60), 'escritorio inicia con home del contenedor en C:')
+            check(wait_app('alacritty',60), 'escritorio inicia con home del contenedor en C:')
             command(ipc+'eval \'hl.exec_cmd("ultra-brave")\'')
             check(wait_app('brave',90), 'Brave abre en Wayland con perfil persistente y espacio suficiente')
             snapshot('almacen-c-brave.png')
@@ -333,7 +333,7 @@ def main():
             out = command('ultra-entrar /usr/bin/blockdev --getro /dev/vdb')
             check(bool(re.search(r'(?m)^0\r?$', out)), 'D: privado conserva escritura para el ext4, su vista publica permanece solo lectura')
             command('ultra-escritorio --hyprland --software > /tmp/bibliotecas-sesion.log 2>&1 &')
-            check(wait_app('foot', 60), 'escritorio con home persistente para el selector general')
+            check(wait_app('alacritty', 60), 'escritorio con home persistente para el selector general')
             monitor.sendall(b'sendkey meta_l-j\n'); time.sleep(.8)
             snapshot('bibliotecas-juegos.png')
             monitor.sendall(b'sendkey down\n'); time.sleep(.2)
@@ -472,7 +472,7 @@ def main():
         out = command('test ! -e "/arch/run/ultra-juegos/volumen/Cyberpunk 2077/prueba.txt" && cat "/arch/run/ultra-juegos/volumen/Cyberpunk 2077/bin/x64/Cyberpunk2077.exe"')
         check('ULTRA-LAB-GAME-ORIGINAL' in out, 'escritura overlay no modifica el juego original NTFS')
         command('ultra-escritorio --hyprland --software > /tmp/audio-juegos-sesion.log 2>&1 &')
-        check(wait_app('foot', 60), 'escritorio usa home persistente')
+        check(wait_app('alacritty', 60), 'escritorio usa home persistente')
         if live_test:
             sent_scripts=set()
             def user_python(code):

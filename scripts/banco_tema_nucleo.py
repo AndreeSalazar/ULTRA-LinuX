@@ -42,15 +42,15 @@ result=subprocess.check_output(['/usr/bin/hyprctl','-i','0','setcursor','ULTRA-N
 assert result.strip()=='ok'
 print('NUCLEO-CURSOR-APLICADO',flush=True)
 with tempfile.TemporaryDirectory(prefix='nucleo-qa-') as temp:
-    home=Path(temp); config=home/'.config/foot'; config.mkdir(parents=True)
-    foot=config/'foot.ini'; foot.write_text('PERSONAL-ANTERIOR\n')
+    home=Path(temp); config=home/'.config/fuzzel'; config.mkdir(parents=True)
+    tema_fuzzel=config/'fuzzel.ini'; tema_fuzzel.write_text('PERSONAL-ANTERIOR\n')
     env=dict(os.environ,HOME=temp)
     subprocess.run(['/usr/local/bin/ultra-tema'],env=env,check=True)
-    backup=home/'.config/ultra/tema-respaldo-neon-1/foot--foot.ini.bak'
+    backup=home/'.config/ultra/tema-respaldo-neon-1/fuzzel--fuzzel.ini.bak'
     assert backup.read_text()=='PERSONAL-ANTERIOR\n'
-    assert foot.read_bytes()==Path('/etc/ultra/foot.ini').read_bytes()
-    foot.write_text('PERSONAL-POSTERIOR\n')
+    assert tema_fuzzel.read_bytes()==Path('/etc/ultra/fuzzel.ini').read_bytes()
+    tema_fuzzel.write_text('PERSONAL-POSTERIOR\n')
     subprocess.run(['/usr/local/bin/ultra-tema'],env=env,check=True)
-    assert foot.read_text()=='PERSONAL-POSTERIOR\n'
+    assert tema_fuzzel.read_text()=='PERSONAL-POSTERIOR\n'
     assert backup.read_text()=='PERSONAL-ANTERIOR\n'
 print('NUCLEO-RESPALDO-OK',flush=True)

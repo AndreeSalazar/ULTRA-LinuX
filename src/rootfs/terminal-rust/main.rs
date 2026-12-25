@@ -6,7 +6,6 @@ use std::{env, ffi::{OsStr, OsString}, path::{Path, PathBuf}};
 struct Options {
     hold: bool,
     fullscreen: bool,
-    foot: bool,
     title: Option<OsString>,
     command: Vec<OsString>,
 }
@@ -18,7 +17,6 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, &'static s
         match arg.to_str() {
             Some("--hold") => out.hold = true,
             Some("--fullscreen") => out.fullscreen = true,
-            Some("--foot") => out.foot = true,
             Some("--title") => out.title = Some(it.next().ok_or("falta titulo")?),
             Some(s) if s.starts_with("--title=") => out.title = Some(s[8..].into()),
             Some("--") => { out.command.extend(it); break; }
@@ -40,35 +38,23 @@ fn alacritty_args(o: &Options, config: &Path) -> Vec<OsString> {
     }
     a
 }
-fn foot_args(o: &Options) -> Vec<OsString> {
-    let mut a = Vec::new();
-    if o.hold { a.push("--hold".into()); }
-    if o.fullscreen { a.push("--fullscreen".into()); }
-    if let Some(t) = &o.title {
-        let mut arg = OsString::from("--title=");
-        arg.push(t); a.push(arg);
-    }
-    if !o.command.is_empty() { a.push("--".into()); a.extend(o.command.iter().cloned()); }
-    a
-}
 fn config(home: Option<&OsStr>, xdg: Option<&OsStr>) -> PathBuf {
     let user = xdg.map(PathBuf::from).filter(|p| p.is_absolute())
         .or_else(|| home.map(|p| PathBuf::from(p).join(".config")));
-    if let Some(p) = user.map(|p| p.join("alacritty/alacritty.toml")).filter(|p| p.is_file()) { p }
-    else { PathBuf::from("/etc/ultra/alacritty.toml") }
+    if let Some(ref p) = user {
+        let explicit=p.join("alacritty/alacritty.toml");
+        if explicit.is_file() { return explicit; }
+        let managed=p.join("ultra/terminal-alacritty.toml");
+        if managed.is_file() { return managed; }
+    }
+    PathBuf::from("/etc/ultra/alacritty.toml")
 }
 
 #[cfg(unix)]
 fn run(o: Options) -> Result<(), std::io::Error> {
     use std::{os::unix::process::CommandExt, process::Command};
-    // An explicit rescue option uses only Foot. Fall back if the Rust renderer
-    // could not be exec'd; never restart a child command after it executed.
-    if !o.foot {
-        let cfg = config(env::var_os("HOME").as_deref(),env::var_os("XDG_CONFIG_HOME").as_deref());
-        let err = Command::new("/usr/bin/alacritty").args(alacritty_args(&o,&cfg)).exec();
-        eprintln!("ULTRA terminal: Alacritty no pudo iniciarse ({err}); rescate Foot.");
-    }
-    Err(Command::new("/usr/bin/foot").args(foot_args(&o)).exec())
+    let cfg = config(env::var_os("HOME").as_deref(),env::var_os("XDG_CONFIG_HOME").as_deref());
+    Err(Command::new("/usr/bin/alacritty").args(alacritty_args(&o,&cfg)).exec())
 }
 #[cfg(not(unix))]
 fn run(_: Options) -> Result<(), std::io::Error> {
@@ -105,7 +91,7 @@ fn main() {
     let args: Vec<_> = env::args_os().skip(1).collect();
     if args == [OsString::from("--status")] { status(); return; }
     if args == [OsString::from("--help")] {
-        println!("ultra-terminal [--hold] [--fullscreen] [--title TITULO] [--foot] [--] [PROGRAMA ARG...]");
+        println!("ultra-terminal [--hold] [--fullscreen] [--title TITULO] [--] [PROGRAMA ARG...]");
         return;
     }
     let o = parse(args).unwrap_or_else(|e| { eprintln!("ultra-terminal: {e}"); std::process::exit(2) });
@@ -119,15 +105,14 @@ mod tests {
         let o = parse(a(&["--hold","--title=ULTRA / Juegos","printf","%s","a b; $(x)"])).unwrap();
         assert_eq!(alacritty_args(&o,Path::new("/tmp/conf")),a(&["--config-file","/tmp/conf","--hold","--title","ULTRA / Juegos","-e","printf","%s","a b; $(x)"]));
     }
-    #[test] fn fullscreen_and_rescue() {
-        let o = parse(a(&["--foot","--fullscreen","--title","Ayuda","less","/etc/ultra/AYUDA.txt"])).unwrap();
-        assert!(o.foot);
-        assert_eq!(foot_args(&o),a(&["--fullscreen","--title=Ayuda","--","less","/etc/ultra/AYUDA.txt"]));
+    #[test] fn fullscreen_and_title() {
+        let o = parse(a(&["--fullscreen","--title","Ayuda","less","/etc/ultra/AYUDA.txt"])).unwrap();
         assert_eq!(alacritty_args(&o,Path::new("/etc/a"))[2..4],a(&["-o","window.startup_mode=\"Fullscreen\""]));
     }
     #[test] fn rejects_unknown_or_missing_flag() {
         assert!(parse(a(&["--whatever"])).is_err());
         assert!(parse(a(&["--title"])).is_err());
+        assert!(parse(a(&["--foot"])).is_err());
     }
     #[test] fn command_flags_never_become_terminal_flags() {
         let o = parse(a(&["bash","--hold","--title","x"])).unwrap();
@@ -137,7 +122,6 @@ mod tests {
     #[test] fn no_command_uses_interactive_shell() {
         let o=parse(a(&[])).unwrap();
         assert_eq!(alacritty_args(&o,Path::new("/etc/a")),a(&["--config-file","/etc/a"]));
-        assert!(foot_args(&o).is_empty());
     }
     #[test] fn reads_real_memory_fields() {
         assert_eq!(memory_gib("MemTotal: 2097152 kB\nMemAvailable: 1048576 kB", "MemAvailable"),Some(1.0));

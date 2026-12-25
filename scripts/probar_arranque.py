@@ -281,16 +281,16 @@ def check_menu(conn, failures):
 def check_window(conn, failures):
     """W2: the first Wayland window, seen on the emulated screen and closed with its keyboard.
 
-    ultra-escritorio starts udevd, seatd and cage with foot. foot paints the whole screen
-    with its configured background; then "exit" typed on the PS/2 keyboard must reach foot
+    ultra-escritorio starts udevd, seatd and cage with alacritty. alacritty paints the whole screen
+    with its configured background; then "exit" typed on the PS/2 keyboard must reach alacritty
     through udev, libinput and Wayland, and cage must end cleanly.
     """
     t = ''
     conn.sendall(b'ultra-escritorio --auto > /tmp/escritorio.log 2>&1 &\n')
     t += read_until(conn, 'ultra:', 10)
     tmp = pathlib.Path(tempfile.gettempdir())
-    colors=re.findall(r'^background=([0-9a-fA-F]{6})\s*$',(ROOT/'src/rootfs/desktop/foot.ini').read_text(),re.M)
-    if len(colors)!=1:raise ValueError('color de fondo foot ausente o ambiguo')
+    colors=re.findall(r'^background = "#([0-9a-fA-F]{6})"\s*$',(ROOT/'src/rootfs/desktop/alacritty.toml').read_text().split('[colors.normal]')[0],re.M)
+    if len(colors)!=1:raise ValueError('color de fondo alacritty ausente o ambiguo')
     background=tuple(int(colors[0][i:i+2],16) for i in (0,2,4))
     share, png = 0.0, tmp / 'ultra-ventana.png'
     try:
@@ -305,32 +305,32 @@ def check_window(conn, failures):
                 if png.exists() and png.stat().st_size > 0: break
             time.sleep(0.3)
             pixels = (tmp / 'ultra-ventana.ppm').read_bytes().split(maxsplit=4)[4]
-            foot = sum(1 for i in range(0, len(pixels) - 2, 3)
+            alacritty = sum(1 for i in range(0, len(pixels) - 2, 3)
                        if all(abs(pixels[i + k] - background[k]) <= 6 for k in range(3)))
-            share = foot / max(1, len(pixels) // 3)
+            share = alacritty / max(1, len(pixels) // 3)
             if share > 0.6: break
         shutil.copyfile(png, LOG.with_name(LOG.stem + '-ventana.png'))
         ok = share > 0.6
-        print(('VERDE' if ok else 'ROJO'), f'[ventana Wayland: foot cubre el {share:.0%} de la pantalla]')
+        print(('VERDE' if ok else 'ROJO'), f'[ventana Wayland: alacritty cubre el {share:.0%} de la pantalla]')
         if not ok:
             failures.append('ventana Wayland')
             t += run(conn, [('cat /tmp/escritorio.log; echo DIAG-ESCRITORIO', 'DIAG-ESCRITORIO')], failures)
         # Inspect the running compositor and terminal, not just the launcher's declaration.
-        cred_command = 'for n in cage foot; do for p in $(pidof "$n"); do echo ULTRA-CRED-$n; cat /proc/$p/status; echo ULTRA-CRED-FIN; done; done'
+        cred_command = 'for n in cage alacritty; do for p in $(pidof "$n"); do echo ULTRA-CRED-$n; cat /proc/$p/status; echo ULTRA-CRED-FIN; done; done'
         credentials = run(conn, [(cred_command, 'ULTRA-CRED-cage')], failures)
         t += credentials
         seen = set()
-        for name, status in re.findall(r'^ULTRA-CRED-(cage|foot)\n(.*?)^ULTRA-CRED-FIN', credentials.replace('\r', ''), re.M | re.S):
+        for name, status in re.findall(r'^ULTRA-CRED-(cage|alacritty)\n(.*?)^ULTRA-CRED-FIN', credentials.replace('\r', ''), re.M | re.S):
             good = all(re.search(rf'^{field}:\s+1000\s+1000\s+1000\s+1000\s*$', status, re.M)
                        for field in ('Uid', 'Gid'))
             good = good and all(re.search(rf'^{field}:\s+0+\s*$', status, re.M)
                                 for field in ('CapInh', 'CapPrm', 'CapEff', 'CapBnd', 'CapAmb'))
             good = good and bool(re.search(r'^NoNewPrivs:\s+1\s*$', status, re.M))
             if good: seen.add(name)
-        secured = seen == {'cage', 'foot'}
-        print(('VERDE' if secured else 'ROJO'), '[cage y foot: UID/GID 1000, capacidades cero y NoNewPrivs=1]')
-        if not secured: failures.append('credenciales de cage y foot')
-        # Close it from the emulated keyboard: udev -> libinput -> cage -> foot.
+        secured = seen == {'cage', 'alacritty'}
+        print(('VERDE' if secured else 'ROJO'), '[cage y alacritty: UID/GID 1000, capacidades cero y NoNewPrivs=1]')
+        if not secured: failures.append('credenciales de cage y alacritty')
+        # Close it from the emulated keyboard: udev -> libinput -> cage -> alacritty.
         for key in ['e', 'x', 'i', 't', 'ret']:
             mon.sendall(f'sendkey {key}\n'.encode()); time.sleep(0.05)
         mon.close()
@@ -436,8 +436,8 @@ def check_hyprland(conn, failures):
 
     mon = socket.create_connection(('127.0.0.1', PORT + 1), timeout=5)
     try:
-        initial = wait_apps(lambda apps: len(apps) >= 2)
-        expect(bool(initial), 'Hyprland: dos ventanas iniciales mapeadas')
+        initial = wait_apps(lambda apps: any("alacritty" in a.get("class","").lower() for a in apps))
+        expect(bool(initial), 'Hyprland: terminal Rust inicial mapeada')
         if not initial:
             transcript += run(conn, [('cat /tmp/hyprland-session.log; echo HYPR-DIAG', 'HYPR-DIAG')], failures)
             return transcript
@@ -681,7 +681,7 @@ def check_hyprland(conn, failures):
                     transcript += response('BRAVE-HTTPS-DIAG-11')
                 expect(focus_app('brave'), 'Brave: foco verificado antes de cerrar navegador')
                 mon.sendall(b'sendkey meta_l-q\n')
-                closed_browser = wait_apps(lambda apps: len(apps) >= 2 and not any('brave' in a.get('class', '').lower() for a in apps))
+                closed_browser = wait_apps(lambda apps: len(apps) >= 1 and not any('brave' in a.get('class', '').lower() for a in apps))
                 expect(bool(closed_browser), 'Brave: cerrar navegador conserva el escritorio')
             else:
                 conn.sendall(b'ultra-entrar /usr/bin/tail -n 60 /home/ultra/.cache/ultra/brave.log; echo BRAVE-ERROR-$((3+4))\n')
@@ -812,7 +812,7 @@ def check_hyprland(conn, failures):
         mon.sendall(b'sendkey esc\n'); time.sleep(.5)
         # Only this disposable VM's RAM tree: no host or personal disk attached.
         transcript += run(conn, [('mkdir -p /arch/juegos/usuarios/ultra; chown 1000:1000 /arch/juegos/usuarios/ultra; echo DISCOS-HOME-$((9+1))', 'DISCOS-HOME-10')], failures)
-        code = 'hl.exec_cmd("foot --title=ULTRA-Discos-Prueba env HOME=/juegos/usuarios/ultra ultra-discos panel")'
+        code = 'hl.exec_cmd("ultra-terminal --title=ULTRA-Discos-Prueba env HOME=/juegos/usuarios/ultra ultra-discos panel")'
         conn.sendall(('ultra-entrar /usr/bin/env XDG_RUNTIME_DIR=/run/user/1000 /usr/bin/hyprctl -i 0 eval '+shlex.quote(code)+'; echo DISCOS-LANZADO-$((9+2))\n').encode())
         transcript += response('DISCOS-LANZADO-11')
         disk_apps = wait_apps(lambda apps: any(a.get('title')=='ULTRA-Discos-Prueba' for a in apps))
@@ -846,7 +846,7 @@ def check_hyprland(conn, failures):
         processes = {'Hyprland': '$(pidof Hyprland)'}
         for app in files:
             name = app.get('class', '').lower()
-            for kind in ('foot', 'mousepad', 'thunar'):
+            for kind in ('alacritty', 'mousepad', 'thunar'):
                 if kind in name and isinstance(app.get('pid'), int) and app['pid'] > 0:
                     processes[kind] = str(app['pid'])
         cmd = '; '.join(f'for p in {pid}; do echo HYPR-CRED-{name}; cat /proc/$p/status; echo HYPR-CRED-FIN; done'
@@ -860,7 +860,7 @@ def check_hyprland(conn, failures):
             good &= all(bool(re.search(rf'^{field}:\s+0+\s*$', status, re.M)) for field in ('CapInh', 'CapPrm', 'CapEff', 'CapBnd', 'CapAmb'))
             good &= bool(re.search(r'^NoNewPrivs:\s+1\s*$', status, re.M))
             if good: secured.add(name)
-        expect({'Hyprland', 'foot', 'mousepad', 'thunar'} <= secured,
+        expect({'Hyprland', 'alacritty', 'mousepad', 'thunar'} <= secured,
                'Hyprland y apps: UID/GID 1000, capacidades cero, NNP=1')
         expect(focus_app('thunar'), 'Hyprland: archivos enfocado antes de probar atajos')
         mon.sendall(b'sendkey meta_l-ctrl-v\n')
@@ -872,7 +872,7 @@ def check_hyprland(conn, failures):
         mon.sendall(b'sendkey meta_l-2\n')
         time.sleep(1)
         mon.sendall(b'sendkey meta_l-q\n')
-        closed = wait_apps(lambda apps: len(apps) >= 2 and not any('thunar' in a.get('class', '').lower() for a in apps))
+        closed = wait_apps(lambda apps: len(apps) >= 1 and not any('thunar' in a.get('class', '').lower() for a in apps))
         expect(bool(closed), 'Hyprland: cambiar escritorio y cerrar solo la ventana activa')
         conn.sendall(b'test -n "$(pidof swaybg)" && echo FONDO-$((2+2)); echo FONDO-FIN-$((4+3))\n')
         bg = response('FONDO-FIN-7')

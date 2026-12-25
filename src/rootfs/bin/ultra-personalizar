@@ -110,7 +110,7 @@ BASICOS = {'inicio', 'captura', 'critico', 'juego', 'juego-salir', 'aviso', 'pro
 # Durante un juego solo suenan los que importan.
 EN_JUEGO = {'critico', 'juego', 'juego-salir', 'volumen', 'proceso', 'error', 'captura'}
 VOLUMEN_SONIDO = {'ventana-abrir': .35, 'ventana-cerrar': .35, 'escritorio': .4, 'menu': .45, 'volumen': .5, 'portapapeles': .45}
-FOOT = HOME / '.config/foot/foot.ini'
+TERMINAL = HOME / '.config/ultra/terminal-alacritty.toml'
 EXTENSIONES = ('.png', '.jpg', '.jpeg', '.svg')
 
 
@@ -403,18 +403,19 @@ def aplicar_hyprland(estado, modo=None):
 
 
 def terminal_acento(acento):
-    """La seleccion y el cursor de foot siguen al acento; el resto del foot.ini del usuario no se toca.
-    Vale para las terminales que se abran despues."""
+    """Generate only the ULTRA-owned config; never edit personal Alacritty or old Foot files."""
+    if not es_hex(acento) or TERMINAL.is_symlink(): return
     try:
-        if FOOT.is_symlink() or not FOOT.is_file(): return
-        texto = FOOT.read_text()[:65536]
-    except OSError:
-        return
-    hexa = acento[1:].lower()
-    nuevo = re.sub(r'^selection-background=[0-9a-fA-F]{6}$', f'selection-background={hexa}', texto, flags=re.M)
-    nuevo = re.sub(r'^cursor=([0-9a-fA-F]{6}) [0-9a-fA-F]{6}$', lambda m: f'cursor={m.group(1)} {hexa}', nuevo, flags=re.M)
-    if nuevo != texto: escribir(FOOT, nuevo)
-
+        texto=(ETC/'alacritty.toml').read_text(encoding='utf-8')
+        if len(texto)>65536: return
+        for seccion,clave in (('colors.selection','background'),('colors.cursor','cursor')):
+            patron=r'(\['+re.escape(seccion)+r'\]\n[^\[]*?^'+clave+r' = ")#[0-9a-fA-F]{6}(")'
+            texto,n=re.subn(patron,lambda m: m[1]+acento.lower()+m[2],texto,flags=re.M)
+            if n!=1:return
+        if TERMINAL.parent.resolve()!=TERMINAL.parent: return
+        TERMINAL.parent.mkdir(parents=True,exist_ok=True)
+        escribir(TERMINAL,texto)
+    except (OSError,ValueError): return
 
 def poner_fondo(rutas):
     ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'swaybg')

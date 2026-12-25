@@ -69,7 +69,7 @@ def main():
                   (b'4', b'Al cerrar'), (b'\r', b'TEST-RENDERER'),
                   (b'x', b'Al cerrar'), (b'5', b'Al cerrar'),
                   (b'\r', b'TEST-NVIDIA-STATUS'), (b'x', b'Al cerrar')],
-                 [b'BACKEND:nvidia:--hyprland', b'BACKEND:software:foot'])
+                 [b'BACKEND:nvidia:--hyprland', b'BACKEND:software:ultra-terminal'])
         # Up wraps to the exit item; Enter exits without invoking a backend.
         for key in (b'\x1b[A\r', b'\x1b', b'6\r'):
             master, slave = pty.openpty()

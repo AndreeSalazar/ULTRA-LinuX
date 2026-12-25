@@ -228,9 +228,9 @@ if [[ -n $cmdline ]]; then
     # DownloadUser out: pacman's own user cannot enter /home/builder, where the root is built.
     sed -e '/^\[options\]/a NoExtract = usr/share/man/* usr/share/doc/* usr/share/info/* usr/share/locale/* usr/share/i18n/*\nNoExtract = usr/share/gtk-doc/* usr/share/help/*' \
         -e '/^DownloadUser/d' -e '/^#\[multilib\]/,+1s/^#//' /etc/pacman.conf > "$art/pacman-sistema.conf"
-    # W1: the base. W2: the first Wayland window: cage (compositor), foot (terminal), seatd
+    # W1: the base. W2: the first Wayland window: cage (compositor), alacritty (terminal Rust), seatd
     # (session), systemd only for its udevd (devices for libinput), and a font.
-    arch_pkgs=(filesystem glibc bash coreutils grep sed less cage foot alacritty seatd systemd ttf-dejavu ttf-jetbrains-mono util-linux shadow perf
+    arch_pkgs=(filesystem glibc bash coreutils grep sed less cage alacritty seatd systemd ttf-dejavu ttf-jetbrains-mono util-linux shadow perf
         hyprland=SERIE fuzzel waybar thunar mousepad dbus tzdata chrony swaybg librsvg
         nss alsa-lib libcups libxcomposite libxdamage libxrandr ca-certificates curl openssl python iproute2 dhcpcd
         ethtool linux-firmware-realtek papirus-icon-theme otf-font-awesome mako libnotify
@@ -366,8 +366,7 @@ if [[ -n $cmdline ]]; then
     sudo install -m 0644 "$lab/rootfs/desktop/hyprland-mimeapps.list" "$sistema/usr/share/applications/"
     sudo install -m 0755 "$lab/rootfs/bin/"{ultra-buscar-archivos,ultra-verificar-escritorio} "$sistema/usr/local/bin/"
     sudo chroot "$sistema" /usr/bin/update-desktop-database /usr/share/applications
-    for config in foot fuzzel gtk-3.0; do sudo install -d -m 0755 "$sistema/home/ultra/.config/$config"; done
-    sudo install -m 0644 "$lab/rootfs/desktop/foot.ini" "$sistema/home/ultra/.config/foot/foot.ini"
+    for config in fuzzel gtk-3.0; do sudo install -d -m 0755 "$sistema/home/ultra/.config/$config"; done
     sudo install -m 0644 "$lab/rootfs/desktop/fuzzel.ini" "$sistema/home/ultra/.config/fuzzel/fuzzel.ini"
     sudo install -m 0644 "$lab/rootfs/desktop/gtk.css" "$sistema/home/ultra/.config/gtk-3.0/gtk.css"
     sudo install -m 0644 "$lab/rootfs/desktop/gtk-settings.ini" "$sistema/home/ultra/.config/gtk-3.0/settings.ini"

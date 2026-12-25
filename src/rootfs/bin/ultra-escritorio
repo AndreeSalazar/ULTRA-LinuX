@@ -68,7 +68,7 @@ case "${1:-}" in
 esac
 [ "${1:-}" != -- ] || shift
 [ -x /arch/usr/local/libexec/ultra-sesion ] || { echo 'ROJO [ESCRITORIO]: falta ultra-sesion en Arch'; exit 1; }
-[ $# -gt 0 ] || set -- foot
+[ $# -gt 0 ] || set -- ultra-terminal
 [ "$compositor" != hyprland ] || set -- --hyprland "$@"
 rm -f /arch/run/ultra-escritorio/power-action
 trap terminar EXIT

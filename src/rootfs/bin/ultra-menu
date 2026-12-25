@@ -51,7 +51,7 @@ while :; do
             if (( selected < 2 )); then
                 /usr/bin/bash /usr/local/libexec/ultra-sesion "${modes[selected]}" --hyprland > /run/ultra-escritorio/lanzador.log 2>&1
             else
-                /usr/bin/bash /usr/local/libexec/ultra-sesion software foot > /run/ultra-escritorio/lanzador.log 2>&1
+                /usr/bin/bash /usr/local/libexec/ultra-sesion software ultra-terminal > /run/ultra-escritorio/lanzador.log 2>&1
             fi
             result=$?
             [[ ! -f /run/ultra-escritorio/power-action ]] || exit "$result"

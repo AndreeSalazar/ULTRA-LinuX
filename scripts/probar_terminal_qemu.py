@@ -78,11 +78,15 @@ files={
  'usr/local/bin/ultra-terminal': R/'build/terminal-rust/ultra-terminal',
  'tmp/terminal-tests-linux': R/'build/terminal-rust/terminal-tests-linux',
  'tmp/paquetes.py': R/'build/gestion-pc/paquetes.py',
+ 'tmp/retirar-foot.py': R/'src/rootfs/terminal-rust/retirar-foot.py',
+ 'tmp/probar_terminal_acento.py': R/'scripts/probar_terminal_acento.py',
 }
-for name in ('ultra-ambiente','ultra-aplicaciones','ultra-bibliotecas.py','ultra-energia','ultra-graficos','ultra-hud','ultra-juegos','ultra-super','ultra-tarjetas'):
+for name in ('ultra-ambiente','ultra-aplicaciones','ultra-bibliotecas.py','ultra-energia','ultra-graficos','ultra-hud','ultra-juegos','ultra-super','ultra-tarjetas','ultra-personalizar','ultra-tema'):
  location='usr/local/libexec' if name=='ultra-bibliotecas.py' else 'usr/local/bin'
  files[location+'/'+name]=R/'src/rootfs/bin'/name
 files['usr/local/libexec/ultra-iniciar-escritorio']=R/'src/rootfs/bin/ultra-iniciar-escritorio'
+for name in ('ultra-menu','ultra-cliente'):
+ files['usr/local/libexec/'+name]=R/'src/rootfs/bin'/name
 for name in ('alacritty.toml','terminal-bashrc','hyprland.lua','waybar.jsonc','AYUDA.txt','MangoHud.conf','ultra-actualizar.desktop'):
  files['etc/ultra/'+name]=R/'src/rootfs/desktop'/name
 files['usr/share/applications/ultra-actualizar.desktop']=R/'src/rootfs/desktop/ultra-actualizar.desktop'
@@ -173,7 +177,11 @@ try:
   print('TERMINAL INSTALLED SHA OK',flush=True)
  else:
   command('ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar -C /')
-  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / alacritty',240),flush=True)
+  command("ultra-entrar /usr/bin/bash -c 'test -x /usr/bin/alacritty'")
+  print(command("ultra-entrar /usr/bin/bash -c 'touch /run/ultra-terminal-laboratorio; python /tmp/retirar-foot.py /'",60),flush=True)
+ command("ultra-entrar /usr/bin/bash -c 'test ! -e /usr/bin/foot; test $(readlink /usr/local/bin/foot) = ultra-terminal'")
+ print('FOOT-AUSENTE',flush=True)
+ print(command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/python /tmp/probar_terminal_acento.py',30),flush=True)
  out=command("ultra-entrar /usr/bin/bash -c '/tmp/terminal-tests-linux; /usr/bin/alacritty --version; /usr/local/bin/ultra-terminal --help; ldd /usr/bin/alacritty' ",60)
  print(out[-4000:],flush=True)
  assert '7 passed' in out and 'not found' not in out and 'alacritty ' in out.lower()
@@ -280,22 +288,51 @@ try:
  mon.sendall(('screendump '+str(B/'terminal.ppm').replace('\\','/')+'\n').encode())
  time.sleep(1)
  print('TERMINAL-QEMU-OK',flush=True)
+ # Close the synthetic Hyprland session; exercise the older EFI's Cage entry
+ # which still invokes the name foot. It must resolve to the Rust launcher.
+ command(hypr+'dispatch '+shlex.quote('hl.dsp.exit()')+' || true')
+ for _ in range(30):
+  out=command('pidof Hyprland || true')
+  if not re.search(r'\b[0-9]+\b',out.replace('ultra:~#','')):break
+  time.sleep(.5)
+ time.sleep(2)
+ command("ultra-escritorio --software >/tmp/terminal-cage.log 2>&1 & true")
+ for _ in range(40):
+  out=command('pidof cage && pidof alacritty || true')
+  if len(re.findall(r'\b[0-9]+\b',out.replace('ultra:~#','')))>=2:break
+  time.sleep(.5)
+ else:
+  print(command("tail -60 /tmp/terminal-cage.log; tail -60 /arch/run/ultra-escritorio/ultima.log 2>/dev/null || true"),flush=True)
+  raise RuntimeError('Cage no arranco con terminal Rust')
+ command('test -z "$(pidof foot || true)"')
+ mon.sendall(('screendump '+str(B/'cage.ppm').replace('\\','/')+'\n').encode())
+ print('CAGE-RUST-RESCATE-OK',flush=True)
+ for key in ('e','x','i','t','ret'):
+  mon.sendall(('sendkey '+key+' 70\n').encode());time.sleep(.15)
+ for _ in range(20):
+  out=command('pidof cage || true')
+  if not re.search(r'\b[0-9]+\b',out.replace('ultra:~#','')):break
+  time.sleep(.5)
+ else:raise RuntimeError('Cage no regreso a consola')
+ print('RECUPERACION-CONSOLA-OK',flush=True)
+
  if opts.package:
-  # End the disposable compositor before heavy EROFS work.
-  command(hypr+'dispatch '+shlex.quote('hl.dsp.exit()')+' || true')
-  time.sleep(4)
+  # All disposable desktop sessions have exited before EROFS work.
+  time.sleep(2)
   prep="set -e; mkdir -p /tmp/etapa /tmp/nuevo /tmp/instalado; mkfs.ext4 -F -q /dev/vdb; mount /dev/vdb /tmp/etapa; mount -t erofs -o ro /dev/vda1 /tmp/instalado; test -s /tmp/instalado/ULTRA-SISTEMA; sha256sum /dev/vda1"
   out=command('ultra-entrar /usr/bin/bash -c '+shlex.quote(prep),60)
-  assert '51c378359a8d91a8a8cfc6fa9116cd885823fbc6466f3d54e217787786adf20f' in out,out
+  assert 'afee92bef0bf2ec42643ee10ae410ee3e70b09c2352f90507487bb99b266c959' in out,out
   command("ultra-entrar /usr/bin/bash -c 'mkdir /tmp/etapa/raiz; cp -a /tmp/instalado/. /tmp/etapa/raiz/'",240)
   command("ultra-entrar /usr/bin/tar -xf /tmp/terminal.tar --exclude='tmp/*' -C /tmp/etapa/raiz")
-  print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py /tmp/etapa/raiz alacritty',240),flush=True)
+  print(command('ultra-entrar /usr/bin/python /tmp/retirar-foot.py /tmp/etapa/raiz',60),flush=True)
   print(command('ultra-entrar /usr/bin/python /tmp/paquetes.py / erofs-utils',240),flush=True)
   pack="""set -euxo pipefail
 root=/tmp/etapa/raiz
 image=/tmp/etapa/terminal.erofs
 test -x "$root/usr/bin/alacritty"
 test -x "$root/usr/local/bin/ultra-terminal"
+test ! -e "$root/usr/bin/foot"
+test "$(readlink "$root/usr/local/bin/foot")" = ultra-terminal
 mkfs.erofs --quiet --workers=2 -zlz4hc,level=8 -T 0 "$image" "$root"
 fsck.erofs "$image"
 mount -t erofs -o ro,loop "$image" /tmp/nuevo
@@ -324,7 +361,7 @@ printf 'IMAGEN-PC %s %s\\n' "$n" "$sum"
     part=src.read(min(remaining,4*1024**2));assert part
     h.update(part);dst.write(part);remaining-=len(part)
   assert h.hexdigest()==m[2]
-  (B/'imagen.json').write_text(json.dumps(dict(bytes=n,sha256=m[2],base='51c378359a8d91a8a8cfc6fa9116cd885823fbc6466f3d54e217787786adf20f'),indent=2),encoding='utf-8')
+  (B/'imagen.json').write_text(json.dumps(dict(bytes=n,sha256=m[2],base='afee92bef0bf2ec42643ee10ae410ee3e70b09c2352f90507487bb99b266c959'),indent=2),encoding='utf-8')
   print('EXPORT VERIFIED',dest,m[2],flush=True)
 
 finally:

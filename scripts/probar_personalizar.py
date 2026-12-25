@@ -20,8 +20,9 @@ def main():
         (home / 'Imágenes').mkdir(parents=True); bin_.mkdir()
         (home / '.config/gtk-3.0').mkdir(parents=True)
         (home / '.config/gtk-3.0/settings.ini').write_text('[Settings]\ngtk-cursor-theme-size=28\n')
-        foot = home / '.config/foot/foot.ini'; foot.parent.mkdir(parents=True)
-        foot.write_text((RAIZ / 'src/rootfs/desktop/foot.ini').read_text())
+        terminal = home / '.config/ultra/terminal-alacritty.toml'
+        explicit = home / '.config/alacritty/alacritty.toml'; explicit.parent.mkdir(parents=True)
+        explicit.write_text('# PERSONAL NO MODIFICAR\n')
         for nombre in FALSOS:
             falso = bin_ / nombre
             # Una sola escritura por llamada: varios falsos en segundo plano no mezclan sus lineas.
@@ -160,8 +161,10 @@ def main():
         assert '#5ad8ff' in (tema / 'waybar.css').read_text() and f'FONDO={RAIZ / "src/rootfs/desktop/wallpaper.svg"}' in rutas
         # Terminal: seleccion y cursor siguen al acento; la paleta del usuario no se toca.
         correr('poner', 'acento', 'rojo')
-        texto = foot.read_text()
-        assert 'selection-background=ff2a4f' in texto and 'cursor=000000 ff2a4f' in texto and 'bright4=5ad8ff' in texto
+        import tomllib
+        conf=tomllib.loads(terminal.read_text())
+        assert conf['colors']['selection']['background']=='#ff2a4f' and conf['colors']['cursor']['cursor']=='#ff2a4f'
+        assert conf['colors']['bright']['blue']=='#5ad8ff' and explicit.read_text()=='# PERSONAL NO MODIFICAR\n'
         # Fondo auto: Neon de dia (con el acento), Demonio de noche; vigilar cambia al pasar la hora.
         correr('poner', 'fondo', 'auto')
         assert f'FONDO={tema / "fondo.png"}' in correr('rutas', HORAS_PRUEBA='12')[0]
@@ -266,7 +269,7 @@ def main():
         assert not (home / '.config/ultra/personal.json').exists() and not (tema / 'waybar.css').exists()
         assert ['waybar', '-c', str(RAIZ / 'src/rootfs/desktop/waybar.jsonc'), '-s', str(RAIZ / 'src/rootfs/desktop/waybar.css')] in cmds, cmds
         assert not (tema / 'waybar.jsonc').exists()
-        assert 'selection-background=5ad8ff' in foot.read_text() and 'cursor=000000 5ad8ff' in foot.read_text()
+        conf=tomllib.loads(terminal.read_text()); assert conf['colors']['selection']['background']=='#5ad8ff' and conf['colors']['cursor']['cursor']=='#5ad8ff'
         assert imagen.exists() and correr('rutas')[0] == ''
         # Menu: un fuzzel falso elige Acento > verde, Huecos > compacto y Cerrar.
         cola = tmp / 'cola'; cola.write_text('\n'.join(['Colores y fondo', 'Acento: hielo', '  verde', '← volver',

@@ -36,6 +36,9 @@ if sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" 
     sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" -R --noconfirm woff2-font-awesome
 fi
 fi
+if sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" -Q foot >/dev/null 2>&1; then
+    sudo pacman --root "$art/sistema-a" --dbpath "$art/sistema-a/var/lib/pacman" -R --noconfirm foot
+fi
 bash "$lab/rootfs/terminal-rust/instalar.sh" "$art/sistema-a" "$art"
 { find "$lab/rootfs/bin" "$lab/rootfs/desktop" "$lab/rootfs/fuentes" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum;
   sha256sum "$lab/actualizar-escritorio.sh"; } > fuentes-escritorio.sha256
@@ -72,7 +75,7 @@ sudo chroot "$art/sistema-a" /usr/bin/fc-cache -f > /dev/null
 if [[ -d $art/sistema-a/etc/wireplumber/wireplumber.conf.d ]]; then
     sudo install -m 0644 "$lab/rootfs/desktop/wireplumber-usb.conf" "$art/sistema-a/etc/wireplumber/wireplumber.conf.d/51-ultra-usb.conf"
 fi
-for pair in foot:foot.ini fuzzel:fuzzel.ini gtk-3.0:gtk.css gtk-3.0:gtk-settings.ini; do
+for pair in fuzzel:fuzzel.ini gtk-3.0:gtk.css gtk-3.0:gtk-settings.ini; do
     dir=${pair%:*}; file=${pair#*:}; target=$file
     [[ $file != gtk-settings.ini ]] || target=settings.ini
     sudo install -m 0644 "$lab/rootfs/desktop/$file" "$art/sistema-a/home/ultra/.config/$dir/$target"

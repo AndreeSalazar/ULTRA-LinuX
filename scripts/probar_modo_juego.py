@@ -28,7 +28,7 @@ def main():
         def poner(clase, completa):
             ventana.write_text(json.dumps({'class': clase, 'fullscreen': completa}))
 
-        poner('foot', 0)
+        poner('alacritty', 0)
         ruta = runtime / 'hypr/prueba/.socket2.sock'
         servidor = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); servidor.bind(str(ruta)); servidor.listen(1)
         pasos = [(('steam_app_230410', 2), b'fullscreen>>1\n'),          # Warframe en pantalla completa: entrar
@@ -39,8 +39,8 @@ def main():
                  (('gamescope', 1), b'fullscreen>>1\n'),                 # entrar; luego Hyprland se cierra
                  ]
         # Antes de los juegos: abrir dos ventanas seguidas suena una vez; cerrar y cambiar de escritorio suenan.
-        pasos = [(('foot', 0), b'openwindow>>a,1,foot,x\nopenwindow>>b,1,foot,y\n'), (('foot', 0), b'closewindow>>a\n'),
-                 (('foot', 0), b'workspace>>2\n')] + pasos
+        pasos = [(('alacritty', 0), b'openwindow>>a,1,alacritty,x\nopenwindow>>b,1,alacritty,y\n'), (('alacritty', 0), b'closewindow>>a\n'),
+                 (('alacritty', 0), b'workspace>>2\n')] + pasos
 
         def hyprland():
             con, _ = servidor.accept()
