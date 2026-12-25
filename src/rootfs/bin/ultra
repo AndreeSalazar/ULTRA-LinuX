@@ -4,6 +4,10 @@ set -eu
 if [[ $# -eq 3 && $1 == latencia && $2 == analizar ]]; then
     exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia analizar "$3"
 fi
+if [[ $# -ge 1 && $1 == io ]]; then
+    shift
+    exec /usr/bin/python3 -I /usr/local/bin/ultra-io-perfil "$@"
+fi
 case "$*" in
     'actualizar brave') exec /usr/local/bin/ultra-actualizar brave ;;
     'actualizar sistema') exec /usr/local/bin/ultra-actualizar ;;
@@ -60,6 +64,8 @@ case "$*" in
         echo 'ultra latencia guardar    Captura 60s, guarda y resume automaticamente'
         echo 'ultra latencia [10|30|60]  Captura JSONL de microtirones cada 100 ms'
         echo 'ultra latencia analizar ARCHIVO   Resumen de esperas CPU, memoria y disco'
+        echo 'ultra io estado            Perfil SATA y writeback, solo lectura'
+        echo 'ultra io probar PERFIL 60  Ensayo temporal root; restaura al terminar'
         echo 'ultra espacio             Uso de discos y respaldos'
         echo 'ultra juegos              Estado del lanzador y los juegos'
         echo 'ultra bibliotecas         Detectar bibliotecas de Steam'

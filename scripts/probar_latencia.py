@@ -64,6 +64,25 @@ class Latencia(unittest.TestCase):
         replaced=dict(after,disks={'nvme0n1':(259,8,*b['nvme0n1'][2:])})
         self.assertEqual(lat['interval'](before,replaced,100_000_000)['disks'],{})
 
+    def test_disk_flush_discard_queue_and_dirty_memory(self):
+        a=lat['disk_ticks']('8 0 sda 10 0 80 20 20 0 160 30 1 50 60 2 0 16 8 3 12\n')
+        b=lat['disk_ticks']('8 0 sda 12 0 96 24 23 0 184 45 2 70 150 3 0 24 14 5 32\n')
+        before=dict(counters={},cores={},disks=a,mem_available_kib=100,dirty_kib=90,writeback_kib=0)
+        after=dict(before,disks=b,mem_available_kib=98,dirty_kib=64,writeback_kib=16)
+        row=lat['interval'](before,after,100_000_000)
+        disk=row['disks']['sda']
+        self.assertEqual(disk['flush_ops'],2)
+        self.assertEqual(disk['flush_mean_ms'],10.0)
+        self.assertEqual(disk['discard_mean_ms'],6.0)
+        self.assertEqual(disk['avg_queue'],0.9)
+        self.assertEqual(disk['in_flight'],2)
+        self.assertEqual(row['dirty_kib'],64)
+        self.assertEqual(row['writeback_kib'],16)
+        summary=lat['summarize']([row])
+        self.assertEqual(summary['events']['disks.sda.flush_ops'],2)
+        self.assertEqual(summary['metrics']['disks.sda.flush_mean_ms']['maximum'],10)
+        self.assertNotIn('flush_ops',lat['interval'](before,dict(after,disks={'sda':b['sda'][:11]}),100_000_000)['disks']['sda'])
+
     def test_analysis_missing_is_not_zero(self):
         data=lat['summarize']([dict(interval_ms=100,delta={'psi_global_cpu_some_us':50000,'oom_local_oom_kill':1},
                                   scheduler={'cpu0':{'wait_ms':77}},mem_available_kib=1024),

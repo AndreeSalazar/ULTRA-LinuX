@@ -1,0 +1,206 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Short-lived, explicitly selected SATA I/O experiment; no raw disk access."""
+import fcntl
+import json
+import os
+import re
+import signal
+import sys
+import time
+from pathlib import Path
+
+SYS = Path('/sys')
+PROC = Path('/proc')
+LOCK = Path('/run/ultra-io-perfil.lock')
+PROFILES = ('base', 'kyber', 'escritura', 'combinado')
+VM_KEYS = ('dirty_background_bytes', 'dirty_background_ratio', 'dirty_bytes', 'dirty_ratio')
+EXPECTED_SECTORS = 937703088
+EXPECTED_MODEL = 'KINGSTON SA400S3'
+BG = 64 * 1024**2
+DIRTY = 256 * 1024**2
+
+
+def read(path):
+    with path.open('r', encoding='ascii') as f:
+        value = f.read(4097).strip()
+        if len(value) > 4096:
+            raise ValueError('campo demasiado grande')
+        return value
+
+
+def write(path, value):
+    with path.open('w', encoding='ascii') as f:
+        f.write(str(value) + '\n')
+
+
+def scheduler(value):
+    choices = value.split()
+    selected = [v[1:-1] for v in choices if re.fullmatch(r'\[[a-z0-9-]+\]', v)]
+    if len(selected) != 1 or any(not re.fullmatch(r'\[?[a-z0-9-]+\]?', v) for v in choices):
+        raise ValueError('planificador no reconocido')
+    return selected[0], tuple(v.strip('[]') for v in choices)
+
+
+def locate_games(proc=PROC, sysroot=SYS):
+    # /juegos must be a direct ext4 mount, not a bind, image, device mapper or USB.
+    # Use the kernel's major:minor instead of assuming that sda is stable.
+    with (proc/'self/mountinfo').open('r', encoding='utf-8') as f:
+        matches = []
+        for idx, line in enumerate(f):
+            if idx >= 8192:
+                raise ValueError('demasiados montajes')
+            left, sep, right = line.strip().partition(' - ')
+            a, b = left.split(), right.split()
+            if sep and len(a) >= 6 and a[4] == '/juegos':
+                if a[3] == '/' and 'rw' in a[5].split(',') and len(b) >= 3 and b[0] == 'ext4':
+                    matches.append(a[2])
+                else:
+                    matches.append(None)
+    if len(matches) != 1 or not matches[0] or not re.fullmatch(r'[0-9]+:[0-9]+', matches[0]):
+        raise ValueError('/juegos directo ext4 de escritura no identificado')
+    part = (sysroot/'dev/block'/matches[0]).resolve(strict=True)
+    if not (part/'partition').is_file():
+        raise ValueError('se requiere particion fisica')
+    disk = part.parent
+    if not re.fullmatch(r'sd[a-z]+', disk.name) or not re.fullmatch(re.escape(disk.name)+r'[0-9]+', part.name):
+        raise ValueError('dispositivo no SATA directo')
+    if (sysroot/'block'/disk.name).resolve(strict=True) != disk:
+        raise ValueError('identidad sysfs no coincide')
+    if read(disk/'device/model') != EXPECTED_MODEL or read(disk/'size') != str(EXPECTED_SECTORS):
+        raise ValueError('no es el Kingston SATA 480 GB validado de este equipo')
+    if read(disk/'queue/rotational') != '0' or read(disk/'ro') != '0':
+        raise ValueError('dispositivo no SSD escribible')
+    return disk
+
+
+def snapshot(disk, proc=PROC):
+    queue = disk/'queue'
+    selected, choices = scheduler(read(queue/'scheduler'))
+    vm = {key: int(read(proc/'sys/vm'/key)) for key in VM_KEYS}
+    if any(v < 0 for v in vm.values()):
+        raise ValueError('valor de VM negativo')
+    # These sysctl pairs are mutually exclusive; no assumptions if state is odd.
+    if (vm[VM_KEYS[0]] and vm[VM_KEYS[1]]) or (vm[VM_KEYS[2]] and vm[VM_KEYS[3]]):
+        raise ValueError('estado dirty bytes/ratio ambiguo')
+    try:
+        wbt = read(queue/'wbt_lat_usec')
+    except OSError:
+        wbt = None
+    return {'disk':disk.name,'scheduler':selected,'available':choices,'vm':vm,'wbt_lat_usec':wbt}
+
+
+def set_checked(path, value, writer=write, reader=read):
+    writer(path, value)
+    if reader(path) != str(value):
+        raise RuntimeError(f'no se confirmo {path.name}')
+
+
+def select_scheduler(disk, value, writer=write, reader=read):
+    p=disk/'queue/scheduler'
+    writer(p, value)
+    if scheduler(reader(p))[0] != value:
+        raise RuntimeError('no se confirmo el planificador')
+
+
+def experiment(disk, original, profile, action, proc=PROC, writer=write, reader=read):
+    if profile not in PROFILES:
+        raise ValueError('perfil desconocido')
+    change_scheduler=profile in ('kyber','combinado') and original['scheduler'] != 'kyber'
+    change_vm=profile in ('escritura','combinado')
+    if profile in ('kyber','combinado') and 'kyber' not in original['available']:
+        raise ValueError('Kyber no disponible; no se modifica nada')
+    queue_changed = False
+    vm_changed = False
+    vmroot = proc/'sys/vm'
+    try:
+        if change_scheduler:
+            queue_changed = True
+            select_scheduler(disk,'kyber',writer,reader)
+        if change_vm:
+            vm_changed = True
+            set_checked(vmroot/'dirty_background_bytes',BG,writer,reader)
+            set_checked(vmroot/'dirty_bytes',DIRTY,writer,reader)
+            if reader(vmroot/'dirty_background_ratio') != '0' or reader(vmroot/'dirty_ratio') != '0':
+                raise RuntimeError('el kernel no confirmo modo bytes')
+        action()
+    finally:
+        failures=[]
+        if vm_changed:
+            # Restore the active unit of each mutually exclusive pair.
+            for bk,rk in ((VM_KEYS[2],VM_KEYS[3]),(VM_KEYS[0],VM_KEYS[1])):
+                key=bk if original['vm'][bk] else rk
+                try:
+                    set_checked(vmroot/key,original['vm'][key],writer,reader)
+                except (OSError,ValueError,RuntimeError) as e:
+                    failures.append(str(e))
+            try:
+                if any(reader(vmroot/k)!=str(original['vm'][k]) for k in VM_KEYS):
+                    failures.append('verificacion de VM no coincide')
+            except OSError as e:
+                failures.append(str(e))
+        if queue_changed:
+            try:
+                select_scheduler(disk,original['scheduler'],writer,reader)
+            except (OSError,ValueError,RuntimeError) as e:
+                failures.append(str(e))
+        if failures:
+            raise RuntimeError('RESTAURACION INCOMPLETA: '+'; '.join(failures))
+
+
+def memtotal(proc=PROC):
+    with (proc/'meminfo').open('r', encoding='ascii') as f:
+        for line in f:
+            m = re.fullmatch(r'MemTotal:\s+(\d+) kB\n', line)
+            if m:
+                return int(m[1])
+    raise ValueError('MemTotal no disponible')
+
+
+def main(args):
+    if args not in ([], ['estado']) and (len(args)!=3 or args[0]!='probar' or
+         args[1] not in PROFILES or args[2] not in ('30','60','120')):
+        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado 30|60|120]')
+    if args in ([], ['estado']):
+        print(json.dumps(snapshot(locate_games()),indent=2))
+        return 0
+    if os.geteuid()!=0:
+        raise PermissionError('La prueba requiere consola privilegiada de ULTRA; no se obtiene root automaticamente')
+    fd=os.open(LOCK,os.O_WRONLY|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        device=locate_games()
+        original=snapshot(device)
+        if args[1] in ('escritura','combinado') and memtotal() < 8*1024**2:
+            raise ValueError('se requiere al menos 8 GiB para el ensayo de escritura')
+        signals=(signal.SIGINT,signal.SIGTERM,signal.SIGHUP)
+        stopped=False
+        def interrupt(signum, frame):
+            nonlocal stopped
+            stopped=True  # never interrupt a sysctl write or restoration
+        previous={s:signal.signal(s,interrupt) for s in signals}
+        def action():
+            print(json.dumps(snapshot(device),indent=2),flush=True)
+            print(f'PRUEBA {args[1]} activa {args[2]} s; repite una escena; restauracion automatica al finalizar',flush=True)
+            deadline=time.monotonic()+int(args[2])
+            while not stopped and time.monotonic()<deadline:
+                time.sleep(min(0.25,max(0,deadline-time.monotonic())))
+        try:
+            experiment(device,original,args[1],action)
+        finally:
+            for s,h in previous.items():signal.signal(s,h)
+        print('PERFIL ORIGINAL RESTAURADO',flush=True)
+        return 130 if stopped else 0
+    finally:
+        os.close(fd)
+
+
+if __name__=='__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        print('Prueba interrumpida; comprueba ultra io estado',file=sys.stderr)
+        sys.exit(130)
+    except (OSError,ValueError,RuntimeError) as e:
+        print('ULTRA IO: '+str(e),file=sys.stderr)
+        sys.exit(1)

@@ -88,7 +88,9 @@ def disk_ticks(text):
         if not re.fullmatch(r'(?:nvme[0-9]+n[0-9]+|sd[a-z]+|vd[a-z]+|mmcblk[0-9]+)', name):
             continue
         v=list(map(int,a[3:]))
-        result[name]=(int(a[0]),int(a[1]),v[0],v[2],v[3],v[4],v[6],v[7],v[9])
+        result[name]=(int(a[0]),int(a[1]),v[0],v[2],v[3],v[4],v[6],v[7],v[9],v[8],v[10])
+        if len(v)>=15:result[name]+=(v[11],v[14])
+        if len(v)>=17:result[name]+=(v[15],v[16])
         if len(result)>=MAX_DISKS: break
     return result
 
@@ -104,12 +106,17 @@ def snap(proc=PROC, cg=CG):
         values.update({f'oom_{scope}_{k}':v for k,v in numbers(read(cg/file,4096),EVENT_KEYS).items()})
     values.update({'cpu_cgroup_'+k:v for k,v in numbers(read(cg/'cpu.stat',4096), CPU_KEYS).items()})
     mem = read(proc/'meminfo',16384)
-    available = next((line.split()[1] for line in mem.splitlines() if line.startswith('MemAvailable:') and len(line.split())==3 and line.split()[1].isdecimal() and line.split()[2]=='kB'),None)
+    memfields={}
+    for line in mem.splitlines():
+        fields=line.split()
+        if len(fields)==3 and fields[0] in ('MemAvailable:','Dirty:','Writeback:') and fields[1].isdecimal() and fields[2]=='kB':
+            memfields[fields[0]]=int(fields[1])
     # If the kernel leaves schedstats disabled, don't interpret a zero as no scheduling latency.
     sched=sched_ticks(read(proc/'schedstat')) if read(proc/'sys/kernel/sched_schedstats',64).strip()=='1' else {}
     return dict(counters=values, cores=cpu_ticks(read(proc/'stat')), scheduler=sched,
                 disks=disk_ticks(read(proc/'diskstats')),
-                mem_available_kib=int(available) if available is not None else None)
+                mem_available_kib=memfields.get('MemAvailable:'),
+                dirty_kib=memfields.get('Dirty:'),writeback_kib=memfields.get('Writeback:'))
 
 
 def interval(before, after, elapsed_ns):
@@ -133,15 +140,29 @@ def interval(before, after, elapsed_ns):
     old,new=before.get('disks',{}),after.get('disks',{})
     for k in old.keys() & new.keys():
         if old[k][:2]!=new[k][:2]:continue
-        rd,rs,rt,wr,ws,wt,busy=(y-x for x,y in zip(old[k][2:],new[k][2:]))
+        rd,rs,rt,wr,ws,wt,busy=(y-x for x,y in zip(old[k][2:9],new[k][2:9]))
         if min(rd,rs,rt,wr,ws,wt,busy)<0:continue
         disks[k]=dict(read_ops=rd,write_ops=wr,read_bytes=rs*512,write_bytes=ws*512,
                       read_mean_ms=round(rt/rd,3) if rd else None,
                       write_mean_ms=round(wt/wr,3) if wr else None,
                       io_ticks_ms=busy)
+        entry=disks[k]
+        if len(old[k])>=11 and len(new[k])>=11:
+            entry['in_flight']=new[k][9]
+            weighted=new[k][10]-old[k][10]
+            if weighted>=0 and elapsed_ms>0:
+                entry['avg_queue']=round(weighted/elapsed_ms,3)
+        for name,index in (('discard',11),('flush',13)):
+            if len(old[k])>=index+2 and len(new[k])>=index+2:
+                ops=new[k][index]-old[k][index]
+                ticks=new[k][index+1]-old[k][index+1]
+                if min(ops,ticks)>=0:
+                    entry[name+'_ops']=ops
+                    entry[name+'_mean_ms']=round(ticks/ops,3) if ops else None
     return dict(interval_ms=round(elapsed_ms,3), delta=counters, cpu=cores,
                 scheduler=scheduler, disks=disks,
-                mem_available_kib=after['mem_available_kib'])
+                mem_available_kib=after['mem_available_kib'], dirty_kib=after.get('dirty_kib'),
+                writeback_kib=after.get('writeback_kib'))
 
 
 def measure(seconds, get=snap, clock=time.monotonic_ns, sleep=time.sleep):
@@ -193,13 +214,17 @@ def summarize(rows):
                 events[key]=events.get(key,0)+value
         for field,keys in (('cpu',('busy_pct','iowait_pct','irq_pct')),
                             ('scheduler',('wait_ms','run_ms')),
-                            ('disks',('read_mean_ms','write_mean_ms','io_ticks_ms'))):
+                            ('disks',('read_mean_ms','write_mean_ms','io_ticks_ms','avg_queue','in_flight','flush_mean_ms','discard_mean_ms'))):
             group=row.get(field,{})
             if not isinstance(group,dict):continue
             for name,entry in group.items():
                 if not re.fullmatch(r'[A-Za-z0-9]{1,32}',name) or not isinstance(entry,dict):continue
                 for key in keys:add(f'{field}.{name}.{key}',entry.get(key))
-        add('mem_available_kib',row.get('mem_available_kib'))
+                if field=='disks':
+                    for key in ('read_ops','write_ops','flush_ops','discard_ops'):
+                        value=entry.get(key)
+                        if finite(value):events[f'disks.{name}.{key}']=events.get(f'disks.{name}.{key}',0)+value
+        for key in ('mem_available_kib','dirty_kib','writeback_kib'):add(key,row.get(key))
     return dict(schema=1,intervals=frames,invalid_rows=missing,elapsed_ms=round(elapsed,3),
                 metrics={k:stats(v) for k,v in sorted(series.items())},events=events,
                 scope='P95 de muestras, no de frames ni solicitudes individuales. PSI y espera agregada no demuestran causalidad. Ausencia de claves = no disponible.')
