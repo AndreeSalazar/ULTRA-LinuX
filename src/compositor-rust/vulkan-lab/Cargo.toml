@@ -5,6 +5,9 @@ edition = "2021"
 license = "GPL-2.0-only"
 [dependencies]
 ash = "=0.38.0"
+fontdue = "=0.9.3"
+[build-dependencies]
+naga = { version = "=24.0.0", features = ["wgsl-in","spv-out"] }
 [profile.release]
 strip = true
 opt-level = 2

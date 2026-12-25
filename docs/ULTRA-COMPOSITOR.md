@@ -808,3 +808,26 @@ No reiniciar todavía si se sigue avanzando el backend.
 Próximo integrar importación/exportación DMA-BUF y modifiers con
 Vulkan y KMS, imágenes directas y fence, Wayland y control seat/VT.
 Mantener EGL/GLES y Pixman como recuperación, A: intacta.
+
+## 0.19 - Base visual Grafito Shell renderizada por Vulkan
+
+Escena de diseño no interactiva, inspirada en la organización de
+macOS, original y oscura: barra superior, 9 workspaces, dock flotante
+con 7 iconos vectoriales, biblioteca, centro de control y paleta.
+Inter regular/bold redistribuidas con licencia SIL OFL en assets.
+Geometría de escena separada de Vulkan; fontdue rasteriza glyphs a
+spans de cobertura, shader WGSL compilado a SPIR-V con Naga.
+Una sola llamada vkCmdDraw con mezcla alfa explícita, 116235 vértices
+y 2789640 bytes de geometría, captura 1280x720. Este coste de malla
+es experimental, no representa RAM total ni latencia del escritorio.
+Render real Mesa lavapipe (software, hardware=false), tiempo 94.068ms
+incluye inicialización y readback, no FPS. La escena muestra KMS
+por integrar, no simula telemetría física ni apps funcionales.
+Regresión Vulkan smoke exacta 921600 píxeles; 2 tests Linux PASS.
+Binario 630bd38fda7f7fec059b627beaafe8ff0c65c2673827a552e62f22ba84a480dd.
+PNG real SHA 85d60416a53a20c3988e99b2090b1ecf48670a27c14be2b36c72c73d9d25225b.
+Evidencias grafito-vulkan-desktop.png/.txt. Entrada --desktop genera
+PPM nuevo en cwd, sin window system ni modificar el escritorio.
+Siguiente: iterar diseño con referencias, atlas de glifos/texturas,
+integración de superficies reales Wayland y Vulkan DMA-BUF/KMS.
+A/EFI y Hyprland intactos.

@@ -1,0 +1,485 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Static design scene. Geometry is backend-independent; Vulkan rasterizes it.
+//! Sample labels are deliberately non-interactive and signal LAB, not telemetry.
+use fontdue::{Font, FontSettings};
+use std::f32::consts::PI;
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Vertex {
+    pub pos: [f32; 2],
+    pub color: [f32; 4],
+}
+type Col = [f32; 4];
+fn c(rgb: u32) -> Col {
+    [
+        ((rgb >> 16) & 255) as f32 / 255.,
+        ((rgb >> 8) & 255) as f32 / 255.,
+        (rgb & 255) as f32 / 255.,
+        1.,
+    ]
+}
+fn a(mut c: Col, alpha: f32) -> Col {
+    c[3] = alpha;
+    c
+}
+const W: f32 = 1280.;
+const H: f32 = 720.;
+pub struct Scene {
+    pub vertices: Vec<Vertex>,
+    regular: Font,
+    bold: Font,
+}
+impl Scene {
+    fn new() -> Self {
+        Self {
+            vertices: Vec::new(),
+            regular: Font::from_bytes(
+                include_bytes!("../assets/Inter-Regular.ttf") as &[u8],
+                FontSettings::default(),
+            )
+            .unwrap(),
+            bold: Font::from_bytes(
+                include_bytes!("../assets/Inter-Bold.ttf") as &[u8],
+                FontSettings::default(),
+            )
+            .unwrap(),
+        }
+    }
+    fn v(&mut self, p: [f32; 2], color: Col) {
+        self.vertices.push(Vertex {
+            pos: [p[0] / W * 2. - 1., p[1] / H * 2. - 1.],
+            color,
+        });
+    }
+    fn tri(&mut self, p: [[f32; 2]; 3], colors: [Col; 3]) {
+        for i in 0..3 {
+            self.v(p[i], colors[i]);
+        }
+    }
+    fn quad(&mut self, p: [[f32; 2]; 4], cols: [Col; 4]) {
+        self.tri([p[0], p[1], p[2]], [cols[0], cols[1], cols[2]]);
+        self.tri([p[0], p[2], p[3]], [cols[0], cols[2], cols[3]]);
+    }
+    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: Col) {
+        if w <= 0. || h <= 0. {
+            return;
+        }
+        self.quad([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], [color; 4]);
+    }
+    fn gradient(&mut self, x: f32, y: f32, w: f32, h: f32, t: Col, b: Col) {
+        self.quad(
+            [[x, y], [x + w, y], [x + w, y + h], [x, y + h]],
+            [t, t, b, b],
+        );
+    }
+    fn round(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, color: Col) {
+        let r = r.min(w / 2.).min(h / 2.);
+        if r < 0.5 {
+            self.rect(x, y, w, h, color);
+            return;
+        }
+        let centers = [
+            [x + w - r, y + r],
+            [x + w - r, y + h - r],
+            [x + r, y + h - r],
+            [x + r, y + r],
+        ];
+        let mut pts = Vec::with_capacity(36);
+        let mut outer = Vec::with_capacity(36);
+        for (j, center) in centers.into_iter().enumerate() {
+            for i in 0..=8 {
+                let angle = (-0.5 + j as f32 * 0.5 + i as f32 / 8. * 0.5) * PI;
+                let (s, co) = angle.sin_cos();
+                pts.push([center[0] + r * co, center[1] + r * s]);
+                outer.push([center[0] + (r + 0.75) * co, center[1] + (r + 0.75) * s]);
+            }
+        }
+        let mid = [x + w / 2., y + h / 2.];
+        for i in 0..pts.len() {
+            let j = (i + 1) % pts.len();
+            self.tri([mid, pts[i], pts[j]], [color; 3]);
+            self.quad(
+                [pts[i], pts[j], outer[j], outer[i]],
+                [color, color, a(color, 0.), a(color, 0.)],
+            );
+        }
+    }
+    fn circle(&mut self, x: f32, y: f32, r: f32, color: Col) {
+        self.round(x - r, y - r, 2. * r, 2. * r, r, color)
+    }
+    fn line(&mut self, p: [f32; 2], q: [f32; 2], th: f32, col: Col) {
+        let dx = q[0] - p[0];
+        let dy = q[1] - p[1];
+        let len = (dx * dx + dy * dy).sqrt();
+        if len == 0. {
+            return;
+        }
+        let n = [-dy / len * th / 2., dx / len * th / 2.];
+        self.quad(
+            [
+                [p[0] + n[0], p[1] + n[1]],
+                [q[0] + n[0], q[1] + n[1]],
+                [q[0] - n[0], q[1] - n[1]],
+                [p[0] - n[0], p[1] - n[1]],
+            ],
+            [col; 4],
+        );
+    }
+    fn path(&mut self, p: &[[f32; 2]], th: f32, col: Col) {
+        for s in p.windows(2) {
+            self.line(s[0], s[1], th, col);
+        }
+    }
+    fn text_width(&self, text: &str, size: f32, bold: bool) -> f32 {
+        let f = if bold { &self.bold } else { &self.regular };
+        text.chars()
+            .map(|ch| f.metrics(ch, size).advance_width)
+            .sum()
+    }
+    fn text(&mut self, mut x: f32, baseline: f32, text: &str, size: f32, bold: bool, color: Col) {
+        for ch in text.chars() {
+            let (m, b) = if bold {
+                self.bold.rasterize(ch, size)
+            } else {
+                self.regular.rasterize(ch, size)
+            };
+            let left = (x + m.xmin as f32).round();
+            let top = (baseline - m.ymin as f32 - m.height as f32).round();
+            for row in 0..m.height {
+                let mut p = 0;
+                while p < m.width {
+                    let value = b[row * m.width + p] >> 4;
+                    let mut end = p + 1;
+                    while end < m.width && b[row * m.width + end] >> 4 == value {
+                        end += 1
+                    }
+                    if value > 0 {
+                        self.rect(
+                            left + p as f32,
+                            top + row as f32,
+                            (end - p) as f32,
+                            1.,
+                            a(color, color[3] * value as f32 / 15.),
+                        );
+                    }
+                    p = end;
+                }
+            }
+            x += m.advance_width;
+        }
+    }
+    fn center(&mut self, x: f32, base: f32, text: &str, size: f32, bold: bool, col: Col) {
+        let w = self.text_width(text, size, bold);
+        self.text(x - w / 2., base, text, size, bold, col)
+    }
+    fn card(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        for i in (1..=8).rev() {
+            let d = i as f32 * 2.;
+            self.round(
+                x - d,
+                y - d + 8.,
+                w + d * 2.,
+                h + d * 2.,
+                16. + d,
+                a(c(0), 0.024),
+            );
+        }
+        self.round(x, y, w, h, 15., c(0x33373e));
+        self.round(x + 1., y + 1., w - 2., h - 2., 14., c(0x191b20));
+    }
+    fn folder(&mut self, x: f32, y: f32, col: Col) {
+        self.round(x, y, 25., 11., 4., col);
+        self.round(x, y + 7., 48., 33., 5., col);
+        self.round(x + 2., y + 11., 44., 27., 4., a(c(0xffffff), 0.10));
+        self.rect(x + 5., y + 11., 36., 1., a(c(0xffffff), 0.24));
+    }
+    fn icon(&mut self, x: f32, y: f32, kind: u8, base: u32) {
+        let fg = c(0xeef3f7);
+        self.round(x, y, 43., 43., 11., c(base));
+        let cx = x + 21.5;
+        let cy = y + 21.5;
+        match kind {
+            0 => {
+                for i in 0..2 {
+                    for j in 0..2 {
+                        self.round(
+                            x + 11. + i as f32 * 12.,
+                            y + 11. + j as f32 * 12.,
+                            8.,
+                            8.,
+                            2.,
+                            fg,
+                        )
+                    }
+                }
+            }
+            1 => {
+                self.round(x + 8., y + 10., 27., 23., 5., c(0x111820));
+                self.path(
+                    &[[x + 12., y + 15.], [x + 18., y + 21.], [x + 12., y + 27.]],
+                    2.,
+                    c(0x74e0d4),
+                );
+                self.line([x + 21., y + 27.], [x + 30., y + 27.], 2., fg);
+            }
+            2 => {
+                self.round(x + 8., y + 13., 13., 7., 3., fg);
+                self.round(x + 8., y + 17., 27., 17., 4., fg);
+                self.round(x + 10., y + 20., 23., 12., 3., c(0xafd8ff));
+            }
+            3 => {
+                self.circle(cx, cy, 13., fg);
+                self.circle(cx, cy, 10., c(base));
+                self.tri(
+                    [[cx + 7., cy - 8.], [cx + 1., cy + 2.], [cx - 7., cy + 9.]],
+                    [fg, c(0xf3c6ae), c(0xef7358)],
+                );
+            }
+            4 => {
+                self.round(x + 8., y + 15., 27., 17., 7., fg);
+                self.line([x + 12., y + 23.], [x + 21., y + 23.], 2., c(base));
+                self.line([x + 16.5, y + 18.5], [x + 16.5, y + 27.5], 2., c(base));
+                self.circle(x + 28., y + 21., 2., c(base));
+                self.circle(x + 31., y + 25., 2., c(base));
+            }
+            5 => {
+                self.path(
+                    &[
+                        [x + 7., cy],
+                        [x + 14., cy],
+                        [x + 17., y + 11.],
+                        [x + 23., y + 31.],
+                        [x + 27., cy],
+                        [x + 36., cy],
+                    ],
+                    2.,
+                    fg,
+                );
+            }
+            6 => {
+                for i in 0..8 {
+                    let t = i as f32 * PI / 4.;
+                    self.line(
+                        [cx + t.cos() * 9., cy + t.sin() * 9.],
+                        [cx + t.cos() * 14., cy + t.sin() * 14.],
+                        5.,
+                        fg,
+                    )
+                }
+                self.circle(cx, cy, 10., fg);
+                self.circle(cx, cy, 5., c(base));
+            }
+            _ => {}
+        }
+    }
+}
+pub fn build() -> Scene {
+    let mut s = Scene::new();
+    let white = c(0xe9eaed);
+    let muted = c(0xa0a5ad);
+    let dim = c(0x727981);
+    let mint = c(0x75ddce);
+    // Quiet, original wallpaper: broad diagonal graphite folds, not a photo.
+    s.gradient(0., 0., W, H, c(0x191c21), c(0x090b0f));
+    s.quad(
+        [[0., 130.], [520., 0.], [1280., 430.], [1280., 720.]],
+        [c(0x171e25), c(0x272c33), c(0x111820), c(0x0d1117)],
+    );
+    s.quad(
+        [[0., 620.], [540., 140.], [1280., 400.], [1280., 720.]],
+        [c(0x11151b), c(0x262b31), c(0x171a21), c(0x0e1117)],
+    );
+    s.line([0., 620.], [540., 140.], 1., a(c(0x45545a), 0.4));
+    s.line([540., 140.], [1280., 400.], 1., a(c(0x596065), 0.25));
+    // Global menu / workspaces, flat calm silhouette.
+    s.rect(0., 0., W, 40., c(0x14161a));
+    s.rect(0., 39., W, 1., c(0x32363d));
+    s.round(20., 9., 22., 22., 6., c(0x375b58));
+    s.path(
+        &[
+            [35., 15.],
+            [29., 15.],
+            [26., 18.],
+            [26., 23.],
+            [30., 25.],
+            [35., 25.],
+            [35., 21.],
+            [31., 21.],
+        ],
+        2.,
+        mint,
+    );
+    s.text(52., 26., "Grafito", 16., true, white);
+    s.text(128., 26., "Escritorio", 13., false, muted);
+    for i in 0..9 {
+        let x = 436. + i as f32 * 36.;
+        if i == 0 {
+            s.round(x, 8., 31., 24., 7., c(0x304943));
+        }
+        s.center(
+            x + 15.5,
+            24.,
+            &format!("{:02}", i + 1),
+            11.,
+            true,
+            if i == 0 { mint } else { dim },
+        );
+    }
+    s.round(994., 9., 77., 22., 6., c(0x252930));
+    s.center(1032., 24., "VULKAN", 10., true, mint);
+    s.text(1090., 26., "LAB", 12., true, muted);
+    s.circle(1140., 20., 3., mint);
+    s.text(1153., 26., "ULTRA", 13., true, white);
+    // Library sample window, inspired by a desktop file manager.
+    let (x, y, w, h) = (93., 89., 737., 465.);
+    s.card(x, y, w, h);
+    s.round(x + 1., y + 1., w - 2., 49., 14., c(0x25282d));
+    s.rect(x + 1., y + 36., w - 2., 14., c(0x25282d));
+    s.rect(x + 1., y + 49., w - 2., 1., c(0x373a40));
+    for (i, col) in [0xf27475, 0xeeb65f, 0x65c98a].into_iter().enumerate() {
+        s.circle(x + 19. + i as f32 * 17., y + 24., 5.5, c(col));
+    }
+    s.center(x + w / 2., y + 30., "Biblioteca", 15., true, white);
+    s.round(x + w - 122., y + 14., 103., 24., 7., c(0x181b20));
+    s.circle(x + w - 110., y + 25., 3.6, dim);
+    s.line([x + w - 108., y + 28.], [x + w - 104., y + 32.], 1.5, dim);
+    s.text(x + w - 98., y + 30., "Buscar", 12., false, dim);
+    s.round(x + 1., y + 50., 174., h - 51., 13., c(0x202329));
+    s.rect(x + 1., y + 50., 174., h - 64., c(0x202329));
+    s.rect(x + 174., y + 50., 1., h - 51., c(0x34373d));
+    s.text(x + 19., y + 77., "FAVORITOS", 10., true, dim);
+    let nav = [
+        ("Inicio", 0x75ddce),
+        ("Documentos", 0x82ade5),
+        ("Proyectos", 0xb8a0e8),
+        ("Descargas", 0xe9b86a),
+        ("Juegos", 0xe38f9d),
+    ];
+    for (i, (name, col)) in nav.iter().enumerate() {
+        let yy = y + 93. + i as f32 * 40.;
+        if i == 0 {
+            s.round(x + 10., yy - 8., 153., 33., 7., c(0x31413f));
+        }
+        s.round(x + 20., yy, 15., 15., 3., c(*col));
+        s.text(
+            x + 47.,
+            yy + 13.,
+            name,
+            13.,
+            i == 0,
+            if i == 0 { white } else { muted },
+        );
+    }
+    s.text(x + 19., y + 336., "UBICACIONES", 10., true, dim);
+    s.round(x + 20., y + 354., 15., 13., 3., c(0x6d7987));
+    s.text(x + 47., y + 365., "ULTRA LinuX", 13., false, muted);
+    let mx = x + 200.;
+    s.text(mx, y + 91., "Inicio", 26., true, white);
+    s.text(mx, y + 115., "Tus espacios, en orden.", 13., false, muted);
+    s.text(mx, y + 157., "Bibliotecas", 13., true, white);
+    let tiles = [
+        ("Documentos", "Archivos personales", 0x76b4e9),
+        ("Proyectos", "Entorno de trabajo", 0xab91e6),
+        ("Juegos", "Biblioteca local", 0x7bd3ba),
+        ("Recursos", "Material y activos", 0xe5b979),
+    ];
+    for (i, (name, sub, col)) in tiles.iter().enumerate() {
+        let xx = mx + (i % 2) as f32 * 244.;
+        let yy = y + 174. + (i / 2) as f32 * 106.;
+        s.round(xx, yy, 229., 94., 11., c(0x24282f));
+        s.round(xx + 1., yy + 1., 227., 92., 10., c(0x20242b));
+        s.folder(xx + 15., yy + 16., c(*col));
+        s.text(xx + 77., yy + 37., name, 15., true, white);
+        s.text(xx + 77., yy + 60., sub, 11., false, muted);
+    }
+    s.rect(mx, y + h - 38., w - 220., 1., c(0x30343b));
+    s.text(
+        mx,
+        y + h - 18.,
+        "Vista de diseño · Grafito Shell",
+        11.,
+        false,
+        dim,
+    );
+    // Secondary card: honest status of the prototype, not invented telemetry.
+    let (px, py, pw, ph) = (861., 89., 327., 354.);
+    s.card(px, py, pw, ph);
+    s.text(px + 20., py + 35., "Centro de control", 17., true, white);
+    s.text(
+        px + 20.,
+        py + 57.,
+        "Perfil visual · laboratorio",
+        12.,
+        false,
+        muted,
+    );
+    s.rect(px + 20., py + 72., pw - 40., 1., c(0x353940));
+    let states = [
+        ("Renderizador", "Vulkan", 0x75ddce),
+        ("Presentación", "KMS por integrar", 0x8bbee8),
+        ("Estilo", "Grafito oscuro", 0xb7a0e8),
+    ];
+    for (i, (k, v, accent)) in states.iter().enumerate() {
+        let yy = py + 90. + i as f32 * 61.;
+        s.round(px + 20., yy, 36., 36., 9., c(0x2b3038));
+        s.circle(px + 38., yy + 18., 7., c(*accent));
+        s.text(px + 68., yy + 13., k, 11., false, muted);
+        s.text(px + 68., yy + 30., v, 14., true, white);
+        if i < 2 {
+            s.rect(px + 68., yy + 46., pw - 88., 1., c(0x30343a));
+        }
+    }
+    s.text(px + 20., py + 293., "PALETA", 10., true, dim);
+    for (i, col) in [0x171a20, 0x75ddce, 0x8bbee8, 0xb7a0e8, 0xe5b979, 0xf27475]
+        .into_iter()
+        .enumerate()
+    {
+        let xx = px + 20. + i as f32 * 47.;
+        s.round(xx, py + 307., 35., 27., 7., c(0x3a3e46));
+        s.round(xx + 1., py + 308., 33., 25., 6., c(col));
+    }
+    // Dock: compact, centered, native geometry, no fake running apps.
+    let dx = 443.;
+    let dy = 640.;
+    let dw = 394.;
+    let dh = 65.;
+    for i in (1..=7).rev() {
+        let z = i as f32 * 2.;
+        s.round(
+            dx - z,
+            dy - z + 6.,
+            dw + z * 2.,
+            dh + z * 2.,
+            19. + z,
+            a(c(0), 0.025),
+        );
+    }
+    s.round(dx, dy, dw, dh, 20., c(0x42474d));
+    s.round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x24282e));
+    for (i, base) in [
+        0x3e7773, 0x34494e, 0x4675a2, 0x556b9e, 0x806eab, 0x377a73, 0x616772,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        s.icon(dx + 14. + i as f32 * 51., dy + 9., i as u8, base);
+    }
+    s.circle(dx + 14. + 2. * 51. + 21.5, dy + 58., 2., mint);
+    s
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn scene_bounded() {
+        let s = build();
+        assert!(s.vertices.len() > 1000 && s.vertices.len() < 300_000);
+        assert!(s
+            .vertices
+            .iter()
+            .all(|v| v.pos.iter().all(|p| p.is_finite())
+                && v.color
+                    .iter()
+                    .all(|p| p.is_finite() && *p >= 0. && *p <= 1.)));
+    }
+}

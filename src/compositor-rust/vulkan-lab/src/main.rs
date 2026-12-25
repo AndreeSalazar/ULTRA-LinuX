@@ -2,7 +2,8 @@
 //! Vulkan composition laboratory: explicit memory, queue and synchronization.
 //! Diagnostic readback only; no window system, no DRM master, no KMS changes.
 use ash::{vk, Entry};
-use std::{ffi::CStr, time::Instant};
+use std::{ffi::CStr, io::Write, time::Instant};
+mod desktop_scene;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 1280;
 const H: u32 = 720;
@@ -27,6 +28,10 @@ struct Lab {
     fb: vk::Framebuffer,
     pool: vk::CommandPool,
     fence: vk::Fence,
+    vertices: vk::Buffer,
+    vertices_mem: vk::DeviceMemory,
+    pipeline: vk::Pipeline,
+    pipeline_layout: vk::PipelineLayout,
 }
 impl Lab {
     fn new(dev: ash::Device) -> Self {
@@ -41,6 +46,10 @@ impl Lab {
             fb: vk::Framebuffer::null(),
             pool: vk::CommandPool::null(),
             fence: vk::Fence::null(),
+            vertices: vk::Buffer::null(),
+            vertices_mem: vk::DeviceMemory::null(),
+            pipeline: vk::Pipeline::null(),
+            pipeline_layout: vk::PipelineLayout::null(),
         }
     }
 }
@@ -51,6 +60,10 @@ impl Drop for Lab {
             let _ = self.dev.device_wait_idle();
             self.dev.destroy_fence(self.fence, None);
             self.dev.destroy_command_pool(self.pool, None);
+            self.dev.destroy_pipeline(self.pipeline, None);
+            self.dev.destroy_pipeline_layout(self.pipeline_layout, None);
+            self.dev.destroy_buffer(self.vertices, None);
+            self.dev.free_memory(self.vertices_mem, None);
             self.dev.destroy_framebuffer(self.fb, None);
             self.dev.destroy_render_pass(self.pass, None);
             self.dev.destroy_image_view(self.view, None);
@@ -120,18 +133,21 @@ fn rect(x: i32, y: i32, w: u32, h: u32) -> vk::Rect2D {
 }
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args
+    if args.iter().any(|a| {
+        !matches!(
+            a.as_str(),
+            "--probe" | "--smoke" | "--desktop" | "--require-gpu"
+        )
+    }) || args
         .iter()
-        .any(|a| !matches!(a.as_str(), "--probe" | "--smoke" | "--require-gpu"))
-        || args
-            .iter()
-            .filter(|a| matches!(a.as_str(), "--probe" | "--smoke"))
-            .count()
-            != 1
+        .filter(|a| matches!(a.as_str(), "--probe" | "--smoke" | "--desktop"))
+        .count()
+        != 1
     {
-        return Err("usage: grafito-vulkan-lab --probe|--smoke [--require-gpu]".into());
+        return Err("usage: grafito-vulkan-lab --probe|--smoke|--desktop [--require-gpu]".into());
     }
-    let smoke = args.iter().any(|x| x == "--smoke");
+    let desktop = args.iter().any(|x| x == "--desktop");
+    let smoke = desktop || args.iter().any(|x| x == "--smoke");
     let require = args.iter().any(|x| x == "--require-gpu");
     // SAFETY: dynamically load Vulkan loader, owned instance/device and
     // resources, one queue, bounded sizes, no untrusted SPIR-V or input code.
@@ -350,6 +366,158 @@ fn main() -> Res<()> {
             &vk::CommandPoolCreateInfo::default().queue_family_index(family),
             None,
         )?;
+        let vertex_count = if desktop {
+            let scene = desktop_scene::build();
+            let count = scene.vertices.len() as u32;
+            let bytes =
+                (scene.vertices.len() * std::mem::size_of::<desktop_scene::Vertex>()) as u64;
+            l.vertices = l.dev.create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(bytes)
+                    .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                None,
+            )?;
+            let req = l.dev.get_buffer_memory_requirements(l.vertices);
+            l.vertices_mem = l.dev.allocate_memory(
+                &vk::MemoryAllocateInfo::default()
+                    .allocation_size(req.size)
+                    .memory_type_index(mem_type(
+                        &memory,
+                        req.memory_type_bits,
+                        vk::MemoryPropertyFlags::HOST_VISIBLE
+                            | vk::MemoryPropertyFlags::HOST_COHERENT,
+                    )?),
+                None,
+            )?;
+            l.dev.bind_buffer_memory(l.vertices, l.vertices_mem, 0)?;
+            let ptr = l
+                .dev
+                .map_memory(l.vertices_mem, 0, bytes, vk::MemoryMapFlags::empty())?;
+            std::ptr::copy_nonoverlapping(
+                scene.vertices.as_ptr().cast::<u8>(),
+                ptr.cast::<u8>(),
+                bytes as usize,
+            );
+            l.dev.unmap_memory(l.vertices_mem);
+            // One vertex batch, no per-pixel CPU framebuffer. Shaders generated
+            // from the checked-in WGSL by Naga at build time.
+            let vs = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/vs_main.spv"
+            ))))?;
+            let fs = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/fs_main.spv"
+            ))))?;
+            let v = l
+                .dev
+                .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&vs), None)?;
+            let f = match l
+                .dev
+                .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&fs), None)
+            {
+                Ok(f) => f,
+                Err(e) => {
+                    l.dev.destroy_shader_module(v, None);
+                    return Err(e.into());
+                }
+            };
+            let stages = [
+                vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::VERTEX)
+                    .module(v)
+                    .name(c"vs_main"),
+                vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::FRAGMENT)
+                    .module(f)
+                    .name(c"fs_main"),
+            ];
+            let bindings = [vk::VertexInputBindingDescription {
+                binding: 0,
+                stride: 24,
+                input_rate: vk::VertexInputRate::VERTEX,
+            }];
+            let attributes = [
+                vk::VertexInputAttributeDescription {
+                    location: 0,
+                    binding: 0,
+                    format: vk::Format::R32G32_SFLOAT,
+                    offset: 0,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 1,
+                    binding: 0,
+                    format: vk::Format::R32G32B32A32_SFLOAT,
+                    offset: 8,
+                },
+            ];
+            let vertex = vk::PipelineVertexInputStateCreateInfo::default()
+                .vertex_binding_descriptions(&bindings)
+                .vertex_attribute_descriptions(&attributes);
+            let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+                .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
+            let viewports = [vk::Viewport {
+                x: 0.,
+                y: 0.,
+                width: W as f32,
+                height: H as f32,
+                min_depth: 0.,
+                max_depth: 1.,
+            }];
+            let scissors = [rect(0, 0, W, H)];
+            let viewport = vk::PipelineViewportStateCreateInfo::default()
+                .viewports(&viewports)
+                .scissors(&scissors);
+            let raster = vk::PipelineRasterizationStateCreateInfo::default()
+                .polygon_mode(vk::PolygonMode::FILL)
+                .line_width(1.)
+                .cull_mode(vk::CullModeFlags::NONE);
+            let ms = vk::PipelineMultisampleStateCreateInfo::default()
+                .rasterization_samples(vk::SampleCountFlags::TYPE_1);
+            let blend_attachments = [vk::PipelineColorBlendAttachmentState::default()
+                .blend_enable(true)
+                .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
+                .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+                .color_blend_op(vk::BlendOp::ADD)
+                .src_alpha_blend_factor(vk::BlendFactor::ONE)
+                .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+                .alpha_blend_op(vk::BlendOp::ADD)
+                .color_write_mask(vk::ColorComponentFlags::RGBA)];
+            let blend =
+                vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachments);
+            l.pipeline_layout = l
+                .dev
+                .create_pipeline_layout(&vk::PipelineLayoutCreateInfo::default(), None)?;
+            let info = vk::GraphicsPipelineCreateInfo::default()
+                .stages(&stages)
+                .vertex_input_state(&vertex)
+                .input_assembly_state(&assembly)
+                .viewport_state(&viewport)
+                .rasterization_state(&raster)
+                .multisample_state(&ms)
+                .color_blend_state(&blend)
+                .layout(l.pipeline_layout)
+                .render_pass(l.pass);
+            let result = l
+                .dev
+                .create_graphics_pipelines(vk::PipelineCache::null(), &[info], None);
+            l.dev.destroy_shader_module(v, None);
+            l.dev.destroy_shader_module(f, None);
+            l.pipeline = match result {
+                Ok(p) => p[0],
+                Err((p, e)) => {
+                    for x in p {
+                        l.dev.destroy_pipeline(x, None);
+                    }
+                    return Err(e.into());
+                }
+            };
+            println!("VULKAN_DESKTOP_MESH vertices={count} bytes={bytes}");
+            count
+        } else {
+            0
+        };
         let cmd = l.dev.allocate_command_buffers(
             &vk::CommandBufferAllocateInfo::default()
                 .command_pool(l.pool)
@@ -370,21 +538,28 @@ fn main() -> Res<()> {
             .clear_values(&clear);
         l.dev
             .cmd_begin_render_pass(cmd, &begin, vk::SubpassContents::INLINE);
-        for (x, c) in [
-            (60, color(0x33, 0xcc, 0xff)),
-            (700, color(0xc7, 0x7d, 0xff)),
-        ] {
-            l.dev.cmd_clear_attachments(
-                cmd,
-                &[vk::ClearAttachment::default()
-                    .aspect_mask(vk::ImageAspectFlags::COLOR)
-                    .color_attachment(0)
-                    .clear_value(c)],
-                &[vk::ClearRect::default()
-                    .rect(rect(x, 60, 200, 160))
-                    .base_array_layer(0)
-                    .layer_count(1)],
-            );
+        if desktop {
+            l.dev
+                .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, l.pipeline);
+            l.dev.cmd_bind_vertex_buffers(cmd, 0, &[l.vertices], &[0]);
+            l.dev.cmd_draw(cmd, vertex_count, 1, 0, 0);
+        } else {
+            for (x, c) in [
+                (60, color(0x33, 0xcc, 0xff)),
+                (700, color(0xc7, 0x7d, 0xff)),
+            ] {
+                l.dev.cmd_clear_attachments(
+                    cmd,
+                    &[vk::ClearAttachment::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .color_attachment(0)
+                        .clear_value(c)],
+                    &[vk::ClearRect::default()
+                        .rect(rect(x, 60, 200, 160))
+                        .base_array_layer(0)
+                        .layer_count(1)],
+                );
+            }
         }
         l.dev.cmd_end_render_pass(cmd);
         let copy = vk::BufferImageCopy::default()
@@ -427,10 +602,36 @@ fn main() -> Res<()> {
         let ptr = l
             .dev
             .map_memory(l.buffer_mem, 0, BYTES, vk::MemoryMapFlags::empty())?;
-        let counts = pixel_counts(std::slice::from_raw_parts(ptr.cast::<u8>(), BYTES as usize));
+        let pixels = std::slice::from_raw_parts(ptr.cast::<u8>(), BYTES as usize);
+        let counts = if desktop {
+            (|| -> Res<[usize; 3]> {
+                let mut file = std::io::BufWriter::new(
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open("grafito-desktop.ppm")?,
+                );
+                write!(file, "P6\n{W} {H}\n255\n")?;
+                for px in pixels.chunks_exact(4) {
+                    file.write_all(&px[..3])?;
+                }
+                file.flush()?;
+                println!(
+                    "VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels={} draw_calls=1",
+                    W * H
+                );
+                Ok([0; 3])
+            })()
+        } else {
+            pixel_counts(pixels)
+        };
         l.dev.unmap_memory(l.buffer_mem);
         let counts = counts?;
-        println!("VULKAN_SMOKE_PASS device={name} hardware={hardware} pixels={counts:?} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",t.elapsed().as_secs_f64()*1000.);
+        if desktop {
+            println!("VULKAN_DESKTOP_PASS device={name} hardware={hardware} pixels={} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",W*H,t.elapsed().as_secs_f64()*1000.)
+        } else {
+            println!("VULKAN_SMOKE_PASS device={name} hardware={hardware} pixels={counts:?} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",t.elapsed().as_secs_f64()*1000.)
+        };
     }
     Ok(())
 }
