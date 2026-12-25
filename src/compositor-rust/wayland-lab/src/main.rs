@@ -4,6 +4,8 @@
 #[cfg(feature = "egl")]
 #[allow(unsafe_code)]
 mod egl_backend;
+#[cfg(feature = "xwayland")]
+mod x11;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::{
     backend::{
@@ -102,6 +104,8 @@ struct State {
     _output_manager: OutputManagerState,
     layer_shell: WlrLayerShellState,
     status_path: Option<std::path::PathBuf>,
+    #[cfg(feature = "xwayland")]
+    x11: x11::X11State,
     policy: Desktop,
     windows: Vec<Surface>,
     next_id: u64,
@@ -352,6 +356,18 @@ impl State {
             let r = p.rect;
             self.space
                 .map_element(w.window.clone(), (r.x() as i32, r.y() as i32), p.focused);
+            #[cfg(feature = "xwayland")]
+            if let Some(x) = w.window.x11_surface() {
+                let geometry = Rectangle::new(
+                    (r.x() as i32, r.y() as i32).into(),
+                    (r.width() as i32, r.height() as i32).into(),
+                );
+                if x.geometry() != geometry {
+                    if let Err(e) = x.configure(geometry) {
+                        eprintln!("GRAFITO_X11_CONFIGURE_ERROR {e}");
+                    }
+                }
+            }
             if let Some(top) = w.window.toplevel() {
                 top.with_pending_state(|s| {
                     s.size = Some((r.width() as i32, r.height() as i32).into());
@@ -369,6 +385,16 @@ impl State {
         self.export_status();
     }
 }
+fn window_surface(window: &Window) -> Option<WlSurface> {
+    if let Some(top) = window.toplevel() {
+        return Some(top.wl_surface().clone());
+    }
+    #[cfg(feature = "xwayland")]
+    if let Some(x) = window.x11_surface() {
+        return x.wl_surface();
+    }
+    None
+}
 fn initial(surface: &WlSurface) -> bool {
     with_states(surface, |states| {
         states
@@ -383,6 +409,10 @@ impl CompositorHandler for State {
         &mut self.compositor
     }
     fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
+        #[cfg(feature = "xwayland")]
+        if let Some(x) = client.get_data::<smithay::xwayland::XWaylandClientData>() {
+            return &x.compositor_state;
+        }
         &client
             .get_data::<ClientState>()
             .expect("only lab clients admitted")
@@ -427,7 +457,7 @@ impl CompositorHandler for State {
         if let Some(w) = self
             .windows
             .iter()
-            .find(|w| w.window.toplevel().is_some_and(|t| t.wl_surface() == &root))
+            .find(|w| window_surface(&w.window).as_ref() == Some(&root))
         {
             w.window.on_commit();
             if let Some(top) = w.window.toplevel() {
@@ -676,6 +706,7 @@ fn main() -> Result<()> {
     let mut audio_control = false;
     let mut shell_status = false;
     let mut use_egl = false;
+    let mut use_x11 = false;
     for flag in std::env::args().skip(3) {
         match flag.as_str() {
             "--probe-input" if !probe_input => probe_input = true,
@@ -685,6 +716,7 @@ fn main() -> Result<()> {
             "--audio-control" if !audio_control => audio_control = true,
             "--shell-status" if !shell_status => shell_status = true,
             "--egl" if !use_egl => use_egl = true,
+            "--xwayland" if !use_x11 => use_x11 = true,
             _ => return Err("unknown or duplicate mode".into()),
         }
     }
@@ -703,6 +735,14 @@ fn main() -> Result<()> {
         || capture.with_extension("part").exists()
     {
         return Err("choose new .ppm capture path in a private directory".into());
+    }
+    #[cfg(not(feature = "xwayland"))]
+    if use_x11 {
+        return Err("XWayland feature not compiled".into());
+    }
+    #[cfg(feature = "xwayland")]
+    if use_x11 {
+        x11::check_lab(&capture)?;
     }
     let mut display = Display::<State>::new()?;
     let dh = display.handle();
@@ -761,6 +801,8 @@ fn main() -> Result<()> {
         _output_manager: OutputManagerState::new_with_xdg_output::<State>(&dh),
         layer_shell: WlrLayerShellState::new::<State>(&dh),
         status_path: shell_status.then(|| capture.with_file_name("grafito-status.json")),
+        #[cfg(feature = "xwayland")]
+        x11: x11::X11State::new(&dh, use_x11),
         policy: Desktop::default(),
         windows: vec![],
         next_id: 1,
@@ -821,6 +863,12 @@ fn main() -> Result<()> {
         Box::new(CpuPixman::new(&output)?)
     };
     let listener = ListeningSocket::bind("grafito-lab")?;
+    #[cfg(feature = "xwayland")]
+    let mut xloop = if use_x11 {
+        Some(x11::start(&dh)?)
+    } else {
+        None
+    };
     let started = Instant::now();
     eprintln!("GRAFITO_READY WAYLAND_DISPLAY=grafito-lab");
     let mut probe_start: Option<Instant> = None;
@@ -856,7 +904,29 @@ fn main() -> Result<()> {
                 tv_sec: 0,
                 tv_nsec: 50_000_000,
             };
-            if let Some(control) = shell_socket.as_ref() {
+            #[cfg(feature = "xwayland")]
+            let x_ready = if let Some(loop_) = xloop.as_ref() {
+                let mut fds = [
+                    PollFd::new(&listener, PollFlags::IN),
+                    PollFd::new(&display, PollFlags::IN),
+                    PollFd::new(loop_, PollFlags::IN),
+                ];
+                // X11 lab polls at most 10 ms; shell commands are read below.
+                poll(
+                    &mut fds,
+                    Some(&rustix::event::Timespec {
+                        tv_sec: 0,
+                        tv_nsec: 10_000_000,
+                    }),
+                )?;
+                true
+            } else {
+                false
+            };
+            #[cfg(not(feature = "xwayland"))]
+            let x_ready = false;
+            if x_ready { /* polled with the X11 event source */
+            } else if let Some(control) = shell_socket.as_ref() {
                 let mut fds = [
                     PollFd::new(&listener, PollFlags::IN),
                     PollFd::new(&display, PollFlags::IN),
@@ -877,6 +947,13 @@ fn main() -> Result<()> {
                 .insert_client(stream, Arc::new(ClientState::default()))?;
         }
         display.dispatch_clients(&mut state)?;
+        #[cfg(feature = "xwayland")]
+        if let Some(loop_) = &mut xloop {
+            loop_.dispatch(Duration::ZERO, &mut state)?;
+            if let Some(error) = state.x11.start_error.take() {
+                return Err(error.into());
+            }
+        }
         if let Some(control) = shell_socket.as_ref() {
             for _ in 0..16 {
                 let mut buf = [0u8; 32];

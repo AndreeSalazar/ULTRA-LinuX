@@ -463,3 +463,52 @@ Reproducir banco existente con --desktop --audio y --egl;
 omitir --egl para Pixman. A: y Hyprland intactos.
 Siguiente fase XWayland, backend anidado/presentación DRM/KMS
 y prueba real de RTX 3060 con GPU obligatoria.
+
+## 0.10 — módulo XWayland (2026-12-25)
+
+Feature opcional `xwayland`, flag de laboratorio `--xwayland`,
+sin añadirla al núcleo no_std ni activarla al usar Wayland nativo.
+Smithay XWM y xwayland-shell se instancian únicamente en esta ruta;
+XWayland ejecuta un servidor rootless separado, sin socket abstracto.
+Una ventana X11 normal pasa por la misma política de capacidad
+(12 en laboratorio), layout, workspace y ciclo map/unmap que Wayland.
+Compila con y sin features; cargo tree sigue mostrando núcleo sin alloc.
+No se habilita puente del portapapeles ni cierre destructivo X11.
+Pendientes: foco/entrada X11 real, cierre ICCCM seguro, override
+redirect (menús), fullscreen de cliente, selección, DRI3/DMA-BUF,
+presentación física y autenticación X11. No es un servidor de
+producción: la marca GRAFITO_XWAYLAND_LAB=1 y runtime privado
+son guardas de prueba, no un límite de seguridad por sí solos.
+Solo en VM aislada, no usar en sesión multiusuario/metal hasta
+implementar autenticación y ciclo seguro.
+
+Primer arranque QEMU falló con SIGSEGV en libnvidia-egl-gbm
+durante glamor; corrección local al hijo XWayland:
+XWAYLAND_NO_GLAMOR=1 (modo de prueba shm sin DRI3) y selección
+Mesa por __EGL_VENDOR_LIBRARY_FILENAMES; no altera controlador
+del host ni configuración global. Referencias de parámetros:
+https://man.archlinux.org/man/extra/xorg-xwayland/Xwayland.1.en
+https://github.com/NVIDIA/libglvnd/blob/master/src/EGL/icd_enumeration.md
+
+QEMU: cliente Xlib real (verde) y cliente wl_shm nativo (cian)
+a la vez, 448720 y 32000 píxeles exactos de sus colores.
+Cambio de workspace 1→2 (0 visibles, 2 registradas)→1 (2 visibles).
+Al cerrar X11, Wayland siguió visible y finalmente se desmontó.
+Pixman: 11 repintados, 6.900.000 píxeles de daño, una captura.
+Compositor PSS 12252 KiB (11,96 MiB); XWayland separado 36250 KiB
+(35,40 MiB); total de estos dos procesos ~47,37 MiB, excluye clientes
+y OS. Cliente X11 9672 KiB, cliente Wayland 7631 KiB (muestras).
+EGL llvmpipe: mismo conteo exacto de píxeles, roundtrip workspace y
+unmap correcto, 9 repintados, compositor 133244 KiB PSS y
+XWayland 27574 KiB. No atribuir diferencia de RAM a GPU física.
+Regresión sin activar XWayland, mismo binario: GTK nativo recibió
+ratón y tecla, 5 repintados, PSS 5203 KiB idle y 8726 KiB activo.
+No hay XWayland en la ruta nativa. El aviso broken pipe de XWayland
+aparece al terminar el compositor de laboratorio; no indica caída
+durante el cliente. Se requiere probar shutdown/recuperación antes
+de uso productivo. Capturas y logs grafito-x11-*.
+Binario probado SHA-256 c4ae259a4e2054be081572bc5f30ea81d12c6f7f533bc8027bf10ff888f9bad6
+en build/grafito-x11-transfer-v2/grafito-wayland-lab.
+Reproducir cargo build --release --locked --features egl,xwayland
+desde wayland-lab; banco --xwayland, opcional --egl; --gtk sin
+--xwayland para regresión nativa. A: y Hyprland intactos.

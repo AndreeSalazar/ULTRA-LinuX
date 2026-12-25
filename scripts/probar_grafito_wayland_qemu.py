@@ -23,6 +23,7 @@ ap=argparse.ArgumentParser()
 ap.add_argument('--base',required=True)
 ap.add_argument('--binary',required=True)
 ap.add_argument('--egl',action='store_true',help='Prueba backend EGL offscreen; no implica GPU fisica')
+ap.add_argument('--xwayland',action='store_true',help='Prueba X11 real y Wayland coexistentes en VM aislada')
 ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cliente GTK3 real')
 ap.add_argument('--latency',action='store_true',help='Mide 24 eventos hasta el render del cliente GTK')
 ap.add_argument('--windows',action='store_true',help='Prueba atajos sobre dos clientes reales')
@@ -30,7 +31,7 @@ ap.add_argument('--desktop',action='store_true',help='Prueba barra layer-shell, 
 ap.add_argument('--audio',help='Binario de mezclador para salida virtual PipeWire en el banco de ventanas')
 args=ap.parse_args()
 if args.latency:args.gtk=True
-if sum((args.windows,args.desktop,args.gtk))>1:ap.error('choose one mode')
+if sum((args.windows,args.desktop,args.gtk,args.xwayland))>1:ap.error('choose one mode')
 if args.desktop and not args.audio:ap.error('--desktop requires virtual audio binary')
 if args.audio and not (args.windows or args.desktop):ap.error('--audio requiere --windows o --desktop')
 def checked(path, name):
@@ -51,6 +52,7 @@ directory.mkdir()
 bundle=directory/'probe.tar'
 with tarfile.open(bundle,'x') as tar:
     files=[('tmp/grafito-wayland-lab',binary),('tmp/grafito-probe.py',ROOT/'src/compositor-rust/wayland-lab/probe.py')]
+    if args.xwayland: files.append(('tmp/grafito-x11-probe.py',ROOT/'src/compositor-rust/wayland-lab/x11_probe.py'))
     if audio:files.append(('usr/local/bin/grafito-audio',audio))
     if args.desktop:files.append(('tmp/grafito-desktop-lab.py',ROOT/'src/compositor-rust/wayland-lab/desktop_lab.py'))
     if args.gtk:files.append(('tmp/grafito-gtk-probe.py',ROOT/'src/compositor-rust/wayland-lab/gtk_probe.py'))
@@ -139,6 +141,52 @@ test "$(grep -c GRAFITO_MAP server.log)" -eq 2
 test "$(grep -c GRAFITO_UNMAP server.log)" -eq 2
 grep GRAFITO_DONE server.log
 grep -E 'GRAFITO_RENDER_STATS .*captures=1 buffers=1' server.log
+echo GRAFITO-WAYLAND-OK
+"""
+    if args.xwayland:
+        command("ultra-entrar /usr/bin/bash -c 'command -v Xwayland; install -d -m 1777 /tmp/.X11-unix'")
+        guest="""set -eu
+cd /tmp/grafito-test
+export XDG_RUNTIME_DIR=$PWD
+export GRAFITO_XWAYLAND_LAB=1
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 22 --capture-on-request --shell-status --xwayland > server.log 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for i in $(seq 1 100); do grep -q 'GRAFITO_X11_READY DISPLAY=' server.log && break; sleep .1; done
+grep 'GRAFITO_X11_READY DISPLAY=' server.log || { cat server.log; exit 1; }
+display=$(sed -n 's/^GRAFITO_X11_READY DISPLAY=//p' server.log | head -1)
+DISPLAY="$display" python -B /tmp/grafito-x11-probe.py > x11.log 2>&1 &
+a=$!
+for i in $(seq 1 60); do test -f x11.ok && break; sleep .1; done
+test -f x11.ok || { cat x11.log server.log; exit 1; }
+grep -E '^(Pss|Rss):' /proc/$server/smaps_rollup | sed 's/^/X11_COMPOSITOR /'
+python -B /tmp/grafito-probe.py 33ccff cyan.ok > cyan.log 2>&1 &
+b=$!
+for i in $(seq 1 40); do test -f cyan.ok && grep -q 'GRAFITO_X11_ASSOCIATED' server.log && break; sleep .05; done
+test -f cyan.ok || { cat cyan.log server.log; exit 1; }
+python -c 'import json; s=json.load(open("grafito-status.json")); assert s["windows"]==2 and s["visible"]==2,s; print("X11_MIXED_STATUS",s)'
+python -c 'import pathlib,sys; exec("for x in pathlib.Path(\\"/proc\\").iterdir():\\n if not x.name.isdecimal(): continue\\n try:\\n  if (x/\\"comm\\").read_text().strip()!=\\"Xwayland\\": continue\\n  st=(x/\\"status\\").read_text(); pp=next(y.split()[1] for y in st.splitlines() if y.startswith(\\"PPid:\\"));\\n  if pp==sys.argv[1]: print(\\"XWAYLAND_PROCESS\\",x.name,next(y for y in (x/\\"smaps_rollup\\").read_text().splitlines() if y.startswith(\\"Pss:\\")))\\n except (OSError,StopIteration): continue")' "$server"
+grep -E '^(Pss|Rss):' /proc/$a/smaps_rollup | sed 's/^/X11_CLIENT /'
+grep -E '^(Pss|Rss):' /proc/$b/smaps_rollup | sed 's/^/WAYLAND_CLIENT /'
+python -c 'import socket,json,time; s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); s.connect("grafito-control.sock"); s.send(b"workspace:2"); time.sleep(.12); a=json.load(open("grafito-status.json")); assert a["workspace"]==2 and a["windows"]==2 and a["visible"]==0,a; s.send(b"workspace:1"); time.sleep(.12); b=json.load(open("grafito-status.json")); assert b["workspace"]==1 and b["visible"]==2,b; print("X11_WORKSPACE_ROUNDTRIP",a,b)'
+touch frame.request
+for i in $(seq 1 40); do test -f frame.ppm && break; sleep .05; done
+test -f frame.ppm
+python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; colors=[bytes.fromhex("33ccff"),bytes.fromhex("40d080")]; counts=[sum(p[i:i+3]==c for i in range(0,len(p),3)) for c in colors]; print("MIXED_PIXELS",counts); assert counts[0]>=30000 and counts[1]>=100000; print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'
+touch x11.close
+wait "$a"
+for i in $(seq 1 30); do grep -q 'GRAFITO_X11_UNMAP' server.log && break; sleep .05; done
+grep 'GRAFITO_X11_UNMAP' server.log
+python -c 'import json; s=json.load(open("grafito-status.json")); assert s["windows"]==1 and s["visible"]==1,s; print("X11_REMOVAL_NATIVE_SURVIVES",s)'
+wait "$b"
+wait "$server"
+cat x11.log cyan.log server.log
+grep -q X11_EXPOSE_OK x11.log
+grep -q GRAFITO_X11_MAP server.log
+grep -q GRAFITO_X11_ASSOCIATED server.log
+grep -q GRAFITO_UNMAP server.log
+grep -q GRAFITO_DONE server.log
+echo GRAFITO-XWAYLAND-OK
 echo GRAFITO-WAYLAND-OK
 """
     if args.gtk:
@@ -259,7 +307,7 @@ echo GRAFITO-WAYLAND-OK
         guest=guest.replace("echo GRAFITO-WAYLAND-OK","grep -F 'GRAFITO_BACKEND egl renderer=' server.log\necho GRAFITO-WAYLAND-OK")
     out=command('ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups '+('/usr/bin/dbus-run-session -- ' if audio else '')+'/usr/bin/bash -c '+shlex.quote(guest),90 if audio else 65)
     match=re.search(r'CAPTURE:([A-Za-z0-9+/=]+)',out)
-    if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
+    if not match or ('GRAFITO-GTK-OK' if args.gtk else 'GRAFITO-XWAYLAND-OK' if args.xwayland else 'GRAFITO-WAYLAND-OK') not in out:raise RuntimeError(out[-3000:])
     ppm=zlib.decompress(base64.b64decode(match[1]))
     png(directory/'grafito-wayland-frame.png',ppm)
     report=out.replace(match[0],'CAPTURE:(saved PNG)')

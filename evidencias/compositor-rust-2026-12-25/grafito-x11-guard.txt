@@ -1,0 +1,1 @@
+Error: "XWayland is restricted to the isolated laboratory"

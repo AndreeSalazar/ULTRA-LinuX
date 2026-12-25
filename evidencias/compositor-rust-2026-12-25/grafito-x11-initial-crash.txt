@@ -1,0 +1,8 @@
+Xwayland glamor: GBM Wayland interfaces not available
+Failed to initialize glamor, falling back to sw
+(EE) 3: /usr/lib/libnvidia-egl-gbm.so.1 (0x7ffbda864000+0x2656) [0x7ffbda866656]
+(EE) 4: /usr/lib/libEGL_nvidia.so.0 (0x7ffbe4416000+0xab399) [0x7ffbe44c1399]
+(EE) 5: /usr/lib/libEGL_nvidia.so.0 (0x7ffbe4416000+0x4c30f) [0x7ffbe446230f]
+(EE) Segmentation fault at address 0x2000000010
+Fatal server error:
+(EE) Caught signal 11 (Segmentation fault). Server aborting
