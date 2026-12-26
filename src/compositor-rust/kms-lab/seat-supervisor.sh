@@ -1,12 +1,12 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Isolated one-shot seatd supervision. Never change the scanout.
+# Isolated one-shot seatd supervision. Bounded scanout only after the atomic and restore preflight.
 set -euo pipefail
 [[ $(id -u) == 0 && $(id -u ultra) == 1000 && $(id -g ultra) == 1000 ]] || exit 2
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == 71cd58a07eff5e6546777aef93634a1ee2251c4a4365c5805f60d76916d62d00 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 8f107b8e856e562356624ee7889fee716c8091618f51bccf9692214ac4f08821 ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -27,14 +27,28 @@ case "$profile" in
             cards+=("/dev/dri/$n")
         done
         (( ${#cards[@]} == 1 )) || { echo 'No se encontro una RTX 3060 exacta'; exit 2; }
-        card=${cards[0]};;
+        card=${cards[0]}
+        # Same preparation as ultra-sesion, without launching any compositor.
+        export SYSTEMD_IGNORE_CHROOT=1
+        for pair in fd:/proc/self/fd stdin:/proc/self/fd/0 stdout:/proc/self/fd/1 stderr:/proc/self/fd/2; do
+            name=${pair%%:*}; target=${pair#*:}
+            [[ -e /dev/$name || -L /dev/$name ]] || ln -s "$target" "/dev/$name"
+        done
+        if ! udevadm control --ping 2>/dev/null; then
+            /usr/lib/systemd/systemd-udevd --daemon 9>&-
+        fi
+        udevadm trigger --action=add --type=subsystems
+        udevadm trigger --action=add --type=devices
+        udevadm settle --timeout=15
+        /usr/bin/bash /usr/local/libexec/ultra-preparar-nvidia 9>&-
+        echo 'GRAFITO_NVIDIA_PREP_PASS';;
     qemu)
         grep -qi QEMU /sys/class/dmi/id/sys_vendor || exit 2
         export SEATD_VTBOUND=0
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.34 | $profile | $card | TEST_ONLY"
+echo "GRAFITO KMS 0.35 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 cleanup() {
@@ -49,7 +63,7 @@ trap 'exit 143' TERM
 for i in $(seq 1 50); do [[ -S /run/seatd.sock ]] && break; kill -0 "$pid" || exit 1; sleep .1; done
 [[ -S /run/seatd.sock ]] || exit 1
 probe() {
-    /usr/bin/timeout -k 2s 15s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" "$1" "$card" 9>&-
+    /usr/bin/timeout --preserve-status -k 3s "${2:-20s}" /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" "$1" "$card" 9>&-
 }
 if ! probe --seat-modifiers; then echo 'GRAFITO_MODIFIERS_UNVERIFIED'; fi
 probe --seat-test-only
@@ -59,4 +73,14 @@ if probe --seat-vulkan-test; then
 else
     echo 'GRAFITO_DMA_BRIDGE_UNVERIFIED'
     [[ $profile == qemu ]] || exit 1
+fi
+
+if [[ $profile == qemu ]]; then
+    probe --seat-vm-present
+    # SIGTERM must unwind the scanout and restore in the same process.
+    probe --seat-vm-present 1s
+    echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
+else
+    probe --seat-vulkan-present
+    echo 'GRAFITO_METAL_DIRECT_PASS'
 fi

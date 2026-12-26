@@ -82,6 +82,9 @@ struct Gpu<'a> {
     mem: vk::DeviceMemory,
     pool: vk::CommandPool,
     fence: vk::Fence,
+    view: vk::ImageView,
+    pass: vk::RenderPass,
+    framebuffer: vk::Framebuffer,
     submitted: bool,
 }
 impl Drop for Gpu<'_> {
@@ -95,6 +98,15 @@ impl Drop for Gpu<'_> {
             }
             if self.pool != vk::CommandPool::null() {
                 self.dev.destroy_command_pool(self.pool, None);
+            }
+            if self.framebuffer != vk::Framebuffer::null() {
+                self.dev.destroy_framebuffer(self.framebuffer, None);
+            }
+            if self.pass != vk::RenderPass::null() {
+                self.dev.destroy_render_pass(self.pass, None);
+            }
+            if self.view != vk::ImageView::null() {
+                self.dev.destroy_image_view(self.view, None);
             }
             if self.img != vk::Image::null() {
                 self.dev.destroy_image(self.img, None);
@@ -233,6 +245,146 @@ fn candidates(
     result.dedup();
     Ok(result)
 }
+// Native diagnostic pattern, not a desktop shell or a client texture.
+unsafe fn pattern(
+    gpu: &mut Gpu<'_>,
+    cmd: vk::CommandBuffer,
+    format: vk::Format,
+    w: u32,
+    h: u32,
+    range: vk::ImageSubresourceRange,
+) -> Res<()> {
+    gpu.view = gpu.dev.create_image_view(
+        &vk::ImageViewCreateInfo::default()
+            .image(gpu.img)
+            .view_type(vk::ImageViewType::TYPE_2D)
+            .format(format)
+            .subresource_range(range),
+        None,
+    )?;
+    let attachments = [vk::AttachmentDescription::default()
+        .format(format)
+        .samples(vk::SampleCountFlags::TYPE_1)
+        .load_op(vk::AttachmentLoadOp::CLEAR)
+        .store_op(vk::AttachmentStoreOp::STORE)
+        .initial_layout(vk::ImageLayout::UNDEFINED)
+        .final_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)];
+    let color = [vk::AttachmentReference {
+        attachment: 0,
+        layout: vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+    }];
+    let subpasses = [vk::SubpassDescription::default()
+        .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
+        .color_attachments(&color)];
+    gpu.pass = gpu.dev.create_render_pass(
+        &vk::RenderPassCreateInfo::default()
+            .attachments(&attachments)
+            .subpasses(&subpasses),
+        None,
+    )?;
+    let views = [gpu.view];
+    gpu.framebuffer = gpu.dev.create_framebuffer(
+        &vk::FramebufferCreateInfo::default()
+            .render_pass(gpu.pass)
+            .attachments(&views)
+            .width(w)
+            .height(h)
+            .layers(1),
+        None,
+    )?;
+    let clear = [vk::ClearValue {
+        color: vk::ClearColorValue {
+            float32: [0.026, 0.032, 0.050, 1.],
+        },
+    }];
+    gpu.dev.cmd_begin_render_pass(
+        cmd,
+        &vk::RenderPassBeginInfo::default()
+            .render_pass(gpu.pass)
+            .framebuffer(gpu.framebuffer)
+            .render_area(vk::Rect2D {
+                offset: vk::Offset2D { x: 0, y: 0 },
+                extent: vk::Extent2D {
+                    width: w,
+                    height: h,
+                },
+            })
+            .clear_values(&clear),
+        vk::SubpassContents::INLINE,
+    );
+    // Fractional coordinates are bounded to the actual mode. Colors are
+    // chosen to make a correctly oriented physical scanout obvious.
+    let rects = [
+        (0, 0, w, h / 28, [0.09, 0.70, 0.83, 1.]),
+        (0, h - h / 28, w, h / 28, [0.43, 0.22, 0.73, 1.]),
+        (
+            w / 20,
+            h / 10,
+            9 * w / 20,
+            7 * h / 10,
+            [0.065, 0.09, 0.14, 1.],
+        ),
+        (w / 20, h / 10, 9 * w / 20, h / 70, [0.22, 0.83, 0.89, 1.]),
+        (
+            11 * w / 20,
+            h / 10,
+            8 * w / 20,
+            h / 3,
+            [0.105, 0.09, 0.18, 1.],
+        ),
+        (
+            11 * w / 20,
+            h / 10,
+            8 * w / 20,
+            h / 70,
+            [0.62, 0.44, 0.90, 1.],
+        ),
+        (
+            11 * w / 20,
+            h / 2,
+            8 * w / 20,
+            3 * h / 10,
+            [0.09, 0.12, 0.17, 1.],
+        ),
+        (
+            11 * w / 20,
+            h / 2,
+            8 * w / 20,
+            h / 70,
+            [0.14, 0.55, 0.70, 1.],
+        ),
+        (w / 3, 9 * h / 10, w / 3, h / 25, [0.13, 0.19, 0.26, 1.]),
+    ];
+    for (x, y, rw, rh, rgba) in rects {
+        if rw == 0 || rh == 0 {
+            continue;
+        }
+        let a = [vk::ClearAttachment {
+            aspect_mask: vk::ImageAspectFlags::COLOR,
+            color_attachment: 0,
+            clear_value: vk::ClearValue {
+                color: vk::ClearColorValue { float32: rgba },
+            },
+        }];
+        let r = [vk::ClearRect {
+            rect: vk::Rect2D {
+                offset: vk::Offset2D {
+                    x: x as i32,
+                    y: y as i32,
+                },
+                extent: vk::Extent2D {
+                    width: rw,
+                    height: rh,
+                },
+            },
+            base_array_layer: 0,
+            layer_count: 1,
+        }];
+        gpu.dev.cmd_clear_attachments(cmd, &a, &r);
+    }
+    gpu.dev.cmd_end_render_pass(cmd);
+    Ok(())
+}
 pub fn test(
     card: &Card,
     path: &Path,
@@ -240,6 +392,8 @@ pub fn test(
     crtc: control::crtc::Handle,
     plane: control::plane::Handle,
     mode: control::Mode,
+    present: bool,
+    pump: &dyn Fn(i32) -> Res<()>,
 ) -> Res<()> {
     let (w, h) = mode.size();
     let (w, h) = (u32::from(w), u32::from(h));
@@ -340,11 +494,21 @@ pub fn test(
     let qinfo = [vk::DeviceQueueCreateInfo::default()
         .queue_family_index(q)
         .queue_priorities(&priorities)];
-    let enabled = [
+    let mut enabled = vec![
         req_ext[0].as_ptr(),
         req_ext[1].as_ptr(),
         req_ext[2].as_ptr(),
     ];
+    let extensions = unsafe { inst.enumerate_device_extension_properties(physical) }?;
+    let foreign=extensions.iter().any(|e|unsafe{CStr::from_ptr(e.extension_name.as_ptr())}==ash::ext::queue_family_foreign::NAME);
+    println!("GRAFITO_FOREIGN_QUEUE supported={foreign}");
+    if present && !foreign {
+        return Err("VK_EXT_queue_family_foreign unavailable; direct scanout not attempted".into());
+    }
+    if present {
+        enabled.push(ash::ext::queue_family_foreign::NAME.as_ptr());
+    }
+
     // EXT_image_drm_format_modifier requires bind_memory2/get_memory_requirements2
     // already core in Vulkan 1.1, and image_format_list in Vulkan 1.2.
     let dev = unsafe {
@@ -363,6 +527,9 @@ pub fn test(
         mem: vk::DeviceMemory::null(),
         pool: vk::CommandPool::null(),
         fence: vk::Fence::null(),
+        view: vk::ImageView::null(),
+        pass: vk::RenderPass::null(),
+        framebuffer: vk::Framebuffer::null(),
         submitted: false,
     };
     let extent = vk::Extent3D {
@@ -458,49 +625,70 @@ pub fn test(
             &vk::CommandBufferBeginInfo::default()
                 .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
         )?;
-        let barrier = [vk::ImageMemoryBarrier::default()
-            .old_layout(vk::ImageLayout::UNDEFINED)
-            .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .image(gpu.img)
-            .subresource_range(range)
-            .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)];
-        gpu.dev.cmd_pipeline_barrier(
-            cmd,
-            vk::PipelineStageFlags::TOP_OF_PIPE,
-            vk::PipelineStageFlags::TRANSFER,
-            vk::DependencyFlags::empty(),
-            &[],
-            &[],
-            &barrier,
-        );
-        gpu.dev.cmd_clear_color_image(
-            cmd,
-            gpu.img,
-            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-            &vk::ClearColorValue {
-                float32: [0.08, 0.78, 0.90, 1.],
-            },
-            &[range],
-        );
-        let barrier = [vk::ImageMemoryBarrier::default()
-            .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-            .new_layout(vk::ImageLayout::GENERAL)
-            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .image(gpu.img)
-            .subresource_range(range)
-            .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)];
-        gpu.dev.cmd_pipeline_barrier(
-            cmd,
-            vk::PipelineStageFlags::TRANSFER,
-            vk::PipelineStageFlags::BOTTOM_OF_PIPE,
-            vk::DependencyFlags::empty(),
-            &[],
-            &[],
-            &barrier,
-        );
+        if present {
+            pattern(&mut gpu, cmd, c.format, w, h, range)?;
+            let barrier = [vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+                .new_layout(vk::ImageLayout::GENERAL)
+                .src_queue_family_index(q)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT)
+                .image(gpu.img)
+                .subresource_range(range)
+                .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
+            gpu.dev.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &barrier,
+            );
+        } else {
+            let barrier = [vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::UNDEFINED)
+                .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .image(gpu.img)
+                .subresource_range(range)
+                .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)];
+            gpu.dev.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::TOP_OF_PIPE,
+                vk::PipelineStageFlags::TRANSFER,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &barrier,
+            );
+            gpu.dev.cmd_clear_color_image(
+                cmd,
+                gpu.img,
+                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                &vk::ClearColorValue {
+                    float32: [0.08, 0.78, 0.90, 1.],
+                },
+                &[range],
+            );
+            let barrier = [vk::ImageMemoryBarrier::default()
+                .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+                .new_layout(vk::ImageLayout::GENERAL)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .image(gpu.img)
+                .subresource_range(range)
+                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)];
+            gpu.dev.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::TRANSFER,
+                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &barrier,
+            );
+        }
         gpu.dev.end_command_buffer(cmd)?;
         gpu.fence = gpu
             .dev
@@ -514,7 +702,7 @@ pub fn test(
         gpu.submitted = false;
     }
     println!(
-        "GRAFITO_VULKAN_CLEAR_PASS {}x{} fence=true readback=0",
+        "GRAFITO_VULKAN_CLEAR_PASS {}x{} fence=true readback=0 foreign_release={present}",
         w, h
     );
     let fd_api = ash::khr::external_memory_fd::Device::new(inst, &gpu.dev);
@@ -556,6 +744,9 @@ pub fn test(
         request,
     )?;
     println!("GRAFITO_VULKAN_DMA_KMS_TEST_PASS {}x{} pitch={} offset={} modifier=0x{:016x} no_modeset=true",w,h,pitch,offset,c.modifier);
+    if present {
+        crate::direct_present::once(card, con, crtc, plane, mode, fb, blob, 8000, pump)?;
+    }
     // Explicit success-path cleanup, RAII handles all early errors.
     card.destroy_framebuffer(fb)?;
     imported.fb = None;

@@ -10,6 +10,7 @@ khronos-egl = { version = "=6.0.0", features = ["dynamic"] }
 glow = "=0.16.0"
 libloading = "=0.8.9"
 ash = "=0.38.0"
+libc = "=0.2.192"
 [profile.release]
 strip = true
 opt-level = 2

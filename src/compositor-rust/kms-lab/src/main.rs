@@ -3,6 +3,8 @@
 //! No compositor takeover, VT switching, input grabs or privileged process kills.
 #![deny(unsafe_code)]
 #[allow(unsafe_code)]
+mod direct_present;
+#[allow(unsafe_code)]
 mod gbm_path;
 mod modifier_blob;
 #[allow(unsafe_code)]
@@ -141,6 +143,8 @@ fn run() -> Res<()> {
                 | "--seat-modifiers"
                 | "--seat-test-only"
                 | "--seat-vulkan-test"
+                | "--seat-vulkan-present"
+                | "--seat-vm-present"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -150,11 +154,18 @@ fn run() -> Res<()> {
     }
     let mediated = matches!(
         a[1].as_str(),
-        "--seat-modifiers" | "--seat-test-only" | "--seat-vulkan-test"
+        "--seat-modifiers"
+            | "--seat-test-only"
+            | "--seat-vulkan-test"
+            | "--seat-vulkan-present"
+            | "--seat-vm-present"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
-    let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame" | "--vm-gbm");
+    let vm = matches!(
+        a[1].as_str(),
+        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present"
+    );
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
         let vendor = fs::read_to_string("/sys/class/dmi/id/sys_vendor").unwrap_or_default();
@@ -170,13 +181,13 @@ fn run() -> Res<()> {
     let path = Path::new(&a[2]);
     safe_card(path)?;
     if mediated {
-        return seat::with_card(path, |file| {
+        return seat::with_card(path, |file, pump| {
             let card = Card(file);
-            run_card(&a, path, card, modifiers, inspect, vm, true)
+            run_card(&a, path, card, modifiers, inspect, vm, true, pump)
         });
     }
     let card = Card(OpenOptions::new().read(true).write(!inspect).open(path)?);
-    run_card(&a, path, card, modifiers, inspect, vm, false)
+    run_card(&a, path, card, modifiers, inspect, vm, false, &|_| Ok(()))
 }
 fn choose_route(
     card: &Card,
@@ -220,6 +231,7 @@ fn run_card(
     inspect: bool,
     vm: bool,
     mediated: bool,
+    pump: &dyn Fn(i32) -> Res<()>,
 ) -> Res<()> {
     println!(
         "KMS_CARD {} DRIVER {:?} DUMB={:?}",
@@ -357,8 +369,31 @@ fn run_card(
     if w == 0 || h == 0 || w > 7680 || h > 4320 {
         return Err("mode outside laboratory bounds".into());
     }
-    if a[1] == "--seat-vulkan-test" {
-        return vulkan_bridge::test(&card, path, con.handle(), crtc, plane, mode);
+    if matches!(
+        a[1].as_str(),
+        "--seat-vulkan-test" | "--seat-vulkan-present"
+    ) {
+        let present = a[1] == "--seat-vulkan-present";
+        if present {
+            let device = Path::new("/sys/class/drm")
+                .join(path.file_name().unwrap())
+                .join("device");
+            let identity = fs::canonicalize(&device)?;
+            if identity.file_name().and_then(|n| n.to_str()) != Some("0000:29:00.0")
+                || fs::read_to_string(device.join("vendor"))?.trim() != "0x10de"
+                || fs::read_to_string(device.join("device"))?.trim() != "0x2504"
+                || fs::read_to_string("/sys/class/dmi/id/sys_vendor")
+                    .unwrap_or_default()
+                    .contains("QEMU")
+                || (w, h) != (1920, 1080)
+            {
+                return Err(
+                    "physical presentation restricted to validated RTX 3060 and 1080p".into(),
+                );
+            }
+            direct_present::install_signals()?;
+        }
+        return vulkan_bridge::test(&card, path, con.handle(), crtc, plane, mode, present, pump);
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
@@ -392,7 +427,7 @@ fn run_card(
     // A prior mode blob may be released after the new commit. Pin a fresh
     // equivalent blob until rollback completes rather than reusing its ID.
     let previous = card.get_crtc(crtc)?;
-    let saved_mode: Option<u64> = if vm {
+    let saved_mode: Option<u64> = if vm && a[1] != "--seat-vm-present" {
         previous
             .mode()
             .map(|m| card.create_property_blob(&m).map(Into::into))
@@ -432,7 +467,10 @@ fn run_card(
             "KMS_ATOMIC_TEST_PASS {}x{} pitch={} fb={:?}; no display changed",
             w, h, pitch, fb
         );
-        if vm {
+        if a[1] == "--seat-vm-present" {
+            direct_present::install_signals()?;
+            direct_present::once(&card, con.handle(), crtc, plane, mode, fb, blob, 4000, pump)?;
+        } else if vm {
             println!(
                 "KMS_VM_ORIGINAL crtc={:?} mode={:?} fb={:?} blob={:?}",
                 crtc,

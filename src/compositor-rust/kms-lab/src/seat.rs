@@ -115,7 +115,10 @@ fn eligible(status: &str) -> bool {
         })
         && field("NoNewPrivs:").is_some_and(|x| x.trim() == "1")
 }
-pub(crate) fn with_card(path: &Path, run: impl FnOnce(File) -> Res<()>) -> Res<()> {
+pub(crate) fn with_card(
+    path: &Path,
+    run: impl FnOnce(File, &dyn Fn(i32) -> Res<()>) -> Res<()>,
+) -> Res<()> {
     if !eligible(&fs::read_to_string("/proc/self/status")?) {
         return Err("seat probe requires UID/GID 1000, all capabilities zero, NoNewPrivs".into());
     }
@@ -141,8 +144,10 @@ pub(crate) fn with_card(path: &Path, run: impl FnOnce(File) -> Res<()>) -> Res<(
     // SAFETY: successful open_device transfers a live descriptor to the caller.
     // The closure consumes File, closing the fd before the seat device is released.
     let file = unsafe { File::from_raw_fd(fd) };
-    println!("GRAFITO_SEAT_ACQUIRED uid=1000 scope=test_only");
-    let result = seat.pump(0).and_then(|_| run(file));
+    println!("GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session");
+    let result = seat
+        .pump(0)
+        .and_then(|_| run(file, &|timeout| seat.pump(timeout)));
     let close_result = unsafe { (seat.close_device)(seat.raw, id) };
     let pump_result = seat.pump(0);
     result?;

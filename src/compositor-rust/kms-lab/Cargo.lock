@@ -166,6 +166,7 @@ dependencies = [
  "gbm",
  "glow",
  "khronos-egl",
+ "libc",
  "libloading",
 ]
 
