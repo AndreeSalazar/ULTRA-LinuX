@@ -303,6 +303,9 @@ impl State {
     }
     fn area(&self) -> Option<Rect> {
         let full = Rect::new(0, 0, W as u32, H as u32).ok()?;
+        if self.policy.is_fullscreen() {
+            return Some(full);
+        }
         if let Some(output) = self.space.outputs().next() {
             let zone = layer_map_for_output(output).non_exclusive_zone();
             if let (Ok(x), Ok(y), Ok(w), Ok(h)) = (
@@ -328,8 +331,14 @@ impl State {
                 .next()
                 .map(|o| layer_map_for_output(o).layers().count())
                 .unwrap_or(0);
-            let json=format!("{{\"workspace\":{},\"windows\":{},\"visible\":{},\"layers\":{},\"width\":{},\"height\":{}}}\n",
-                self.policy.active().number(),self.windows.len(),self.layout.len(),layers,W,H);
+            let active = self.policy.active_window_count();
+            let stacked = if self.policy.is_fullscreen() {
+                0
+            } else {
+                active.saturating_sub(self.layout.len())
+            };
+            let json=format!("{{\"workspace\":{},\"windows\":{},\"active_windows\":{},\"visible\":{},\"stacked\":{},\"layers\":{},\"width\":{},\"height\":{}}}\n",
+                self.policy.active().number(),self.windows.len(),active,self.layout.len(),stacked,layers,W,H);
             let tmp = path.with_extension("tmp");
             if std::fs::write(&tmp, json)
                 .and_then(|_| std::fs::rename(tmp, path))

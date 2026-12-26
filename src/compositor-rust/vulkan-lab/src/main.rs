@@ -7,6 +7,7 @@ mod desktop_scene;
 mod interop;
 mod motion;
 mod options;
+mod shell_state;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 1280;
 const H: u32 = 720;
@@ -142,16 +143,42 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.24");
+        println!("Grafito Vulkan lab 0.25");
         return Ok(());
     }
+    let shell = if let options::Mode::Shell(theme) = opts.mode {
+        let mut state = shell_state::Shell::default();
+        state.glass = theme == options::Theme::Cristal;
+        for &event in &opts.events {
+            state.dispatch(event);
+        }
+        println!("GRAFITO_SHELL_STATE workspace={} window={:?} panel={} volume={} muted={} brightness={} gaming={} reduced={} glass={} accent={} list={} section={} changes={} scope=LAB",state.active+1,state.window(),state.panel,state.volume,state.muted,state.brightness,state.gaming,state.reduced,state.effective_glass(),state.accent,state.list,state.section,state.changes);
+        println!(
+            "GRAFITO_CAPACITY open={} stacked={}",
+            state.shown_count(),
+            state.stacked_count()
+        );
+        for (win, rect) in state.layout_view() {
+            println!("GRAFITO_WINDOW {:?} rect={:?}", win.app, rect);
+        }
+        Some(state)
+    } else {
+        None
+    };
     let mut track = motion::Track::default();
     let frame = opts.motion_ms.and_then(|ms| {
-        track.start(opts.reduced_motion);
+        let reduced = opts.reduced_motion || shell.as_ref().is_some_and(|s| s.reduced || s.gaming);
+        track.start(reduced);
         track.tick(ms)
     });
-    let glass = matches!(opts.mode, options::Mode::Desktop(options::Theme::Cristal));
-    let desktop = matches!(opts.mode, options::Mode::Desktop(_));
+    let glass = shell.as_ref().map_or(
+        matches!(opts.mode, options::Mode::Desktop(options::Theme::Cristal)),
+        |s| s.effective_glass(),
+    );
+    let desktop = matches!(
+        opts.mode,
+        options::Mode::Desktop(_) | options::Mode::Shell(_)
+    );
     let smoke = desktop || opts.mode == options::Mode::Smoke;
     let require = opts.require_gpu;
     // SAFETY: dynamically load Vulkan loader, owned instance/device and
@@ -375,7 +402,11 @@ fn main() -> Res<()> {
             None,
         )?;
         let vertex_count = if desktop {
-            let scene = desktop_scene::build_frame(glass, frame);
+            let scene = if let Some(state) = shell.as_ref() {
+                desktop_scene::build_shell(state, frame, opts.clock.as_deref().unwrap_or("--:--"))
+            } else {
+                desktop_scene::build_frame(glass, frame)
+            };
             let count = scene.vertices.len() as u32;
             let bytes =
                 (scene.vertices.len() * std::mem::size_of::<desktop_scene::Vertex>()) as u64;

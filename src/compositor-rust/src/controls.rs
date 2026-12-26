@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Portable desktop commands and audio policy; OS adapters own devices and processes.
 use crate::input::KEY_MAX;
-use crate::{Desktop, Error, WindowId, Workspace};
+use crate::{Desktop, Error, SnapPosition, WindowId, Workspace};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioAction {
@@ -73,6 +73,7 @@ pub enum WindowAction {
     Switch(Workspace),
     MoveFocused(Workspace),
     Cycle { backward: bool },
+    Snap(SnapPosition),
     Fullscreen,
     Close,
 }
@@ -138,17 +139,26 @@ impl Shortcuts {
         let ctrl = self.held[29] || self.held[97];
         // Physical evdev codes, independent of NumLock/XKB symbol. Ordinary
         // keypad input with no Super modifier continues to reach applications.
-        let workspace_number = match code {
-            2..=10 => Some((code - 1) as u8),
+        let keypad_number = match code {
             79..=81 => Some((code - 78) as u8), // KP1..3
             75..=77 => Some((code - 71) as u8), // KP4..6
             71..=73 => Some((code - 64) as u8), // KP7..9
             _ => None,
         };
+        let workspace_number = if (2..=10).contains(&code) {
+            Some((code - 1) as u8)
+        } else if shift {
+            keypad_number
+        } else {
+            None
+        };
         let action = match code {
             115 => Some(DesktopAction::Audio(AudioAction::Raise)),
             114 => Some(DesktopAction::Audio(AudioAction::Lower)),
             113 => Some(DesktopAction::Audio(AudioAction::ToggleMute)),
+            _ if super_key && !alt && !ctrl && !shift && keypad_number.is_some() => keypad_number
+                .and_then(|n| SnapPosition::new(n).ok())
+                .map(|p| DesktopAction::Window(WindowAction::Snap(p))),
             _ if super_key && !alt && !ctrl && workspace_number.is_some() => workspace_number
                 .and_then(|n| Workspace::new(n).ok())
                 .map(|w| {
@@ -215,6 +225,11 @@ pub fn apply_window(d: &mut Desktop, command: WindowAction) -> Result<WindowEffe
                 WindowEffect::Changed
             })
         }
+        WindowAction::Snap(p) => Ok(if d.snap_focused(p)? {
+            WindowEffect::Changed
+        } else {
+            WindowEffect::NoChange
+        }),
         WindowAction::Fullscreen => {
             if let Some(id) = d.focused() {
                 d.toggle_fullscreen(id)?;
@@ -288,7 +303,7 @@ mod tests {
         assert_eq!(s.feed(3, false), ShortcutDecision::Consume);
     }
     #[test]
-    fn numpad_workspace_chords_and_ordinary_input() {
+    fn numpad_snap_chords_and_ordinary_input() {
         let keys = [79, 80, 81, 75, 76, 77, 71, 72, 73];
         for (i, key) in keys.iter().copied().enumerate() {
             let mut s = Shortcuts::default();
@@ -297,9 +312,9 @@ mod tests {
             s.feed(126, true);
             assert_eq!(
                 s.feed(key, true),
-                ShortcutDecision::Invoke(DesktopAction::Window(WindowAction::Switch(ws(
-                    (i + 1) as u8
-                ))))
+                ShortcutDecision::Invoke(DesktopAction::Window(WindowAction::Snap(
+                    SnapPosition::new((i + 1) as u8).unwrap()
+                )))
             );
             assert_eq!(s.feed(key, false), ShortcutDecision::Consume);
             s.feed(42, true);

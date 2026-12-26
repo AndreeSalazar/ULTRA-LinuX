@@ -2,6 +2,7 @@
 //! The chosen shell appearance is an explicit, testable product default.
 //! Parsing is independent of graphics initialization.
 use crate::motion::SHEEN_MS;
+use crate::shell_state::{parse_key, parse_point, Event};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Cristal,
@@ -18,26 +19,33 @@ pub enum Mode {
     InteropProbe,
     Smoke,
     Desktop(Theme),
+    Shell(Theme),
     Help,
     Version,
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
     pub mode: Mode,
     pub require_gpu: bool,
     pub motion_ms: Option<u32>,
     pub reduced_motion: bool,
+    pub events: Vec<Event>,
+    pub clock: Option<String>,
 }
-pub const HELP:&str="Grafito Vulkan lab 0.24\n\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
+pub const HELP:&str="Grafito Vulkan lab 0.25\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
 pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut mode = None;
     let mut require = false;
     let mut motion_ms = None;
     let mut reduced = false;
+    let mut events = Vec::new();
+    let mut clock = None;
     for arg in args {
         let next = match arg.as_str() {
             "--desktop" | "--desktop-glass" => Some(Mode::Desktop(Theme::default())),
             "--desktop-matte" => Some(Mode::Desktop(Theme::Mate)),
+            "--shell" => Some(Mode::Shell(Theme::Cristal)),
+            "--shell-matte" => Some(Mode::Shell(Theme::Mate)),
             "--probe" => Some(Mode::Probe),
             "--interop-probe" => Some(Mode::InteropProbe),
             "--smoke" => Some(Mode::Smoke),
@@ -55,6 +63,41 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
                     return Err("duplicate --reduced-motion");
                 }
                 reduced = true;
+                None
+            }
+            _ if arg.starts_with("--click=")
+                || arg.starts_with("--move=")
+                || arg.starts_with("--key=") =>
+            {
+                if events.len() >= 64 {
+                    return Err("too many events");
+                }
+                let event = if let Some(v) = arg.strip_prefix("--click=") {
+                    let (x, y) = parse_point(v)?;
+                    Event::Click(x, y)
+                } else if let Some(v) = arg.strip_prefix("--move=") {
+                    let (x, y) = parse_point(v)?;
+                    Event::Move(x, y)
+                } else {
+                    parse_key(arg.strip_prefix("--key=").unwrap())?
+                };
+                events.push(event);
+                None
+            }
+            _ if arg.starts_with("--clock=") => {
+                let v = &arg[8..];
+                let (h, m) = v.split_once(':').ok_or("clock requires HH:MM")?;
+                if clock.is_some()
+                    || h.len() != 2
+                    || m.len() != 2
+                    || !h.bytes().all(|b| b.is_ascii_digit())
+                    || !m.bytes().all(|b| b.is_ascii_digit())
+                    || h.parse::<u8>().unwrap_or(99) > 23
+                    || m.parse::<u8>().unwrap_or(99) > 59
+                {
+                    return Err("invalid clock");
+                }
+                clock = Some(v.to_owned());
                 None
             }
             _ if arg.starts_with("--motion-ms=") => {
@@ -79,8 +122,11 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
         }
     }
     let mode = mode.ok_or("choose a mode; use --help")?;
-    if (motion_ms.is_some() || reduced) && !matches!(mode, Mode::Desktop(_)) {
+    if (motion_ms.is_some() || reduced) && !matches!(mode, Mode::Desktop(_) | Mode::Shell(_)) {
         return Err("motion options require desktop mode");
+    }
+    if (!events.is_empty() || clock.is_some()) && !matches!(mode, Mode::Shell(_)) {
+        return Err("events and clock require --shell");
     }
     if reduced && motion_ms.is_none() {
         return Err("--reduced-motion requires --motion-ms");
@@ -93,6 +139,8 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
         require_gpu: require,
         motion_ms,
         reduced_motion: reduced,
+        events,
+        clock,
     })
 }
 #[cfg(test)]
@@ -122,6 +170,25 @@ mod tests {
         assert_eq!(a.motion_ms, Some(160));
         assert!(a.reduced_motion);
         assert!(p(&["--desktop-matte", "--motion-ms=320"]).is_ok());
+    }
+    #[test]
+    fn shell_event_parser() {
+        let o = p(&[
+            "--shell",
+            "--click=450,650",
+            "--key=super+kp3",
+            "--move=590,660",
+            "--clock=19:04",
+        ])
+        .unwrap();
+        assert_eq!(o.events.len(), 3);
+        assert_eq!(o.clock.as_deref(), Some("19:04"));
+        assert!(p(&["--desktop", "--click=1,1"]).is_err());
+        assert!(p(&["--shell", "--clock=99:00"]).is_err());
+        let a = std::iter::once("--shell")
+            .chain(std::iter::repeat("--click=0,0").take(65))
+            .collect::<Vec<_>>();
+        assert!(p(&a).is_err());
     }
     #[test]
     fn reject_invalid() {

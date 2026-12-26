@@ -1,0 +1,109 @@
+ultra:~# > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > IDLE Rss:                6628 kB
+
+IDLE Pss:                5230 kB
+
+GRAFITO_BACKEND pixman
+
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+
+GRAFITO_MAP id=1
+
+GRAFITO_MAP id=2
+
+GRAFITO_DRAW pixels=921600
+
+GRAFITO_FRAME count=1 windows=2 commits=2
+
+GRAFITO_DRAW pixels=64000
+
+GRAFITO_FRAME count=2 windows=2 commits=4
+
+ACTIVE Rss:               11276 kB
+
+ACTIVE Pss:                9438 kB
+
+PIXELS [32000, 32000]
+
+CAPTURE:(saved PNG)
+
+GRAFITO_BACKEND pixman
+
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+
+GRAFITO_MAP id=1
+
+GRAFITO_MAP id=2
+
+GRAFITO_DRAW pixels=921600
+
+GRAFITO_FRAME count=1 windows=2 commits=2
+
+GRAFITO_DRAW pixels=64000
+
+GRAFITO_FRAME count=2 windows=2 commits=4
+
+GRAFITO_WINDOW action=MoveFocused(Workspace(2)) active=1 visible=1 fullscreen=false ids=[1]
+
+GRAFITO_DRAW pixels=64000
+
+GRAFITO_FRAME count=3 windows=2 commits=4
+
+GRAFITO_WINDOW action=Switch(Workspace(2)) active=2 visible=1 fullscreen=false ids=[2]
+
+GRAFITO_DRAW pixels=32000
+
+GRAFITO_FRAME count=4 windows=2 commits=4
+
+GRAFITO_WINDOW action=Fullscreen active=2 visible=1 fullscreen=true ids=[2]
+
+GRAFITO_DRAW pixels=33825
+
+GRAFITO_FRAME count=5 windows=2 commits=4
+
+GRAFITO_WINDOW action=Fullscreen active=2 visible=1 fullscreen=false ids=[2]
+
+GRAFITO_DRAW pixels=33825
+
+GRAFITO_FRAME count=6 windows=2 commits=4
+
+GRAFITO_WINDOW action=MoveFocused(Workspace(1)) active=2 visible=0 fullscreen=false ids=[]
+
+GRAFITO_DRAW pixels=32000
+
+GRAFITO_FRAME count=7 windows=2 commits=4
+
+GRAFITO_WINDOW action=Switch(Workspace(1)) active=1 visible=2 fullscreen=false ids=[1, 2]
+
+GRAFITO_DRAW pixels=64000
+
+GRAFITO_FRAME count=8 windows=2 commits=4
+
+GRAFITO_WINDOW action=Cycle { backward: false } active=1 visible=2 fullscreen=false ids=[1, 2]
+
+GRAFITO_FRAME count=9 windows=2 commits=4
+
+GRAFITO_CLOSE_REQUEST id=1
+
+GRAFITO_WINDOW_PROBE_DONE stages=8
+
+GRAFITO_CAPTURE one requested framebuffer
+
+GRAFITO_UNMAP id=2
+
+GRAFITO_UNMAP id=1
+
+GRAFITO_DRAW pixels=64000
+
+GRAFITO_FRAME count=10 windows=0 commits=4
+
+GRAFITO_RENDER_STATS draws=9 damage_pixels=1309250 captures=1 buffers=1
+
+GRAFITO_DONE frames=10 commits=4
+
+GRAFITO_DONE frames=10 commits=4
+
+GRAFITO_RENDER_STATS draws=9 damage_pixels=1309250 captures=1 buffers=1
+
+GRAFITO-WINDOWS-OK
+
+GRAFITO-WAYLAND-OK

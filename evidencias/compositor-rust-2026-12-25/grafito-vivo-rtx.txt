@@ -1,0 +1,83 @@
+CASE home
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Library, shown: true, maximized: false, placement: None, order: 1, created: 1 }) panel=true volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=0 scope=LAB
+GRAFITO_CAPACITY open=1 stacked=0
+GRAFITO_WINDOW Library rect=Rect { x: 42, y: 64, w: 796, h: 552 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=151563 bytes=4243764 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=392.137 (setup+render+diagnostic readback, not FPS)
+
+CASE reactivo
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Library, shown: true, maximized: false, placement: None, order: 1, created: 1 }) panel=true volume=75 muted=true brightness=80 gaming=true reduced=false glass=false accent=2 list=true section=0 changes=6 scope=LAB
+GRAFITO_CAPACITY open=1 stacked=0
+GRAFITO_WINDOW Library rect=Rect { x: 42, y: 64, w: 796, h: 552 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=156207 bytes=4373796 glass=false
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=418.849 (setup+render+diagnostic readback, not FPS)
+
+CASE lanzador
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Launcher, shown: true, maximized: false, placement: None, order: 2, created: 2 }) panel=true volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=3 scope=LAB
+GRAFITO_CAPACITY open=2 stacked=1
+GRAFITO_WINDOW Launcher rect=Rect { x: 47, y: 69, w: 786, h: 542 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=130656 bytes=3658368 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=398.174 (setup+render+diagnostic readback, not FPS)
+
+CASE terminal
+GRAFITO_SHELL_STATE workspace=3 window=Some(Window { app: Terminal, shown: true, maximized: true, placement: None, order: 2, created: 2 }) panel=false volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=3 scope=LAB
+GRAFITO_CAPACITY open=1 stacked=0
+GRAFITO_WINDOW Terminal rect=Rect { x: 0, y: 0, w: 1280, h: 720 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=30084 bytes=842352 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=381.722 (setup+render+diagnostic readback, not FPS)
+
+CASE equipo
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Monitor, shown: true, maximized: false, placement: None, order: 2, created: 2 }) panel=false volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=1 scope=LAB
+GRAFITO_CAPACITY open=2 stacked=0
+GRAFITO_WINDOW Library rect=Rect { x: 5, y: 45, w: 632, h: 590 }
+GRAFITO_WINDOW Monitor rect=Rect { x: 642, y: 45, w: 633, h: 590 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=74193 bytes=2077404 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=376.768 (setup+render+diagnostic readback, not FPS)
+
+CASE crowded
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Launcher, shown: true, maximized: false, placement: None, order: 6, created: 6 }) panel=false volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=5 scope=LAB
+GRAFITO_CAPACITY open=6 stacked=2
+GRAFITO_WINDOW Library rect=Rect { x: 5, y: 45, w: 632, h: 292 }
+GRAFITO_WINDOW Terminal rect=Rect { x: 642, y: 45, w: 633, h: 292 }
+GRAFITO_WINDOW Browser rect=Rect { x: 5, y: 342, w: 632, h: 293 }
+GRAFITO_WINDOW Launcher rect=Rect { x: 642, y: 342, w: 633, h: 293 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=127011 bytes=3556308 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=395.663 (setup+render+diagnostic readback, not FPS)
+
+CASE cycled
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Terminal, shown: true, maximized: false, placement: None, order: 7, created: 2 }) panel=false volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=6 scope=LAB
+GRAFITO_CAPACITY open=6 stacked=2
+GRAFITO_WINDOW Library rect=Rect { x: 5, y: 45, w: 632, h: 292 }
+GRAFITO_WINDOW Terminal rect=Rect { x: 642, y: 45, w: 633, h: 292 }
+GRAFITO_WINDOW Browser rect=Rect { x: 5, y: 342, w: 632, h: 293 }
+GRAFITO_WINDOW Launcher rect=Rect { x: 642, y: 342, w: 633, h: 293 }
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+VULKAN_DESKTOP_MESH vertices=127011 bytes=3556308 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=379.960 (setup+render+diagnostic readback, not FPS)

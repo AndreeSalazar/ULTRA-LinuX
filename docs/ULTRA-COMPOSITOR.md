@@ -980,3 +980,75 @@ Referencias:
 - https://docs.vulkan.org/refpages/latest/refpages/source/VK_EXT_image_drm_format_modifier.html
 - https://docs.vulkan.org/refpages/latest/refpages/source/vkGetPhysicalDeviceImageFormatProperties2.html
 - https://docs.kernel.org/gpu/drm-kms.html
+
+## 0.25 - Grafito Vivo, distribución adaptativa de ventanas
+
+Referencias de diseño aplicadas: Apple Materials (capas y controles),
+Microsoft Mica (profundidad sin desenfoque continuo), COSMIC applets y
+pilas, GNOME sliders/switches y KDE iconos simbólicos.
+https://developer.apple.com/design/human-interface-guidelines/materials
+https://learn.microsoft.com/en-us/windows/apps/design/style/mica
+https://system76.com/cosmic/ux
+https://developer.gnome.org/hig/patterns/controls/sliders.html
+https://develop.kde.org/hig/style/icons/
+
+Nuevo `--shell` (también `--shell-matte`) con estado de muestra real:
+panel abre/cierra, audio y brillo simulados, red y modo juego simulados,
+tema Cristal/Mate, cinco acentos, movimiento reducido, dock, lanzador,
+biblioteca cuadrícula/lista, vistas compactas, nueve espacios, varias
+ventanas por espacio. No acciona audio real, brillo, red ni ejecutables.
+No inventa telemetría: monitor muestra sin lectura. El modo juego del
+LAB suprime Cristal y movimiento, sin alterar la política real.
+Eventos `--click=x,y`, `--move=x,y`, `--key=...`, máximo 64; `--clock`
+HH:MM opcional. `--desktop` anterior conserva hash PPM exacto.
+
+Eddi eligió teclado numérico el 25 dic 19:11: Super+Numpad 1-9
+coloca ventana por posición; 5 maximiza 1280x720, 4/6 mitades,
+7/9 superiores y 1/3 inferiores, 8/2 mitad superior/inferior.
+Super+1-9 fila superior cambia workspace, Super+Shift+número mueve
+ventana, KP ordinario sin Super llega a aplicación; Super+F11 alterna
+fullscreen en el núcleo. En la vista maximizada se esconden panel/dock,
+Escape restaura. Minimizar retiene posición en el modelo de muestra.
+
+Distribución adaptable: referencias COSMIC stacks, i3 y Dwindle/master
+https://system76.com/blog/post/cosmic-de-tiling-redesign-and-libcosmic-rebasing
+https://i3wm.org/docs/userguide.html
+https://wiki.hypr.land/configuring/layouts/master-layout/
+El núcleo no_std comparte Grid con Vulkan (dependencia Rust local).
+Capacidad por tamaño utilizable, objetivo mínimo 480x280, división
+equilibrada, resto de píxeles distribuido, margen de 5. En área menor
+al objetivo se conserva al menos una ventana. Al saturar, pila de
+overflow conserva todos los clientes y prioriza foco sin cerrar ni
+mover a espaldas del usuario; contención de posiciones manuales por
+máscaras 2x2, foco gana conflictos, automáticas aprovechan zona libre.
+El último tile representa al cliente reciente de la pila; Alt+Tab,
+dock y aviso ámbar recuperan ventanas. Estado Wayland JSON exporta
+active_windows, visible y stacked; el aviso visual es del laboratorio
+Vulkan. Aún no hay integración de la nueva interfaz Vulkan con las
+superficies reales.
+
+Pruebas Linux: 27 núcleo no_std, 19 Vulkan, 8 adaptador EGL/XWayland.
+Windows: 28 núcleo alloc, 27 no-alloc (+1 test de audio en ambos),
+19 Vulkan. Política de preview verificada con 64 argumentos acotados.
+QEMU hermético: dos clientes Wayland reales, 8 atajos de ventana
+anteriores preservados, [32000,32000] píxeles, GRAFITO-WINDOWS-OK.
+Core y preview prueban nuevo Numpad, no se afirma que se inyectara KP
+en esta regresión QEMU. Capturas Vulkan físicas RTX 3060 en Windows:
+seis aplicaciones abiertas, cuatro tiles visibles y dos agrupadas
+(127011 vértices/3556308 bytes, un draw), sin cerrar ventanas.
+Prueba Linux vuelve pixelexacta de maximizar/restaurar, viejo Cristal
+PPM exacto a 0.24. Windows también restauró el estado exacto en prueba
+previa de mismo diseño. Los tiempos de inicialización/lectura no
+representan FPS. Vulkan Linux físico aún pendiente.
+
+Binario Linux portable SHA256 e0045ca7b121d3dc52f812e44e332cfb60c7fc1a54fe81c0eedb75980823de07.
+Desde sesión ULTRA: `python /windows/Users/Salazar/Grafito-METAL/vivo.py --captura --demo=lleno`.
+Sin --captura abre ventana GTK que muestra el readback Vulkan y admite
+eventos de ratón y teclado en la ventana: números normales para
+escritorio, KP para snap sin grab global, Tab para ciclo, R reinicia
+el laboratorio. Re-render únicamente por interacción, un trabajador,
+no daemon; usa un proceso/render por evento y copia PPM: no es el
+pipeline de producción. La captura portátil se validó en lavapipe;
+GUI GTK no validada en cloud porque el entorno denegó la creación
+del socket Wayland privado; probar en ULTRA. No usar sudo.
+A/EFI e Hyprland intactos; interoperabilidad KMS aislada.

@@ -1,0 +1,744 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Reactive shell preview, driven by the same hit regions as shell_state.
+//! The scene presents model states, not the live system's settings or files.
+use super::*;
+use crate::shell_state::{self as u, App, Rect, Shell};
+fn xy(r: Rect) -> (f32, f32, f32, f32) {
+    (r.x.into(), r.y.into(), r.w.into(), r.h.into())
+}
+fn panel_tile(s: &mut Scene, r: Rect, title: &str, status: &str, enabled: bool, accent: Col) {
+    let (x, y, w, h) = xy(r);
+    s.glass_round(
+        x,
+        y,
+        w,
+        h,
+        12.,
+        c(if enabled { 0x293d42 } else { 0x20262d }),
+    );
+    s.round(
+        x + 13.,
+        y + 14.,
+        30.,
+        30.,
+        9.,
+        if enabled { accent } else { c(0x414b57) },
+    );
+    if enabled {
+        s.path(
+            &[[x + 21., y + 29.], [x + 26., y + 34.], [x + 35., y + 24.]],
+            2.1,
+            c(0x102625),
+        );
+    } else {
+        s.line([x + 21., y + 29.], [x + 35., y + 29.], 2.1, c(0x9da7b4));
+    }
+    s.text(x + 51., y + 24., title, 13., true, c(0xecf0f4));
+    s.text(x + 51., y + 42., status, 11., false, c(0xb4bfca));
+}
+fn slider(s: &mut Scene, r: Rect, label: &str, value: u16, max: u16, note: &str, accent: Col) {
+    let (x, y, w, _) = xy(r);
+    s.text(x, y - 9., label, 13., true, c(0xecf0f4));
+    let v = format!("{value}%");
+    let tw = s.text_width(&v, 12., true);
+    s.text(x + w - tw, y - 9., &v, 12., true, accent);
+    s.round(x, y + 5., w, 10., 5., c(0x37424e));
+    let progress = w * value as f32 / max as f32;
+    if progress > 0. {
+        s.round(x, y + 5., progress, 10., 5., accent);
+    }
+    s.circle(
+        (x + progress).clamp(x + 7., x + w - 7.),
+        y + 10.,
+        8.,
+        c(0xdde7ed),
+    );
+    s.text(x, y + 34., note, 10., false, c(0xaeb7c3));
+}
+fn center_panel(s: &mut Scene, state: &Shell, accent: Col, motion: Option<MotionFrame>) {
+    let start = s.vertices.len();
+    let (x, y, w, h) = xy(u::PANEL);
+    let white = c(0xecf0f4);
+    let muted = c(0xaeb7c3);
+    s.card(x, y, w, h);
+    s.text(x + 20., y + 30., "Centro de control", 20., true, white);
+    s.text(
+        x + 20.,
+        y + 48.,
+        "Configuración de muestra · LAB",
+        11.,
+        false,
+        muted,
+    );
+    panel_tile(
+        s,
+        u::MUTE,
+        "Audio",
+        if state.muted { "Silencio" } else { "Activo" },
+        !state.muted,
+        accent,
+    );
+    panel_tile(
+        s,
+        u::GAME,
+        "Modo juego",
+        if state.gaming {
+            "Ahorro visual"
+        } else {
+            "Desactivado"
+        },
+        state.gaming,
+        accent,
+    );
+    panel_tile(
+        s,
+        u::NETWORK,
+        "Red",
+        if state.network {
+            "Activada (LAB)"
+        } else {
+            "Desactivada"
+        },
+        state.network,
+        accent,
+    );
+    panel_tile(
+        s,
+        u::REDUCED,
+        "Movimiento",
+        if state.gaming {
+            "Por juego"
+        } else if state.reduced {
+            "Reducido"
+        } else {
+            "Normal"
+        },
+        state.reduced,
+        accent,
+    );
+    slider(
+        s,
+        u::VOLUME,
+        "Volumen",
+        state.volume,
+        150,
+        if state.muted {
+            "Silenciado · nivel conservado"
+        } else {
+            "Control de muestra · máx. 150%"
+        },
+        accent,
+    );
+    slider(
+        s,
+        u::BRIGHTNESS,
+        "Brillo",
+        state.brightness,
+        100,
+        "Control de muestra · no altera el monitor",
+        accent,
+    );
+    let (tx, ty, tw, th) = xy(u::THEME);
+    s.round(tx, ty, tw, th, 9., c(0x222a34));
+    s.glass_round(
+        tx + 2. + if state.glass { 0. } else { tw / 2. },
+        ty + 2.,
+        tw / 2. - 4.,
+        th - 4.,
+        7.,
+        c(0x3b4a55),
+    );
+    s.center(
+        tx + tw / 4.,
+        ty + 22.,
+        "Cristal",
+        12.,
+        true,
+        if state.glass { accent } else { muted },
+    );
+    s.center(
+        tx + tw * 0.75,
+        ty + 22.,
+        "Mate",
+        12.,
+        true,
+        if state.glass { muted } else { accent },
+    );
+    s.text(x + 20., 478., "ACENTO", 10., true, muted);
+    for (i, col) in u::ACCENTS.iter().enumerate() {
+        let (ax, ay, aw, ah) = xy(u::accent_rect(i));
+        s.round(
+            ax,
+            ay,
+            aw,
+            ah,
+            8.,
+            if state.accent == i {
+                white
+            } else {
+                c(0x343d46)
+            },
+        );
+        s.round(ax + 2., ay + 2., aw - 4., ah - 4., 6., c(*col));
+        if state.accent == i {
+            s.path(
+                &[
+                    [ax + 23., ay + 15.],
+                    [ax + 28., ay + 20.],
+                    [ax + 38., ay + 10.],
+                ],
+                2.,
+                c(0x142423),
+            );
+        }
+    }
+    s.rect(x + 20., y + h - 64., w - 40., 1., c(0x343d46));
+    s.circle(x + 25., y + h - 43., 4., accent);
+    s.text(
+        x + 37.,
+        y + h - 39.,
+        if state.gaming {
+            "Vulkan · Mate temporal por juego"
+        } else {
+            "Vulkan · controles aislados"
+        },
+        12.,
+        true,
+        white,
+    );
+    s.text(
+        x + 20.,
+        y + h - 21.,
+        "Sin cambiar el audio, red o pantalla del PC.",
+        10.,
+        false,
+        muted,
+    );
+    if let Some(f) = motion {
+        for v in &mut s.vertices[start..] {
+            v.pos[1] += f.panel_y / H * 2.;
+            v.color[3] *= f.opacity;
+        }
+    }
+}
+fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col) {
+    let (x, y, w, h) = xy(r);
+    s.card(x, y, w, h);
+    s.glass_round(x + 1., y + 1., w - 2., 50., 14., c(0x252e39));
+    s.rect(x + 1., y + 35., w - 2., 16., c(0x252e39));
+    s.rect(x + 1., y + 50., w - 2., 1., c(0x3e4a56));
+    for (i, col) in [0xf27475u32, 0xe5b979, 0x78c997].into_iter().enumerate() {
+        let cx = x + 21. + i as f32 * 22.;
+        s.circle(cx, y + 25., 6.2, c(col));
+        match i {
+            0 => {
+                s.line([cx - 2.5, y + 22.5], [cx + 2.5, y + 27.5], 1.2, c(0x4f2020));
+                s.line([cx + 2.5, y + 22.5], [cx - 2.5, y + 27.5], 1.2, c(0x4f2020));
+            }
+            1 => s.line([cx - 3., y + 25.], [cx + 3., y + 25.], 1.4, c(0x4b3618)),
+            _ => s.path(
+                &[[cx - 3., y + 26.], [cx - 3., y + 22.], [cx + 1., y + 22.]],
+                1.2,
+                c(0x20472e),
+            ),
+        }
+    }
+    s.text(x + 90., y + 31., app.label(), 15., true, c(0xecf0f4));
+    s.round(x + w - 160., y + 12., 42., 26., 6., c(0x1c252d));
+    s.center(x + w - 139., y + 30., "LAB", 10., true, accent);
+}
+fn library(s: &mut Scene, r: Rect, state: &Shell, accent: Col) {
+    let (x, y, w, h) = xy(r);
+    let white = c(0xecf0f4);
+    let muted = c(0xb4bfca);
+    s.round(x + 1., y + 51., 174., h - 52., 12., c(0x202832));
+    s.rect(x + 1., y + 51., 174., h - 65., c(0x202832));
+    s.rect(x + 174., y + 51., 1., h - 52., c(0x38424b));
+    s.text(x + 19., y + 78., "FAVORITOS", 10., true, muted);
+    let sections = ["Inicio", "Documentos", "Proyectos", "Descargas", "Juegos"];
+    for (i, name) in sections.into_iter().enumerate() {
+        let yy = y + 92. + i as f32 * 44.;
+        if i == state.section {
+            s.round(x + 10., yy, 154., 39., 8., c(0x33424a));
+            s.round(x + 10., yy + 5., 3., 29., 1., accent);
+        }
+        s.nav_icon(
+            x + 21.,
+            yy + 11.,
+            i,
+            if state.section == i { accent } else { muted },
+        );
+        s.text(
+            x + 48.,
+            yy + 25.,
+            name,
+            13.,
+            state.section == i,
+            if state.section == i { white } else { muted },
+        );
+    }
+    s.text(x + 19., y + h - 70., "UBICACIONES", 10., true, muted);
+    s.round(x + 20., y + h - 53., 15., 12., 3., c(0x758595));
+    s.text(x + 46., y + h - 42., "ULTRA-LinuX", 13., false, muted);
+    let bx = x + w - 108.;
+    for i in 0..2 {
+        let xx = bx + i as f32 * 42.;
+        s.round(
+            xx,
+            y + 12.,
+            40.,
+            28.,
+            7.,
+            if state.list == (i == 1) {
+                c(0x46565d)
+            } else {
+                c(0x1c252d)
+            },
+        );
+        if i == 0 {
+            for a in 0..2 {
+                for b in 0..2 {
+                    s.round(
+                        xx + 12. + a as f32 * 9.,
+                        y + 19. + b as f32 * 8.,
+                        6.,
+                        6.,
+                        1.,
+                        if !state.list { accent } else { muted },
+                    );
+                }
+            }
+        } else {
+            for a in 0..3 {
+                s.line(
+                    [xx + 11., y + 19. + a as f32 * 7.],
+                    [xx + 29., y + 19. + a as f32 * 7.],
+                    1.6,
+                    if state.list { accent } else { muted },
+                );
+            }
+        }
+    }
+    s.text(x + 198., y + 93., sections[state.section], 27., true, white);
+    s.text(
+        x + 198.,
+        y + 119.,
+        "Espacios de trabajo · vista de muestra",
+        13.,
+        false,
+        muted,
+    );
+    s.text(x + 198., y + 145., "BIBLIOTECAS", 10., true, muted);
+    let info = [
+        ("Documentos", "Archivos personales", 0x76b4e9),
+        ("Proyectos", "Entorno de trabajo", 0xab91e6),
+        ("Juegos", "Biblioteca local", 0x7bd3ba),
+        ("Recursos", "Material y activos", 0xe5b979),
+    ];
+    for (i, (name, sub, col)) in info.into_iter().enumerate() {
+        let rr = u::library_item_rect(r, state.list, i);
+        let (xx, yy, ww, hh) = xy(rr);
+        let active = state.section == [1, 2, 4, 3][i];
+        s.glass_round(
+            xx,
+            yy,
+            ww,
+            hh,
+            11.,
+            if active { accent } else { c(0x3a4754) },
+        );
+        s.glass_round(
+            xx + 1.,
+            yy + 1.,
+            ww - 2.,
+            hh - 2.,
+            10.,
+            c(if active { 0x304149 } else { 0x252f3b }),
+        );
+        if state.list {
+            s.folder(xx + 13., yy + 9., c(col));
+            s.text(xx + 77., yy + 24., name, 14., true, white);
+            s.text(xx + 77., yy + 42., sub, 11., false, muted);
+            s.text(xx + ww - 48., yy + 34., ">", 18., false, muted);
+        } else {
+            s.folder(xx + 16., yy + 20., c(col));
+            s.text(xx + 77., yy + 39., name, 15., true, white);
+            s.text(xx + 77., yy + 63., sub, 11., false, muted);
+        }
+    }
+    s.rect(x + 198., y + h - 43., w - 222., 1., c(0x343e48));
+    s.text(
+        x + 198.,
+        y + h - 20.,
+        &format!("Inicio / {} · 4 bibliotecas", sections[state.section]),
+        11.,
+        false,
+        muted,
+    );
+}
+fn app_preview(s: &mut Scene, r: Rect, app: App, state: &Shell, accent: Col) {
+    let (x, y, w, h) = xy(r);
+    let white = c(0xecf0f4);
+    let muted = c(0xb4bfca);
+    match app {
+        App::Library => library(s, r, state, accent),
+        App::Launcher => {
+            s.text(x + 28., y + 93., "Aplicaciones", 27., true, white);
+            s.text(
+                x + 28.,
+                y + 119.,
+                "Selecciona una vista de laboratorio.",
+                13.,
+                false,
+                muted,
+            );
+            for i in 1..7 {
+                let ww = (r.w - 56) / 3;
+                let xx = x + 28. + ((i - 1) % 3) as f32 * ww as f32;
+                let yy = y + 144. + ((i - 1) / 3) as f32 * 114.;
+                s.glass_round(xx, yy, ww as f32 - 12., 100., 12., c(0x293744));
+                s.icon(
+                    xx + 14.,
+                    yy + 12.,
+                    i as u8,
+                    [
+                        0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
+                    ][i],
+                );
+                s.text(xx + 14., yy + 79., u::APPS[i].label(), 14., true, white);
+            }
+        }
+        App::Terminal => {
+            s.round(x + 24., y + 74., w - 48., h - 100., 12., c(0x10151c));
+            s.text(x + 44., y + 109., "ULTRA / GRAFITO", 18., true, accent);
+            s.text(
+                x + 44.,
+                y + 144.,
+                "Shell de muestra · no ejecuta comandos",
+                13.,
+                false,
+                muted,
+            );
+            s.text(
+                x + 44.,
+                y + 189.,
+                &format!("> espacio {:02}", state.active + 1),
+                15.,
+                true,
+                white,
+            );
+            s.text(x + 44., y + 221., "> renderer Vulkan", 15., false, accent);
+            s.text(
+                x + 44.,
+                y + 253.,
+                "> estado de ventana activo",
+                15.,
+                false,
+                muted,
+            );
+            s.round(x + 44., y + 277., 9., 18., 2., accent);
+        }
+        App::Monitor => {
+            s.text(x + 28., y + 95., "Equipo", 27., true, white);
+            s.text(
+                x + 28.,
+                y + 122.,
+                "Telemetría pendiente de conexión al sistema.",
+                13.,
+                false,
+                muted,
+            );
+            for (i, (title, detail)) in [
+                ("CPU", "Sin lectura"),
+                ("RAM", "Sin lectura"),
+                ("GPU / VRAM", "Sin lectura"),
+                ("Presentación", "KMS aislado"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let xx = x + 28. + (i % 2) as f32 * (w - 70.) / 2.;
+                let yy = y + 157. + (i / 2) as f32 * 124.;
+                s.glass_round(xx, yy, (w - 90.) / 2., 110., 11., c(0x26323d));
+                s.text(xx + 16., yy + 31., title, 15., true, white);
+                s.text(xx + 16., yy + 58., detail, 13., false, muted);
+                s.round(xx + 16., yy + 78., (w - 154.) / 2., 5., 2., c(0x455560));
+            }
+        }
+        _ => {
+            s.text(x + 28., y + 96., app.label(), 28., true, white);
+            s.text(
+                x + 28.,
+                y + 125.,
+                "Vista de laboratorio · aplicación aún no conectada",
+                13.,
+                false,
+                muted,
+            );
+            s.glass_round(x + 28., y + 163., w - 56., 170., 15., c(0x252e39));
+            s.icon(
+                x + 53.,
+                y + 190.,
+                if app == App::Games { 4 } else { 3 },
+                0x665cb5,
+            );
+            s.text(
+                x + 116.,
+                y + 210.,
+                if app == App::Games {
+                    "Biblioteca gaming"
+                } else {
+                    "Sesión del navegador"
+                },
+                20.,
+                true,
+                white,
+            );
+            s.text(
+                x + 116.,
+                y + 243.,
+                "La sesión real permanece aislada.",
+                13.,
+                false,
+                muted,
+            );
+        }
+    }
+}
+fn compact(s: &mut Scene, r: Rect, app: App, accent: Col) {
+    let (x, y, w, h) = xy(r);
+    let white = c(0xecf0f4);
+    let muted = c(0xb4bfca);
+    s.text(x + 24., y + 94., app.label(), 24., true, white);
+    s.text(x + 24., y + 120., "Vista compacta · LAB", 12., false, muted);
+    if app == App::Library {
+        for (i, (name, col)) in [
+            ("Documentos", 0x76b4e9),
+            ("Proyectos", 0xab91e6),
+            ("Juegos", 0x7bd3ba),
+            ("Recursos", 0xe5b979),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let ww = (w - 62.) / 2.;
+            let xx = x + 24. + (i % 2) as f32 * (ww + 14.);
+            let yy = y + 140. + (i / 2) as f32 * 65.;
+            s.glass_round(xx, yy, ww, 56., 9., c(0x26333f));
+            s.round(xx + 10., yy + 12., 27., 29., 6., c(col));
+            s.text(xx + 48., yy + 34., name, 13., true, white);
+        }
+    } else if app == App::Terminal {
+        s.round(x + 24., y + 141., w - 48., h - 164., 9., c(0x10151c));
+        s.text(x + 40., y + 177., "> renderer Vulkan", 14., true, accent);
+        s.text(x + 40., y + 206., "> ventana acomodada", 13., false, muted);
+    } else {
+        s.glass_round(x + 24., y + 140., w - 48., h - 164., 10., c(0x26333f));
+        s.text(x + 40., y + 175., "Aplicación de muestra", 15., true, white);
+        s.text(
+            x + 40.,
+            y + 200.,
+            "Sin conexión a la sesión real.",
+            12.,
+            false,
+            muted,
+        );
+    }
+}
+pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> Scene {
+    let glass = state.effective_glass();
+    let mut s = Scene::new(glass);
+    let accent = c(u::ACCENTS[state.accent]);
+    let white = c(0xecefF4);
+    let muted = c(0xaeb7c3);
+    s.gradient(0., 0., W, H, c(0x171c25), c(0x080c12));
+    // Subdued architectural folds, one inexpensive geometry layer per facet.
+    s.quad(
+        [[0., 0.], [810., 0.], [1280., 468.], [0., 330.]],
+        [c(0x172731), c(0x23354a), c(0x202334), c(0x111820)],
+    );
+    s.quad(
+        [[0., 490.], [660., 142.], [1280., 370.], [1280., 720.]],
+        [c(0x14272c), c(0x263e42), c(0x2f2947), c(0x0b1018)],
+    );
+    s.quad(
+        [[0., 640.], [890., 330.], [1280., 498.], [1280., 720.]],
+        [c(0x0d131c), c(0x252d40), c(0x151a28), c(0x0a0e14)],
+    );
+    s.line([0., 640.], [890., 330.], 1., a(accent, 0.24));
+    if !state.full() {
+        s.glass_round(0., 0., W, 40., 0., c(0x1a232c));
+        s.rect(0., 39., W, 1., c(0x384550));
+        s.round(17., 8., 24., 24., 7., c(0x35464a));
+        s.center(29., 25., "G", 15., true, accent);
+        s.text(51., 26., "Grafito", 16., true, white);
+        s.text(144., 26., "Escritorio", 13., false, muted);
+        s.text(226., 26., "Ventanas", 13., false, muted);
+        s.round(427., 5., 340., 30., 9., c(0x192029));
+        for i in 0..9 {
+            let (x, y, w, h) = xy(u::workspace_rect(i));
+            if i == state.active as usize {
+                s.round(x, y, w, h, 7., c(0x3a4b53));
+            }
+            s.center(
+                x + w / 2.,
+                y + 16.,
+                &format!("{:02}", i + 1),
+                11.,
+                true,
+                if i == state.active as usize {
+                    accent
+                } else {
+                    muted
+                },
+            );
+            if state.occupied(i) {
+                s.circle(x + w / 2., y + h - 3., 1.8, accent);
+            }
+        }
+        if state.stacked_count() > 0 {
+            s.round(780., 7., 106., 26., 7., c(0x483a26));
+            s.center(
+                833.,
+                24.,
+                &format!("+{} agrupadas", state.stacked_count()),
+                11.,
+                true,
+                c(0xf5d39a),
+            );
+        } else {
+            s.text(798., 26., clock, 14., true, white);
+        }
+        s.round(900., 9., 83., 22., 6., c(0x26343d));
+        s.center(941., 24., "VULKAN", 10., true, accent);
+        s.text(
+            1000.,
+            26.,
+            if state.gaming { "JUEGO" } else { "LAB" },
+            12.,
+            true,
+            muted,
+        );
+        s.circle(1085., 20., 3., accent);
+        s.text(1096., 26., "ULTRA", 12., true, white);
+        let (px, py, pw, ph) = xy(u::PANEL_BUTTON);
+        s.round(
+            px,
+            py,
+            pw,
+            ph,
+            9.,
+            if state.panel {
+                c(0x3d4e56)
+            } else {
+                c(0x252f38)
+            },
+        );
+        s.center(
+            px + pw / 2.,
+            py + 20.,
+            "Controles",
+            12.,
+            true,
+            if state.panel { accent } else { white },
+        );
+    }
+    let visible = state.layout_view();
+    if !visible.is_empty() {
+        for (win, r) in visible {
+            let start = s.vertices.len();
+            window_frame(&mut s, r, win.app, accent);
+            if r.w >= 740 && r.h >= 500 {
+                app_preview(&mut s, r, win.app, state, accent);
+            } else {
+                compact(&mut s, r, win.app, accent);
+            }
+            if let Some(f) = motion {
+                if !win.maximized {
+                    for v in &mut s.vertices[start..] {
+                        v.pos[1] += f.panel_y / H;
+                        v.color[3] *= 0.6 + 0.4 * f.opacity;
+                    }
+                }
+            }
+        }
+    } else {
+        s.center(
+            640.,
+            310.,
+            &format!("Espacio {:02}", state.active + 1),
+            36.,
+            true,
+            white,
+        );
+        s.center(
+            640.,
+            347.,
+            "Selecciona una aplicación en el dock.",
+            15.,
+            false,
+            muted,
+        );
+    }
+    if state.panel {
+        center_panel(&mut s, state, accent, motion);
+    }
+    if !state.full() {
+        let (dx, dy, dw, dh) = xy(u::DOCK);
+        s.glass_round(dx, dy, dw, dh, 20., c(0x586875));
+        s.glass_round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x26343e));
+        let hover = state.hovered();
+        for i in 0..7 {
+            let (x, y, _, _) = xy(u::dock_rect(i));
+            let lift = if hover == Some(i) {
+                if state.reduced || state.gaming {
+                    0.
+                } else {
+                    motion.map_or(5., |f| f.dock_lift)
+                }
+            } else {
+                0.
+            };
+            s.icon(
+                x,
+                y - lift,
+                i as u8,
+                [
+                    0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
+                ][i],
+            );
+            if state.app_open(u::APPS[i]) || (i == 6 && state.panel) {
+                s.circle(x + 21.5, dy + 58., 2.5, accent);
+            }
+            if hover == Some(i) {
+                let label = u::APPS[i].label();
+                let tw = s.text_width(label, 12., true) + 24.;
+                s.round(x + 21.5 - tw / 2., dy - 37., tw, 29., 8., c(0x252f38));
+                s.center(x + 21.5, dy - 18., label, 12., true, white);
+            }
+        }
+        s.rect(dx + 69., dy + 15., 1., 33., c(0x52606b));
+        s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
+    }
+    s
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rendered_state_changes_and_mesh_bounded() {
+        let mut st = Shell::default();
+        let a = build_shell(&st, None, "19:04");
+        st.dispatch(u::Event::Click(1100, 150));
+        let b = build_shell(&st, None, "19:04");
+        assert!(a.vertices.iter().any(|v| v.uv != [u16::MAX; 2]));
+        assert!(b.vertices.iter().all(|v| v.uv == [u16::MAX; 2]));
+        for v in [&a, &b] {
+            assert!(v.vertices.len() > 1000 && v.vertices.len() < 300000);
+            assert!(v
+                .vertices
+                .iter()
+                .all(|v| v.pos.iter().all(|p| p.is_finite())));
+        }
+    }
+}

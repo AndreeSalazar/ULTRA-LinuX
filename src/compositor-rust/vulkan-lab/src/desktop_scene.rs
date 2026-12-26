@@ -2,7 +2,10 @@
 //! Static design scene. Geometry is backend-independent; Vulkan rasterizes it.
 //! Sample labels are deliberately non-interactive and signal LAB, not telemetry.
 use crate::motion::MotionFrame;
+#[path = "shell_scene.rs"]
+mod shell_scene;
 use fontdue::{Font, FontSettings};
+pub use shell_scene::build_shell;
 use std::f32::consts::PI;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]

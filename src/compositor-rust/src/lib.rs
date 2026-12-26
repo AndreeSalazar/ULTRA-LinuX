@@ -10,6 +10,7 @@ extern crate std;
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 
+pub mod adaptive;
 pub mod controls;
 pub mod input;
 
@@ -107,42 +108,77 @@ impl Rect {
         let height = self.height.checked_sub(double).ok_or(Error::Geometry)?;
         Self::new(self.x + gap, self.y + gap, width, height)
     }
-    fn split(self, gap: u32) -> Result<(Self, Self), Error> {
-        if self.width >= self.height {
-            let span = self.width.checked_sub(gap).ok_or(Error::Geometry)?;
-            let a = span / 2;
-            let b = span - a;
-            Ok((
-                Self::new(self.x, self.y, a, self.height)?,
-                Self::new(self.x + a + gap, self.y, b, self.height)?,
-            ))
+}
+/// Physical numeric keypad directions, relative to the current output region.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SnapPosition(u8);
+impl SnapPosition {
+    pub fn new(n: u8) -> Result<Self, Error> {
+        if (1..=9).contains(&n) {
+            Ok(Self(n))
         } else {
-            let span = self.height.checked_sub(gap).ok_or(Error::Geometry)?;
-            let a = span / 2;
-            let b = span - a;
-            Ok((
-                Self::new(self.x, self.y, self.width, a)?,
-                Self::new(self.x, self.y + a + gap, self.width, b)?,
-            ))
+            Err(Error::Geometry)
         }
     }
+    pub fn number(self) -> u8 {
+        self.0
+    }
+    pub fn mask(self) -> u8 {
+        match self.0 {
+            1 => 4,
+            2 => 12,
+            3 => 8,
+            4 => 5,
+            5 => 15,
+            6 => 10,
+            7 => 1,
+            8 => 3,
+            9 => 2,
+            _ => 0,
+        }
+    }
+    pub fn rect(self, area: Rect) -> Result<Rect, Error> {
+        if self.0 == 5 {
+            return Ok(area);
+        }
+        let left = area.width / 2;
+        let right = area.width - left;
+        let top = area.height / 2;
+        let bottom = area.height - top;
+        let (x, y, w, h) = match self.0 {
+            1 => (area.x, area.y + top, left, bottom),
+            2 => (area.x, area.y + top, area.width, bottom),
+            3 => (area.x + left, area.y + top, right, bottom),
+            4 => (area.x, area.y, left, area.height),
+            6 => (area.x + left, area.y, right, area.height),
+            7 => (area.x, area.y, left, top),
+            8 => (area.x, area.y, area.width, top),
+            9 => (area.x + left, area.y, right, top),
+            _ => return Err(Error::Geometry),
+        };
+        Rect::new(x, y, w, h)
+    }
 }
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Mode {
     Tiled,
     Floating(Rect),
+    Snapped(SnapPosition),
 }
 #[derive(Clone, Copy, Debug)]
 struct Window {
     id: WindowId,
     workspace: Workspace,
     mode: Mode,
+    focus_epoch: u32,
 }
 
 const EMPTY_WINDOW: Window = Window {
     id: 0,
     workspace: Workspace(1),
     mode: Mode::Tiled,
+    focus_epoch: 0,
 };
 
 /// Bounded dense window store; no allocation, no unsafe, insertion order preserved.
@@ -300,6 +336,7 @@ pub struct Desktop {
     fullscreen: [Option<WindowId>; WORKSPACES],
     gate: FrameGate,
     gap: u32,
+    focus_epoch: u32,
 }
 impl Default for Desktop {
     fn default() -> Self {
@@ -310,6 +347,7 @@ impl Default for Desktop {
             fullscreen: [None; WORKSPACES],
             gate: FrameGate::default(),
             gap: 5,
+            focus_epoch: 0,
         }
     }
 }
@@ -325,6 +363,12 @@ impl Desktop {
     }
     pub fn is_empty(&self) -> bool {
         self.windows.is_empty()
+    }
+    pub fn active_window_count(&self) -> usize {
+        self.windows
+            .iter()
+            .filter(|w| w.workspace == self.active)
+            .count()
     }
     pub fn pending_frame(&self) -> bool {
         self.gate.pending()
@@ -372,10 +416,12 @@ impl Desktop {
         if self.windows.len() >= MAX_WINDOWS {
             return Err(Error::Capacity);
         }
+        self.focus_epoch = self.focus_epoch.saturating_add(1);
         self.windows.push(Window {
             id,
             workspace: ws,
             mode: Mode::Tiled,
+            focus_epoch: self.focus_epoch,
         })?;
         if self.fullscreen[ws.index()].is_none() {
             self.focus[ws.index()] = Some(id);
@@ -407,6 +453,8 @@ impl Desktop {
             return Err(Error::Inactive);
         }
         if self.focus[ws.index()] != Some(id) {
+            self.focus_epoch = self.focus_epoch.saturating_add(1);
+            self.windows[i].focus_epoch = self.focus_epoch;
             self.focus[ws.index()] = Some(id);
             self.gate.invalidate();
         }
@@ -475,6 +523,32 @@ impl Desktop {
         }
         Ok(())
     }
+    pub fn is_fullscreen(&self) -> bool {
+        self.fullscreen[self.active.index()].is_some()
+    }
+    /// Repeated snaps are idempotent and do not schedule unnecessary frames.
+    pub fn snap_focused(&mut self, position: SnapPosition) -> Result<bool, Error> {
+        let Some(id) = self.focused() else {
+            return Ok(false);
+        };
+        let i = self.lookup(id)?;
+        let ws = self.active.index();
+        if position.number() == 5 {
+            if self.fullscreen[ws] == Some(id) {
+                return Ok(false);
+            }
+            self.fullscreen[ws] = Some(id);
+        } else {
+            let mode = Mode::Snapped(position);
+            if self.fullscreen[ws].is_none() && self.windows[i].mode == mode {
+                return Ok(false);
+            }
+            self.fullscreen[ws] = None;
+            self.windows[i].mode = mode;
+        }
+        self.gate.invalidate();
+        Ok(true)
+    }
     pub fn toggle_fullscreen(&mut self, id: WindowId) -> Result<(), Error> {
         let i = self.lookup(id)?;
         let ws = self.windows[i].workspace;
@@ -518,25 +592,104 @@ impl Desktop {
             .iter()
             .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
             .count();
+        let focused = self.focused();
+        // Collect non-overlapping snapped regions; focused snap wins any stack.
+        let mut selected = [None; 4];
+        let mut n = 0usize;
+        let mut occupied = 0u8;
+        for pass in 0..2 {
+            for w in self.windows.iter().rev().filter(|w| w.workspace == ws) {
+                if (pass == 0) != (focused == Some(w.id)) {
+                    continue;
+                }
+                if let Mode::Snapped(pos) = w.mode {
+                    let mask = pos.mask();
+                    if mask & occupied == 0 && n < 4 {
+                        selected[n] = Some((w.id, pos));
+                        n += 1;
+                        occupied |= mask;
+                    }
+                }
+            }
+        }
+        let focus_auto = self
+            .windows
+            .iter()
+            .any(|w| Some(w.id) == focused && w.workspace == ws && w.mode == Mode::Tiled);
+        // If snapped windows fill all four quadrants and the user focuses an
+        // automatic window, temporarily show it in a bottom-right stack slot.
+        // No window is closed or moved to another workspace.
+        if occupied == 15 && focus_auto {
+            occupied = 0;
+            for slot in &mut selected {
+                if slot.is_some_and(|(_, p)| p.mask() & 8 != 0) {
+                    *slot = None;
+                }
+                if let Some((_, p)) = slot {
+                    occupied |= p.mask();
+                }
+            }
+        }
+        let auto_area = if occupied == 0 {
+            Some(output)
+        } else {
+            // Largest contiguous free region on the same keypad grid.
+            [5u8, 4, 6, 8, 2, 7, 9, 1, 3]
+                .into_iter()
+                .filter_map(|n| SnapPosition::new(n).ok())
+                .filter(|p| p.mask() & occupied == 0)
+                .filter_map(|p| p.rect(output).ok())
+                .max_by_key(|r| u64::from(r.width()) * u64::from(r.height()))
+        };
         if tiled_count != 0 {
-            let mut rest = output.inset(self.gap)?;
-            for (i, w) in self
-                .windows
-                .iter()
-                .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
-                .enumerate()
-            {
-                let r = if i + 1 == tiled_count {
-                    rest
-                } else {
-                    let (a, b) = rest.split(self.gap)?;
-                    rest = b;
-                    a
-                };
+            if let Some(area) = auto_area {
+                let grid = adaptive::Grid::plan(area, tiled_count, self.gap)?;
+                let cap = grid.visible();
+                // A crowded group reserves its final tile for the most recently
+                // focused client in the overflow tail. Clicking a base tile does
+                // not exchange the overflow representative or move other tiles.
+                let stacked = tiled_count > cap;
+                let base = cap - usize::from(stacked);
+                let mut i = 0usize;
+                let mut representative: Option<&Window> = None;
+                for w in self
+                    .windows
+                    .iter()
+                    .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
+                {
+                    if i < base {
+                        buffer.append(Placement {
+                            id: w.id,
+                            rect: grid.rect(i)?,
+                            focused: focused == Some(w.id),
+                            fullscreen: false,
+                        })?;
+                        i += 1;
+                    } else if stacked {
+                        if representative.is_none_or(|r| {
+                            (focused == Some(w.id), w.focus_epoch)
+                                > (focused == Some(r.id), r.focus_epoch)
+                        }) {
+                            representative = Some(w);
+                        }
+                    }
+                }
+                if let Some(w) = representative {
+                    buffer.append(Placement {
+                        id: w.id,
+                        rect: grid.rect(i)?,
+                        focused: focused == Some(w.id),
+                        fullscreen: false,
+                    })?;
+                }
+            }
+        }
+        for w in self.windows.iter().filter(|w| w.workspace == ws) {
+            if let Some((id, pos)) = selected.iter().flatten().find(|(id, _)| *id == w.id) {
                 buffer.append(Placement {
-                    id: w.id,
-                    rect: r,
-                    focused: self.focused() == Some(w.id),
+                    id: *id,
+                    rect: pos.rect(output)?,
+                    focused: focused == Some(*id),
                     fullscreen: false,
                 })?;
             }
@@ -550,7 +703,7 @@ impl Desktop {
                 buffer.append(Placement {
                     id: w.id,
                     rect: Rect::new(x, y, width, height)?,
-                    focused: self.focused() == Some(w.id),
+                    focused: focused == Some(w.id),
                     fullscreen: false,
                 })?;
             }
@@ -649,6 +802,63 @@ mod tests {
         assert_eq!(Rect::new(u32::MAX, 0, 2, 2), Err(Error::Geometry));
     }
     #[test]
+    fn crowded_auto_focus_and_snap_conflicts() {
+        let mut d = Desktop::default();
+        let ws = Workspace::new(1).unwrap();
+        let a = Rect::new(0, 0, 1280, 720).unwrap();
+        for id in 1..=9 {
+            d.map(id, ws).unwrap();
+        }
+        assert_eq!(d.active_window_count(), 9);
+        let out = layout(&d, a).unwrap();
+        assert_eq!(out.len(), 4);
+        assert!(out.iter().any(|p| p.id == 9 && p.focused));
+        d.focus(1).unwrap();
+        assert!(layout(&d, a).unwrap().iter().any(|p| p.id == 9));
+        d.focus(8).unwrap();
+        assert!(layout(&d, a)
+            .unwrap()
+            .iter()
+            .any(|p| p.id == 8 && p.focused));
+        d.snap_focused(SnapPosition::new(4).unwrap()).unwrap();
+        d.focus(9).unwrap();
+        d.snap_focused(SnapPosition::new(6).unwrap()).unwrap();
+        let out = layout(&d, a).unwrap();
+        assert_eq!(out.len(), 2);
+        assert!(!out[0].rect.overlaps(out[1].rect));
+        d.focus(7).unwrap();
+        let out = layout(&d, a).unwrap();
+        assert!(out.iter().any(|p| p.id == 7 && p.focused));
+        assert_eq!(d.active_window_count(), 9);
+    }
+    #[test]
+    fn keypad_snap_exact_and_resize_safe() {
+        let mut d = Desktop::default();
+        d.map(1, Workspace::new(1).unwrap()).unwrap();
+        let area = Rect::new(10, 20, 1281, 721).unwrap();
+        assert!(d.snap_focused(SnapPosition::new(4).unwrap()).unwrap());
+        assert!(!d.snap_focused(SnapPosition::new(4).unwrap()).unwrap());
+        d.map(2, Workspace::new(1).unwrap()).unwrap();
+        d.snap_focused(SnapPosition::new(6).unwrap()).unwrap();
+        let a = layout(&d, area).unwrap();
+        assert_eq!(a[0].rect, Rect::new(10, 20, 640, 721).unwrap());
+        assert_eq!(a[1].rect, Rect::new(650, 20, 641, 721).unwrap());
+        assert!(!a[0].rect.overlaps(a[1].rect));
+        d.snap_focused(SnapPosition::new(5).unwrap()).unwrap();
+        assert_eq!(layout(&d, area).unwrap()[0].rect, area);
+        assert!(d.is_fullscreen());
+        d.toggle_fullscreen(2).unwrap();
+        assert_eq!(layout(&d, area).unwrap().as_slice(), a.as_slice());
+        for n in 1..=9 {
+            assert!(area.contains(SnapPosition::new(n).unwrap().rect(area).unwrap()));
+        }
+        assert!(SnapPosition::new(0).is_err());
+        assert!(SnapPosition::new(1)
+            .unwrap()
+            .rect(Rect::new(0, 0, 1, 1).unwrap())
+            .is_err());
+    }
+    #[test]
     fn fullscreen_only_visible_and_per_workspace() {
         let mut d = Desktop::default();
         d.map(1, ws(1)).unwrap();
@@ -707,7 +917,16 @@ mod tests {
             d.map(id, ws(1)).unwrap();
         }
         let mut buffer = LayoutBuffer::default();
-        assert_eq!(d.layout_into(output(), &mut buffer), Err(Error::Geometry));
+        d.layout_into(output(), &mut buffer).unwrap();
+        assert!(buffer.len() < MAX_WINDOWS);
+        assert!(buffer
+            .iter()
+            .any(|p| p.id == MAX_WINDOWS as u64 && p.focused));
+        assert_eq!(d.active_window_count(), MAX_WINDOWS);
+        assert_eq!(
+            d.layout_into(Rect::new(0, 0, 2, 2).unwrap(), &mut buffer),
+            Err(Error::Geometry)
+        );
         assert!(buffer.is_empty());
         for id in 1..=MAX_WINDOWS as u64 - 2 {
             d.unmap(id).unwrap();

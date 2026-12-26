@@ -1,0 +1,13 @@
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Launcher, shown: true, maximized: false, placement: None, order: 6, created: 6 }) panel=false volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=5 scope=LAB
+GRAFITO_CAPACITY open=6 stacked=2
+GRAFITO_WINDOW Library rect=Rect { x: 5, y: 45, w: 632, h: 292 }
+GRAFITO_WINDOW Terminal rect=Rect { x: 642, y: 45, w: 633, h: 292 }
+GRAFITO_WINDOW Browser rect=Rect { x: 5, y: 342, w: 632, h: 293 }
+GRAFITO_WINDOW Launcher rect=Rect { x: 642, y: 342, w: 633, h: 293 }
+VULKAN_DEVICE llvmpipe (LLVM 19.1.7, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.305
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=false drm_id=false pci_bus=false
+VULKAN_DESKTOP_MESH vertices=127011 bytes=3556308 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=llvmpipe (LLVM 19.1.7, 256 bits) hardware=false pixels=921600 elapsed_ms=66.911 (setup+render+diagnostic readback, not FPS)
+
+Captura: /workspace/scratch/5d7a9f2ad346/vivo025/verified/grafito-vivo-944_8xka/grafito.ppm
