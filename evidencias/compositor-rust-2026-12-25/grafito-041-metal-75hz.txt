@@ -1,0 +1,222 @@
+VERDE [GPU]: nodos GPU, control y modeset preparados
+GRAFITO_NVIDIA_PREP_PASS
+GRAFITO KMS 0.41 | metal-session | /dev/dri/card1 | BOUNDED
+00:00:00.000 [INFO] [seatd/seat.c:48] Created VT-bound seat seat0
+00:00:00.000 [INFO] [seatd/seatd.c:194] seatd started
+00:00:00.002 [INFO] [seatd/server.c:145] New client connected (pid: 1885, uid: 1000, gid: 1000)
+00:00:00.002 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.002 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+KMS_ROUTE connector=828 crtc=205 mode=1920x1080 refresh=60 scope=query_only
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0000000000000000 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606010 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606011 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606012 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606013 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606014 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606015 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0000000000000000 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606010 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606011 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606012 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606013 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606014 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606015 mode=1920x1080
+KMS_MODIFIERS count=14 scope=query_only
+GRAFITO_SEAT_RELEASE_PASS
+00:00:00.006 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:00.015 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:00.015 [INFO] [seatd/client.c:480] Client disconnected
+00:00:00.018 [INFO] [seatd/server.c:145] New client connected (pid: 1887, uid: 1000, gid: 1000)
+00:00:00.018 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.018 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+KMS_ATOMIC_TEST_PASS 1920x1080 pitch=7680 fb=framebuffer::Handle(849); no display changed
+KMS_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:00.035 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:00.045 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:00.045 [INFO] [seatd/client.c:480] Client disconnected
+GRAFITO_KMS_TEST_ONLY_PASS
+00:00:00.048 [INFO] [seatd/server.c:145] New client connected (pid: 1889, uid: 1000, gid: 1000)
+00:00:00.048 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.048 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+GRAFITO_VULKAN_DRM_MATCH NVIDIA GeForce RTX 3060 primary=226:1
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606015 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606015 1920x1080
+GRAFITO_FOREIGN_QUEUE supported=true
+GRAFITO_VULKAN_CLEAR_PASS 1920x1080 fence=true readback=0 foreign_release=false
+GRAFITO_VULKAN_DMA_KMS_TEST_PASS 1920x1080 pitch=7680 offset=0 modifier=0x0300000000606010 no_modeset=true
+GRAFITO_VULKAN_DMA_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:00.275 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:00.279 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:00.279 [INFO] [seatd/client.c:480] Client disconnected
+GRAFITO_DMA_BRIDGE_PASS
+00:00:00.289 [INFO] [seatd/server.c:145] New client connected (pid: 1908, uid: 1000, gid: 1000)
+00:00:00.289 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.289 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+GRAFITO_INPUT_SEAT_PASS keyboards=3 pointers=1 key_logging=false
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+GRAFITO_VULKAN_DRM_MATCH NVIDIA GeForce RTX 3060 primary=226:1
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606015 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606015 1920x1080
+GRAFITO_FOREIGN_QUEUE supported=true
+GRAFITO_PRISMA_NATIVE vertices=92073 vertex_bytes=2578044 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+GRAFITO_VULKAN_CLEAR_PASS 1920x1080 fence=true readback=0 foreign_release=true
+GRAFITO_VULKAN_DMA_KMS_TEST_PASS 1920x1080 pitch=7680 offset=0 modifier=0x0300000000606010 no_modeset=true
+GRAFITO_PRISMA_NATIVE vertices=92073 vertex_bytes=2578044 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+GRAFITO_VULKAN_CLEAR_PASS 1920x1080 fence=true readback=0 foreign_release=true
+GRAFITO_VULKAN_DMA_KMS_TEST_PASS 1920x1080 pitch=7680 offset=0 modifier=0x0300000000606010 no_modeset=true
+GRAFITO_DISPLAY_ACTIVE 1920x1080@75 logical=1280x720
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_CLIENT_DMA_GLOBAL formats=28 sync=implicit_read_fence
+[E][17:26:34.304715] mod.rt       | [     module-rt.c:  295 pw_rtkit_bus_get()] Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+[W][17:26:34.304742] mod.rt       | [     module-rt.c:  975 rtkit_get_bus()] Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+GRAFITO_AUDIO_PROCESSES count=3 socket=true
+GRAFITO_NATIVE_APP_STARTED kind=editor
+[E][17:26:34.329782] mod.rt       | [     module-rt.c:  295 pw_rtkit_bus_get()] Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+[W][17:26:34.329806] mod.rt       | [     module-rt.c:  975 rtkit_get_bus()] Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+E 17:26:34.331309             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 17:26:34.331333             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+dbus-daemon[1907]: [session uid=1000 pid=1907 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.3' (uid=1000 pid=1920 comm="/usr/bin/wireplumber")
+dbus-daemon[1907]: [session uid=1000 pid=1907 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
+fuse: device /dev/fuse not found. Kernel module not loaded?
+N 17:26:34.348029 wp-internal-comp-l ../wireplumber/lib/wp/private/internal-comp-loader.c:589:on_component_loaded: <WpCore:0x55d0cf3bc630> optional component 'support.system-dbus [module: libwireplumber-module-dbus-connection]' failed to load: Failed to connect to bus: Could not connect: No such file or directory
+N 17:26:34.348038 wp-internal-comp-l ../wireplumber/lib/wp/private/internal-comp-loader.c:641:wp_component_array_load_task_execute_step: <WpCore:0x55d0cf3bc630> skipping component 'support.modem-manager [module: libwireplumber-module-modem-manager]' because some of its dependencies were not loaded
+N 17:26:34.348042 wp-internal-comp-l ../wireplumber/lib/wp/private/internal-comp-loader.c:641:wp_component_array_load_task_execute_step: <WpCore:0x55d0cf3bc630> skipping component 'hooks.device.profile.find-voice-call [script/lua: device/find-voice-call-profile.lua]' because some of its dependencies were not loaded
+E 17:26:34.357899             mod.rt ../pipewire/src/modules/module-rt.c:295:pw_rtkit_bus_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+W 17:26:34.357905             mod.rt ../pipewire/src/modules/module-rt.c:975:rtkit_get_bus: Realtime scheduling disabled: insufficient realtime privileges, Portal not found on session bus, and no system bus for RTKit: Connection refused
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1920x1080 hold_ms=0
+GRAFITO_SESSION_UNTIMED exit=super_shift_m
+dbus-daemon[1907]: [session uid=1000 pid=1907 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.8' (uid=1000 pid=1922 comm="/usr/bin/python /tmp/grafito-seat.jcebCH/native-ed")
+dbus-daemon[1907]: [session uid=1000 pid=1907 pidfd=5] Successfully activated service 'org.a11y.Bus'
+GRAFITO_GTK_NATIVE_READY
+dbus-daemon[1952]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=1000 pid=1922 comm="/usr/bin/python /tmp/grafito-seat.jcebCH/native-ed")
+dbus-daemon[1952]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+GRAFITO_MAP id=1
+N 17:26:34.859435 wp-internal-comp-l ../wireplumber/lib/wp/private/internal-comp-loader.c:589:on_component_loaded: <WpCore:0x55d0cf3bc630> optional component 'support.logind [module: libwireplumber-module-logind]' failed to load: failed to start systemd logind monitor: -2 (No such file or directory)
+N 17:26:34.859446 wp-internal-comp-l ../wireplumber/lib/wp/private/internal-comp-loader.c:641:wp_component_array_load_task_execute_step: <WpCore:0x55d0cf3bc630> skipping component 'monitor.bluez.seat-monitoring [virtual]' because some of its dependencies were not loaded
+E 17:26:34.861692           spa.dbus ../pipewire/spa/plugins/support/dbus.c:357:impl_connection_get: Failed to connect to system bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+E 17:26:34.861698         spa.bluez5 ../pipewire/spa/plugins/bluez5/bluez5-dbus.c:7427:impl_init: failed to get dbus connection
+N 17:26:34.862219          wp-device ../wireplumber/lib/wp/device.c:1003:wp_spa_device_new_from_spa_factory: SPA handle 'api.bluez5.enum.dbus' could not be loaded; is it installed?
+N 17:26:34.862227   s-monitors-bluez enumerate-device.lua:47:createMonitor: PipeWire's BlueZ SPA plugin is missing or broken. Bluetooth devices will not be supported.
+E 17:26:34.862444    spa.bluez5.midi ../pipewire/spa/plugins/bluez5/midi-enum.c:806:impl_init: Creating GDBus connection failed: Could not connect: No such file or directory
+N 17:26:34.862450          wp-device ../wireplumber/lib/wp/device.c:1003:wp_spa_device_new_from_spa_factory: SPA handle 'api.bluez5.midi.enum' could not be loaded; is it installed?
+N 17:26:34.862455         s-monitors bluez-midi.lua:95:createMonitor: PipeWire's BlueZ MIDI SPA missing or broken. Bluetooth not supported.
+E 17:26:34.862497 spa.bluez5.midi.no ../pipewire/spa/plugins/bluez5/midi-node.c:1977:impl_init: failed to get dbus connection: Could not connect: No such file or directory
+E 17:26:34.862505        pw.resource ../pipewire/src/pipewire/resource.c:255:pw_resource_errorf_id: can't create node: Input/output error
+W 17:26:34.862507            wp-node ../wireplumber/lib/wp/node.c:969:wp_impl_node_new_from_pw_factory: failed to create node from factory 'spa-node-factory'
+N 17:26:34.862511         s-monitors bluez-midi.lua:130:createServers: Failed to create BLE MIDI server.
+N 17:26:34.863563          wp-device ../wireplumber/lib/wp/device.c:1003:wp_spa_device_new_from_spa_factory: SPA handle 'api.libcamera.enum.manager' could not be loaded; is it installed?
+N 17:26:34.863570 s-monitors-libcame enumerate-device.lua:30:chunk: PipeWire's libcamera SPA plugin is missing or broken. Some camera types may not be supported.
+GRAFITO_UNMAP id=1
+GRAFITO_BRAVE_STARTED scope=isolated_profile
+[1959:1959:1225/172644.640870:FATAL:sandbox/linux/suid/client/setuid_sandbox_host.cc:172] The SUID sandbox helper binary was found, but is not configured correctly. Rather than run without sandboxing I'm aborting now. You need to make sure that /opt/brave/chrome-sandbox is owned by root and has mode 4755.
+[1968:1968:0100/000000.656948:ERROR:content/zygote/zygote_linux.cc:662] write: Broken pipe (32)
+GRAFITO_LIVE_FLIPS count=256 buffers=2 readback=0
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_NATIVE_WAYLAND_PASS frames=256 commits=21 presented=256 copied_client_pixels=12153240 readback=0 dma_presented=0 scope=actual_wayland
+GRAFITO_MESH_STATS rebuilds=23 cursor_updates=233 upload_bytes=29252076
+GRAFITO_CLIENT_DMA_STATS imports=0 draws=0 readback=0
+W 17:26:53.972137  wp-client-context ../wireplumber/lib/wp/private/client-context.c:215:core_error: <WpClientContext:0x55d0cf531300> client context connection error: connection error
+GRAFITO_VULKAN_DMA_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:20.504 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:20.513 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:20.513 [INFO] [seatd/client.c:480] Client disconnected
+A connection to the bus can't be made
+GRAFITO_METAL_WAYLAND_PASS
+00:00:20.518 [INFO] [seatd/seatd.c:218] seatd stopped
+GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS

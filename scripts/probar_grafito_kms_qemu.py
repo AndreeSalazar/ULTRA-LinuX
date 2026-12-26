@@ -6,7 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
-p.add_argument('--package-menu',action='store_true'); p.add_argument('--menu-boot',action='store_true'); p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
+p.add_argument('--namespace-test',action='store_true'); p.add_argument('--package-menu',action='store_true'); p.add_argument('--menu-boot',action='store_true'); p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
@@ -153,6 +153,43 @@ try:
     cmd('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
     cmd('ultra-entrar /usr/bin/bash -c "modprobe virtio_gpu || modprobe bochs || true; ls -l /dev/dri; cat /sys/class/dmi/id/product_name; cat /sys/class/dmi/id/sys_vendor"')
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --inspect /dev/dri/card0"')
+    if a.namespace_test:
+        import shlex
+        priv='/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all'
+        test=priv+' /usr/bin/unshare --user --map-root-user /usr/bin/true'
+        t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(test),20,check=False)
+        assert re.search(r'KMS_CMD_\d+:[1-9]\d*\n',t), 'chroot unexpectedly permitted userns'
+        t=cmd("/bin/ultra-raiz /arch /usr/bin/bash -c "+shlex.quote(test+" && echo GRAFITO_USERNS_PIVOT_PASS"),20)
+        assert 'GRAFITO_USERNS_PIVOT_PASS' in t
+        # Inspect real Chromium renderer security in the isolated guest, rather
+        # than assuming a headless page load will complete without a desktop.
+        guest = """set -eu
+test -x /opt/brave/brave
+r=$(mktemp -d /tmp/grafito-brave-qemu.XXXXXX)
+chown ultra:ultra "$r"; chmod 700 "$r"
+""" + priv + """ /usr/bin/env -i PATH=/usr/bin HOME="$r" XDG_RUNTIME_DIR="$r" /usr/bin/dbus-run-session -- /usr/bin/timeout -k 3s 22s /opt/brave/brave --headless --disable-gpu --disable-dev-shm-usage --disable-background-networking --disable-component-update --no-first-run --no-default-browser-check --user-data-dir="$r/profile" about:blank > "$r/brave.log" 2>&1 &
+p=$!
+ok=0
+for i in $(seq 1 100); do
+  for f in /proc/[0-9]*/cmdline; do
+    grep -aqF -- '$r/profile' "$f" || grep -aqF -- "$r/profile" "$f" || continue
+    grep -aqF -- '--type=renderer' "$f" || continue
+    status=${f%/cmdline}/status
+    if awk '/^Seccomp:/ {s=$2} /^NoNewPrivs:/ {n=$2} /^NSpid:/ {p=NF-1} END {exit !(s==2 && n==1 && p>=2)}' "$status"; then
+      grep -E '^(Uid|NSpid|NoNewPrivs|Seccomp):' "$status"
+      echo GRAFITO_BRAVE_RENDERER_SANDBOX_PASS; ok=1; break
+    fi
+  done
+  [ "$ok" = 0 ] || break
+  kill -0 "$p" 2>/dev/null || break
+  sleep .15
+done
+wait "$p" || true
+tail -n 12 "$r/brave.log"
+test "$ok" = 1
+"""
+        t=cmd("/bin/ultra-raiz /arch /usr/bin/bash -c "+shlex.quote(guest),60)
+        assert 'GRAFITO_BRAVE_RENDERER_SANDBOX_PASS' in t and 'FATAL:sandbox' not in t
     if a.seat:
         import shlex
         guest='/usr/bin/bash /tmp/seat-supervisor.sh /tmp/grafito-kms-lab qemu'

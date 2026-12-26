@@ -41,14 +41,23 @@ case "$profile" in
         udevadm trigger --action=add --type=devices
         udevadm settle --timeout=15
         /usr/bin/bash /usr/local/libexec/ultra-preparar-nvidia 9>&-
-        echo 'GRAFITO_NVIDIA_PREP_PASS';;
+        echo 'GRAFITO_NVIDIA_PREP_PASS'
+        # Reuse existing ULTRA device/network/storage preparation inside the private root.
+        /usr/bin/bash /usr/local/libexec/ultra-preparar-red 9>&- || echo 'AMARILLO [RED]: red no disponible'
+        /usr/bin/bash /usr/local/libexec/ultra-preparar-hora 9>&- >/run/ultra-escritorio/grafito-hora.log 2>&1 &
+        for driver in snd_usb_audio snd_hda_codec_realtek snd_hda_codec_hdmi snd_hda_generic; do
+            modprobe "$driver" 9>&- || echo "AMARILLO [AUDIO]: no se pudo cargar $driver"
+        done
+        /usr/bin/bash /usr/local/libexec/ultra-preparar-juegos 9>&- || echo 'AMARILLO [JUEGOS]: home temporal'
+        /usr/bin/bash /usr/local/libexec/ultra-preparar-bibliotecas 9>&- || echo 'AMARILLO [BIBLIOTECAS]: revisar carpetas'
+        ;;
     qemu)
         grep -qi QEMU /sys/class/dmi/id/sys_vendor || exit 2
         export SEATD_VTBOUND=0
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.41 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.41.1 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -92,9 +101,24 @@ else
     chown ultra:ultra "$runtime"
     chmod 700 "$runtime"
     home=$(getent passwd ultra | cut -d: -f6)
+    if mountpoint -q /juegos && [[ -d /juegos/usuarios/ultra ]]; then home=/juegos/usuarios/ultra; fi
+    # Same bounded audio scheduling limits as established desktop; capabilities stay zero.
+    if ulimit -H -r 88 && ulimit -S -r 88 && ulimit -H -e 31 && ulimit -S -e 31 && ulimit -S -R 200000 && ulimit -H -R 200000; then
+        echo "GRAFITO_AUDIO_RT_LIMITS rtprio=$(ulimit -r) rttime_us=$(ulimit -R)"
+    else
+        echo 'AMARILLO [AUDIO-RT]: limits no disponibles'
+    fi
+    if /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/unshare --user --map-root-user /usr/bin/true; then
+        echo 'GRAFITO_USERNS_SANDBOX_PASS'
+    else
+        echo 'GRAFITO_USERNS_SANDBOX_UNAVAILABLE: usar perfil ultra-raiz no chroot'
+    fi
+    if [[ -x /usr/local/bin/ultra-sonido ]]; then
+        /usr/bin/timeout 5s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" LANG=C.UTF-8 /usr/local/bin/ultra-sonido preparar 9>&- || echo 'AMARILLO [SONIDO]: se conserva configuracion existente'
+    fi
     client=$(dirname "$bin")/native-editor.py
     [[ -f "$client" && -d "$home" ]] || exit 2
-    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME="$home" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- "$bin")
+    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- "$bin")
     if [[ $profile == metal-session ]]; then
         "${command[@]}" --seat-vulkan-session "$card" 9>&-
     else
