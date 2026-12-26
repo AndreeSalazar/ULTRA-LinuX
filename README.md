@@ -18,6 +18,10 @@ Diseño, ingeniería e integración: <strong>Eddi Andreé Salazar Matos</strong>
 
 ## Grafito
 
+**Grafito 0.53.1 (experimental en METAL):** [Ónix/Eclipse](docs/GRAFITO-0531-ONIX-ECLIPSE.md), [galería y audio corregido](docs/GRAFITO-0531-GALERIA-AUDIO-LINUX.md). Dying Light 2 funciona a 1080p; 0.50 estable y Hyprland se conservan como rescate. La cadencia física aún requiere auditoría.
+
+**Jerarquía y maduración 0.54:** [108 reglas Vulkan/KMS con puertas de prueba](docs/GRAFITO-054-REGLAS-VULKAN-KMS.md) · [registro verificable JSON](docs/GRAFITO-054-REGLAS-VULKAN-KMS.json). Se separan presentación, memoria, entrada, recuperación y escritorio con SUPER GRAFO; no se instala una versión nueva sin regresión y aprobación.
+
 **Grafito 0.47 (candidato local):** [XWayland bajo demanda, prueba Xlib y cierre](docs/GRAFITO-DIARIO-047.md). 0.46 sigue activo en METAL.
 
 **Grafito 0.46 (candidato METAL):** [emojis, fuentes e iconos](docs/GRAFITO-DIARIO-046.md), [diálogos y pruebas QEMU de 0.45](docs/GRAFITO-DIARIO-045.md). 0.44 se conserva como respaldo; validación física pendiente.

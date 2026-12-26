@@ -1,0 +1,1111 @@
+{
+  "schema": 1,
+  "baseline": "Grafito 0.53.1; audit 0.54",
+  "groups": {
+    "MET": {
+      "title": "Medición, evidencia y aceptación",
+      "scope": [
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/telemetry.rs",
+        "kms-lab/src/vulkan_bridge.rs"
+      ]
+    },
+    "SCH": {
+      "title": "Planificador por salida y presupuesto",
+      "scope": [
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/vulkan_bridge.rs",
+        "wayland-lab/src/native.rs"
+      ]
+    },
+    "SYNC": {
+      "title": "Sincronización Vulkan y propiedad",
+      "scope": [
+        "kms-lab/src/vulkan_bridge.rs",
+        "kms-lab/src/dma_client.rs",
+        "kms-lab/src/client_overlay.rs"
+      ]
+    },
+    "DMA": {
+      "title": "Importaciones DMA-BUF y memoria",
+      "scope": [
+        "kms-lab/src/dma_client.rs",
+        "kms-lab/src/modifier_blob.rs",
+        "kms-lab/src/gbm_path.rs"
+      ]
+    },
+    "DMG": {
+      "title": "Daño, composición y cachés",
+      "scope": [
+        "wayland-lab/src/native.rs",
+        "kms-lab/src/client_overlay.rs",
+        "kms-lab/src/prisma_render.rs",
+        "kms-lab/src/wallpaper.rs"
+      ]
+    },
+    "KMS": {
+      "title": "DRM/KMS, pageflip y scanout",
+      "scope": [
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/vulkan_bridge.rs",
+        "kms-lab/src/main.rs"
+      ]
+    },
+    "REC": {
+      "title": "Recuperación, revocación y aislamiento",
+      "scope": [
+        "kms-lab/src/seat.rs",
+        "kms-lab/seat-supervisor.sh",
+        "kms-lab/src/direct_present.rs",
+        "wayland-lab/src/close_worker.rs"
+      ]
+    },
+    "INPUT": {
+      "title": "Entrada, foco y ventanas",
+      "scope": [
+        "kms-lab/src/native_input.rs",
+        "kms-lab/src/shortcut_map.rs",
+        "wayland-lab/src/native.rs",
+        "wayland-lab/src/lib.rs",
+        "wayland-lab/src/x11.rs"
+      ]
+    },
+    "WAY": {
+      "title": "Protocolos y compatibilidad",
+      "scope": [
+        "wayland-lab/src/lib.rs",
+        "wayland-lab/src/native.rs",
+        "wayland-lab/src/x11.rs",
+        "wayland-lab/src/xauth.rs"
+      ]
+    },
+    "UI": {
+      "title": "Servicios y escritorio",
+      "scope": [
+        "kms-lab/src/native_app.rs",
+        "wayland-lab/native-editor.py",
+        "wayland-lab/src/capture_clipboard.rs",
+        "kms-lab/src/capture.rs"
+      ]
+    },
+    "REL": {
+      "title": "Integración, configuración y liberación",
+      "scope": [
+        "kms-lab/seat-supervisor.sh",
+        "kms-lab/src/main.rs",
+        "wayland-lab/native-editor.py"
+      ]
+    },
+    "BMO": {
+      "title": "Contratos Invoke / Wait (inspiracion BMO, espacio usuario)",
+      "scope": [
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/vulkan_bridge.rs",
+        "wayland-lab/src/native.rs",
+        "src/invoke_wait.rs"
+      ]
+    },
+    "FAST": {
+      "title": "Carril nativo validado y ciclos bajos",
+      "scope": [
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/vulkan_bridge.rs",
+        "kms-lab/src/dma_client.rs"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "MET-01",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Distinguir FPS del juego, callbacks Wayland, submit Vulkan y flips KMS completados.",
+      "gate": "MangoHUD y contador KMS separados en la misma escena, 60 s.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-02",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Registrar todos los intervalos en escena activa, incluidos superiores a tres periodos; separar idle y descartes.",
+      "gate": "Traza sintética 13/26/120 ms conserva el pico y p99.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-03",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Usar frecuencia nativa 74973 mHz, no redondeo como prueba de rendimiento.",
+      "gate": "Comparar EDID/mode y presupuesto 13.338 ms.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-04",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Anotar driver, kernel, resolución, límite FPS, VSync, Proton y escena de juego.",
+      "gate": "Metadatos pareados completos para Grafito y Hyprland.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-05",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Medir p50/p95/p99, 1% low del juego, peor intervalo y porcentaje de misses.",
+      "gate": "Misma escena 3 rondas de 60 s, informe por subsistema.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-06",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Desglosar CPU de compositor/procesos/hilos; GPU fence wall no equivale a ejecución GPU.",
+      "gate": "PSS, utilización por hilo y timestamps GPU si soportados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-07",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Medir PSI CPU/memoria/I/O, OOM, VRAM, clocks y temperatura sin modificar límites.",
+      "gate": "Muestreo acotado, fecha y fuente real; sin lectura de teclas.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-08",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Evitar logs por cuadro y capturas durante benchmark de rendimiento.",
+      "gate": "Histograma fijo y ventana de 5 s, memoria estable.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-09",
+      "group": "MET",
+      "priority": "P1",
+      "rule": "Separar fullscreen opaco, ventanas mixtas, idle y cambios de workspace.",
+      "gate": "Contadores por ruta y transiciones explícitas.",
+      "status": "pendiente"
+    },
+    {
+      "id": "MET-10",
+      "group": "MET",
+      "priority": "P0",
+      "rule": "No promocionar QEMU/software a garantía física ni inferir causa por una captura.",
+      "gate": "Informe distingue prueba, hipótesis y pendiente en metal.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-01",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "Un planificador por salida gobernado por daño, eventos y plazo de presentación.",
+      "gate": "Idle sin bucle ocupado; al despertar produce cuadro una sola vez.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-02",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "No dormir otra vez después del poll que ya esperó actividad.",
+      "gate": "Prueba determinista de clasificación de espera, mantener chequeo seat.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-03",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "Acotar frames en vuelo y no apilar trabajo inútil si existe flip pendiente.",
+      "gate": "Cola de 2 o 3 según prueba; nunca overwrite de buffer visible.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-04",
+      "group": "SCH",
+      "priority": "P0",
+      "rule": "Serializar commit/modo/salida por identidad de transacción y aceptar solo completions coincidentes.",
+      "gate": "Eventos fuera de orden, EBUSY, modeset y disconnect simulados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-05",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "Conservar daño si el commit falla o el frame queda diferido.",
+      "gate": "Inyección de commit rechazado, redibujo posterior exacto.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-06",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "Coalescer input/Wayland y notificaciones sin perder último estado.",
+      "gate": "Ráfaga 1000 Hz con 75 Hz; contar coalescing y pérdidas.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-07",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "Separar plazos de composición, submit, fence y commit; no asumir que FPS del bucle es visible.",
+      "gate": "Histogramas de fases y ventanas de 5 s.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-08",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "Añadir wake FD para IPC y resultados de workers sin esperar el timeout de 40 ms.",
+      "gate": "P95 de aviso y launcher bajo desktop inmóvil.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-09",
+      "group": "SCH",
+      "priority": "P1",
+      "rule": "No transformar el objetivo 75 Hz en límite forzado del juego; probar 60 contra 74.973 temporalmente.",
+      "gate": "A/B mismo cap; conservar preferencia y volver al modo original.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SCH-10",
+      "group": "SCH",
+      "priority": "P0",
+      "rule": "El planificador debe seguir respondiendo a revocación del seat durante espera o fallo.",
+      "gate": "SYN_DROPPED, revoke y timeout mientras GPU ocupada.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-01",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "Definir estados de buffer Rust: libre, renderizando, GPU-listo, flip-pendiente, visible, retirado.",
+      "gate": "Transiciones válidas exhaustivas y doble release rechazado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-02",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "No reutilizar memoria ni descriptor hasta confirmar fin de GPU y propiedad KMS, según recurso.",
+      "gate": "Fence retrasado y buffer visible protegido.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-03",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "No descartar acquire fence ni afirmar explicit sync si el protocolo, Vulkan y DRM no se negociaron.",
+      "gate": "Probar flags/propiedad IN_FENCE_FD y OUT_FENCE_PTR reales, fallback coherente.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-04",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "Cada FD importado/exportado posee un dueño; cerrar exactamente una vez y tratar sync fd -1 solo conforme contrato.",
+      "gate": "Fixtures duplicados, fd invalido, import fallida y leak /proc/fd.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-05",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "Mantener barriers, layouts y queue ownership válidos para buffers externos y entre APIs.",
+      "gate": "Validation layers y fixture Vulkan con import no compatible.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-06",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "Distinguir Ready, Pending y Invalid; no reintentar indefinidamente un error permanente.",
+      "gate": "Fence jamás señalado, fd inválido y cliente desconectado sin congelar escritorio.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-07",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "Liberar cliente únicamente cuando el buffer dejó de estar referenciado por GPU/KMS; callback no equivale a release.",
+      "gate": "Cliente adversarial reutiliza buffer temprano; comprobar last-good.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-08",
+      "group": "SYNC",
+      "priority": "P1",
+      "rule": "Evitar vkDeviceWaitIdle/vkQueueWaitIdle en camino caliente; esperar fence del recurso necesario.",
+      "gate": "Contador de calls; cero espera global en escena estable.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-09",
+      "group": "SYNC",
+      "priority": "P0",
+      "rule": "Timeout de fence no equivale a destrucción segura; watchdog externo y recuperación controlada.",
+      "gate": "Inyección device lost/timeout, regreso consola y ninguna destrucción en vuelo.",
+      "status": "pendiente"
+    },
+    {
+      "id": "SYNC-10",
+      "group": "SYNC",
+      "priority": "P1",
+      "rule": "Evaluar explicit sync y timeline solo por capacidad de dispositivo y driver; no forzar en configuraciones no verificadas.",
+      "gate": "Matriz RTX/virtio y sin extensión; camino alternativo funcional.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-01",
+      "group": "DMA",
+      "priority": "P0",
+      "rule": "Validar formato, modifier, planes, pitch, offset, dimensiones y aritmética antes de importar.",
+      "gate": "Fuzz de descriptor malformed, overflow, formatos rechazados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-02",
+      "group": "DMA",
+      "priority": "P0",
+      "rule": "Acotar cache por número de importaciones y bytes; registrar high-water; importados no son VRAM exclusiva.",
+      "gate": "48/256 MiB actual documentado; carga 100 ventanas sin crecer fuera de límite.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-03",
+      "group": "DMA",
+      "priority": "P1",
+      "rule": "Depurar importaciones débiles caducadas solo en frontera segura tras fence completado.",
+      "gate": "Cerrar app GPU sin crear otra; contador cae; no release prematuro.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-04",
+      "group": "DMA",
+      "priority": "P1",
+      "rule": "Reutilizar importaciones y descriptores válidos por identidad; no importar otra vez cada commit.",
+      "gate": "Serie 100 commits mismo buffer, una importación si identidad válida.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-05",
+      "group": "DMA",
+      "priority": "P0",
+      "rule": "No tratar preflight TEST_ONLY como scanout activo ni DMA import como garantía de GPU acceleration.",
+      "gate": "Métrica separa preflight, commit, present y fallback.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-06",
+      "group": "DMA",
+      "priority": "P1",
+      "rule": "Cachear sync-file pendiente por versión de buffer y esperar de forma acotada, no reexportar en loop.",
+      "gate": "Conteo FD y wakeups en fence retrasado, último frente preservado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-07",
+      "group": "DMA",
+      "priority": "P1",
+      "rule": "Minimizar transferencia CPU↔GPU, nunca leer GPU de forma continua para resolver una UI.",
+      "gate": "Contador readback=0 salvo solicitud explícita de captura.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-08",
+      "group": "DMA",
+      "priority": "P0",
+      "rule": "No confundir memoria compartida, PSS, RSS, bytes importados y VRAM.",
+      "gate": "Informe etiqueta unidades y métricas independientes.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMA-09",
+      "group": "DMA",
+      "priority": "P0",
+      "rule": "Cerrar FD y destruir recursos en orden inverso, sin UID ni PID ajeno.",
+      "gate": "Test error de cada paso de importación, kill de cliente y reentrada.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-01",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "No redibujar fondo detrás de único cliente fullscreen opaco, con overlay/captura/alpha como veto.",
+      "gate": "Equivalencia de píxeles exacta y contador skips.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-02",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Separar generación de atlas principal y layer de notificaciones; evitar invalidación cruzada.",
+      "gate": "100 commits DMA y 10 toasts, atlas no relacionado estable.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-03",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Registrar región dañada antigua+nueva al mover/cerrar y subir solo rectángulos válidos.",
+      "gate": "SHA/píxel exacto frente a render full y fallback si daño ambiguo.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-04",
+      "group": "DMG",
+      "priority": "P0",
+      "rule": "Conservar composición ordenada y alpha premultiplicado; no tratar todo SHM como rectángulo opaco.",
+      "gate": "Ventana semitransparente sobre DMA, subsuperficie, notificación y sombra.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-05",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Mantener cache de cursor por framebuffer, invalidar cuando cambie base o forma.",
+      "gate": "Cursor igual cero bytes; desplazamiento/foco correctos.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-06",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Reusar pipelines, descriptores y texturas; evitar recreación por cada cambio cosmético.",
+      "gate": "Contador recreaciones y high-water durante 10 alertas/popups.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-07",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Acotar buffers de malla y reservar según medición real, no crecimiento sin límite.",
+      "gate": "Test estrés con 12/24 ventanas y medir máximo de vértices.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-08",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Cargar fondo una sola vez y descartar CPU/staging cuando GPU confirma, sin nueva lectura por flip.",
+      "gate": "Test wallpaper upload una vez y recuperación tras cambio.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-09",
+      "group": "DMG",
+      "priority": "P2",
+      "rule": "Aplicar blur/reflejo solo a regiones visibles y fallback mate/movimiento reducido.",
+      "gate": "A/B píxeles y cuadro, no global blur mientras juego cubre pantalla.",
+      "status": "pendiente"
+    },
+    {
+      "id": "DMG-10",
+      "group": "DMG",
+      "priority": "P1",
+      "rule": "Medir bytes acumulados de atlas y mallas, distinguir flujo de memoria de consumo residente.",
+      "gate": "Sesión pareada; reducir ancho de banda sin romper píxeles.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-01",
+      "group": "KMS",
+      "priority": "P0",
+      "rule": "Comprobar connector, CRTC, primary plane, modo y formatos en seat propio.",
+      "gate": "TEST_ONLY con driver real y barrera de salida segura.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-02",
+      "group": "KMS",
+      "priority": "P0",
+      "rule": "No aceptar modos no anunciados ni redondear refresh en lógica; mantener modo conocido de recuperación.",
+      "gate": "Hotplug/EDID cambiado y rollback al modo válido.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-03",
+      "group": "KMS",
+      "priority": "P0",
+      "rule": "Atomic commit coherente por transacción; no editar múltiples CRTC a ciegas ni repetir en EBUSY.",
+      "gate": "Prueba commit rechazado, identidad y estado pendiente.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-04",
+      "group": "KMS",
+      "priority": "P0",
+      "rule": "Retener framebuffer visible hasta confirmar pageflip; no inferir tras submit.",
+      "gate": "Guardia de buffers activos y evento de finalización.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-05",
+      "group": "KMS",
+      "priority": "P1",
+      "rule": "Separar atomic blocking/GETCRTC/GETPLANE y medir; evaluar nonblocking solo con eventos/fences y fallback probado.",
+      "gate": "No cambiar sincronización de producción sin A/B y rollback.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-06",
+      "group": "KMS",
+      "priority": "P1",
+      "rule": "Admitir direct scanout solo con candidato fullscreen exacto y compatible con modo/transform/alpha/color.",
+      "gate": "Matriz de veto: overlay, cursor software, espejo, captura, lock, popup.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-07",
+      "group": "KMS",
+      "priority": "P0",
+      "rule": "Revocar scanout al aparecer notificación, panel, captura, cursor incompatible o fallo; volver composición.",
+      "gate": "Alt-tab, alerta, screenshot, cambio de modo y juego cierran sin flash.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-08",
+      "group": "KMS",
+      "priority": "P1",
+      "rule": "Registrar motivo de bloqueo de scanout y estado real; preflight aprobado no activa ruta.",
+      "gate": "8/8 actual TEST_ONLY registrado como candidato, no activo.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-09",
+      "group": "KMS",
+      "priority": "P0",
+      "rule": "Cambios de output/VT/suspend requieren reconsultar objetos, no reutilizar handles viejos.",
+      "gate": "Prueba físico con rollback o salida controlada.",
+      "status": "pendiente"
+    },
+    {
+      "id": "KMS-10",
+      "group": "KMS",
+      "priority": "P2",
+      "rule": "Hardware cursor y VRR/tearing son optimizaciones opcionales, no asumir soporte.",
+      "gate": "Probar propiedades, cursor fallback y no tearing accidental.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-01",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Fail closed en el límite seatd: no root persistente, no montar sesión ajena, no capabilities adicionales.",
+      "gate": "Prueba uid1000 y bloqueo de doble sesión.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-02",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "No tocar EFI/datos/genérico durante iteración de escritorio ni preservar hashes falsos.",
+      "gate": "Comparación completa imagen y rollback verificados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-03",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Modelar Active, Suspending, Inactive, Reacquire o salida controlada explícita.",
+      "gate": "VT/suspend físico, reapertura de FD y sin eventos fantasma.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-04",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Watchdog externo con heartbeat y política de salida/recovery acotada; GPU hung no debe colgar consola.",
+      "gate": "Inyección device-lost, kill y recuperación.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-05",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Fallo de un periférico libera solo su estado y no mata el compositor.",
+      "gate": "Desconectar teclado/ratón durante tecla pulsada.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-06",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Propiedad de procesos y FDs explícita; terminar/reap solo hijos propios, no kill por nombre global.",
+      "gate": "Crash XWayland/daemon, procesos externos intactos.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-07",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Limitar clientes, superficies, memoria, trabajos pendientes y tiempo de dispatch; no confiar en mismo UID.",
+      "gate": "Flood de conexiones, memoria estable, input/seat responde.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-08",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "No guardar texto de portapapeles, títulos privados o input crudo en telemetría; redacción por diseño.",
+      "gate": "Revisión de log con fixture secreto que no sale.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-09",
+      "group": "REC",
+      "priority": "P1",
+      "rule": "Registrar causas y último estado seguro con límites de tamaño, sin sobrescribir evidencia de fallo.",
+      "gate": "Crash y siguiente arranque conservan informe anterior.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REC-10",
+      "group": "REC",
+      "priority": "P0",
+      "rule": "Mantener 0.50 estable + rollback de 0.52 y rescate Hyprland hasta gates físicos.",
+      "gate": "Arranque E 1/2/9 y recuperación probados, autorización antes de instalar.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-01",
+      "group": "INPUT",
+      "priority": "P0",
+      "rule": "Conservar raw relative antes de clamp para juegos, respetar lock/confine y liberar al perder foco.",
+      "gate": "Prueba relative mouse, cambio workspace y juego real.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-02",
+      "group": "INPUT",
+      "priority": "P0",
+      "rule": "Reconciliar estado por dispositivo al SYN_DROPPED, unplug o revoke; no teclas pegadas.",
+      "gate": "Test multi-device y tecla retenida sin fantasma.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-03",
+      "group": "INPUT",
+      "priority": "P1",
+      "rule": "Usar timestamps monotónicos de evdev y secuencia hasta presentación; no inferir latencia por FPS.",
+      "gate": "P50/p95/p99 hardware→dispatch→present sin registrar contenido.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-04",
+      "group": "INPUT",
+      "priority": "P1",
+      "rule": "Coalescer drag/resize por frame, configurar solo ventanas con geometría cambiada.",
+      "gate": "1000 Hz y 12 ventanas, no escritura de disco por evento.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-05",
+      "group": "INPUT",
+      "priority": "P1",
+      "rule": "Evitar status file síncrono caliente; publicar eventos acotados o worker.",
+      "gate": "Contador I/O durante drag, latencia comparada.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-06",
+      "group": "INPUT",
+      "priority": "P0",
+      "rule": "Unificar focus policy + teclado/puntero real en apertura/cierre/minimización y fullscreen.",
+      "gate": "Nuevo app, transient, Alt+Tab, hidden workspace y X11.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-07",
+      "group": "INPUT",
+      "priority": "P1",
+      "rule": "Distinguir app identity, PID y ventana; IPC tipado con respuesta y límites.",
+      "gate": "Múltiples instancias, dock refleja estado no icono pintado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-08",
+      "group": "INPUT",
+      "priority": "P1",
+      "rule": "Soportar rueda high-res y deduplicar eventos legacy, teclado configurable y repeat.",
+      "gate": "ratón high-res, touchpad, NumLock, distribución ES y compose.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-09",
+      "group": "INPUT",
+      "priority": "P2",
+      "rule": "Modelar atajos por contexto sin interferir con texto/IME o juego fullscreen; rescate siempre accesible.",
+      "gate": "Ctrl+V, Super+S, Super+NumPad y keyboard inhibit.",
+      "status": "pendiente"
+    },
+    {
+      "id": "INPUT-10",
+      "group": "INPUT",
+      "priority": "P1",
+      "rule": "Separar estado lógico del workspace de estado compositor y de protocolo; no acceso cruzado no intencional.",
+      "gate": "Test switch, mover ventana, transient y focus restaurado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-01",
+      "group": "WAY",
+      "priority": "P0",
+      "rule": "Implementar árbol Wayland de subsurfaces/popup, no descartar xdg_popup de menú de forma silenciosa.",
+      "gate": "Menú GTK, Brave contextual, tooltip, Escape y parent death.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-02",
+      "group": "WAY",
+      "priority": "P0",
+      "rule": "Recortar y componer jerarquía, offsets, alpha, transform y escala correctamente; no anunciar lo no soportado.",
+      "gate": "Fixture child alpha, popup sobre DMA, viewporter y rotación.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-03",
+      "group": "WAY",
+      "priority": "P1",
+      "rule": "Frame callbacks solo a superficies compuestas o explícitamente throttled; distinguir present y release.",
+      "gate": "Cliente oculto/minimizado, buffer no dibujado y frame callback medido.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-04",
+      "group": "WAY",
+      "priority": "P1",
+      "rule": "Añadir xdg-activation, presentación timing, viewporter y fractional-scale por dependencias y con pruebas.",
+      "gate": "Focus token válido, refresh real, scale 1.25; rechazo de token falso.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-05",
+      "group": "WAY",
+      "priority": "P2",
+      "rule": "Añadir XDG output y multi-monitor después de ownership de salida sólido.",
+      "gate": "Hotplug, transferir ventana, escalas y rollback.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-06",
+      "group": "WAY",
+      "priority": "P1",
+      "rule": "XWayland privado, Xauthority correcto, no -ac ni TCP; reinicio si hijo propio falla.",
+      "gate": "Wrong cookie denegada, test Xlib y Wayland persiste.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-07",
+      "group": "WAY",
+      "priority": "P1",
+      "rule": "No asumir DRI3/Present disponibles como aceleración real; verificar import y ruta activa por aplicación.",
+      "gate": "Steam, Brave y Dying Light 2 físico, GPU real y modo software identificado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-08",
+      "group": "WAY",
+      "priority": "P2",
+      "rule": "Portales de archivos, captura, accesibilidad y texto/IME solo con contrato real, no bypass de permiso.",
+      "gate": "File picker, drag URI, Compose y permiso screencopy con evidencia.",
+      "status": "pendiente"
+    },
+    {
+      "id": "WAY-09",
+      "group": "WAY",
+      "priority": "P0",
+      "rule": "No permitir popup/override-redirect robar input o dibujar fuera de bounds.",
+      "gate": "Ventana maliciosa y notificación overlay con foco estable.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-01",
+      "group": "UI",
+      "priority": "P1",
+      "rule": "Preservar captura exacta image/png, publicar propietario nuevo tras éxito y conservar anterior al cancelar.",
+      "gate": "Dos imágenes repetidas, pegado real Brave y X11, archivo desvinculado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-02",
+      "group": "UI",
+      "priority": "P1",
+      "rule": "Pasar compresión/escritura de captura a worker acotado tras readback explícito; nunca en idle.",
+      "gate": "Medir pico de frame con captura 4K; no fuga y UI responde.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-03",
+      "group": "UI",
+      "priority": "P2",
+      "rule": "Captura regional: estado modal, Escape, selección única, crop GPU y restaurar focus.",
+      "gate": "Geometría 5/5 ya prototipo; prueba overlay excluido y PNG exacto pendiente.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-04",
+      "group": "UI",
+      "priority": "P0",
+      "rule": "Acotar transferencias X11 INCR y Wayland FD, timeouts y owner version; no bucle colgado.",
+      "gate": "Clipboard reader que nunca lee, XWayland restart, imagen grande/cancelación.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-05",
+      "group": "UI",
+      "priority": "P1",
+      "rule": "Notificaciones reales D-Bus y layer-shell con alpha y límites, no robar teclado a juego.",
+      "gate": "Mako render, dismiss, click y toast sobre fullscreen sin freeze.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-06",
+      "group": "UI",
+      "priority": "P2",
+      "rule": "Historial/DND y acciones de notificación reales, sin guardar contenido sin opción explícita.",
+      "gate": "Mako lifecycle y UI que no inventa estados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-07",
+      "group": "UI",
+      "priority": "P1",
+      "rule": "Servicios PipeWire y Mako supervisados: fallo, recuperación acotada y estado visible; no loop de reinicio.",
+      "gate": "Crash/restart con juego, no audio físico cambiado en VM.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-08",
+      "group": "UI",
+      "priority": "P0",
+      "rule": "500% solo confirmación manual, nunca default, advertencia y estado real; no afirmar HRTF sin validación.",
+      "gate": "Null sink 500/mute/restore y botón GTK, metal a nivel prudente.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-09",
+      "group": "UI",
+      "priority": "P2",
+      "rule": "Panel de configuración refleja modo/ganancia/sensibilidad/estilo real y guarda atómicamente.",
+      "gate": "Primer arranque, cambio, reinicio, fallo de lectura y valores inválidos.",
+      "status": "pendiente"
+    },
+    {
+      "id": "UI-10",
+      "group": "UI",
+      "priority": "P3",
+      "rule": "Estética Ónix/Eclipse y fondo decorativo no deben bloquear entrada ni forzar render cada cuadro.",
+      "gate": "Comparar modo mate/efectos con escena idéntica.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-01",
+      "group": "REL",
+      "priority": "P0",
+      "rule": "Separar core portable de adaptadores Wayland, KMS, Vulkan, servicios y UI; dependencias solo hacia contratos inferiores.",
+      "gate": "Mapa SUPER GRAFO y reglas de crates, no ciclos nuevos.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-02",
+      "group": "REL",
+      "priority": "P0",
+      "rule": "Toda regla requiere propietario de módulo, test, evidencia y rollback; estado pendiente hasta prueba.",
+      "gate": "Validador de checklist y huellas de grupos, no marcar por intuición.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-03",
+      "group": "REL",
+      "priority": "P0",
+      "rule": "No mezclar código fuente con binarios candidatos ni reemplazar estable al compilar; SHA por artefacto.",
+      "gate": "Verificación reproducible EROFS y comparación de contenido.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-04",
+      "group": "REL",
+      "priority": "P0",
+      "rule": "Script Linux ejecutable debe tener LF, shebang real e invocación directa verificada.",
+      "gate": "Guardia CRLF + prueba direct entrypoint; no esconder fallo con python script.py.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-05",
+      "group": "REL",
+      "priority": "P1",
+      "rule": "Pruebas unitarias, integración aislada QEMU y metal son gates distintos; ejecutar sin XWayland también.",
+      "gate": "Compilación locked, tests y evidencia de ruta real.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-06",
+      "group": "REL",
+      "priority": "P1",
+      "rule": "Mantener hardware profile por vendor/device/driver/kernel/output, sin trasplantar Windows caps a Linux.",
+      "gate": "Invalidar cache al cambiar versión y fallback seguro.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-07",
+      "group": "REL",
+      "priority": "P0",
+      "rule": "No tocar reloj GPU, gobernador CPU, kernel, cgroups o OOM para maquillar rendimiento sin evidencia y autorización.",
+      "gate": "Informe antes/después y rollback independiente.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-08",
+      "group": "REL",
+      "priority": "P1",
+      "rule": "Solo promover cuando misma escena no empeora p95/p99, estabilidad, input, VRAM/RAM y recuperación.",
+      "gate": "Tres rondas pareadas, sin diferencias ocultas en cap o modo.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-09",
+      "group": "REL",
+      "priority": "P1",
+      "rule": "No publicar datos de sesión, repos privados o binarios sin autorización; commits locales separados.",
+      "gate": "git diff --check, estado limpio y evidencia reducida.",
+      "status": "pendiente"
+    },
+    {
+      "id": "REL-10",
+      "group": "REL",
+      "priority": "P2",
+      "rule": "Limpiar staging regenerable tras validar salida; preservar solo candidato y respaldos necesarios.",
+      "gate": "Registro SHA y lista exacta, libre en disco comprobado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-01",
+      "group": "BMO",
+      "priority": "P0",
+      "rule": "Invoke tipado: comando, identidad de solicitante, propietario y resultado; no acceso directo al estado ajeno.",
+      "gate": "Pruebas de solicitudes validas, rechazadas y propietario incorrecto.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-02",
+      "group": "BMO",
+      "priority": "P0",
+      "rule": "Wait tipado: evento, recurso, plazo monotono y cancelacion; no espera infinita ni polling ocupado.",
+      "gate": "Timeout, cancelacion y evento correcto sin ciclo ocupado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-03",
+      "group": "BMO",
+      "priority": "P0",
+      "rule": "Un Invoke obtiene como maximo una terminacion; un Wait no autoriza reutilizar un recurso GPU antes de su fence y release.",
+      "gate": "Prueba de duplicado y fence pendiente conserva propietario.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-04",
+      "group": "BMO",
+      "priority": "P0",
+      "rule": "Cada recurso y solicitud lleva generacion; evento tardio, obsoleto o ajeno no puede completar el Invoke actual.",
+      "gate": "Prueba de evento viejo con ID reutilizado.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-05",
+      "group": "BMO",
+      "priority": "P0",
+      "rule": "Errores distinguen transitorio, permanente, revocado y dispositivo perdido; salida segura y ruta de rescate.",
+      "gate": "Inyeccion de cada error, sin reintento infinito.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-06",
+      "group": "BMO",
+      "priority": "P1",
+      "rule": "Separar admision, ejecucion y espera; el hilo del seat atiende entrada sin esperar trabajo GPU no relacionado.",
+      "gate": "Trazas por fase y comparacion de latencia de entrada.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-07",
+      "group": "BMO",
+      "priority": "P1",
+      "rule": "Colas por salida y cliente acotadas, coalescing de cambios redundantes sin perder transiciones criticas.",
+      "gate": "Flood y carga mixta con memoria y tiempos acotados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "BMO-08",
+      "group": "BMO",
+      "priority": "P1",
+      "rule": "La telemetria registra ID, estado y duracion sin payload privado; adaptadores Linux conservan DRM/Wayland/Vulkan.",
+      "gate": "Correlacion Invoke/Wait/flip y ausencia de datos personales.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-01",
+      "group": "FAST",
+      "priority": "P0",
+      "rule": "Admision lenta valida capacidades, formato, modificador, plano, propietario y fences; crea contrato de carril con generacion.",
+      "gate": "Contrato valido frente a invalidado por modo/overlay/cliente/seat.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-02",
+      "group": "FAST",
+      "priority": "P0",
+      "rule": "Revocar carril al cambiar salida, foco, superficie, captura, transformacion, color, cursor incompatible, sync o dispositivo; revalidar antes de continuar.",
+      "gate": "Cada invalidacion vuelve a composicion sin pantalla negra ni recurso liberado temprano.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-03",
+      "group": "FAST",
+      "priority": "P0",
+      "rule": "Direct scanout solo si buffer de cliente y KMS coinciden y commit real tiene exito; fallback en el mismo coordinador.",
+      "gate": "Metal: flip y elegibilidad reales, rechazo seguro y restauracion.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-04",
+      "group": "FAST",
+      "priority": "P1",
+      "rule": "Un evento valida solo cambios; reutilizar decisiones y recursos validos sin repetir consultas GPU/DRM por frame.",
+      "gate": "Contadores de consultas por frame y misses de generacion.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-05",
+      "group": "FAST",
+      "priority": "P1",
+      "rule": "Modo idle sin render ni wake inutil; animacion, entrada, dano y eventos hardware son disparadores acotados.",
+      "gate": "60 s reposo: frames y wakeups atribuibles, CPU/ciclos comparados.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-06",
+      "group": "FAST",
+      "priority": "P1",
+      "rule": "No CPU readback, copia completa o asignacion por frame en carril elegible; no bloquear CPU por GPU salvo deuda real.",
+      "gate": "Contadores de bytes, asignaciones, esperas y fallbacks en traza.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-07",
+      "group": "FAST",
+      "priority": "P1",
+      "rule": "Medir ciclos e instrucciones del compositor por frame, wakeups/s, tiempo por hilo, PSS, I/O y p95/p99 del frame del juego.",
+      "gate": "A/B misma escena, modo, driver, cap, temperatura, carga y duracion; 3 repeticiones.",
+      "status": "pendiente"
+    },
+    {
+      "id": "FAST-08",
+      "group": "FAST",
+      "priority": "P1",
+      "rule": "No fijar presupuesto de ciclos inventado: establecer linea base y reducirla sin perder estabilidad, fidelidad o respuesta.",
+      "gate": "Comparar medianas y colas con intervalos; no promover regresiones.",
+      "status": "pendiente"
+    }
+  ]
+}

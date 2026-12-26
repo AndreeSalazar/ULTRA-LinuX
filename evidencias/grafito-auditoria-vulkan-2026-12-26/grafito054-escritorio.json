@@ -1,0 +1,101 @@
+{
+  "archivos_total": 9,
+  "clave": "grafito054-escritorio",
+  "estados": {
+    "pendiente": 6
+  },
+  "grupos": [
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "294c3c351ac92bbe33bdfa9c6e31a55a9a992bca302ad72c347c2781ec6e8147",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src",
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:wayland-lab/src",
+      "huella": "f08c1150dd8ebbc81aed0bd852f076cd72d5e5a5cc683586624b4da9e7f6a9c2",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:wayland-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "8ffae99bdb44144e286a272a99e4ab2201412ebe35e787cd0742da26f0f07b7f",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:wayland-lab",
+      "huella": "ad4776ae9d529f0c38ccd0bc15a7bea1c7f6820bd098b2271784dd1790abb938",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:wayland-lab/src",
+      "huella": "9e7d6974efa49f4f337081f06d570575fe79a241a70f19b86d1cc3c50bb1f92f",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 3,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:kms-lab/src",
+      "huella": "d54a1aeb98cb7f3897e4895d9196165665d1c63efcf80f1acf5aefa1a2dd56d1",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 6,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/src/capture.rs",
+    "kms-lab/src/native_app.rs",
+    "wayland-lab/native-editor.py",
+    "wayland-lab/src/capture_clipboard.rs"
+  ],
+  "profundidad": 2,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [
+    "wayland-lab/native-editor.py"
+  ],
+  "total": 6
+}
+

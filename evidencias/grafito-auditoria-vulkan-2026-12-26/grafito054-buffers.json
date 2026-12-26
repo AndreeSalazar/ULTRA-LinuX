@@ -1,0 +1,50 @@
+{
+  "archivos_total": 9,
+  "clave": "grafito054-buffers",
+  "estados": {
+    "pendiente": 2
+  },
+  "grupos": [
+    {
+      "archivos": 5,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "2db90e79a42d73dbb4ae5f86b0f29f900423b57b0ea6b9ad056bc4fa15c5e519",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 4,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "df54c6a9bdd5a1d56117ca8c5d5cefca4fad53b3890b77fbbd8dd675ef686647",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 2,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/src/client_overlay.rs",
+    "kms-lab/src/dma_client.rs",
+    "kms-lab/src/modifier_blob.rs",
+    "kms-lab/src/prisma_render.rs"
+  ],
+  "profundidad": 3,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [],
+  "total": 2
+}
+

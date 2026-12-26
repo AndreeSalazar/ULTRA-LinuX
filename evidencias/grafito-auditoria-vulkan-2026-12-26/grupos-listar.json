@@ -1,0 +1,60 @@
+{
+  "planes": [
+    {
+      "clave": "grafito054-buffers",
+      "fecha": 1798308385,
+      "origenes": [
+        "kms-lab/src/client_overlay.rs",
+        "kms-lab/src/dma_client.rs",
+        "kms-lab/src/modifier_blob.rs",
+        "kms-lab/src/prisma_render.rs"
+      ],
+      "profundidad": 3
+    },
+    {
+      "clave": "grafito054-entrada",
+      "fecha": 1798308385,
+      "origenes": [
+        "kms-lab/src/native_input.rs",
+        "kms-lab/src/shortcut_map.rs",
+        "wayland-lab/src/lib.rs",
+        "wayland-lab/src/native.rs"
+      ],
+      "profundidad": 3
+    },
+    {
+      "clave": "grafito054-escritorio",
+      "fecha": 1798308385,
+      "origenes": [
+        "kms-lab/src/capture.rs",
+        "kms-lab/src/native_app.rs",
+        "wayland-lab/native-editor.py",
+        "wayland-lab/src/capture_clipboard.rs"
+      ],
+      "profundidad": 2
+    },
+    {
+      "clave": "grafito054-recuperacion",
+      "fecha": 1798308385,
+      "origenes": [
+        "kms-lab/seat-supervisor.sh",
+        "kms-lab/src/seat.rs",
+        "wayland-lab/src/x11.rs",
+        "wayland-lab/src/xauth.rs"
+      ],
+      "profundidad": 3
+    },
+    {
+      "clave": "grafito054-presentacion",
+      "fecha": 1798308384,
+      "origenes": [
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/telemetry.rs",
+        "kms-lab/src/vulkan_bridge.rs"
+      ],
+      "profundidad": 3
+    }
+  ],
+  "siguiente": null,
+  "total": 5
+}

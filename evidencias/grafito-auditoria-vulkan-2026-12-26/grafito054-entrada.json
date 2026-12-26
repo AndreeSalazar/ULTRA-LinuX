@@ -1,0 +1,88 @@
+{
+  "archivos_total": 14,
+  "clave": "grafito054-entrada",
+  "estados": {
+    "pendiente": 5
+  },
+  "grupos": [
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "6413a7eb8baff47c5e2571fc25dd9a525b40191de83ed9658d4c29600a4551f4",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src",
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "594235d02b36be78661e03f24e5a6e1c660f971f73e8fd244c9849b5a62c93e8",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:wayland-lab/src",
+      "huella": "c9f042df98af43e593a1a2147997e0b4e30a35d3adccbc3a1f5155eddf4e284d",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:wayland-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:kms-lab/src",
+      "huella": "effab3ea180ffdf90d2c1a695148d2a363eaaa5a68dc215eff96949ba2028a6c",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 7,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:wayland-lab/src",
+      "huella": "df15e671910d76c33945245c0f89c1408831e89648184b0fdf96e5a07222893e",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 5,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/src/native_input.rs",
+    "kms-lab/src/shortcut_map.rs",
+    "wayland-lab/src/lib.rs",
+    "wayland-lab/src/native.rs"
+  ],
+  "profundidad": 3,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [],
+  "total": 5
+}
+

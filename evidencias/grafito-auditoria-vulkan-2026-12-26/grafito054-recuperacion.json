@@ -1,0 +1,101 @@
+{
+  "archivos_total": 7,
+  "clave": "grafito054-recuperacion",
+  "estados": {
+    "pendiente": 6
+  },
+  "grupos": [
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "d361b566a440f717bb61fe452509a2f03a6964fe6f4fa4debad2680833d291e7",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:wayland-lab/src",
+      "huella": "f3e0f2e202c059d6409e0e69f1d3b843a8b788b05f0b002b3591a6910bdc71ee",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:wayland-lab/src",
+        "referencia:wayland-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab",
+      "huella": "56933d3c0f7fb9b3b2df92f7a2e450d0b1873ab01b118ffe5b1194fc4667523a",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "c6f7d53c6c096087e1c68eb263881d0fee884e11bdb5877a4b16aa3e042a5d1e",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:wayland-lab/src",
+      "huella": "9dabfad79e11a6898dfdd3a21426f71c8fa438990dc916af1fbcf75bd5a8527b",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:wayland-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:wayland-lab/src",
+      "huella": "1c44305d9235b61e7722b577a4644fb13d623384bbcb4c5661b391ac471339e5",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 6,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/seat-supervisor.sh",
+    "kms-lab/src/seat.rs",
+    "wayland-lab/src/x11.rs",
+    "wayland-lab/src/xauth.rs"
+  ],
+  "profundidad": 3,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [
+    "kms-lab/seat-supervisor.sh"
+  ],
+  "total": 6
+}
+
