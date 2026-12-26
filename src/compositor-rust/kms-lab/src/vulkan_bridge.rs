@@ -673,6 +673,10 @@ pub fn test(
                 }
             }else{None}
         }else{None};
+        #[cfg(feature="xwayland")]
+        let mut pending_steam=false;
+        #[cfg(feature="xwayland")]
+        let mut x11_idle:Option<std::time::Instant>=None;
         let mut apps = if server.is_some() {
             Some(crate::native_app::AppSet::new(
                 crate::mode_label(mode),
@@ -766,6 +770,29 @@ pub fn test(
                         }}
                     }
                     apps.update(flags);
+                    #[cfg(feature="xwayland")]
+                    if persistent {
+                        if let Some(s)=server.as_mut(){
+                            if flags&8192!=0&&!apps.steam_running(){
+                                match s.start_xwayland(None){
+                                    Ok(_)=>{pending_steam=true;x11_idle=None;}
+                                    Err(e)=>eprintln!("GRAFITO_NATIVE_X11_START_FAIL {e}"),
+                                }
+                            }
+                            if pending_steam {
+                                if let Some((display,auth))=s.xwayland_connection(){
+                                    pending_steam=false;
+                                    if let Err(e)=apps.launch_steam(&display,&auth){eprintln!("GRAFITO_STEAM_LAUNCH_FAIL {e}");s.stop_xwayland();}
+                                }else if !s.xwayland_running(){pending_steam=false;}
+                            }
+                            if s.xwayland_running()&&!pending_steam&&!apps.steam_running()&&s.xwayland_windows()==0{
+                                let since=x11_idle.get_or_insert_with(std::time::Instant::now);
+                                if since.elapsed()>=std::time::Duration::from_secs(30){
+                                    s.stop_xwayland();x11_idle=None;scene_dirty=true;
+                                }
+                            }else{x11_idle=None;}
+                        }
+                    }
                 }
                 if input.take_screenshot_request(){
                     if c.capture{screenshot_pending=true;scene_dirty=true;}
@@ -1962,5 +1989,92 @@ fn native_transient_case(maximized:bool)->Res<()>{
     }
     assert!(active(&s));assert_eq!(s.workspace_status().1,2);assert_eq!(s.surfaces,1);
     assert_eq!(s.focused_rect(),Some(parent));
+    Ok(())
+}
+
+#[cfg(all(test,feature="xwayland"))]
+#[test]
+#[ignore = "requires actual rootless XWayland and Xlib client in isolated guest"]
+fn native_xwayland_demand()->Res<()>{
+    let mut fixture=NativeFixture::new()?;
+    let mut server=grafito_wayland_lab::native::NativeSession::new_with_mode(&fixture.path,1280,720,75000)?;
+    assert!(!server.xwayland_running());
+    let wrapper=std::path::PathBuf::from(std::env::var_os("GRAFITO_X11_WRAPPER").ok_or("verified KMS wrapper missing")?);
+    assert!(server.start_xwayland(Some(&wrapper))?);
+    assert!(!server.start_xwayland(Some(&wrapper))?);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    let (display,auth)=loop{
+        if server.pump()?{server.presented()?;}
+        if let Some(connection)=server.xwayland_connection(){break connection;}
+        assert!(server.xwayland_running()&&std::time::Instant::now()<deadline,"XWM not ready");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(std::fs::metadata(&auth)?.permissions().mode()&0o777,0o600);
+    let old_cookie=std::fs::read(&auth)?;
+    let root=std::path::PathBuf::from(std::env::var_os("GRAFITO_TEST_CLIENT_DIR").ok_or("fixture dir missing")?);
+    let authlog=std::fs::File::create(fixture.path.join("xauth.log"))?;
+    fixture.child=Some(std::process::Command::new("/usr/bin/python3")
+        .arg(root.join("xauth_probe.py")).arg(&display).current_dir(&fixture.path)
+        .env("XDG_RUNTIME_DIR",&fixture.path).env("XAUTHORITY",&auth)
+        .env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY")
+        .stdout(authlog.try_clone()?).stderr(authlog).spawn()?);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(6);
+    loop{
+        if server.pump()?{server.presented()?;}
+        if let Some(status)=fixture.child.as_mut().unwrap().try_wait()?{
+            let evidence=std::fs::read_to_string(fixture.path.join("xauth.log"))?;
+            assert!(status.success()&&evidence.contains("XAUTH_NO_COOKIE_DENIED")&&evidence.contains("XAUTH_WRONG_COOKIE_DENIED")&&evidence.contains("TCP_LISTENER_ABSENT"),"{evidence}");
+            break;
+        }
+        assert!(std::time::Instant::now()<deadline,"Xauthority negative probe timeout");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    fixture.child=None;
+    let log=std::fs::File::create(fixture.path.join("x11.log"))?;
+    fixture.child=Some(std::process::Command::new("/usr/bin/python3")
+        .arg(root.join("x11_probe.py")).current_dir(&fixture.path)
+        .env("DISPLAY",&display).env("XAUTHORITY",&auth).env("XDG_RUNTIME_DIR",&fixture.path)
+        .env_remove("WAYLAND_DISPLAY").stdout(log.try_clone()?).stderr(log).spawn()?);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    let colored=loop{
+        if server.pump()?{server.presented()?;}
+        let green=server.atlas().chunks_exact(4).filter(|p|p[1]>150&&p[0]<160&&p[2]<160&&p[3]>0).count();
+        if server.windows==1&&server.surfaces==1&&green>1000&&fixture.path.join("x11.ok").exists(){break green;}
+        assert!(std::time::Instant::now()<deadline,"X11 render failed: windows={} surfaces={} pixels={} log={}",server.windows,server.surfaces,green,std::fs::read_to_string(fixture.path.join("x11.log")).unwrap_or_default());
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    std::fs::write(fixture.path.join("x11.close"),b"close")?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    loop{
+        if server.pump()?{server.presented()?;}
+        if let Some(status)=fixture.child.as_mut().unwrap().try_wait()?{
+            assert!(status.success(),"Xlib fixture failed");
+            if server.windows==0{break;}
+        }
+        assert!(std::time::Instant::now()<deadline,"X11 unmap failed");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    fixture.child=None;
+    server.stop_xwayland();
+    assert!(!server.xwayland_running());assert!(!auth.exists());
+    assert!(!std::path::Path::new("/tmp/.X11-unix/X90").exists());
+    assert!(!std::path::Path::new("/tmp/.X90-lock").exists());
+    assert!(server.start_xwayland(Some(&wrapper))?);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    let auth2=loop{
+        if server.pump()?{server.presented()?;}
+        if let Some((_,auth))=server.xwayland_connection(){break auth;}
+        assert!(server.xwayland_running()&&std::time::Instant::now()<deadline,"second XWM not ready");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    assert_ne!(old_cookie,std::fs::read(&auth2)?,"X11 authorization was reused");
+    server.stop_xwayland();
+    assert!(!auth2.exists()&&!std::path::Path::new("/tmp/.X11-unix/X90").exists()&&!std::path::Path::new("/tmp/.X90-lock").exists());
+    fixture.spawn("native-editor.py",&[])?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    while server.surfaces==0&&std::time::Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert_eq!(server.windows,1);assert_eq!(server.surfaces,1);
+    println!("GRAFITO_NATIVE_X11_DEMAND_PASS pixels={colored} authenticated=true wrong_cookie_denied=true tcp_absent=true x_unmap=true cleanup=true restart=true wayland_survives=true scope=software");
     Ok(())
 }

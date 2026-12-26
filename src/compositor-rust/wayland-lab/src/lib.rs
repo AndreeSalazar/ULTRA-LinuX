@@ -996,11 +996,13 @@ impl RenderBackend for CpuPixman {
         Ok(())
     }
 }
+#[cfg(feature = "xwayland")]
+pub fn maybe_xwayland_launcher() -> Option<Result<()>> {
+    xauth::is_launcher().then(xauth::launch)
+}
 pub fn run() -> Result<()> {
     #[cfg(feature = "xwayland")]
-    if xauth::is_launcher() {
-        return xauth::launch();
-    }
+    if let Some(result) = maybe_xwayland_launcher() { return result; }
     if std::env::args().nth(1).as_deref() == Some("--egl-smoke") {
         #[cfg(feature = "egl")]
         return egl_backend::smoke();
@@ -1288,7 +1290,7 @@ pub fn run() -> Result<()> {
         if state.x11.disconnected {
             // Release the XWayland source (including its socket/lock) only
             // after dispatch completes. Keep the native event loop alive.
-            drop(xloop.take());
+            if let Some(mut loop_)=xloop.take(){loop_.shutdown(&mut state,&mut display);}
             state.x11.finish_disconnect(&dh);
         }
         if let Some(control) = shell_socket.as_ref() {

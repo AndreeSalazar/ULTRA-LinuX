@@ -60,8 +60,13 @@ fn authority_encode(display: u32, cookie: &[u8; 16]) -> Vec<u8> {
     out
 }
 impl AuthSession {
-    pub fn prepare(runtime: &Path) -> Result<Self> {
+    pub fn prepare(runtime: &Path, launcher: Option<&Path>) -> Result<Self> {
         private_dir(runtime)?;
+        let executable = match launcher {
+            Some(path) if path.is_absolute() && path.is_file() => path.to_path_buf(),
+            Some(_) => return Err("invalid XWayland launcher path".into()),
+            None => std::env::current_exe()?,
+        };
         let dir = runtime.join(DIR);
         let mut builder = DirBuilder::new();
         builder.mode(0o700).create(&dir)?;
@@ -84,7 +89,7 @@ impl AuthSession {
         private_file(&auth.file())?;
         // Smithay invokes "Xwayland" through PATH. This private symlink
         // invokes our own Rust binary solely as an exec wrapper, no shell.
-        symlink(std::env::current_exe()?, auth.dir.join(LAUNCHER))?;
+        symlink(executable, auth.dir.join(LAUNCHER))?;
         auth.launcher_created = true;
         Ok(auth)
     }
@@ -239,10 +244,10 @@ mod tests {
         let root = std::env::temp_dir().join(format!("grafito-auth-test-{}", std::process::id()));
         DirBuilder::new().mode(0o700).create(&root).unwrap();
         {
-            let auth = AuthSession::prepare(&root).unwrap();
+            let auth = AuthSession::prepare(&root, None).unwrap();
             let mode = fs::symlink_metadata(auth.file()).unwrap().mode() & 0o777;
             assert_eq!(mode, 0o600);
-            assert!(AuthSession::prepare(&root).is_err());
+            assert!(AuthSession::prepare(&root, None).is_err());
             assert!(fs::symlink_metadata(auth.dir.join(LAUNCHER))
                 .unwrap()
                 .file_type()

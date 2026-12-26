@@ -7,7 +7,7 @@ use super::{Result, State, Surface, MAX_WINDOWS};
 use smithay::{
     desktop::Window,
     reexports::{
-        calloop::EventLoop,
+        calloop::{EventLoop, RegistrationToken},
         wayland_server::{protocol::wl_surface::WlSurface, DisplayHandle},
     },
     utils::{Logical, Rectangle},
@@ -22,6 +22,8 @@ use std::{os::unix::fs::PermissionsExt, path::Path, process::Stdio};
 pub struct X11State {
     shell: Option<XWaylandShellState>,
     wm: Option<X11Wm>,
+    // A duplicate of our private XWM Unix endpoint, solely for shutdown.
+    wm_socket: Option<std::os::unix::net::UnixStream>,
     pub start_error: Option<String>,
     close: Option<CloseQueue>,
     last_close: Option<Report>,
@@ -33,6 +35,7 @@ impl X11State {
         Self {
             shell: enabled.then(|| XWaylandShellState::new::<State>(dh)),
             wm: None,
+            wm_socket:None,
             start_error: None,
             close: None,
             last_close: None,
@@ -59,11 +62,57 @@ pub fn check_lab(capture: &Path) -> Result<()> {
     }
     Ok(())
 }
-pub fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<EventLoop<'static, State>> {
+/// Keep the source token: callbacks hold LoopHandle clones, so dropping only
+/// EventLoop can retain the registered XWayland instance and its X11 lock.
+pub(super) struct X11Loop {
+    loop_: EventLoop<'static, State>,
+    server: Option<RegistrationToken>,
+}
+impl std::os::fd::AsFd for X11Loop {
+    fn as_fd(&self)->std::os::fd::BorrowedFd<'_>{std::os::fd::AsFd::as_fd(&self.loop_)}
+}
+impl X11Loop {
+    pub fn dispatch(&mut self,timeout:std::time::Duration,state:&mut State)->smithay::reexports::calloop::Result<()>{
+        self.loop_.dispatch(timeout,state)
+    }
+    fn remove_server(&mut self){
+        if let Some(token)=self.server.take(){self.loop_.handle().remove(token);}
+    }
+    pub fn shutdown(&mut self,state:&mut State,display:&mut smithay::reexports::wayland_server::Display<State>){
+        // The XWM thread owns an Arc<RustConnection> and waits for X events.
+        // Shutdown our duplicate endpoint, waking that thread even if the
+        // X server has not yet observed its Wayland disconnect.
+        if let Some(socket)=state.x11.wm_socket.take(){
+            let _=socket.shutdown(std::net::Shutdown::Both);
+        }
+        self.remove_server();
+        // kill_client marks the private Wayland connection closed; the
+        // display backend needs a dispatch/flush to release its transport.
+        let _=display.dispatch_clients(state);
+        let _=display.flush_clients();
+        // The XWM channel removes itself on Closed. Drain it for at most
+        // 150ms after disconnecting our own Wayland client, never poll forever.
+        if state.x11.wm.is_some()&&!state.x11.disconnected{
+            let deadline=std::time::Instant::now()+std::time::Duration::from_millis(150);
+            while !state.x11.disconnected&&std::time::Instant::now()<deadline{
+                if self.dispatch(std::time::Duration::from_millis(5),state).is_err(){break;}
+                let _=display.dispatch_clients(state);
+                let _=display.flush_clients();
+            }
+            if !state.x11.disconnected{eprintln!("GRAFITO_X11_CHANNEL_DRAIN_TIMEOUT");}
+        }
+    }
+}
+impl Drop for X11Loop {fn drop(&mut self){self.remove_server();}}
+pub(super) fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<X11Loop> {
     let runtime = std::path::PathBuf::from(
         std::env::var_os("XDG_RUNTIME_DIR").ok_or("private runtime required")?,
     );
-    let auth = AuthSession::prepare(&runtime)?;
+    start_at(dh, state, &runtime, None)
+}
+/// Use the same authenticated rootless transport in a private native runtime.
+pub(super) fn start_at(dh: &DisplayHandle, state: &mut X11State, runtime: &Path, launcher: Option<&Path>) -> Result<X11Loop> {
+    let auth = AuthSession::prepare(runtime, launcher)?;
     let path = auth.path_env()?;
     let cookie = auth.cookie();
     let loop_ = EventLoop::<State>::try_new()?;
@@ -81,6 +130,7 @@ pub fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<EventLoop<'stat
             ),
             (std::ffi::OsString::from("PATH"), path),
             ("GRAFITO_X11_LAUNCH".into(), "1".into()),
+            ("XDG_RUNTIME_DIR".into(), runtime.as_os_str().to_owned()),
         ],
         false,
         Stdio::null(),
@@ -88,15 +138,21 @@ pub fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<EventLoop<'stat
         |_| (),
     )?;
     state.auth = Some(auth);
-    let inner = handle.clone();
-    handle
+    let inner = handle.downgrade();
+    let token=handle
         .insert_source(server, move |event, _, state| match event {
             XWaylandEvent::Ready {
                 x11_socket,
                 display_number,
-            } => match X11Wm::start_wm(inner.clone(), x11_socket, client.clone()) {
-                Ok(wm) => {
+            } => match (|| -> Result<(X11Wm,std::os::unix::net::UnixStream)> {
+                let shutdown=x11_socket.try_clone()?;
+                let handle=inner.upgrade().ok_or("X11 loop unavailable")?;
+                let wm=X11Wm::start_wm(handle,x11_socket,client.clone())?;
+                Ok((wm,shutdown))
+            })() {
+                Ok((wm,shutdown)) => {
                     state.x11.wm = Some(wm);
+                    state.x11.wm_socket=Some(shutdown);
                     match SocketIdentity::capture(display_number)
                         .and_then(|socket| CloseQueue::spawn(socket, cookie))
                     {
@@ -114,9 +170,13 @@ pub fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<EventLoop<'stat
             XWaylandEvent::Error => state.x11.start_error = Some("XWayland startup failed".into()),
         })
         .map_err(|e| e.error)?;
-    Ok(loop_)
+    Ok(X11Loop{loop_,server:Some(token)})
 }
 impl State {
+    pub(super) fn clear_x11_windows(&mut self) {
+        let ids: Vec<_> = self.windows.iter().filter_map(|w| w.window.x11_surface().map(|x|x.window_id())).collect();
+        for id in ids { self.x11_remove(id); }
+    }
     fn x11_remove(&mut self, xid: u32) {
         if let Some(i) = self
             .windows
@@ -252,8 +312,15 @@ impl XwmHandler for State {
 
 impl X11State {
     /// Called outside the event callback after dropping the XWayland event loop.
+    pub fn connection(&self) -> Option<(String, std::path::PathBuf)> {
+        if self.wm.is_none() || self.close.is_none() || self.disconnected || self.start_error.is_some() {
+            return None;
+        }
+        self.auth.as_ref().map(|a| (format!(":{DISPLAY}"), a.file()))
+    }
     pub fn finish_disconnect(&mut self, dh: &DisplayHandle) {
         self.close = None;
+        if let Some(socket)=self.wm_socket.take(){let _=socket.shutdown(std::net::Shutdown::Both);}
         self.wm = None;
         self.auth = None;
         if let Some(shell) = self.shell.as_ref() {

@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == e1a831cb50337ec48becedb7b1e0950a94dafdea27632ca7522b692c39804980 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 0ab34e9fba8744ed3ad2d78f5774e9335e50a7787556c99c2244d52d0f092c4f ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -58,7 +58,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.46 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.47 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -133,6 +133,9 @@ else
     fi
     if [[ -x /usr/local/bin/ultra-sonido ]]; then
         /usr/bin/timeout 5s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" LANG=C.UTF-8 /usr/local/bin/ultra-sonido preparar 9>&- || echo 'AMARILLO [SONIDO]: se conserva configuracion existente'
+    fi
+    if [[ ! -e /tmp/.X11-unix && ! -L /tmp/.X11-unix ]]; then
+        install -d -m 1777 -o 0 -g 0 /tmp/.X11-unix
     fi
     client=$(dirname "$bin")/native-editor.py
     [[ -f "$client" && -d "$home" ]] || exit 2

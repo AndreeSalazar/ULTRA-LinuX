@@ -407,7 +407,7 @@ APP_ICONS={
   2:(("thunar.desktop","Thunar.desktop"),"system-file-manager"),
   5:(("brave-browser.desktop","com.brave.Browser.desktop"),"web-browser"),
   1:((),"accessories-text-editor"),4:((),"preferences-system"),
-  6:((),"utilities-system-monitor"),8:((),"help-browser"),0x40:((),"face-smile"),
+  6:((),"utilities-system-monitor"),8:((),"help-browser"),0x40:((),"face-smile"),0x41:(("steam.desktop",),"applications-games"),
 }
 def launcher_icon(code):
     ids,fallback=APP_ICONS.get(code,((),""))
@@ -434,7 +434,7 @@ def launcher(overview=False):
         except (OSError,KeyError) as exc:status.set_text("No disponible: "+str(exc))
     items=[(f"Espacio {i+1}",0x80+i) for i in range(9)] if overview else [
         ("Terminal  ·  Super+Enter",3),("Archivos  ·  Super+E",2),("Brave  ·  Super+B",5),
-        ("Editor  ·  Super+N",1),("Ajustes  ·  Super+I",4),("Equipo  ·  Super+Esc",6),("Ayuda  ·  Super+H",8),("Emoji  ·  Super+.",0x40)]
+        ("Editor  ·  Super+N",1),("Ajustes  ·  Super+I",4),("Equipo  ·  Super+Esc",6),("Ayuda  ·  Super+H",8),("Emoji  ·  Super+.",0x40),("Steam (X11)",0x41)]
     grid=Gtk.Grid(row_spacing=10,column_spacing=10,column_homogeneous=True)
     for i,(title,code) in enumerate(items):
         bt=Gtk.Button();bt.set_size_request(145,55)

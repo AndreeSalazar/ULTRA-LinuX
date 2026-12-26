@@ -31,6 +31,12 @@ impl Default for CursorFrame{fn default()->Self{Self::Named(CursorIcon::Default)
 pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
 pub struct NativeSession {
+    #[cfg(feature = "xwayland")]
+    xloop: Option<x11::X11Loop>,
+    #[cfg(feature = "xwayland")]
+    xstarted: Option<Instant>,
+    #[cfg(feature = "xwayland")]
+    runtime: std::path::PathBuf,
     display: Display<State>,
     state: State,
     output: Output,
@@ -132,6 +138,12 @@ impl NativeSession {
         let listener = ListeningSocket::bind_absolute(runtime.join("grafito-live"))?;
         println!("GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm");
         Ok(Self {
+            #[cfg(feature = "xwayland")]
+            xloop:None,
+            #[cfg(feature = "xwayland")]
+            xstarted:None,
+            #[cfg(feature = "xwayland")]
+            runtime:runtime.to_path_buf(),
             display,
             state,
             output,
@@ -149,6 +161,48 @@ impl NativeSession {
             dirty: true,
             dma_windows:Vec::new(),decorations:Vec::new(),
         })
+    }
+    /// Explicit demand only. The normal native Wayland session has no X server.
+    /// The first milestone uses the authenticated software XWayland path; GPU
+    /// DRI3/glamor are separate and must not be claimed by this test.
+    #[cfg(feature = "xwayland")]
+    pub fn start_xwayland(&mut self, launcher: Option<&Path>) -> Result<bool> {
+        if self.xloop.is_some(){return Ok(false);}
+        let dh=self.display.handle();
+        self.state.x11=x11::X11State::new(&dh,true);
+        match x11::start_at(&dh,&mut self.state.x11,&self.runtime,launcher) {
+            Ok(loop_)=>{self.xloop=Some(loop_);self.xstarted=Some(Instant::now());Ok(true)}
+            Err(e)=>{self.state.x11.finish_disconnect(&dh);Err(e)}
+        }
+    }
+    #[cfg(feature = "xwayland")]
+    pub fn xwayland_connection(&self)->Option<(String,std::path::PathBuf)> {
+        self.state.x11.connection()
+    }
+    #[cfg(feature = "xwayland")]
+    pub fn xwayland_running(&self)->bool { self.xloop.is_some() }
+    #[cfg(feature = "xwayland")]
+    pub fn xwayland_windows(&self)->usize {self.state.windows.iter().filter(|w|w.window.x11_surface().is_some()).count()}
+    #[cfg(feature = "xwayland")]
+    pub fn stop_xwayland(&mut self){
+        if self.xloop.is_none(){return;}
+        self.state.clear_x11_windows();
+        if let Some(mut loop_)=self.xloop.take(){loop_.shutdown(&mut self.state,&mut self.display);}
+        self.xstarted=None;
+        self.state.x11.finish_disconnect(&self.display.handle());
+        self.state.policy.invalidate_output();
+    }
+    #[cfg(feature = "xwayland")]
+    fn pump_xwayland(&mut self){
+        if let Some(loop_)=self.xloop.as_mut(){
+            let result=loop_.dispatch(std::time::Duration::ZERO,&mut self.state);
+            self.state.x11.poll_close();
+            let timeout=self.state.x11.connection().is_none()&&self.xstarted.is_some_and(|t|t.elapsed()>=std::time::Duration::from_secs(8));
+            if result.is_err()||self.state.x11.start_error.is_some()||self.state.x11.disconnected||timeout {
+                eprintln!("GRAFITO_NATIVE_X11_STOP dispatch={:?} startup={:?} timeout={timeout}",result.err(),self.state.x11.start_error);
+                self.stop_xwayland();
+            }
+        }
     }
     /// Advertise only formats queried from and actually importable by the GPU.
     pub fn enable_dmabuf(&mut self,device:u64,formats:Vec<DmaFormat>,import:Box<dyn FnMut(&Dmabuf)->bool>)->Result<()>{
@@ -318,6 +372,8 @@ impl NativeSession {
         let mut fds=Vec::with_capacity(files.len()+2);
         fds.push(PollFd::new(&self.listener,PollFlags::IN));
         fds.push(PollFd::new(&self.display,PollFlags::IN));
+        #[cfg(feature = "xwayland")]
+        if let Some(loop_)=self.xloop.as_ref(){fds.push(PollFd::new(loop_,PollFlags::IN));}
         for f in files {fds.push(PollFd::new(f,PollFlags::IN));}
         match poll(&mut fds,Some(&Timespec{tv_sec:0,tv_nsec:40_000_000})){
             Ok(_)=>Ok(()),Err(rustix::io::Errno::INTR)=>Ok(()),Err(e)=>Err(e.into()),
@@ -332,6 +388,8 @@ impl NativeSession {
             self.display.handle().insert_client(stream, data)?;
         }
         self.display.dispatch_clients(&mut self.state)?;
+        #[cfg(feature = "xwayland")]
+        self.pump_xwayland();
         self.display.flush_clients()?;
         if self.state.policy.take_frame().is_some() {
             self.dirty = true;
@@ -515,3 +573,6 @@ impl NativeSession {
         Ok(())
     }
 }
+
+#[cfg(feature = "xwayland")]
+impl Drop for NativeSession { fn drop(&mut self){self.stop_xwayland();} }

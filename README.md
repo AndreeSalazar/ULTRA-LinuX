@@ -18,6 +18,8 @@ Diseño, ingeniería e integración: <strong>Eddi Andreé Salazar Matos</strong>
 
 ## Grafito
 
+**Grafito 0.47 (candidato local):** [XWayland bajo demanda, prueba Xlib y cierre](docs/GRAFITO-DIARIO-047.md). 0.46 sigue activo en METAL.
+
 **Grafito 0.46 (candidato METAL):** [emojis, fuentes e iconos](docs/GRAFITO-DIARIO-046.md), [diálogos y pruebas QEMU de 0.45](docs/GRAFITO-DIARIO-045.md). 0.44 se conserva como respaldo; validación física pendiente.
 
 Grafito es un compositor modular de ULTRA-LinuX, diseñado en Rust para controlar el escritorio sin sacrificar estabilidad, recursos ni independencia de sus componentes. Su política de ventanas es reutilizable fuera de Linux, mientras que los adaptadores Wayland, XWayland, Vulkan y DRM/KMS pertenecen al entorno gráfico Linux.

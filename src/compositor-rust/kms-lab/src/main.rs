@@ -710,6 +710,11 @@ fn vm_flip(
     Ok(())
 }
 fn main() {
+    #[cfg(feature = "xwayland")]
+    if let Some(result) = grafito_wayland_lab::maybe_xwayland_launcher() {
+        if let Err(e) = result { eprintln!("XWayland launcher: {e}"); std::process::exit(1); }
+        return;
+    }
     if let Err(e) = run() {
         eprintln!("KMS FAIL: {e}");
         std::process::exit(1)

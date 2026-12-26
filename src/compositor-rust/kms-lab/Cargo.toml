@@ -3,6 +3,10 @@ name = "grafito-kms-lab"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-only"
+[features]
+default = []
+xwayland = ["grafito-wayland-lab/xwayland"]
+
 [dependencies]
 drm = "=0.14.1"
 gbm = { version = "=0.18.0", default-features = false, features = ["drm-support"] }

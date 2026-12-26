@@ -8,6 +8,7 @@ p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
 p.add_argument('--namespace-test',action='store_true'); p.add_argument('--package-menu',action='store_true'); p.add_argument('--menu-boot',action='store_true'); p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
 p.add_argument('--font-test',help='Noto Color Emoji TTF verified in build; real Pango/Cairo and icon test')
+p.add_argument('--xwayland-test',action='store_true',help='Native on-demand XWayland real Xlib, auth and cleanup')
 p.add_argument('--transient-test',action='store_true',help='Prueba estricta de diálogos GTK encima de ventana fullscreen y maximizada')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
@@ -16,6 +17,7 @@ p.add_argument('--vga',choices=('virtio','std'),default='virtio')
 a=p.parse_args()
 if a.font_test and not (a.native_tests and a.seat):p.error('--font-test requires --native-tests and --seat')
 if a.transient_test and not a.native_tests:p.error('--transient-test requires --native-tests')
+if a.xwayland_test and not (a.native_tests and a.seat and a.transient_test):p.error('--xwayland-test requires --seat --native-tests --transient-test')
 def verify(x,name):
     x=(ROOT/x).resolve()
     if not x.is_relative_to(BUILD) or x.name!=name or not x.is_file():raise ValueError(name)
@@ -101,6 +103,11 @@ with tarfile.open(out/'probe.tar','x') as tf:
     if font:
         for src,name in [(font,'tmp/grafito-font-assets/NotoColorEmoji.ttf'),(ROOT/'src/compositor-rust/wayland-lab/grafito-fonts.conf.in','tmp/grafito-fonts.conf.in'),(ROOT/'src/compositor-rust/wayland-lab/font_probe.py','tmp/font_probe.py')]:
             i=tf.gettarinfo(str(src),name);i.mode=0o644;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
+    if a.xwayland_test:
+        for name in ('x11_probe.py','xauth_probe.py'):
+            src=ROOT/'src/compositor-rust/wayland-lab'/name
+            i=tf.gettarinfo(str(src),'tmp/'+name);i.mode=0o644;i.uid=i.gid=0
             with src.open('rb') as f:tf.addfile(i,f)
     if a.transient_test:
         source=ROOT/'src/compositor-rust/wayland-lab/transient_probe.py'
@@ -214,16 +221,24 @@ test "$ok" = 1
             guest="set -eu; sed 's|@GRAFITO_ASSET_DIR@|/tmp/grafito-font-assets|g' /tmp/grafito-fonts.conf.in > /tmp/grafito-fonts.conf; chmod 644 /tmp/grafito-fonts.conf; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp FONTCONFIG_FILE=/tmp/grafito-fonts.conf /usr/bin/python /tmp/font_probe.py"
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),60)
             assert 'GRAFITO_EMOJI_FONT_PASS cases=5 spanish=true fallback=true' in t
+        if a.xwayland_test:
+            cmd("ultra-entrar /usr/bin/bash -c 'command -v Xwayland; test ! -e /tmp/.X11-unix/X90; test ! -e /tmp/.X90-lock; install -d -m 1777 -o 0 -g 0 /tmp/.X11-unix'")
         if native:
             guest='''set -e; icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name "lvp*json" | head -1); lib=""; if [ -z "$icd" ]; then r=$(mktemp -d /tmp/grafito-lvp.XXXXXX); chmod 755 "$r"; bsdtar -xf /tmp/grafito-swrast.pkg.tar.zst -C "$r"; lib="$r/usr/lib"; test -f "$lib/libvulkan_lvp.so"; icd="$r/lvp.json"; printf '{"file_format_version":"1.0.0","ICD":{"library_path":"%s/libvulkan_lvp.so","api_version":"1.3.0"}}' "$lib" > "$icd"; chmod 644 "$icd"; ldd "$lib/libvulkan_lvp.so"; fi; test -n "$icd"; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=/tmp GRAFITO_REAL_CLIENT_TEST=1 LD_LIBRARY_PATH="$lib" VK_DRIVER_FILES="$icd" /tmp/grafito-native-tests --ignored --nocapture --test-threads=1'''
+            if a.xwayland_test:guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_X11_WRAPPER=/tmp/grafito-kms-lab GRAFITO_TEST_CLIENT_DIR=/tmp')
             if font:guest=guest.replace('PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=', 'PATH=/usr/bin HOME=/tmp FONTCONFIG_FILE=/tmp/grafito-fonts.conf GRAFITO_TEST_CLIENT_DIR=')
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),120)
             m=re.search(r'GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=(\d+)(?: vertices=(\d+))?\s*$',t,re.M)
             # Legacy procedural cursor had six vertices. The theme path reports its actual
             # vertex count; the Rust test already asserts cursor-only update and exact delta.
             assert m and ((m[2] is None and int(m[1])==168) or (m[2] is not None and 0<int(m[2])<=64*64*6 and int(m[1])==28*int(m[2]))),m
-            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{4 if a.transient_test else 3} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{5 if a.xwayland_test else 4 if a.transient_test else 3} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
             if a.transient_test:assert 'GRAFITO_REAL_TRANSIENT_PASS fullscreen=true maximized=true child_centered=true unrelated_hidden=true restored=true' in t
+            if a.xwayland_test:
+                assert 'GRAFITO_X11_CHANNEL_DRAIN_TIMEOUT' not in t
+                assert re.search(r'GRAFITO_NATIVE_X11_DEMAND_PASS pixels=\d+ authenticated=true wrong_cookie_denied=true tcp_absent=true x_unmap=true cleanup=true restart=true wayland_survives=true scope=software',t)
+                cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote("for i in $(seq 1 50); do if [ ! -e /tmp/.X11-unix/X90 ] && [ ! -e /tmp/.X90-lock ] && ! pgrep -x Xwayland >/dev/null; then echo GRAFITO_NATIVE_X11_SOCKET_GONE; exit 0; fi; sleep .1; done; ls -l /tmp/.X11-unix/X90 /tmp/.X90-lock; cat /tmp/.X90-lock 2>/dev/null; ps -eo pid,comm | grep -i Xwayland; exit 1"),15)
+
         if a.package_menu:
             print('PREPARANDO IMAGEN EROFS AISLADA',flush=True)
             def arch(guest,seconds=90):return cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),seconds)

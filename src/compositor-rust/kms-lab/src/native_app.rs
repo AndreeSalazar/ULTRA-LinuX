@@ -48,7 +48,9 @@ fn launch_kind(kind:&str, mode:&str, modes:&str) -> Res<App> {
 }
 
 /// Only the explicitly allowed applications, no shell interpolation or execution of arbitrary paths.
-pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>}
+pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,
+    #[cfg(feature="xwayland")] steam:Option<App>,
+}
 fn audio_start()->Vec<App>{
     let mut children=Vec::new();
     let Some(runtime)=std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else{return children;};
@@ -93,19 +95,38 @@ impl AppSet{
             let root=PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("runtime missing")?);
             match UnixDatagram::bind(root.join("grafito-actions")).and_then(|s|{s.set_nonblocking(true)?;Ok(s)}){Ok(s)=>Some(s),Err(e)=>{eprintln!("GRAFITO_LAUNCHER_IPC_UNAVAILABLE {e}");None}}
         }else{None};
-        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,mode,modes,accelerated,actions})
+        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,mode,modes,accelerated,actions,
+            #[cfg(feature="xwayland")] steam:None,
+        })
     }
     pub fn requests(&self)->(u16,Option<u8>){
         let mut flags=0;let mut workspace=None;
         if let Some(s)=&self.actions{
             for _ in 0..8 {let mut b=[0u8;2];match s.recv(&mut b){
-                Ok(1)=>match b[0]{1..=8=>flags|=1u16<<(b[0]-1),0x40=>flags|=4096,0x80..=0x88=>workspace=Some(b[0]-0x80),_=>{}},
+                Ok(1)=>match b[0]{1..=8=>flags|=1u16<<(b[0]-1),0x40=>flags|=4096,0x41=>flags|=8192,0x80..=0x88=>workspace=Some(b[0]-0x80),_=>{}},
                 Ok(_)=>{},Err(_)=>break,
             }}
         }
         (flags,workspace)
     }
+    #[cfg(feature="xwayland")]
+    pub fn steam_running(&self)->bool {self.steam.is_some()}
+    #[cfg(feature="xwayland")]
+    pub fn launch_steam(&mut self,display:&str,auth:&Path)->Res<()>{
+        if self.steam.is_some(){return Ok(());}
+        if std::env::var_os("HOME").map(PathBuf::from).as_deref()!=Some(Path::new("/juegos/usuarios/ultra")){
+            return Err("persistent ULTRA home required; Steam not launched".into());
+        }
+        let path=Path::new("/usr/bin/steam");
+        if !path.is_file(){return Err("Steam not installed".into());}
+        self.steam=Some(owned_spawn(Command::new(path).env("DISPLAY",display).env("XAUTHORITY",auth)
+            .env("WAYLAND_DISPLAY","grafito-live").stdin(Stdio::null()))?);
+        println!("GRAFITO_STEAM_LAUNCH scope=xwayland_candidate");
+        Ok(())
+    }
     pub fn update(&mut self,flags:u16){
+        #[cfg(feature="xwayland")]
+        if self.steam.as_mut().is_some_and(|a|a.finished()){self.steam=None;}
         self.children.retain_mut(|c|!c.finished());
         self.audio.retain_mut(|c|!c.finished());
         if self.settings.as_mut().is_some_and(|a|a.finished()){self.settings=None;}
