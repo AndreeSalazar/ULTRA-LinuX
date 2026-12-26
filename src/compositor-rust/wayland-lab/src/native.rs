@@ -23,7 +23,9 @@ pub struct NativeSession {
     dirty: bool,
 }
 impl NativeSession {
-    pub fn new(runtime: &Path) -> Result<Self> {
+    pub fn new(runtime: &Path) -> Result<Self> { Self::new_with_refresh(runtime,60_000) }
+    pub fn new_with_refresh(runtime: &Path, refresh:i32) -> Result<Self> {
+        if !(30_000..=240_000).contains(&refresh){return Err("invalid output refresh".into());}
         let md = std::fs::symlink_metadata(runtime)?;
         // Caller provides a private runtime owned by the actual session uid.
         if !md.is_dir() || md.mode() & 0o077 != 0 || md.uid() != unsafe { libc::geteuid() } {
@@ -72,7 +74,7 @@ impl NativeSession {
         output.create_global::<State>(&dh);
         let mode = Mode {
             size: (W, H).into(),
-            refresh: 60_000,
+            refresh,
         };
         output.change_current_state(
             Some(mode),
@@ -134,24 +136,14 @@ impl NativeSession {
     }
     /// Sleep until Wayland or physical input is ready. Seat revocation is checked
     /// by the outer compositor at least every 40 ms (no indefinite idle sleep).
-    pub fn wait_for_activity(&self, files: &[std::fs::File]) -> Result<()> {
-        use rustix::event::{poll, PollFd, PollFlags, Timespec};
-        let mut fds = Vec::with_capacity(files.len() + 2);
-        fds.push(PollFd::new(&self.listener, PollFlags::IN));
-        fds.push(PollFd::new(&self.display, PollFlags::IN));
-        for f in files {
-            fds.push(PollFd::new(f, PollFlags::IN));
-        }
-        match poll(
-            &mut fds,
-            Some(&Timespec {
-                tv_sec: 0,
-                tv_nsec: 40_000_000,
-            }),
-        ) {
-            Ok(_) => Ok(()),
-            Err(rustix::io::Errno::INTR) => Ok(()),
-            Err(e) => Err(e.into()),
+    pub fn wait_for_activity(&self,files:&[std::fs::File])->Result<()>{
+        use rustix::event::{poll,PollFd,PollFlags,Timespec};
+        let mut fds=Vec::with_capacity(files.len()+2);
+        fds.push(PollFd::new(&self.listener,PollFlags::IN));
+        fds.push(PollFd::new(&self.display,PollFlags::IN));
+        for f in files {fds.push(PollFd::new(f,PollFlags::IN));}
+        match poll(&mut fds,Some(&Timespec{tv_sec:0,tv_nsec:40_000_000})){
+            Ok(_)=>Ok(()),Err(rustix::io::Errno::INTR)=>Ok(()),Err(e)=>Err(e.into()),
         }
     }
     pub fn pump(&mut self) -> Result<bool> {

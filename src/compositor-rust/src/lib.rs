@@ -172,6 +172,7 @@ struct Window {
     workspace: Workspace,
     mode: Mode,
     focus_epoch: u32,
+    minimized: bool,
 }
 
 const EMPTY_WINDOW: Window = Window {
@@ -179,6 +180,7 @@ const EMPTY_WINDOW: Window = Window {
     workspace: Workspace(1),
     mode: Mode::Tiled,
     focus_epoch: 0,
+    minimized: false,
 };
 
 /// Bounded dense window store; no allocation, no unsafe, insertion order preserved.
@@ -396,13 +398,13 @@ impl Desktop {
         if self.fullscreen[i].is_some() {
             self.focus[i] = self.fullscreen[i];
         } else if !self.focus[i]
-            .is_some_and(|id| self.windows.iter().any(|w| w.id == id && w.workspace == ws))
+            .is_some_and(|id| self.windows.iter().any(|w| w.id == id && w.workspace == ws && !w.minimized))
         {
             self.focus[i] = self
                 .windows
                 .iter()
                 .rev()
-                .find(|w| w.workspace == ws)
+                .find(|w| w.workspace == ws && !w.minimized)
                 .map(|w| w.id);
         }
     }
@@ -422,6 +424,7 @@ impl Desktop {
             workspace: ws,
             mode: Mode::Tiled,
             focus_epoch: self.focus_epoch,
+            minimized: false,
         })?;
         if self.fullscreen[ws.index()].is_none() {
             self.focus[ws.index()] = Some(id);
@@ -451,6 +454,10 @@ impl Desktop {
         }
         if self.fullscreen[ws.index()].is_some_and(|v| v != id) {
             return Err(Error::Inactive);
+        }
+        if self.windows[i].minimized {
+            self.windows[i].minimized = false;
+            self.gate.invalidate();
         }
         if self.focus[ws.index()] != Some(id) {
             self.focus_epoch = self.focus_epoch.saturating_add(1);
@@ -505,7 +512,7 @@ impl Desktop {
         }
         self.windows[i].workspace = target;
         self.repair_focus(source);
-        if self.fullscreen[target.index()].is_none() {
+        if self.fullscreen[target.index()].is_none() && !self.windows[i].minimized {
             self.focus[target.index()] = Some(id);
         }
         if source == self.active || target == self.active {
@@ -521,6 +528,30 @@ impl Desktop {
                 self.gate.invalidate();
             }
         }
+        Ok(())
+    }
+    /// Hide a client without destroying its surface or losing its placement.
+    pub fn minimize(&mut self, id: WindowId) -> Result<(), Error> {
+        let i = self.lookup(id)?;
+        let ws = self.windows[i].workspace;
+        self.windows[i].minimized = true;
+        if self.fullscreen[ws.index()] == Some(id) { self.fullscreen[ws.index()] = None; }
+        self.repair_focus(ws);
+        if ws == self.active { self.gate.invalidate(); }
+        Ok(())
+    }
+    pub fn set_fullscreen(&mut self, id: WindowId, enabled: bool) -> Result<(), Error> {
+        let i = self.lookup(id)?;
+        let ws = self.windows[i].workspace;
+        if ws != self.active { return Err(Error::Inactive); }
+        if enabled {
+            self.windows[i].minimized = false;
+            self.fullscreen[ws.index()] = Some(id);
+            self.focus[ws.index()] = Some(id);
+        } else if self.fullscreen[ws.index()] == Some(id) {
+            self.fullscreen[ws.index()] = None;
+        }
+        self.gate.invalidate();
         Ok(())
     }
     pub fn is_fullscreen(&self) -> bool {
@@ -590,7 +621,7 @@ impl Desktop {
         let tiled_count = self
             .windows
             .iter()
-            .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
+            .filter(|w| w.workspace == ws && !w.minimized && w.mode == Mode::Tiled)
             .count();
         let focused = self.focused();
         // Collect non-overlapping snapped regions; focused snap wins any stack.
@@ -598,7 +629,7 @@ impl Desktop {
         let mut n = 0usize;
         let mut occupied = 0u8;
         for pass in 0..2 {
-            for w in self.windows.iter().rev().filter(|w| w.workspace == ws) {
+            for w in self.windows.iter().rev().filter(|w| w.workspace == ws && !w.minimized) {
                 if (pass == 0) != (focused == Some(w.id)) {
                     continue;
                 }
@@ -615,7 +646,7 @@ impl Desktop {
         let focus_auto = self
             .windows
             .iter()
-            .any(|w| Some(w.id) == focused && w.workspace == ws && w.mode == Mode::Tiled);
+            .any(|w| Some(w.id) == focused && w.workspace == ws && !w.minimized && w.mode == Mode::Tiled);
         // If snapped windows fill all four quadrants and the user focuses an
         // automatic window, temporarily show it in a bottom-right stack slot.
         // No window is closed or moved to another workspace.
@@ -655,7 +686,7 @@ impl Desktop {
                 for w in self
                     .windows
                     .iter()
-                    .filter(|w| w.workspace == ws && w.mode == Mode::Tiled)
+                    .filter(|w| w.workspace == ws && !w.minimized && w.mode == Mode::Tiled)
                 {
                     if i < base {
                         buffer.append(Placement {
@@ -684,7 +715,7 @@ impl Desktop {
                 }
             }
         }
-        for w in self.windows.iter().filter(|w| w.workspace == ws) {
+        for w in self.windows.iter().filter(|w| w.workspace == ws && !w.minimized) {
             if let Some((id, pos)) = selected.iter().flatten().find(|(id, _)| *id == w.id) {
                 buffer.append(Placement {
                     id: *id,
@@ -694,7 +725,7 @@ impl Desktop {
                 })?;
             }
         }
-        for w in self.windows.iter().filter(|w| w.workspace == ws) {
+        for w in self.windows.iter().filter(|w| w.workspace == ws && !w.minimized) {
             if let Mode::Floating(r) = w.mode {
                 let width = r.width.min(output.width);
                 let height = r.height.min(output.height);
@@ -965,5 +996,28 @@ mod tests {
             d.placements(output()).unwrap().as_slice(),
             buffer.as_slice()
         );
+    }
+}
+
+#[cfg(test)]
+mod daily_windows_tests {
+    use super::*;
+    #[test]
+    fn minimize_retains_and_cycle_restores_client() {
+        let mut d=Desktop::default();
+        let ws=d.active();
+        d.map(1,ws).unwrap(); d.map(2,ws).unwrap();
+        d.set_fullscreen(2,true).unwrap();
+        d.minimize(2).unwrap();
+        assert_eq!(d.focused(),Some(1)); assert!(!d.is_fullscreen()); assert_eq!(d.len(),2);
+        let area=Rect::new(0,0,1280,720).unwrap();
+        let mut layout=LayoutBuffer::default();
+        d.layout_into(area,&mut layout).unwrap();
+        assert_eq!(layout.len(),1);
+        assert_eq!(d.cycle(false),Some(2));
+        d.layout_into(area,&mut layout).unwrap();
+        assert_eq!(layout.len(),2);
+        d.set_fullscreen(2,true).unwrap();d.set_fullscreen(2,true).unwrap();
+        assert!(d.is_fullscreen());d.set_fullscreen(2,false).unwrap();assert!(!d.is_fullscreen());
     }
 }

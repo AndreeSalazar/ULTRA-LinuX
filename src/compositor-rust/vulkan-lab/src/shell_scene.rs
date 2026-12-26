@@ -756,11 +756,11 @@ pub fn render_shell_into(
             );
         }
         s.round(900., 9., 83., 22., 6., c(0x26343d));
-        s.center(941., 24., "VULKAN", 10., true, accent);
+        s.center(941., 24., &state.physical_mode.map(|(w,h,_)|format!("{w}x{h}")).unwrap_or_else(||"VULKAN".into()), 10., true, accent);
         s.text(
             1000.,
             26.,
-            if state.gaming { "JUEGO" } else { "LAB" },
+            &state.physical_mode.map(|(_,_,hz)|format!("{hz} Hz")).unwrap_or_else(||if state.gaming{"JUEGO".into()}else{"LAB".into()}),
             12.,
             true,
             muted,

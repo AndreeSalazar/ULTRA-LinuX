@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == dbeb48f1c16940a3b9153204b45917f44f5b4f821fb5a0ea9d3a9ffdd1498d5a ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == b1070802dcfe66655f5d771092457cca8aeb8e35fcd78b8aa9a0743d7980ba3f ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -48,7 +48,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.39 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.40 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''

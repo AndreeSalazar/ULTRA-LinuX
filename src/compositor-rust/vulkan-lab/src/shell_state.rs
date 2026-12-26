@@ -130,6 +130,7 @@ pub struct Shell {
     pub section: usize,
     pub pointer: Option<(u16, u16)>,
     pub changes: u32,
+    pub physical_mode: Option<(u16,u16,u32)>,
 }
 impl Default for Shell {
     fn default() -> Self {
@@ -162,6 +163,7 @@ impl Default for Shell {
             section: 0,
             pointer: None,
             changes: 0,
+            physical_mode: None,
         }
     }
 }

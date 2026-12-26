@@ -163,8 +163,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-present"
                 | "--seat-vulkan-prisma"
                 | "--seat-vulkan-live"
-                | "--seat-vulkan-wayland"
-                | "--seat-vulkan-session"
+                | "--seat-vulkan-wayland" | "--seat-vulkan-session"
                 | "--seat-vm-present"
                 | "--seat-vm-flip"
         ))
@@ -182,8 +181,7 @@ fn run() -> Res<()> {
             | "--seat-vulkan-present"
             | "--seat-vulkan-prisma"
             | "--seat-vulkan-live"
-            | "--seat-vulkan-wayland"
-            | "--seat-vulkan-session"
+            | "--seat-vulkan-wayland" | "--seat-vulkan-session"
             | "--seat-vm-present"
             | "--seat-vm-flip"
     );
@@ -239,6 +237,26 @@ fn run() -> Res<()> {
         &|_| Ok(()),
         None,
     )
+}
+// A persistent user preference is advisory: only exact modes advertised by
+// this connector and within the native renderer's tested aspect ratio are eligible.
+fn mode_label(m:control::Mode)->String { let (w,h)=m.size();format!("{w}x{h}@{}",m.vrefresh()) }
+fn daily_mode(m:control::Mode)->bool {
+    matches!(m.size(),(1280,720)|(1600,900)|(1920,1080)) && (50..=75).contains(&m.vrefresh())
+}
+fn choose_daily_mode(modes:&[control::Mode], requested:&str)->Option<control::Mode>{
+    modes.iter().copied().find(|m|daily_mode(*m)&&mode_label(*m)==requested)
+}
+fn preferred_daily_mode(con:&control::connector::Info,current:control::Mode)->control::Mode {
+    if let Some(home)=std::env::var_os("HOME") {
+        let p=Path::new(&home).join(".config/grafito-display-mode");
+        // Bounded read, no following arbitrarily large configuration contents.
+        if let Ok(meta)=fs::symlink_metadata(&p){if meta.is_file()&&meta.len()<=64 {
+            if let Ok(s)=fs::read_to_string(&p){if let Some(mode)=choose_daily_mode(con.modes(),s.trim()){return mode;}}
+        }}
+    }
+    if daily_mode(current){current}
+    else {con.modes().iter().copied().find(|m|daily_mode(*m)&&m.mode_type().contains(control::ModeTypeFlags::PREFERRED)).unwrap_or(current)}
 }
 fn choose_route(
     card: &Card,
@@ -398,6 +416,7 @@ fn run_card(
     }
     let con = &connected[0];
     let (crtc, mode) = choose_route(&card, &resources, con)?;
+    let mode=if a[1]=="--seat-vulkan-session"{preferred_daily_mode(con,mode)}else{mode};
     let mut primary = Vec::new();
     for p in card.plane_handles()? {
         let info = card.get_plane(p)?;
@@ -427,15 +446,11 @@ fn run_card(
             | "--seat-vulkan-present"
             | "--seat-vulkan-prisma"
             | "--seat-vulkan-live"
-            | "--seat-vulkan-wayland"
-            | "--seat-vulkan-session"
+            | "--seat-vulkan-wayland" | "--seat-vulkan-session"
     ) {
         let prisma = matches!(
             a[1].as_str(),
-            "--seat-vulkan-prisma"
-                | "--seat-vulkan-live"
-                | "--seat-vulkan-wayland"
-                | "--seat-vulkan-session"
+            "--seat-vulkan-prisma" | "--seat-vulkan-live" | "--seat-vulkan-wayland" | "--seat-vulkan-session"
         );
         let present = a[1] == "--seat-vulkan-present" || prisma;
         if present {
@@ -449,10 +464,10 @@ fn run_card(
                 || fs::read_to_string("/sys/class/dmi/id/sys_vendor")
                     .unwrap_or_default()
                     .contains("QEMU")
-                || (w, h) != (1920, 1080)
+                || if a[1]=="--seat-vulkan-session"{!daily_mode(mode)}else{(w,h)!=(1920,1080)}
             {
                 return Err(
-                    "physical presentation restricted to validated RTX 3060 and 1080p".into(),
+                    "physical presentation restricted to validated RTX 3060 and eligible monitor mode".into(),
                 );
             }
             direct_present::install_signals()?;
@@ -468,11 +483,8 @@ fn run_card(
             prisma,
             pump,
             live,
-            matches!(
-                a[1].as_str(),
-                "--seat-vulkan-wayland" | "--seat-vulkan-session"
-            ),
-            a[1] == "--seat-vulkan-session",
+            matches!(a[1].as_str(),"--seat-vulkan-wayland"|"--seat-vulkan-session"),
+            a[1]=="--seat-vulkan-session",
         );
     }
     if a[1] == "--seat-vm-flip" {

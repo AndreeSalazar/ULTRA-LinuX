@@ -450,7 +450,7 @@ pub fn test(
     pump: &dyn Fn(i32) -> Res<()>,
     live: Option<&[std::fs::File]>,
     native_wayland: bool,
-    persistent: bool,
+    persistent:bool,
 ) -> Res<()> {
     let (w, h) = mode.size();
     let (w, h) = (u32::from(w), u32::from(h));
@@ -598,26 +598,20 @@ pub fn test(
             return Err("duplicate GEM handle".into());
         }
         let mut input = crate::native_input::Live::new();
-        if persistent {
-            input.persistent();
-        }
+        if persistent{input.persistent(); input.shell.physical_mode=Some((w as u16,h as u16,mode.vrefresh()));}
         let mut frames = 0u64;
         let mut tick = std::time::Instant::now();
+        let frame_time=std::time::Duration::from_nanos(1_000_000_000/u64::from(mode.vrefresh().max(1)));
+        println!("GRAFITO_DISPLAY_ACTIVE {} logical=1280x720",crate::mode_label(mode));
         let mut server = if native_wayland {
             let runtime =
                 std::env::var_os("XDG_RUNTIME_DIR").ok_or("private Wayland runtime missing")?;
             input.capture_events();
-            Some(grafito_wayland_lab::native::NativeSession::new(Path::new(
-                &runtime,
-            ))?)
+            Some(grafito_wayland_lab::native::NativeSession::new_with_refresh(Path::new(&runtime), (mode.vrefresh()*1000) as i32)?)
         } else {
             None
         };
-        if persistent {
-            if let Some(s) = server.as_mut() {
-                s.switch(0);
-            }
-        }
+        if persistent{if let Some(s)=server.as_mut(){s.switch(0);}}
         let mem = unsafe { inst.get_physical_device_memory_properties(physical) };
         let mut overlay = if server.is_some() {
             Some(unsafe {
@@ -627,7 +621,11 @@ pub fn test(
             None
         };
         let mut apps = if server.is_some() {
-            Some(crate::native_app::AppSet::new()?)
+            Some(crate::native_app::AppSet::new(
+                crate::mode_label(mode),
+                card.get_connector(con,false)?.modes().iter().copied()
+                    .filter(|m|crate::daily_mode(*m)).map(crate::mode_label).collect::<Vec<_>>().join(",")
+            )?)
         } else {
             None
         };
@@ -644,7 +642,7 @@ pub fn test(
             mode,
             &[fb, fb2],
             blob,
-            if persistent { 0 } else { 60000 },
+            if persistent{0}else{60000},
             pump,
             &mut |front| {
                 use crate::direct_present::Step;
@@ -676,16 +674,10 @@ pub fn test(
                         input.shell.panel = false;
                     }
                 }
-                if let Some(apps) = apps.as_mut() {
-                    apps.update(std::mem::take(&mut input.launches));
-                }
+                if let Some(apps)=apps.as_mut(){apps.update(std::mem::take(&mut input.launches));}
                 scene_dirty |= input.take_dirty();
-                if tick.elapsed() < std::time::Duration::from_millis(16) || !scene_dirty {
-                    if persistent && !scene_dirty {
-                        if let Some(s) = server.as_ref() {
-                            s.wait_for_activity(inputs)?;
-                        }
-                    }
+                if tick.elapsed() < frame_time || !scene_dirty {
+                    if persistent&&!scene_dirty{if let Some(s)=server.as_ref(){s.wait_for_activity(inputs)?;}}
                     return Ok(Step::Idle);
                 }
                 let back = if front == 0 { &mut second } else { &mut first };
@@ -712,21 +704,10 @@ pub fn test(
                 "GRAFITO_NATIVE_LIVE_PASS frames={frames} readback=0 pipelines=2 actual_apps=false"
             );
         }
-        let a = first.gpu.ui.as_ref().map(|x| x.stats()).unwrap_or_default();
-        let b = second
-            .gpu
-            .ui
-            .as_ref()
-            .map(|x| x.stats())
-            .unwrap_or_default();
-        println!(
-            "GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",
-            a.0 + b.0,
-            a.1 + b.1,
-            a.2 + b.2
-        );
-        drop(apps);
-        drop(overlay);
+        let a=first.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
+        let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
+        println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
+        drop(apps);drop(overlay);
         second.cleanup()?;
     } else if present {
         crate::direct_present::once(
@@ -1371,13 +1352,10 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.dev.unmap_memory(readback.memory);
         assert!(changed > 100_000);
         println!("PRISMA_REUSE_PASS changed_pixels={changed} pipelines=1 scope=software_test_only");
-        let before = gpu.ui.as_ref().unwrap().stats();
-        shell.pointer = Some((643, 363));
-        gpu.ui.as_mut().unwrap().update(&shell)?;
-        let after = gpu.ui.as_ref().unwrap().stats();
-        assert_eq!(after.0, before.0);
-        assert_eq!(after.1, before.1 + 1);
-        assert_eq!(after.2 - before.2, 168);
+        let before=gpu.ui.as_ref().unwrap().stats();
+        shell.pointer=Some((643,363));gpu.ui.as_mut().unwrap().update(&shell)?;
+        let after=gpu.ui.as_ref().unwrap().stats();
+        assert_eq!(after.0,before.0);assert_eq!(after.1,before.1+1);assert_eq!(after.2-before.2,168);
         println!("GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=168");
         // Real external Wayland in QEMU or another environment permitting private Unix sockets.
         // Otherwise exercise the exact texture pipeline with a bounded synthetic fixture only.

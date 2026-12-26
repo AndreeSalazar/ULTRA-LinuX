@@ -17,8 +17,8 @@ pub struct Live {
     dropped: [bool; 32],
     clock: Instant,
     capture: bool,
-    persistent: bool,
-    pub launches: u8,
+    persistent:bool,
+    pub launches:u8,
     events: Vec<ultra_compositor_core::input::InputEvent>,
 }
 impl Live {
@@ -36,17 +36,11 @@ impl Live {
             dropped: [false; 32],
             clock: Instant::now(),
             capture: false,
-            persistent: false,
-            launches: 0,
+            persistent:false,launches:0,
             events: Vec::with_capacity(1024),
         }
     }
-    pub fn persistent(&mut self) {
-        self.persistent = true;
-        self.shell.active = 0;
-        self.shell.panel = false;
-        self.dirty = true;
-    }
+    pub fn persistent(&mut self){self.persistent=true;self.shell.active=0;self.shell.panel=false;self.dirty=true;}
     pub fn capture_events(&mut self) {
         self.capture = true;
     }
@@ -57,10 +51,7 @@ impl Live {
     }
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
         if kind == 0 && code == 3 {
-            if self.persistent {
-                self.exit = true;
-                return;
-            }
+            if self.persistent {self.exit=true;return;}
             self.dropped[i] = true;
             self.super_keys = 0;
             self.shift_keys = 0;
@@ -129,17 +120,15 @@ impl Live {
                 self.dirty |= self.shell.dispatch(Event::Workspace((code - 2) as u8))
             }
             (1, 57) if value == 1 && self.super_keys != 0 => {
-                self.dirty |= self.shell.dispatch(Event::TogglePanel)
+                if self.persistent {self.launches|=8;} else {self.dirty |= self.shell.dispatch(Event::TogglePanel)}
             }
             (1, 272) if value == 1 => {
                 let (x, y) = (self.x as u16, self.y as u16);
                 if self.persistent {
-                    if shell_state::dock_rect(0).contains(x, y) {
-                        self.launches |= 1;
-                    }
-                    if shell_state::dock_rect(2).contains(x, y) {
-                        self.launches |= 2;
-                    }
+                    if shell_state::dock_rect(0).contains(x,y){self.launches|=1;}
+                    if shell_state::dock_rect(2).contains(x,y){self.launches|=2;}
+                    if shell_state::dock_rect(1).contains(x,y){self.launches|=4;}
+                    if shell_state::dock_rect(6).contains(x,y)||shell_state::PANEL_BUTTON.contains(x,y){self.launches|=8;return;}
                 }
                 // Only controls and workspaces are functional in this milestone.
                 // Do not open mock windows pretending to launch an application.
@@ -221,21 +210,21 @@ mod tests {
         assert!(s.exit);
     }
     #[test]
-    fn persistent_exit_and_real_launch() {
-        let mut s = Live::new();
-        s.persistent();
-        s.capture_events();
-        s.event(0, 1, 1, 1);
-        assert!(!s.exit);
-        assert_eq!(s.shell.active, 0);
-        s.x = 460;
-        s.y = 660;
-        s.event(0, 1, 272, 1);
-        assert_eq!(s.launches, 1);
-        s.event(0, 1, 125, 1);
-        s.event(0, 1, 42, 1);
-        s.event(0, 1, 50, 1);
-        assert!(s.exit);
+    fn persistent_exit_and_real_launch(){
+        let mut s=Live::new();s.persistent();s.capture_events();
+        s.event(0,1,1,1);assert!(!s.exit);assert_eq!(s.shell.active,0);
+        s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.launches,1);
+        s.event(0,1,125,1);s.event(0,1,42,1);s.event(0,1,50,1);assert!(s.exit);
+    }
+    #[test]
+    fn daily_controls_launch_real_apps() {
+        let mut l=Live::new();l.persistent();
+        for (i,expected) in [(1,4),(2,2),(6,8)] {
+            let r=shell_state::dock_rect(i);l.x=(r.x+r.w/2) as i32;l.y=(r.y+r.h/2) as i32;
+            l.event(0,1,272,1);
+            assert_eq!(std::mem::take(&mut l.launches),expected);
+        }
+        assert!(!l.shell.panel);
     }
     #[test]
     fn lost_sync_resets_shortcuts() {

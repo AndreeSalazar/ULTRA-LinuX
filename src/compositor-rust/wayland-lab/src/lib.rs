@@ -570,6 +570,31 @@ impl XdgShellHandler for State {
             eprintln!("GRAFITO_UNMAP id={}", w.id);
         }
     }
+    fn maximize_request(&mut self, top: ToplevelSurface) {
+        self.fullscreen_request(top, None);
+    }
+    fn unmaximize_request(&mut self, top: ToplevelSurface) {
+        self.unfullscreen_request(top);
+    }
+    fn fullscreen_request(&mut self, top: ToplevelSurface, _: Option<wl_output::WlOutput>) {
+        if let Some(id)=self.windows.iter().find(|w| window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id) {
+            let _=self.policy.set_fullscreen(id,true); self.reflow();
+        }
+        top.send_pending_configure();
+    }
+    fn unfullscreen_request(&mut self, top: ToplevelSurface) {
+        if let Some(id)=self.windows.iter().find(|w| window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id) {
+            let _=self.policy.set_fullscreen(id,false); self.reflow();
+        }
+        top.send_pending_configure();
+    }
+    fn minimize_request(&mut self, top:ToplevelSurface) {
+        if let Some(id)=self.windows.iter().find(|w|window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id) {
+            let _=self.policy.minimize(id); self.reflow();
+            let focus=self.policy.focused().and_then(|id|self.windows.iter().find(|w|w.id==id)).and_then(|w|KeyboardFocus::for_window(&w.window));
+            if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,focus,SERIAL_COUNTER.next_serial());}
+        }
+    }
     fn new_popup(&mut self, popup: PopupSurface, _: PositionerState) {
         popup.send_popup_done();
     }

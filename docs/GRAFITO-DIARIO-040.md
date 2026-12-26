@@ -1,0 +1,7 @@
+# Grafito 0.40: pantalla y aplicaciones
+- Sesión física 0.39 confirmada por Eddi: 1233 flips, 319 generaciones, editor GTK y ULTRA Archivos reales, restauración exacta de consola.
+- La 0.40 muestra la resolución y frecuencia DRM/KMS observadas. Configuración permite guardar un modo anunciado por el monitor (16:9, 720p/900p/1080p, 50–75 Hz) para la próxima sesión. La selección pasa preflight atómico; el lienzo lógico continúa 1280x720.
+- Minimizacion mantiene el cliente, Alt+Tab lo recupera. Maximizacion ocupa el área completa, sin cerrar otros clientes.
+- Dock: editor, terminal VTE opcional (si el typelib está instalado), archivos, configuración real. En el modo persistente no se usan los controles LAB. No se promete que el terminal VTE esté instalado ni se reemplaza Alacritty. No se ha habilitado DMA-BUF para clientes acelerados, Brave ni juegos.
+- 29 pruebas de núcleo + 1 de audio + 34 del banco KMS + 2 pruebas reales GTK/Wayland con Vulkan software en QEMU. Restauración exacta y señal TERM en VM verificadas. Resoluciones alternativas y VTE pendientes de probar en equipo físico.
+- Se instala perfil independiente /bmo/ULTRA/GRAFITO/daily.sh; el menú e y recuperación Hyprland permanecen intactos hasta validación.

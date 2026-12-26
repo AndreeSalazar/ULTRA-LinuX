@@ -1,0 +1,56 @@
+   Compiling ultra-compositor-core v0.1.0 (/workspace/scratch/5d7a9f2ad346/graph040)
+    Finished `release` profile [optimized] target(s) in 5.66s
+     Running unittests src/lib.rs (graph040/target/release/deps/ultra_compositor_core-6eba211ee780599b)
+
+running 29 tests
+test adaptive::tests::adapts_to_resized_and_portrait ... ok
+test controls::tests::explicit_boost_not_accidental ... ok
+test adaptive::tests::crowded_workspace_caps_tiles ... ok
+test controls::tests::control_moves_and_returns_window_then_requests_close ... ok
+test controls::tests::mute_and_zero_are_independent ... ok
+test controls::tests::shortcuts_move_and_media ... ok
+test controls::tests::shortcut_press_release_consumed_only_on_matching_chord ... ok
+test controls::tests::numpad_snap_chords_and_ordinary_input ... ok
+test input::tests::buttons_validate_and_release ... ok
+test input::tests::motion_clamps_and_routes_to_visible_tile ... ok
+test daily_windows_tests::minimize_retains_and_cycle_restores_client ... ok
+test input::tests::key_tracks_focus_and_rejects_repeats_or_invalid_codes ... ok
+test tests::alloc_compatibility_matches_fixed_layout ... ok
+test input::tests::nonactive_workspace_cannot_receive_pointer ... ok
+test input::tests::cached_route_matches_rebuilt_layout ... ok
+test tests::crowded_auto_focus_and_snap_conflicts ... ok
+test tests::focus_cycle_wraps ... ok
+test tests::frame_gate_coalesces_and_idle_sleeps ... ok
+test tests::dense_remove_keeps_order_and_reuses_slot ... ok
+test tests::fullscreen_only_visible_and_per_workspace ... ok
+test tests::floating_clips_to_output ... ok
+test tests::keypad_snap_exact_and_resize_safe ... ok
+test tests::hidden_workspace_does_not_render ... ok
+test tests::move_and_unmap_restore_focus ... ok
+test tests::nine_workspaces ... ok
+test tests::too_small_output_fails_without_panic ... ok
+test tests::layout_recovers_after_capacity_and_geometry_errors ... ok
+test tests::tiled_geometry_is_bounded_and_disjoint ... ok
+test tests::map_rejects_invalid_duplicate_and_capacity ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/grafito-audio.rs (graph040/target/release/deps/grafito_audio-e90aa817686f7889)
+
+running 1 test
+test tests::parse_strictly ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (graph040/target/release/deps/ultra_compositor_lab-3adcb36069cbca90)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ultra_compositor_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
