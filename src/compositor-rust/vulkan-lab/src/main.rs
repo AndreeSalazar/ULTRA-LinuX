@@ -197,13 +197,14 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.30");
+        println!("Grafito Vulkan lab 0.31");
         return Ok(());
     }
     let mut previous_shell = None;
     let mut shell = if let options::Mode::Shell(theme) = opts.mode {
         let mut state = shell_state::Shell::default();
-        state.glass = theme == options::Theme::Cristal;
+        state.glass = theme != options::Theme::Mate;
+        state.prisma = theme == options::Theme::Prisma;
         for &event in &opts.events {
             let previous = state.clone();
             if state.dispatch(event) && !matches!(event, shell_state::Event::Move(..)) {

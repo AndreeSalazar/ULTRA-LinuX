@@ -2,6 +2,8 @@
 //! Static design scene. Geometry is backend-independent; Vulkan rasterizes it.
 //! Sample labels are deliberately non-interactive and signal LAB, not telemetry.
 use crate::motion::MotionFrame;
+#[path = "prisma.rs"]
+mod prisma;
 #[path = "shell_scene.rs"]
 mod shell_scene;
 use fontdue::{Font, FontSettings, Metrics};

@@ -1181,3 +1181,27 @@ no mide la presentacion en pantalla ni FPS. GUI fisica pendiente.
 ELF Linux SHA256 4e643d0f542bd8d15d5579f2479cb038a13d2732f53301a0d9eb3ddb81cc08b5.
 Portable vivo.py --animation-test o sin flags para GTK. 0.29 respaldo.
 Sin cambios A:, EFI, KMS, Hyprland ni publicacion.
+
+### Grafito Vivo 0.31: identidad Prisma
+
+--shell-prisma opcion creativa, grafito negro, cinta de obsidiana
+facetada con bisel iridiscente y luz suave segun workspace/foco.
+Nueve colores de ambiente interpolados por evento, marca y dock
+oscuro propios, espacio libre numerado. Geometria procedural por
+triangulos, sin imagen, textura, blur ni shader extra. En modo
+juego se dibuja solo gradiente para el fondo (6 vertices); modo
+reducido no anima. --shell anterior conserva pixels exactos.
+
+RTX real captura cinco variantes: espacio 02 44997 vertices,
+03 45681, inicio 125211, terminal partido 42627. Tres cambios de
+estado con hilo persistente a 16 muestras, 244.06/244.61/243.77ms
+hasta ultimo RGB exacto al modo frio. Reposo sin frames. 29 tests
+Rust ambos OS. Linux lavapipe cambios de espacio exactos (43
+cuadros, un pipeline), escritorio historico SHA exacto. No es
+una medicion de presentacion fisica ni de FPS.
+Capturas: evidencias/compositor-rust-2026-12-25/grafito-prisma-empty.png,
+grafito-prisma-violet.png, grafito-prisma-dashboard.png.
+ELF Linux SHA256 f703acd90d42b5779bafd33472033c421375cd0771c07664c869d7b4154c2855.
+Portable vivo.py predeterminado Prisma; --estilo grafito conserva
+clasico. --captura --demo=espacio prueba el anillo sin GTK.
+Vista fisica GTK pendiente, no cambios en A:, EFI, KMS, Hyprland, no push.

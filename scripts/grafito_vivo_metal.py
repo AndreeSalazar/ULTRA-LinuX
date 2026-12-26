@@ -18,7 +18,7 @@ import queue
 import re
 import time
 
-SHA="4e643d0f542bd8d15d5579f2479cb038a13d2732f53301a0d9eb3ddb81cc08b5"
+SHA="f703acd90d42b5779bafd33472033c421375cd0771c07664c869d7b4154c2855"
 W,H=1280,720
 MAX_EVENTS=63
 
@@ -59,7 +59,7 @@ def self_test():
     assert not r.action("--key=super+2");assert len(r.args())==64
     print("GRAFITO_PREVIEW_POLICY_PASS")
 
-def render(exe,out,events,software,motion=None):
+def render(exe,out,events,software,motion=None,style='--shell'):
     # Unique frame dir, no overwriting arbitrary files.
     tmp=tempfile.TemporaryDirectory(prefix="frame-",dir=out)
     folder=pathlib.Path(tmp.name)
@@ -68,7 +68,7 @@ def render(exe,out,events,software,motion=None):
         for key in ("VK_DRIVER_FILES","VK_ICD_FILENAMES","VK_ADD_DRIVER_FILES","VK_INSTANCE_LAYERS","VK_LOADER_DRIVERS_SELECT","VK_LOADER_DRIVERS_DISABLE","VK_LAYER_PATH","VK_ADD_LAYER_PATH"):
             env.pop(key,None)
     clock=datetime.datetime.now().strftime("%H:%M")
-    cmd=[str(exe),"--shell",f"--clock={clock}",*events]
+    cmd=[str(exe),style,f"--clock={clock}",*events]
     if not software:cmd.append("--require-gpu")
     if motion is not None:cmd.append(f"--motion-ms={motion}")
     try:
@@ -85,13 +85,13 @@ def render(exe,out,events,software,motion=None):
 
 class PipeRenderer:
     # One child, one reader, one bounded response queue. No capture files.
-    def __init__(self,exe,out,software,clock=None):
+    def __init__(self,exe,out,software,clock=None,style='--shell'):
         env=dict(os.environ)
         if not software:
             for key in ("VK_DRIVER_FILES","VK_ICD_FILENAMES","VK_ADD_DRIVER_FILES","VK_INSTANCE_LAYERS","VK_LOADER_DRIVERS_SELECT","VK_LOADER_DRIVERS_DISABLE","VK_LAYER_PATH","VK_ADD_LAYER_PATH"):
                 env.pop(key,None)
         clock=clock or datetime.datetime.now().strftime("%H:%M")
-        args=[str(exe),"--shell","--stream","--stream-pipe",f"--clock={clock}"]
+        args=[str(exe),style,"--stream","--stream-pipe",f"--clock={clock}"]
         if not software:args.append("--require-gpu")
         self.software=software;self.responses=queue.Queue(maxsize=2)
         self.stop=threading.Event();self.hardware=False;self.frames=0;self.animating=False;self.motion_ms=0
@@ -212,7 +212,7 @@ def test_animation(exe,out,software):
         print(f"GRAFITO_LIVE_ANIMATION_PASS elapsed_ms={elapsed:.3f} reduced_frames=1")
     finally:r.close()
 
-def live(exe,out,software):
+def live(exe,out,software,style):
     import gi
     gi.require_version("Gtk","3.0")
     from gi.repository import Gtk,Gdk,GdkPixbuf,GLib
@@ -264,7 +264,7 @@ def live(exe,out,software):
                 if reset and state["renderer"] is not None:
                     state["renderer"].close();state["renderer"]=None
                 if state["renderer"] is None:
-                    state["renderer"]=PipeRenderer(exe,out,software)
+                    state["renderer"]=PipeRenderer(exe,out,software,style=style)
                     data=state["renderer"].receive()
                     if arg is None:post(data);return
                 r=state["renderer"]
@@ -317,28 +317,30 @@ def main():
     p.add_argument("--animation-test",action="store_true",help="Verificar transiciones en vivo sin abrir GTK")
     p.add_argument("--stream-test",action="store_true",help="Verificar canal RGB persistente sin abrir GTK")
     p.add_argument("--captura",action="store_true",help="Guardar una imagen sin abrir ventana")
-    p.add_argument("--demo",choices=["inicio","maximo","mitades","lleno","gestor"],default="inicio")
+    p.add_argument("--estilo",choices=["prisma","grafito"],default="prisma")
+    p.add_argument("--demo",choices=["inicio","maximo","mitades","lleno","gestor","espacio"],default="inicio")
     p.add_argument("--motion-ms",type=int,choices=range(321),metavar="0..320",help="Muestra diagnostica de transicion; requiere --captura")
     p.add_argument("--software",action="store_true",help="Sólo laboratorio sin GPU física")
     a=p.parse_args()
+    style="--shell-prisma" if a.estilo=="prisma" else "--shell"
     if a.motion_ms is not None and not a.captura:p.error("--motion-ms requires --captura")
     if a.self_test:self_test();return
     if platform.system()!="Linux" or os.geteuid()==0:raise SystemExit("Ejecutar en ULTRA como usuario normal")
     root=pathlib.Path(__file__).resolve().parent
-    source=root/"grafito-vivo-vulkan-030"
+    source=root/"grafito-vivo-vulkan-031"
     if hashlib.sha256(source.read_bytes()).hexdigest()!=SHA:raise SystemExit("SHA256 incorrecto")
     with tempfile.TemporaryDirectory(prefix="grafito-vivo-",dir="/tmp") as tmp:
         folder=pathlib.Path(tmp);exe=folder/"grafito-vivo-vulkan";shutil.copyfile(source,exe);exe.chmod(0o700)
         if a.animation_test:test_animation(exe,folder,a.software);return
         if a.stream_test:test_stream(exe,folder,a.software);return
         if a.captura:
-            events={"inicio":[],"maximo":["--key=super+kp5"],"mitades":["--key=super+kp4","--click=539,670","--key=super+kp6"],"lleno":["--click=539,670","--click=639,670","--click=689,670","--click=755,670","--click=469,670"],"gestor":["--click=539,670","--click=639,670","--click=689,670","--click=755,670","--click=469,670","--click=680,362","--key=super+w"]}[a.demo]
-            generated,path,log=render(exe,folder,events,a.software,a.motion_ms)
+            events={"inicio":[],"maximo":["--key=super+kp5"],"mitades":["--key=super+kp4","--click=539,670","--key=super+kp6"],"lleno":["--click=539,670","--click=639,670","--click=689,670","--click=755,670","--click=469,670"],"gestor":["--click=539,670","--click=639,670","--click=689,670","--click=755,670","--click=469,670","--click=680,362","--key=super+w"],"espacio":["--key=super+a","--key=super+2"]}[a.demo]
+            generated,path,log=render(exe,folder,events,a.software,a.motion_ms,style)
             try:
                 out=pathlib.Path(tempfile.mkdtemp(prefix="grafito-vivo-",dir=pathlib.Path.home()))
                 shutil.copyfile(path,out/"grafito.ppm");(out/"informe.txt").write_text(log,encoding="utf-8")
                 print(f"Captura: {out/'grafito.ppm'}")
             finally:generated.cleanup()
-        else:live(exe,folder,a.software)
+        else:live(exe,folder,a.software,style)
 if __name__=="__main__":
     main()

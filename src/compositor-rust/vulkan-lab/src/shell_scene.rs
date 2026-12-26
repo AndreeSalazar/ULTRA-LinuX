@@ -670,26 +670,34 @@ pub fn render_shell_into(
     let accent = c(u::ACCENTS[state.accent]);
     let white = c(0xecefF4);
     let muted = c(0xaeb7c3);
-    s.gradient(0., 0., W, H, c(0x171c25), c(0x080c12));
-    // Subdued architectural folds, one inexpensive geometry layer per facet.
-    s.quad(
-        [[0., 0.], [810., 0.], [1280., 468.], [0., 330.]],
-        [c(0x172731), c(0x23354a), c(0x202334), c(0x111820)],
-    );
-    s.quad(
-        [[0., 490.], [660., 142.], [1280., 370.], [1280., 720.]],
-        [c(0x14272c), c(0x263e42), c(0x2f2947), c(0x0b1018)],
-    );
-    s.quad(
-        [[0., 640.], [890., 330.], [1280., 498.], [1280., 720.]],
-        [c(0x0d131c), c(0x252d40), c(0x151a28), c(0x0a0e14)],
-    );
-    s.line([0., 640.], [890., 330.], 1., a(accent, 0.24));
+    if state.prisma {
+        super::prisma::wallpaper(s, state, previous, motion);
+    } else {
+        s.gradient(0., 0., W, H, c(0x171c25), c(0x080c12));
+        // Subdued architectural folds, one inexpensive geometry layer per facet.
+        s.quad(
+            [[0., 0.], [810., 0.], [1280., 468.], [0., 330.]],
+            [c(0x172731), c(0x23354a), c(0x202334), c(0x111820)],
+        );
+        s.quad(
+            [[0., 490.], [660., 142.], [1280., 370.], [1280., 720.]],
+            [c(0x14272c), c(0x263e42), c(0x2f2947), c(0x0b1018)],
+        );
+        s.quad(
+            [[0., 640.], [890., 330.], [1280., 498.], [1280., 720.]],
+            [c(0x0d131c), c(0x252d40), c(0x151a28), c(0x0a0e14)],
+        );
+        s.line([0., 640.], [890., 330.], 1., a(accent, 0.24));
+    }
     if !state.full() {
         s.glass_round(0., 0., W, 40., 0., c(0x1a232c));
         s.rect(0., 39., W, 1., c(0x384550));
-        s.round(17., 8., 24., 24., 7., c(0x35464a));
-        s.center(29., 25., "G", 15., true, accent);
+        if state.prisma {
+            super::prisma::brand(s, super::prisma::hue(state));
+        } else {
+            s.round(17., 8., 24., 24., 7., c(0x35464a));
+            s.center(29., 25., "G", 15., true, accent);
+        }
         s.text(51., 26., "Grafito", 16., true, white);
         s.text(144., 26., "Escritorio", 13., false, muted);
         if state.window_menu {
@@ -708,6 +716,16 @@ pub fn render_shell_into(
             let (x, y, w, h) = xy(u::workspace_rect(i));
             if i == state.active as usize {
                 s.round(x, y, w, h, 7., c(0x3a4b53));
+                if state.prisma {
+                    s.round(
+                        x + 6.,
+                        y + h - 3.,
+                        w - 12.,
+                        2.,
+                        1.,
+                        super::prisma::hue(state),
+                    );
+                }
             }
             s.center(
                 x + w / 2.,
@@ -855,6 +873,8 @@ pub fn render_shell_into(
                 }
             }
         }
+    } else if state.prisma {
+        super::prisma::empty(s, state, accent);
     } else {
         s.center(
             640.,
@@ -898,13 +918,30 @@ pub fn render_shell_into(
             } else {
                 0.
             };
+            if state.prisma {
+                s.round(
+                    x - 1.,
+                    y - lift - 1.,
+                    45.,
+                    45.,
+                    12.,
+                    a(
+                        super::prisma::hue(state),
+                        if state.focused(u::APPS[i]) { 0.8 } else { 0.22 },
+                    ),
+                );
+            }
             s.icon(
                 x,
                 y - lift,
                 i as u8,
-                [
-                    0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
-                ][i],
+                if state.prisma {
+                    super::prisma::icon_color(i)
+                } else {
+                    [
+                        0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
+                    ][i]
+                },
             );
             let status = entries
                 .iter()

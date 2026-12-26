@@ -7,6 +7,7 @@ use crate::shell_state::{parse_key, parse_point, Event};
 pub enum Theme {
     Cristal,
     Mate,
+    Prisma,
 }
 impl Default for Theme {
     fn default() -> Self {
@@ -34,7 +35,7 @@ pub struct Options {
     pub stream: bool,
     pub stream_pipe: bool,
 }
-pub const HELP:&str="Grafito Vulkan lab 0.30\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--stream            Mantener Vulkan activo (con --shell; eventos stdin)\n--stream-pipe       Enviar RGB crudo por stdout, sin archivos (con --stream)\n                     Animacion: animate --key=...; tick=1..240 por stdin\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--key=super+w       Gestor de ventanas\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
+pub const HELP:&str="Grafito Vulkan lab 0.31\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--shell-prisma      Identidad Grafito Prisma\n--stream            Mantener Vulkan activo (con --shell; eventos stdin)\n--stream-pipe       Enviar RGB crudo por stdout, sin archivos (con --stream)\n                     Animacion: animate --key=...; tick=1..240 por stdin\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--key=super+w       Gestor de ventanas\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
 pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut mode = None;
     let mut require = false;
@@ -50,6 +51,7 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
             "--desktop-matte" => Some(Mode::Desktop(Theme::Mate)),
             "--shell" => Some(Mode::Shell(Theme::Cristal)),
             "--shell-matte" => Some(Mode::Shell(Theme::Mate)),
+            "--shell-prisma" => Some(Mode::Shell(Theme::Prisma)),
             "--probe" => Some(Mode::Probe),
             "--interop-probe" => Some(Mode::InteropProbe),
             "--smoke" => Some(Mode::Smoke),
@@ -219,6 +221,10 @@ mod tests {
     #[test]
     fn stream_only_shell() {
         assert!(p(&["--shell", "--stream"]).unwrap().stream);
+        assert_eq!(
+            p(&["--shell-prisma"]).unwrap().mode,
+            Mode::Shell(Theme::Prisma)
+        );
         assert!(
             p(&["--shell", "--stream", "--stream-pipe"])
                 .unwrap()
