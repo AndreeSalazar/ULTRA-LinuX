@@ -1,0 +1,57 @@
+{
+  "bzip2": {
+    "added": [
+      "usr/bin/bzcmp",
+      "usr/bin/bzegrep",
+      "usr/bin/bzfgrep",
+      "usr/bin/bzless",
+      "usr/lib/libbz2.a",
+      "usr/share/man/man1/bzdiff.1",
+      "usr/share/man/man1/bzdiff.1.gz",
+      "usr/share/man/man1/bzgrep.1",
+      "usr/share/man/man1/bzgrep.1.gz",
+      "usr/share/man/man1/bzip2.1",
+      "usr/share/man/man1/bzmore.1",
+      "usr/share/man/man1/bzmore.1.gz"
+    ],
+    "dependent_packages_by_name_candidates": 9,
+    "exact_covered": 18,
+    "missing_exact": [],
+    "missing_non_documentation": [],
+    "owned_original": 18,
+    "packaged": 30,
+    "scope": "path comparison only; no ABI guarantee or install"
+  },
+  "make": {
+    "added": [
+      "usr/bin/make",
+      "usr/share/licenses/make/COPYING",
+      "usr/share/man/man1/make.1"
+    ],
+    "dependent_packages_by_name_candidates": 0,
+    "exact_covered": 0,
+    "missing_exact": [],
+    "missing_non_documentation": [],
+    "owned_original": 0,
+    "packaged": 3,
+    "scope": "path comparison only; no ABI guarantee or install"
+  },
+  "zlib": {
+    "added": [
+      "usr/lib/libz.a",
+      "usr/lib/libz.so.1.4",
+      "usr/share/man/man3/zlib.3"
+    ],
+    "dependent_packages_by_name_candidates": 45,
+    "exact_covered": 7,
+    "missing_exact": [
+      "usr/lib/libz.so.1.3.2"
+    ],
+    "missing_non_documentation": [
+      "usr/lib/libz.so.1.3.2"
+    ],
+    "owned_original": 8,
+    "packaged": 10,
+    "scope": "path comparison only; no ABI guarantee or install"
+  }
+}

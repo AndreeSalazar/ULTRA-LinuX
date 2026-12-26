@@ -1,0 +1,12 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# ULTRA_PKG_COMPOSE_PASS packages=3 entries=43 scope=new_directory_only
+printf MAKE_FAMILY_OK > result
+FAMILY_PYTHON_BOTH_LIBS_PASS 1.4
+1.4
+1.0.8
+ULTRA_PKG_REJECT stage must be new: File exists (os error 17)
+ULTRA_PKG_REJECT duplicate package name
+ULTRA_PKG_REJECT package path collision: usr/bin/bunzip2
+ULTRA_PKG_REJECT mixed package architecture
+ULTRA_PKG_REJECT package SHA mismatch
+ULTRA_PKG_FAMILY_LINUX_PASS

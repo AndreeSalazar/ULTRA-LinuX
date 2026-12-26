@@ -201,92 +201,171 @@ pub fn verify_source(path: &Path, expected: &str) -> Result<u64> {
     Ok(count)
 }
 
-/// Stage an already authenticated package in a *new* private directory on Unix.
-/// Caller must obtain expected_sha from a trusted, verified catalog.
-/// No scripts, existing root modifications, privilege elevation or activation.
+/// Stage an authenticated UPKG (or family) inside an entirely new directory.
+/// The caller supplies digests from a separately verified catalog.
 #[cfg(unix)]
-pub fn stage(path: &Path, output: &Path, expected_sha: &str) -> Result<Manifest> {
+mod staging {
+    use super::*;
     use std::{
         fs::{self, DirBuilder, OpenOptions},
         io::{Cursor, Write},
         os::unix::fs::{symlink, DirBuilderExt, PermissionsExt},
+        path::{Path, PathBuf},
     };
-    if !valid_sha(expected_sha) {
-        return Err("invalid expected package SHA".into());
+    const MAX_FAMILY: usize = 4096;
+    const MAX_PATHS: usize = 250_000;
+
+    fn authenticated(path: &Path, expected: &str) -> Result<(Vec<u8>, Manifest)> {
+        if !valid_sha(expected) {
+            return Err("invalid expected package SHA".into());
+        }
+        let f = fs::File::open(path).map_err(|e| e.to_string())?;
+        if !f.metadata().map_err(|e| e.to_string())?.is_file() {
+            return Err("not regular package".into());
+        }
+        let mut bytes = Vec::new();
+        f.take(MAX_PAYLOAD + MAX_MANIFEST as u64 + 13)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() as u64 > MAX_PAYLOAD + MAX_MANIFEST as u64 + 12
+            || format!("{:x}", Sha256::digest(&bytes)) != expected.to_ascii_lowercase()
+        {
+            return Err("package SHA mismatch".into());
+        }
+        let manifest = verify(&mut Cursor::new(&bytes))?;
+        Ok((bytes, manifest))
     }
-    let f = fs::File::open(path).map_err(|e| e.to_string())?;
-    if !f.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("not regular package".into());
+    fn new_root(out: &Path) -> Result<PathBuf> {
+        let p = out
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let parent = fs::canonicalize(p).map_err(|e| e.to_string())?;
+        let name = out.file_name().ok_or("missing stage directory name")?;
+        let root = parent.join(name);
+        DirBuilder::new()
+            .mode(0o700)
+            .create(&root)
+            .map_err(|e| format!("stage must be new: {e}"))?;
+        Ok(root)
     }
-    let mut contents = Vec::new();
-    f.take(MAX_PAYLOAD + MAX_MANIFEST as u64 + 13)
-        .read_to_end(&mut contents)
-        .map_err(|e| e.to_string())?;
-    if contents.len() as u64 > MAX_PAYLOAD + MAX_MANIFEST as u64 + 12
-        || format!("{:x}", Sha256::digest(&contents)) != expected_sha.to_ascii_lowercase()
-    {
-        return Err("package SHA mismatch".into());
+    fn write_entries(root: &Path, contents: &[u8], manifest: &Manifest) -> Result<()> {
+        let len = u32::from_le_bytes(
+            contents[8..12]
+                .try_into()
+                .map_err(|_| "bad manifest length")?,
+        ) as usize;
+        let mut cursor = 12 + len;
+        for entry in manifest.entries.iter().filter(|e| e.target.is_none()) {
+            let path = root.join(&entry.path);
+            fs::create_dir_all(path.parent().ok_or("missing parent")?)
+                .map_err(|e| e.to_string())?;
+            let end = cursor
+                .checked_add(entry.bytes as usize)
+                .filter(|n| *n <= contents.len())
+                .ok_or("bad payload offset")?;
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(&path)
+                .map_err(|e| e.to_string())?;
+            file.write_all(&contents[cursor..end])
+                .map_err(|e| e.to_string())?;
+            file.set_permissions(fs::Permissions::from_mode(entry.mode as u32))
+                .map_err(|e| e.to_string())?;
+            file.sync_all().map_err(|e| e.to_string())?;
+            cursor = end;
+        }
+        for entry in manifest.entries.iter().filter(|e| e.target.is_some()) {
+            let link = root.join(&entry.path);
+            fs::create_dir_all(link.parent().ok_or("missing parent")?)
+                .map_err(|e| e.to_string())?;
+            symlink(entry.target.as_deref().ok_or("missing target")?, link)
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
     }
-    let manifest = verify(&mut Cursor::new(&contents))?;
-    let len = u32::from_le_bytes(
-        contents[8..12]
-            .try_into()
-            .map_err(|_| "bad manifest length")?,
-    ) as usize;
-    let mut cursor = 12 + len;
-    let parent = output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let parent = fs::canonicalize(parent).map_err(|e| e.to_string())?;
-    let name = output.file_name().ok_or("missing stage directory name")?;
-    let root = parent.join(name);
-    DirBuilder::new()
-        .mode(0o700)
-        .create(&root)
-        .map_err(|e| format!("stage must be new: {e}"))?;
-    // A failure after creating the directory leaves an incomplete stage, never an installed root.
-    for entry in manifest.entries.iter().filter(|e| e.target.is_none()) {
-        let path = root.join(&entry.path);
-        fs::create_dir_all(path.parent().ok_or("missing parent")?).map_err(|e| e.to_string())?;
-        let end = cursor
-            .checked_add(entry.bytes as usize)
-            .filter(|n| *n <= contents.len())
-            .ok_or("bad payload offset")?;
-        let mut file = OpenOptions::new()
+    fn finish(root: &Path, packages: &[(Manifest, String)]) -> Result<()> {
+        let mut marker = OpenOptions::new()
             .create_new(true)
             .write(true)
-            .open(&path)
+            .open(root.join(".ultra-stage-complete"))
             .map_err(|e| e.to_string())?;
-        file.write_all(&contents[cursor..end])
+        for (m, hash) in packages {
+            writeln!(
+                marker,
+                "{}\t{}\t{}",
+                m.name,
+                m.version,
+                hash.to_ascii_lowercase()
+            )
             .map_err(|e| e.to_string())?;
-        file.set_permissions(fs::Permissions::from_mode(entry.mode as u32))
-            .map_err(|e| e.to_string())?;
-        file.sync_all().map_err(|e| e.to_string())?;
-        cursor = end;
+        }
+        marker.sync_all().map_err(|e| e.to_string())
     }
-    // Links only after all files, and by parser contract targets are sibling regular files.
-    for entry in manifest.entries.iter().filter(|e| e.target.is_some()) {
-        let link = root.join(&entry.path);
-        fs::create_dir_all(link.parent().ok_or("missing parent")?).map_err(|e| e.to_string())?;
-        symlink(entry.target.as_deref().ok_or("missing target")?, link)
-            .map_err(|e| e.to_string())?;
+    pub fn stage(path: &Path, output: &Path, expected_sha: &str) -> Result<Manifest> {
+        let (bytes, manifest) = authenticated(path, expected_sha)?;
+        let root = new_root(output)?;
+        write_entries(&root, &bytes, &manifest)?;
+        finish(&root, &[(manifest.clone(), expected_sha.to_owned())])?;
+        Ok(manifest)
     }
-    let mut marker = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(root.join(".ultra-stage-complete"))
-        .map_err(|e| e.to_string())?;
-    writeln!(
-        marker,
-        "{}\t{}",
-        manifest.name,
-        expected_sha.to_ascii_lowercase()
-    )
-    .map_err(|e| e.to_string())?;
-    marker.sync_all().map_err(|e| e.to_string())?;
-    Ok(manifest)
+    /// Preflight the *complete* family before creating output.
+    /// Re-check each immutable digest while writing, holding one payload in RAM.
+    /// Descriptor SHA must come from verified catalog; no activation or merging existing roots.
+    pub fn compose(output: &Path, inputs: &[(PathBuf, String)]) -> Result<Vec<Manifest>> {
+        if inputs.is_empty() || inputs.len() > MAX_FAMILY {
+            return Err("invalid family size".into());
+        }
+        let mut packages = Vec::new();
+        let mut names = BTreeSet::new();
+        let mut paths = BTreeSet::<String>::new();
+        let mut directories = BTreeSet::<String>::new();
+        let mut arch = None::<String>;
+        for (path, hash) in inputs {
+            let (_bytes, m) = authenticated(path, hash)?;
+            if arch.as_ref().is_some_and(|a| a != &m.architecture) {
+                return Err("mixed package architecture".into());
+            }
+            arch = Some(m.architecture.clone());
+            if !names.insert(m.name.clone()) {
+                return Err("duplicate package name".into());
+            }
+            for e in &m.entries {
+                if paths.len() >= MAX_PATHS
+                    || directories.contains(&e.path)
+                    || !paths.insert(e.path.clone())
+                {
+                    return Err(format!("package path collision: {}", e.path));
+                }
+                let parts: Vec<_> = e.path.split('/').collect();
+                for n in 1..parts.len() {
+                    let parent = parts[..n].join("/");
+                    if paths.contains(&parent) {
+                        return Err(format!("non-directory family ancestor: {parent}"));
+                    }
+                    if directories.len() >= MAX_PATHS && !directories.contains(&parent) {
+                        return Err("directory cap".into());
+                    }
+                    directories.insert(parent);
+                }
+            }
+            packages.push((m, hash.clone()));
+        }
+        let root = new_root(output)?;
+        for ((path, hash), (planned, _)) in inputs.iter().zip(&packages) {
+            let (bytes, m) = authenticated(path, hash)?;
+            if &m != planned {
+                return Err("package changed after preflight".into());
+            }
+            write_entries(&root, &bytes, &m)?;
+        }
+        finish(&root, &packages)?;
+        Ok(packages.into_iter().map(|(m, _)| m).collect())
+    }
 }
+#[cfg(unix)]
+pub use staging::{compose, stage};
 
 #[cfg(test)]
 mod tests {

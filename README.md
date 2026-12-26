@@ -206,3 +206,7 @@ La copia verificada de la imagen de diciembre registra **582 paquetes, 2.852 dep
 ### ULTRA PKG 0.3.0: primer paquete independiente
 
 Construido bzip2 desde la fuente oficial firmada, dos compilaciones reproducibles en QEMU. Formato UPKG validado por Rust, 21 entradas y 270.895 B. Índice Ed25519 de laboratorio rechaza clave, firma, versiones antiguas, caducidad y artefacto alterados. Staging Linux comprobado sin tocar el sistema actual. 24 pruebas y Clippy Windows/Linux. La toolchain y glibc todavía proceden de la imagen de transición; la independencia completa requiere bootstrap y validación de las familias restantes.
+
+### ULTRA PKG 0.4.0: familia base
+
+Make bootstrap desde fuente sin un Make de Arch, zlib 1.4 (111/111 símbolos antiguos) y bzip2-u2 (18/18 rutas y 35/35 símbolos) se compusieron en una raíz de prueba de 43 entradas. Catálogo firmado de laboratorio generación 2 probado, rechazo de colisiones. Python utilizó ambas bibliotecas nuevas. El sistema instalado no cambió.

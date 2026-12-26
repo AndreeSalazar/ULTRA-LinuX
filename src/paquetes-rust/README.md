@@ -1,4 +1,4 @@
-# ULTRA PKG 0.3.0 (experimental)
+# ULTRA PKG 0.4.0 (experimental)
 
 Motor Rust con SHA-256 de sha2, sin unsafe en el código ULTRA. No llama a pacman ni modifica el sistema activo. El staging únicamente crea un directorio nuevo.
 
@@ -37,3 +37,11 @@ ultra-pkg preparar archivo.upkg NUEVO_DIRECTORIO SHA256
 `preparar` existe solo en Linux. Exige SHA completo proporcionado por un catálogo previamente autenticado, no escribe sobre directorios existentes, no activa el sistema y deja una marca de completitud al final. Un fallo de E/S puede dejar staging incompleto, nunca autoriza instalación. No ofrece garantía de apagón ni transacción A/B todavía. Se utiliza la biblioteca Rust sha2 0.10.9 fijada en Cargo.lock en lugar de implementar criptografía propia; el código ULTRA mantiene forbid(unsafe_code). Python se usa para coordinación QEMU, transformación de TAR sin extraer y OpenSSL Ed25519 en el índice.
 
 Primer UPKG: bzip2 1.0.8-u1 generado desde la fuente oficial, 21 entradas, dos construcciones idénticas. `scripts/construir_upstream_qemu.py`, `scripts/empaquetar_ultra.py`, `scripts/verificar_indice_ultra.py` y `scripts/probar_staging_upkg_qemu.py` documentan y prueban el piloto. No sustituye aún la base de Arch.
+
+## 0.4.0: composición de paquetes
+
+```sh
+ultra-pkg componer NUEVO_DIR PAQUETE1 SHA256 PAQUETE2 SHA256
+```
+
+Valida toda la familia antes de crear staging: arquitectura homogénea, nombres únicos, ausencia de choques entre rutas/ancestros, hashes de paquete y archivo; mantiene como máximo un payload en memoria por verificación/escritura. La autenticidad de los SHA viene de un índice previamente verificado. El marcador solo se escribe al finalizar; no hay activación, rollback duradero ni instalación sobre raíz activa. La familia real Make/zlib/bzip2 pasó QEMU con 43 entradas y validaciones funcionales. Clippy limpio en Windows y Linux.

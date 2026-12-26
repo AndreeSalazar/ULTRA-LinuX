@@ -47,6 +47,15 @@ fn run(args: &[String]) -> Result<()> {
         }
 
         #[cfg(unix)]
+        [cmd,output,rest @ ..] if cmd=="componer" => {
+            if rest.is_empty() || rest.len()%2!=0{return Err("componer necesita pares ARCHIVO SHA256".into())}
+            let inputs=rest.as_chunks::<2>().0.iter().map(|p|(std::path::PathBuf::from(&p[0]),p[1].clone())).collect::<Vec<_>>();
+            let manifests=ultra_pkg::package::compose(std::path::Path::new(output),&inputs)?;
+            let entries:usize=manifests.iter().map(|m|m.entries.len()).sum();
+            println!("ULTRA_PKG_COMPOSE_PASS packages={} entries={} scope=new_directory_only",manifests.len(),entries);
+        }
+
+        #[cfg(unix)]
         [cmd,file,output,sha] if cmd=="preparar" => {
             let m=ultra_pkg::package::stage(std::path::Path::new(file),std::path::Path::new(output),sha)?;
             println!("ULTRA_PKG_STAGE_PASS name={} version={} entries={} scope=new_directory_only",m.name,m.version,m.entries.len());
@@ -86,7 +95,7 @@ fn run(args: &[String]) -> Result<()> {
             for p in &order {println!("PLAN\t{}\t{}\t{:?}\t{}",p.name,p.version,p.origin,p.sha256);}
             println!("ULTRA_PKG_PLAN packages={} mode=read_only hashes_not_verified",order.len());
         }
-        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | verificar-fuente ARCHIVO SHA256 | verificar-paquete ARCHIVO | preparar ARCHIVO NUEVO_DIR SHA256 (Linux) | importar-db DESC_DIR | plan CATALOGO NOMBRE...".into()),
+        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | verificar-fuente ARCHIVO SHA256 | verificar-paquete ARCHIVO | preparar ARCHIVO NUEVO_DIR SHA256 (Linux) | componer NUEVO_DIR ARCHIVO SHA256... (Linux) | importar-db DESC_DIR | plan CATALOGO NOMBRE...".into()),
     }
     Ok(())
 }
