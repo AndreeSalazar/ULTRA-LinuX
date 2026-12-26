@@ -173,6 +173,7 @@ struct Window {
     mode: Mode,
     focus_epoch: u32,
     minimized: bool,
+    maximized: bool,
 }
 
 const EMPTY_WINDOW: Window = Window {
@@ -181,6 +182,7 @@ const EMPTY_WINDOW: Window = Window {
     mode: Mode::Tiled,
     focus_epoch: 0,
     minimized: false,
+    maximized: false,
 };
 
 /// Bounded dense window store; no allocation, no unsafe, insertion order preserved.
@@ -431,6 +433,7 @@ impl Desktop {
             mode: Mode::Tiled,
             focus_epoch: self.focus_epoch,
             minimized: false,
+            maximized: false,
         })?;
         if self.fullscreen[ws.index()].is_none() {
             self.focus[ws.index()] = Some(id);
@@ -528,8 +531,9 @@ impl Desktop {
     }
     pub fn set_mode(&mut self, id: WindowId, mode: Mode) -> Result<(), Error> {
         let i = self.lookup(id)?;
-        if self.windows[i].mode != mode {
+        if self.windows[i].mode != mode || self.windows[i].maximized {
             self.windows[i].mode = mode;
+            self.windows[i].maximized=false;
             if self.windows[i].workspace == self.active {
                 self.gate.invalidate();
             }
@@ -550,6 +554,20 @@ impl Desktop {
         self.repair_focus(ws);
         if ws == self.active { self.gate.invalidate(); }
         Ok(())
+    }
+    /// Maximized is separate from fullscreen: keep the work area and client
+    /// decorations, and preserve the prior floating/tiled placement.
+    pub fn set_maximized(&mut self,id:WindowId,enabled:bool)->Result<(),Error>{
+        let i=self.lookup(id)?;
+        if self.windows[i].maximized!=enabled{
+            self.windows[i].maximized=enabled;
+            if self.windows[i].workspace==self.active{self.gate.invalidate();}
+        }
+        if enabled&&self.windows[i].workspace==self.active&&!self.is_fullscreen(){self.focus(id)?;}
+        Ok(())
+    }
+    pub fn is_maximized(&self,id:WindowId)->bool{
+        self.lookup(id).is_ok_and(|i|self.windows[i].maximized)
     }
     pub fn set_fullscreen(&mut self, id: WindowId, enabled: bool) -> Result<(), Error> {
         let i = self.lookup(id)?;
@@ -582,11 +600,12 @@ impl Desktop {
             self.fullscreen[ws] = Some(id);
         } else {
             let mode = Mode::Snapped(position);
-            if self.fullscreen[ws].is_none() && self.windows[i].mode == mode {
+            if self.fullscreen[ws].is_none() && self.windows[i].mode == mode && !self.windows[i].maximized {
                 return Ok(false);
             }
             self.fullscreen[ws] = None;
             self.windows[i].mode = mode;
+            self.windows[i].maximized=false;
         }
         self.gate.invalidate();
         Ok(true)
@@ -628,6 +647,9 @@ impl Desktop {
                 focused: true,
                 fullscreen: true,
             });
+        }
+        if let Some(id)=self.focused().filter(|id|self.is_maximized(*id)){
+            return buffer.append(Placement{id,rect:output,focused:true,fullscreen:false});
         }
         let tiled_count = self
             .windows
@@ -778,6 +800,18 @@ mod tests {
     }
     fn output() -> Rect {
         Rect::new(0, 0, 1920, 1080).unwrap()
+    }
+    #[test]
+    fn maximize_is_not_fullscreen_and_restores_layout(){
+        let mut d=Desktop::default();
+        let area=Rect::new(30,54,1220,568).unwrap();
+        d.map(1,d.active()).unwrap();d.map(2,d.active()).unwrap();
+        let mut b=LayoutBuffer::default();
+        d.set_maximized(2,true).unwrap();d.layout_into(area,&mut b).unwrap();
+        assert_eq!(b.len(),1);assert_eq!(b.iter().next().unwrap().rect,area);
+        assert!(!d.is_fullscreen());assert!(!b.iter().next().unwrap().fullscreen);
+        d.set_maximized(2,false).unwrap();d.layout_into(area,&mut b).unwrap();
+        assert_eq!(b.len(),2);
     }
     #[test]
     fn nine_workspaces() {

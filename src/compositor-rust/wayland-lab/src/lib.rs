@@ -28,7 +28,7 @@ use smithay::{
     desktop::{layer_map_for_output, LayerSurface, Space, Window, WindowSurfaceType},
     input::{
         keyboard::FilterResult,
-        pointer::{ButtonEvent, MotionEvent},
+        pointer::{ButtonEvent, MotionEvent, CursorImageStatus},
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Subpixel},
@@ -100,6 +100,7 @@ struct Surface {
 struct State {
     seats: SeatState<State>,
     seat: Seat<State>,
+    cursor_image: CursorImageStatus,
     data_device: DataDeviceState,
     display_handle: DisplayHandle,
     input: InputRouter,
@@ -367,7 +368,7 @@ impl State {
     }
     fn area(&self) -> Option<Rect> {
         let full = Rect::new(0, 0, self.output_size.0 as u32, self.output_size.1 as u32).ok()?;
-        if self.policy.is_fullscreen() {
+        if self.policy.is_fullscreen() || self.policy.focused().is_some_and(|id|self.policy.is_maximized(id)) {
             return Some(full);
         }
         if self.native_chrome {
@@ -456,6 +457,9 @@ impl State {
             if let Some(top) = w.window.toplevel() {
                 top.with_pending_state(|s| {
                     s.size = Some((r.width() as i32, r.height() as i32).into());
+                    if self.policy.is_maximized(p.id)&&!p.fullscreen {
+                        s.states.set(xdg_toplevel::State::Maximized);
+                    } else { s.states.unset(xdg_toplevel::State::Maximized); }
                     if p.fullscreen {
                         s.states.set(xdg_toplevel::State::Fullscreen);
                     } else {
@@ -506,6 +510,10 @@ impl CompositorHandler for State {
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
         self.commits = self.commits.saturating_add(1);
+        if matches!(&self.cursor_image,CursorImageStatus::Surface(cursor) if cursor==surface){
+            self.policy.invalidate_output();
+            return;
+        }
         if is_sync_subsurface(surface) {
             return;
         }
@@ -582,6 +590,10 @@ impl SeatHandler for State {
     fn seat_state(&mut self) -> &mut SeatState<Self> {
         &mut self.seats
     }
+    fn cursor_image(&mut self, _seat: &Seat<Self>, image: CursorImageStatus) {
+        self.cursor_image=image;
+        self.policy.invalidate_output();
+    }
     fn focus_changed(&mut self, seat: &Seat<Self>, focus: Option<&KeyboardFocus>) {
         // Do not grant native Wayland clipboard focus to the X server.
         let client = focus
@@ -602,6 +614,8 @@ impl ClientDndGrabHandler for State {}
 impl ServerDndGrabHandler for State {}
 smithay::delegate_data_device!(State);
 smithay::delegate_seat!(State);
+impl smithay::wayland::tablet_manager::TabletSeatHandler for State {}
+smithay::delegate_cursor_shape!(State);
 impl XdgShellHandler for State {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.shell
@@ -643,10 +657,16 @@ impl XdgShellHandler for State {
         }
     }
     fn maximize_request(&mut self, top: ToplevelSurface) {
-        self.fullscreen_request(top, None);
+        if let Some(id)=self.windows.iter().find(|w|window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id){
+            let _=self.policy.set_maximized(id,true);self.reflow();
+        }
+        top.send_pending_configure();
     }
     fn unmaximize_request(&mut self, top: ToplevelSurface) {
-        self.unfullscreen_request(top);
+        if let Some(id)=self.windows.iter().find(|w|window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id){
+            let _=self.policy.set_maximized(id,false);self.reflow();
+        }
+        top.send_pending_configure();
     }
     fn fullscreen_request(&mut self, top: ToplevelSurface, _: Option<wl_output::WlOutput>) {
         if let Some(id)=self.windows.iter().find(|w| window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id) {
@@ -921,6 +941,7 @@ pub fn run() -> Result<()> {
     let mut state = State {
         seats,
         seat,
+        cursor_image:CursorImageStatus::default_named(),
         data_device: DataDeviceState::new::<State>(&dh),
         display_handle: dh.clone(),
         input: InputRouter::default(),

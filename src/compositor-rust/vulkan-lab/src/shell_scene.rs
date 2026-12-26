@@ -690,6 +690,7 @@ pub fn render_shell_into(
         s.line([0., 640.], [890., 330.], 1., a(accent, 0.24));
     }
     if !state.full() {
+        let start=s.vertices.len() as u32;
         s.glass_round(0., 0., W, 40., 0., c(0x1a232c));
         s.rect(0., 39., W, 1., c(0x384550));
         if state.prisma {
@@ -795,6 +796,7 @@ pub fn render_shell_into(
             true,
             if state.panel { accent } else { white },
         );
+        s.top_range=(start,s.vertices.len() as u32-start);
     }
     let visible = state.layout_view();
     let transition = motion.filter(|f| f.opacity < 1. && !state.reduced && !state.gaming);
@@ -909,6 +911,7 @@ pub fn render_shell_into(
         );
     }
     if !state.full() {
+        let start=s.vertices.len() as u32;
         let (dx, dy, dw, dh) = xy(u::DOCK);
         s.glass_round(dx, dy, dw, dh, 20., c(0x586875));
         s.glass_round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x26343e));
@@ -988,6 +991,7 @@ pub fn render_shell_into(
         }
         s.rect(dx + 69., dy + 15., 1., 33., c(0x52606b));
         s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
+        s.dock_range=(start,s.vertices.len() as u32-start);
     }
     if let Some((f, old)) = transition.zip(previous.filter(|p| p.active == state.active)) {
         if old.window_menu && !state.window_menu && !state.full() {

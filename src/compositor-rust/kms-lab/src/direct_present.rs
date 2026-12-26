@@ -189,7 +189,8 @@ pub fn loop_frames(
     let mut flips = 0usize;
     let started=Instant::now();let mut last_flip=None;
     let mut interval_count=0u64;let mut interval_sum_us=0u64;let mut intervals=[0u64;101];let mut idle_gaps=0u64;
-    let period_us=1_000_000/u64::from(mode.vrefresh().max(1));
+    let exact_mhz=crate::mode_refresh_millihz(mode);
+    let period_us=1_000_000_000/u64::from(exact_mhz.max(1));
     while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d|Instant::now()<d) {
         // No fixed 8ms sleep before a ready double-buffer frame; blocking
         // KMS atomic commit is the physical vblank governor. Idle path yields.
@@ -231,7 +232,7 @@ pub fn loop_frames(
         println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
         let active_fps=if interval_sum_us>0{1_000_000.0*interval_count as f64/interval_sum_us as f64}else{0.};
         let percentile=|pct:u64|{let target=(interval_count*pct).div_ceil(100);let mut sum=0;intervals.iter().position(|n|{sum+=*n;sum>=target}).unwrap_or(0)};
-        println!("GRAFITO_FRAME_TIMING measured_hz={} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={}",mode.vrefresh(),interval_count,percentile(50),percentile(95),started.elapsed().as_millis());
+        println!("GRAFITO_FRAME_TIMING measured_hz={} native_millihz={exact_mhz} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={}",mode.vrefresh(),interval_count,percentile(50),percentile(95),started.elapsed().as_millis());
     }
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;

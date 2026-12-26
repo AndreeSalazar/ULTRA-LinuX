@@ -13,6 +13,15 @@ pub struct DmaWindow {
     pub clip:Rect,
     pub size:(i32,i32),
 }
+pub use smithay::input::pointer::CursorIcon;
+/// Cursor data is independent of desktop/window buffers and bounded to 128px.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CursorFrame {
+    Hidden,
+    Named(CursorIcon),
+    Image{width:u32,height:u32,hotspot:(i32,i32),scale:u32,argb:Vec<u32>},
+}
+impl Default for CursorFrame{fn default()->Self{Self::Named(CursorIcon::Default)}}
 pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
 pub struct NativeSession {
@@ -52,11 +61,14 @@ impl NativeSession {
         let dh = display.handle();
         let mut seats = SeatState::<State>::new();
         let mut seat = seats.new_wl_seat(&dh, "grafito");
-        seat.add_keyboard(Default::default(), 200, 25)?;
+        let kbd=seat.add_keyboard(Default::default(), 200, 25)?;
+        let mut mods=kbd.modifier_state();mods.num_lock=true;kbd.set_modifier_state(mods);
         seat.add_pointer();
+        let _cursor_shape=smithay::wayland::cursor_shape::CursorShapeManagerState::new::<State>(&dh);
         let mut state = State {
             seats,
             seat,
+            cursor_image:CursorImageStatus::default_named(),
             data_device: DataDeviceState::new::<State>(&dh),
             display_handle: dh.clone(),
             input: InputRouter::default(),
@@ -137,6 +149,45 @@ impl NativeSession {
         Ok(())
     }
     pub fn dma_windows(&self)->&[DmaWindow]{&self.dma_windows}
+    /// Honor client cursor visibility, named shapes and valid wl_shm cursor
+    /// images. Compositor drag uses a named resize/move cursor.
+    pub fn cursor_frame(&self)->CursorFrame {
+        use smithay::input::pointer::CursorImageSurfaceData;
+        if let Some((drag,_))=self.state.drag {
+            return CursorFrame::Named(if drag.button==273{CursorIcon::NwseResize}else{CursorIcon::Move});
+        }
+        if self.state.seat.get_pointer().and_then(|p|p.current_focus()).is_none(){
+            return CursorFrame::default();
+        }
+        match &self.state.cursor_image {
+            CursorImageStatus::Hidden=>CursorFrame::Hidden,
+            CursorImageStatus::Named(icon)=>CursorFrame::Named(*icon),
+            CursorImageStatus::Surface(surface)=>{
+                let hotspot=with_states(surface,|s|s.data_map.get::<CursorImageSurfaceData>()
+                    .and_then(|a|a.lock().ok().map(|a|(a.hotspot.x,a.hotspot.y)))).unwrap_or((0,0));
+                with_renderer_surface_state(surface,|s|{
+                    let scale=s.buffer_scale();
+                    if !(1..=4).contains(&scale)||s.buffer_transform()!=Transform::Normal{return None;}
+                    let Some(buffer)=s.buffer()else{return Some(CursorFrame::Hidden);};
+                    with_buffer_contents(buffer,|ptr,len,d|{
+                        if !matches!(d.format,wl_shm::Format::Argb8888|wl_shm::Format::Xrgb8888){return None;}
+                        let w=usize::try_from(d.width).ok()?;let h=usize::try_from(d.height).ok()?;
+                        let stride=usize::try_from(d.stride).ok()?;let off=usize::try_from(d.offset).ok()?;
+                        if !(1..=128).contains(&w)||!(1..=128).contains(&h)||stride<w*4||off.checked_add((h-1).checked_mul(stride)?)?.checked_add(w*4)?>len{return None;}
+                        if hotspot.0.abs_diff(0)>128||hotspot.1.abs_diff(0)>128{return None;}
+                        let mut argb=Vec::with_capacity(w*h);
+                        for y in 0..h {
+                            for x in 0..w {
+                                let pixel=unsafe{std::ptr::read_unaligned(ptr.add(off+y*stride+x*4).cast::<u32>())};
+                                argb.push(if d.format==wl_shm::Format::Xrgb8888{pixel|0xff000000}else{pixel});
+                            }
+                        }
+                        Some(CursorFrame::Image{width:w as u32,height:h as u32,hotspot,scale:scale as u32,argb})
+                    }).ok().flatten()
+                }).flatten().unwrap_or_default()
+            }
+        }
+    }
     pub fn scroll(&mut self,h:i32,v:i32){
         use smithay::{backend::input::{Axis,AxisSource},input::pointer::AxisFrame};
         if h==0&&v==0{return;}
@@ -179,6 +230,10 @@ impl NativeSession {
         (self.state.policy.occupied_workspaces(),self.state.policy.active_window_count(),self.state.layout.len(),self.state.policy.active_minimized_count())
     }
     pub fn fullscreen(&self)->bool{self.state.policy.is_fullscreen()}
+    pub fn maximized(&self)->bool{!self.fullscreen()&&self.state.policy.focused().is_some_and(|id|self.state.policy.is_maximized(id))}
+    pub fn leds(&self)->[Option<bool>;3]{
+        self.state.seat.get_keyboard().map(|k|{let l=k.led_state();[l.num,l.caps,l.scroll]}).unwrap_or([None;3])
+    }
     pub fn workspace(&self) -> u8 {
         self.state.policy.active().number() - 1
     }
@@ -368,6 +423,9 @@ impl NativeSession {
                 Some(Duration::ZERO),
                 |_, _| Some(self.output.clone()),
             );
+        }
+        if let CursorImageStatus::Surface(cursor)=&self.state.cursor_image {
+            smithay::desktop::utils::send_frames_surface_tree(cursor,&self.output,self.started.elapsed(),Some(Duration::ZERO),|_,_|Some(self.output.clone()));
         }
         self.state.space.refresh();
         self.display.flush_clients()?;

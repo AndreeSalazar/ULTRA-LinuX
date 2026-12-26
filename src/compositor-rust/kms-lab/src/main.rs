@@ -3,6 +3,8 @@
 //! No compositor takeover, VT switching, input grabs or privileged process kills.
 #![deny(unsafe_code)]
 #[allow(unsafe_code)]
+mod capture;
+#[allow(unsafe_code)]
 mod client_overlay;
 #[allow(unsafe_code)]
 mod dma_client;
@@ -18,6 +20,7 @@ mod telemetry;
 mod native_input;
 #[allow(unsafe_code)]
 mod prisma_render;
+mod cursor;
 #[allow(unsafe_code)]
 mod seat;
 #[allow(unsafe_code)]
@@ -244,6 +247,15 @@ fn run() -> Res<()> {
 }
 // A persistent user preference is advisory: only exact modes advertised by
 // this connector and within the native renderer's tested aspect ratio are eligible.
+pub(crate) fn mode_refresh_millihz(m:control::Mode)->u32{
+    let mut num=u64::from(m.clock())*1_000_000;
+    let mut den=u64::from(m.hsync().2)*u64::from(m.vsync().2);
+    if m.flags().contains(control::ModeFlags::INTERLACE){num*=2;}
+    if m.flags().contains(control::ModeFlags::DBLSCAN){den*=2;}
+    den*=u64::from(m.vscan().max(1));
+    if den==0||num==0{return m.vrefresh()*1000;}
+    ((num+den/2)/den).try_into().unwrap_or(m.vrefresh()*1000)
+}
 fn mode_label(m:control::Mode)->String { let (w,h)=m.size();format!("{w}x{h}@{}",m.vrefresh()) }
 fn daily_mode(m:control::Mode)->bool {
     matches!(m.size(),(1280,720)|(1600,900)|(1920,1080)) && (50..=75).contains(&m.vrefresh())

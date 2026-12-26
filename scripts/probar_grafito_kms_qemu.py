@@ -199,7 +199,11 @@ test "$ok" = 1
         if native:
             guest='''set -e; icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name "lvp*json" | head -1); lib=""; if [ -z "$icd" ]; then r=$(mktemp -d /tmp/grafito-lvp.XXXXXX); chmod 755 "$r"; bsdtar -xf /tmp/grafito-swrast.pkg.tar.zst -C "$r"; lib="$r/usr/lib"; test -f "$lib/libvulkan_lvp.so"; icd="$r/lvp.json"; printf '{"file_format_version":"1.0.0","ICD":{"library_path":"%s/libvulkan_lvp.so","api_version":"1.3.0"}}' "$lib" > "$icd"; chmod 644 "$icd"; ldd "$lib/libvulkan_lvp.so"; fi; test -n "$icd"; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=/tmp GRAFITO_REAL_CLIENT_TEST=1 LD_LIBRARY_PATH="$lib" VK_DRIVER_FILES="$icd" /tmp/grafito-native-tests --ignored --nocapture --test-threads=1'''
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),120)
-            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and 'GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=168' in t and '2 passed; 0 failed' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
+            m=re.search(r'GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=(\d+)(?: vertices=(\d+))?\s*$',t,re.M)
+            # Legacy procedural cursor had six vertices. The theme path reports its actual
+            # vertex count; the Rust test already asserts cursor-only update and exact delta.
+            assert m and ((m[2] is None and int(m[1])==168) or (m[2] is not None and 0<int(m[2])<=64*64*6 and int(m[1])==28*int(m[2]))),m
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and '2 passed; 0 failed' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
         if a.package_menu:
             print('PREPARANDO IMAGEN EROFS AISLADA',flush=True)
             def arch(guest,seconds=90):return cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),seconds)

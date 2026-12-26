@@ -99,6 +99,9 @@ fn glyph_rectangles(bitmap: &[u8], width: usize, height: usize) -> (Vec<GlyphRec
 }
 pub struct Scene {
     pub vertices: Vec<Vertex>,
+    pub top_range:(u32,u32),
+    pub dock_range:(u32,u32),
+    raster_scale:f32,
     regular: Font,
     bold: Font,
     glass: bool,
@@ -110,6 +113,7 @@ impl Scene {
     fn new(glass: bool) -> Self {
         Self {
             vertices: Vec::new(),
+            top_range:(0,0),dock_range:(0,0),raster_scale:1.,
             glass,
             material: None,
             glyph_cache: BTreeMap::new(),
@@ -126,8 +130,13 @@ impl Scene {
             .unwrap(),
         }
     }
+    pub fn set_raster_scale(&mut self,scale:f32){
+        let scale=scale.clamp(1.,2.);
+        if self.raster_scale!=scale{self.raster_scale=scale;self.glyph_cache.clear();}
+    }
     fn reset(&mut self, glass: bool) {
         self.vertices.clear();
+        self.top_range=(0,0);self.dock_range=(0,0);
         self.glass = glass;
         self.material = None;
         self.glyph_stats = GlyphStats::default();
@@ -236,21 +245,22 @@ impl Scene {
     fn text_width(&self, text: &str, size: f32, bold: bool) -> f32 {
         let f = if bold { &self.bold } else { &self.regular };
         text.chars()
-            .map(|ch| f.metrics(ch, size).advance_width)
+            .map(|ch| f.metrics(ch, size*self.raster_scale).advance_width/self.raster_scale)
             .sum()
     }
     fn text(&mut self, mut x: f32, baseline: f32, text: &str, size: f32, bold: bool, color: Col) {
+        let scale=self.raster_scale;let native_size=size*scale;
         for ch in text.chars() {
-            let key = (ch, size.to_bits(), bold);
+            let key = (ch, native_size.to_bits(), bold);
             let glyph = if let Some(g) = self.glyph_cache.get(&key) {
                 self.glyph_stats.hits += 1;
                 Rc::clone(g)
             } else {
                 self.glyph_stats.misses += 1;
                 let (m, b) = if bold {
-                    self.bold.rasterize(ch, size)
+                    self.bold.rasterize(ch, native_size)
                 } else {
-                    self.regular.rasterize(ch, size)
+                    self.regular.rasterize(ch, native_size)
                 };
                 let (rects, horizontal_runs) = glyph_rectangles(&b, m.width, m.height);
                 let g = Rc::new(Glyph {
@@ -264,20 +274,20 @@ impl Scene {
                 g
             };
             let m = &glyph.metrics;
-            let left = (x + m.xmin as f32).round();
-            let top = (baseline - m.ymin as f32 - m.height as f32).round();
+            let left = (x*scale + m.xmin as f32).round()/scale;
+            let top = (baseline*scale - m.ymin as f32 - m.height as f32).round()/scale;
             self.glyph_stats.runs += glyph.horizontal_runs;
             self.glyph_stats.rects += glyph.rects.len();
             for r in &glyph.rects {
                 self.rect(
-                    left + r.x as f32,
-                    top + r.y as f32,
-                    r.w as f32,
-                    r.h as f32,
+                    left + r.x as f32/scale,
+                    top + r.y as f32/scale,
+                    r.w as f32/scale,
+                    r.h as f32/scale,
                     a(color, color[3] * r.alpha as f32 / 15.),
                 );
             }
-            x += m.advance_width;
+            x += m.advance_width/scale;
         }
     }
     fn center(&mut self, x: f32, base: f32, text: &str, size: f32, bold: bool, col: Col) {

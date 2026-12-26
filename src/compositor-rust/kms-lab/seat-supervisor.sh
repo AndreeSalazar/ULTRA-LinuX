@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == a006568ca1979026d453f06041f8d42f132fae6f93c260f27d66176c7872c129 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == e58f0c054738a3061185ffb5cecb6c49c351b375abe5cdd9141c1fbcd28c814e ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -58,7 +58,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.42 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.43 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -136,7 +136,7 @@ else
     fi
     client=$(dirname "$bin")/native-editor.py
     [[ -f "$client" && -d "$home" ]] || exit 2
-    command=(/usr/bin/bash -c 'if [[ -w /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs ]]; then printf "%s\n" "$$" > /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs || exit 1; fi; exec "$@"' grafito-limites /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
+    command=(/usr/bin/bash -c 'if [[ -w /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs ]]; then printf "%s\n" "$$" > /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs || exit 1; fi; exec "$@"' grafito-limites /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito XCURSOR_THEME=ULTRA-Nucleo XCURSOR_SIZE=28 GTK_THEME=Adwaita:dark WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
     if [[ $profile == metal-session ]]; then
         "${command[@]}" --seat-vulkan-session "$card" 9>&-
     else

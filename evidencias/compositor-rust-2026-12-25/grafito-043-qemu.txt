@@ -1,0 +1,260 @@
+ stty -echo; printf '\nKMS_CMD_1:%s\n' "$?"
+
+KMS_CMD_1:0
+ultra:~# 
+KMS_CMD_2:0
+ultra:~# total 0
+crw------- 1 root root 226,   0 dic 25 23:17 card0
+crw------- 1 root root 226, 128 dic 25 23:17 renderD128
+Standard PC (i440FX + PIIX, 1996)
+QEMU
+
+KMS_CMD_3:0
+ultra:~# KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_INSPECT_OK connected=1
+
+KMS_CMD_4:0
+ultra:~# GRAFITO KMS 0.43 | qemu | /dev/dri/card0 | BOUNDED
+00:00:00.000 [1;34m [seatd/seat.c:50] Created seat seat0[0m
+00:00:00.001 [1;34m [seatd/seatd.c:194] seatd started[0m
+00:00:00.117 [1;34m [seatd/server.c:145] New client connected (pid: 98, uid: 1000, gid: 1000)[0m
+00:00:00.119 [1;34m [seatd/seat.c:248] Added client 1 to seat0[0m
+00:00:00.121 [1;34m [seatd/seat.c:584] Opened client 1 on seat0[0m
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_ROUTE connector=41 crtc=40 mode=1280x800 refresh=75 scope=query_only
+00:00:00.145 [1;34m [seatd/seat.c:158] No clients on seat0 to activate[0m
+00:00:00.147 [1;34m [seatd/seat.c:297] Removed client 1 from seat0[0m
+KMS FAIL: 00:00:00.149 [1;34m [seatd/client.c:480] Client disconnected[0m
+no compatible primary plane with explicit supported modifiers
+GRAFITO_MODIFIERS_UNVERIFIED
+00:00:00.158 [1;34m [seatd/server.c:145] New client connected (pid: 100, uid: 1000, gid: 1000)[0m
+00:00:00.160 [1;34m [seatd/seat.c:248] Added client 1 to seat0[0m
+00:00:00.162 [1;34m [seatd/seat.c:584] Opened client 1 on seat0[0m
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_ATOMIC_TEST_PASS 1280x800 pitch=5120 fb=framebuffer::Handle(47); no display changed
+KMS_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:00.199 [1;34m [seatd/seat.c:158] No clients on seat0 to activate[0m
+00:00:00.201 [1;34m [seatd/seat.c:297] Removed client 1 from seat0[0m
+00:00:00.202 [1;34m [seatd/client.c:480] Client disconnected[0m
+GRAFITO_KMS_TEST_ONLY_PASS
+00:00:00.209 [1;34m [seatd/server.c:145] New client connected (pid: 102, uid: 1000, gid: 1000)[0m
+00:00:00.211 [1;34m [seatd/seat.c:248] Added client 1 to seat0[0m
+00:00:00.213 [1;34m [seatd/seat.c:584] Opened client 1 on seat0[0m
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+00:00:00.238 [1;34m [seatd/seat.c:158] No clients on seat0 to activate[0m
+00:00:00.240 [1;34m [seatd/seat.c:297] Removed client 1 from seat0[0m
+00:00:00.242 [1;34m [seatd/client.c:480] Client disconnected[0m
+KMS FAIL: missing KMS property IN_FORMATS
+GRAFITO_DMA_BRIDGE_UNVERIFIED
+00:00:00.250 [1;34m [seatd/server.c:145] New client connected (pid: 104, uid: 1000, gid: 1000)[0m
+00:00:00.252 [1;34m [seatd/seat.c:248] Added client 1 to seat0[0m
+00:00:00.253 [1;34m [seatd/seat.c:584] Opened client 1 on seat0[0m
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_ATOMIC_TEST_PASS 1280x800 pitch=5120 fb=framebuffer::Handle(46); no display changed
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=4000
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+KMS_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:04.320 [1;34m [seatd/seat.c:158] No clients on seat0 to activate[0m
+00:00:04.321 [1;34m [seatd/seat.c:297] Removed client 1 from seat0[0m
+00:00:04.323 [1;34m [seatd/client.c:480] Client disconnected[0m
+00:00:04.328 [1;34m [seatd/server.c:145] New client connected (pid: 106, uid: 1000, gid: 1000)[0m
+00:00:04.331 [1;34m [seatd/seat.c:248] Added client 1 to seat0[0m
+00:00:04.332 [1;34m [seatd/seat.c:584] Opened client 1 on seat0[0m
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_ATOMIC_TEST_PASS 1280x800 pitch=5120 fb=framebuffer::Handle(47); no display changed
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=4000
+GRAFITO_DIRECT_RESTORE_PASS interrupted=true
+KMS_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:05.346 [1;34m [seatd/seat.c:158] No clients on seat0 to activate[0m
+00:00:05.348 [1;34m [seatd/seat.c:297] Removed client 1 from seat0[0m
+00:00:05.349 [1;34m [seatd/client.c:480] Client disconnected[0m
+00:00:05.367 [1;34m [seatd/server.c:145] New client connected (pid: 110, uid: 1000, gid: 1000)[0m
+00:00:05.369 [1;34m [seatd/seat.c:248] Added client 1 to seat0[0m
+00:00:05.371 [1;34m [seatd/seat.c:584] Opened client 1 on seat0[0m
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=0
+GRAFITO_SESSION_UNTIMED exit=super_shift_m
+GRAFITO_LIVE_FLIPS count=8 buffers=2 readback=0
+GRAFITO_FRAME_TIMING measured_hz=75 native_millihz=74994 active_intervals=7 active_fps=75.02 p50_ms=13 p95_ms=13 idle_or_slow_gaps=0 duration_ms=105
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_VM_FLIP_PASS frames=8
+GRAFITO_SEAT_RELEASE_PASS
+00:00:05.546 [1;34m [seatd/seat.c:158] No clients on seat0 to activate[0m
+00:00:05.548 [1;34m [seatd/seat.c:297] Removed client 1 from seat0[0m
+00:00:05.549 [1;34m [seatd/client.c:480] Client disconnectedGRAFITO_DBUS_ENV_SPLIT_PASS
+[0m
+GRAFITO_VM_DIRECT_RECOVERY_PASS
+00:00:05.552 [1;34m [seatd/seatd.c:218] seatd stopped[0m
+GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS
+
+KMS_CMD_5:0
+ultra:~# 
+KMS_CMD_6:0
+ultra:~# 	linux-vdso.so.1 (0x00007f36bbf82000)
+	libLLVM.so.23.1 => /usr/lib/libLLVM.so.23.1 (0x00007f36b0ba2000)
+	libz.so.1 => /usr/lib/libz.so.1 (0x00007f36b0b87000)
+	libzstd.so.1 => /usr/lib/libzstd.so.1 (0x00007f36b0aa1000)
+	libdrm.so.2 => /usr/lib/libdrm.so.2 (0x00007f36b0a8a000)
+	libexpat.so.1 => /usr/lib/libexpat.so.1 (0x00007f36b0a59000)
+	libxcb.so.1 => /usr/lib/libxcb.so.1 (0x00007f36b0a2e000)
+	libxcb-randr.so.0 => /usr/lib/libxcb-randr.so.0 (0x00007f36b0a1c000)
+	libX11-xcb.so.1 => /usr/lib/libX11-xcb.so.1 (0x00007f36b0a17000)
+	libxcb-dri3.so.0 => /usr/lib/libxcb-dri3.so.0 (0x00007f36b0a10000)
+	libxcb-present.so.0 => /usr/lib/libxcb-present.so.0 (0x00007f36b0a0b000)
+	libxcb-xfixes.so.0 => /usr/lib/libxcb-xfixes.so.0 (0x00007f36b0a00000)
+	libxcb-sync.so.1 => /usr/lib/libxcb-sync.so.1 (0x00007f36b09f7000)
+	libxcb-shm.so.0 => /usr/lib/libxcb-shm.so.0 (0x00007f36b09f2000)
+	libxshmfence.so.1 => /usr/lib/libxshmfence.so.1 (0x00007f36b09ed000)
+	libxcb-keysyms.so.1 => /usr/lib/libxcb-keysyms.so.1 (0x00007f36b09e8000)
+	libwayland-client.so.0 => /usr/lib/libwayland-client.so.0 (0x00007f36b09d8000)
+	libdisplay-info.so.3 => /usr/lib/libdisplay-info.so.3 (0x00007f36b099d000)
+	libudev.so.1 => /usr/lib/libudev.so.1 (0x00007f36b094d000)
+	libSPIRV-Tools.so => /usr/lib/libSPIRV-Tools.so (0x00007f36b076d000)
+	libstdc++.so.6 => /usr/lib/libstdc++.so.6 (0x00007f36b049a000)
+	libm.so.6 => /usr/lib/libm.so.6 (0x00007f36b0363000)
+	libgcc_s.so.1 => /usr/lib/libgcc_s.so.1 (0x00007f36b0336000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f36b0111000)
+	libffi.so.8 => /usr/lib/libffi.so.8 (0x00007f36b0103000)
+	libedit.so.0 => /usr/lib/libedit.so.0 (0x00007f36b00c7000)
+	libxml2.so.16 => /usr/lib/libxml2.so.16 (0x00007f36aff82000)
+	/usr/lib64/ld-linux-x86-64.so.2 (0x00007f36bbf84000)
+	libXau.so.6 => /usr/lib/libXau.so.6 (0x00007f36aff7d000)
+	libXdmcp.so.6 => /usr/lib/libXdmcp.so.6 (0x00007f36aff73000)
+	libncursesw.so.6 => /usr/lib/libncursesw.so.6 (0x00007f36aff02000)
+	libicuuc.so.78 => /usr/lib/libicuuc.so.78 (0x00007f36afcf4000)
+	libicudata.so.78 => /usr/lib/libicudata.so.78 (0x00007f36add5f000)
+
+running 2 tests
+test vulkan_bridge::native_gtk_editor_input ... GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_NATIVE_1080P_PASS atlas_bytes=8294400 refresh=75000
+GRAFITO_GTK_WAYLAND_INPUT_PASS surfaces=1 copied_pixels=3064880
+GRAFITO_DRAG_START id=1 button=273
+GRAFITO_DRAG_START id=1 button=272
+GRAFITO_CLOSE_REQUEST id=1
+GRAFITO_UNMAP id=1
+GRAFITO_REAL_GESTURES_PASS resize=1595x692 move=125,131 close=true
+ok
+test vulkan_bridge::prisma_native_shader_offscreen ... GRAFITO_PRISMA_NATIVE vertices=128133 vertex_bytes=3587724 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+PRISMA_OFFSCREEN_PASS 1920x1080 unique=9451 nonblack=2073600 cyan=19440 opaque=2073600 scope=software_test_only
+GRAFITO_CURSOR_THEME theme=ULTRA-Nucleo shape=default pixels=24x24
+PRISMA_REUSE_PASS changed_pixels=1017168 pipelines=1 scope=software_test_only
+GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=35112 vertices=1254
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_SHM_CACHE_PASS generation=1 copied_pixels=32000
+GRAFITO_CLIENT_VIEWPORT_PASS scope=software_descriptor_fixture
+GRAFITO_WAYLAND_VULKAN_PASS real_pixels=71461 callback=true scope=software_test_only
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 45 filtered out; finished in 1.83s
+
+
+KMS_CMD_7:0
+
+CORRECTED_HOST_GATE_PASS 35112 1254
+ACTUAL_GUEST_COMMAND_PASS
+

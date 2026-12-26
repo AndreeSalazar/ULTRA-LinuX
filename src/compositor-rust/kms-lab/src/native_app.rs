@@ -99,7 +99,7 @@ impl AppSet{
         let mut flags=0;let mut workspace=None;
         if let Some(s)=&self.actions{
             for _ in 0..8 {let mut b=[0u8;2];match s.recv(&mut b){
-                Ok(1)=>match b[0]{1..=8=>flags|=1u16<<(b[0]-1),0x80..=0x88=>workspace=Some(b[0]-0x80),_=>{}},
+                Ok(1)=>match b[0]{1..=8=>flags|=1u16<<(b[0]-1),0x40=>flags|=4096,0x80..=0x88=>workspace=Some(b[0]-0x80),_=>{}},
                 Ok(_)=>{},Err(_)=>break,
             }}
         }
@@ -109,7 +109,7 @@ impl AppSet{
         self.children.retain_mut(|c|!c.finished());
         self.audio.retain_mut(|c|!c.finished());
         if flags&1!=0&&self.children.len()<8{match launch(){Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_EDITOR_LAUNCH_FAIL {e}")}}
-        for (bit,kind) in [(4,"terminal"),(8,"settings"),(16,"browser"),(32,"monitor"),(64,"launcher"),(128,"help"),(256,"overview")] {
+        for (bit,kind) in [(4,"terminal"),(8,"settings"),(16,"browser"),(32,"monitor"),(64,"launcher"),(128,"help"),(256,"overview"),(4096,"emoji")] {
             if flags&bit!=0&&self.children.len()<8 {
                 let result=if kind=="terminal"&&self.accelerated {
                     owned_spawn(Command::new("/usr/local/bin/ultra-terminal").env("WAYLAND_DISPLAY","grafito-live").env("WINIT_UNIX_BACKEND","wayland").env_remove("DISPLAY").stdin(Stdio::null())).map_err(Into::into)

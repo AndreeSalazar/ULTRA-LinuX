@@ -10,12 +10,12 @@ from gi.repository import Gtk, Gdk
 if os.environ.get("WAYLAND_DISPLAY")!="grafito-live" or os.environ.get("GDK_BACKEND")!="wayland":
     raise SystemExit("Grafito isolated session only")
 css=Gtk.CssProvider()
-css.load_from_data(b"window {background:#131821;color:#e9eef5;} textview text {background:#19212c;color:#e9eef5; font: 16px monospace;} label {color:#e9eef5;} button {background:#273743;color:#e9eef5;}")
+css.load_from_data(b"window {background:#131821;color:#e9eef5;} textview text {background:#19212c;color:#e9eef5; font-size: 16px; font-family: \"JetBrains Mono\", \"Noto Color Emoji\", monospace;} label {color:#e9eef5;} button {background:#273743;color:#e9eef5;}")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 def toggle_full(win):
     state=win.get_window().get_state() if win.get_window() else 0
-    if state & Gdk.WindowState.FULLSCREEN: win.unfullscreen()
-    else: win.fullscreen()
+    if state & Gdk.WindowState.MAXIMIZED: win.unmaximize()
+    else: win.maximize()
 
 def real_window(title):
     win=Gtk.Window(title=title)
@@ -26,8 +26,8 @@ def real_window(title):
     header=Gtk.Box(spacing=8)
     name=Gtk.Label(label=title); name.set_xalign(0)
     header.pack_start(name,True,True,0)
-    for label, cb in [("Minimizar",lambda _:win.iconify()),("Maximizar / restaurar",lambda _:toggle_full(win)),("Cerrar",lambda _:win.destroy())]:
-        button=Gtk.Button(label=label);button.connect("clicked",cb);header.pack_start(button,False,False,0)
+    for label,tip,cb in [("−","Minimizar",lambda _:win.iconify()),("□","Maximizar / restaurar",lambda _:toggle_full(win)),("×","Cerrar",lambda _:win.destroy())]:
+        button=Gtk.Button(label=label);button.set_tooltip_text(tip);button.set_size_request(36,32);button.connect("clicked",cb);header.pack_start(button,False,False,0)
     box.pack_start(header,False,False,0)
     win.connect("destroy",Gtk.main_quit)
     return win,box
@@ -39,7 +39,7 @@ def settings():
     actual=os.environ.get("GRAFITO_ACTUAL_MODE","No disponible")
     modes=list(dict.fromkeys(os.environ.get("GRAFITO_AVAILABLE_MODES","").split(",")))
     label=Gtk.Label(label="Pantalla física: "+actual+" Hz  ·  Vulkan / DRM-KMS");label.set_xalign(0);box.pack_start(label,False,False,0)
-    label=Gtk.Label(label="Las aplicaciones renderizan a resolución física. Selecciona un modo para la próxima sesión.");label.set_line_wrap(True);label.set_xalign(0);box.pack_start(label,False,False,0)
+    label=Gtk.Label(label="Las aplicaciones renderizan a resolución física. Selecciona un modo para la próxima sesión. En maximizado, acerca el puntero al borde para recuperar panel y dock.");label.set_line_wrap(True);label.set_xalign(0);box.pack_start(label,False,False,0)
     status=Gtk.Label(label="La resolución no cambia hasta volver al menú y entrar en Grafito.");status.set_line_wrap(True)
     def save(_,mode):
         if mode not in modes or not mode: return
@@ -145,6 +145,21 @@ def monitor():
         return True
     update();GLib.timeout_add_seconds(1,update);win.show_all();Gtk.main()
 
+def emoji_picker():
+    win,box=real_window("Grafito / Emoji y símbolos")
+    label=Gtk.Label(label="Elige un símbolo. Se copia al portapapeles Wayland; vuelve a tu app y pega con Ctrl+V.")
+    label.set_line_wrap(True);box.pack_start(label,False,False,0)
+    grid=Gtk.Grid(row_spacing=8,column_spacing=8,column_homogeneous=True)
+    clipboard=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+    def copy(_,value):
+        clipboard.set_text(value,-1)
+        label.set_text("Copiado: "+value+"  ·  Alt+Tab y Ctrl+V. Mantén abierta esta ventana hasta pegar.")
+    chars=["😀","😂","😎","🤔","😅","🙂","🥳","❤️","✨","🔥","💻","🎮","🎵","🚀","✅","⚠️","❌","🔒","🧠","👀","👍","👋","ñ","á","é","í","ó","ú","ü","¿","¡","→","←","∞","≠","≤"]
+    for i,ch in enumerate(chars):
+        b=Gtk.Button(label=ch);b.set_size_request(54,48);b.connect("clicked",copy,ch);grid.attach(b,i%6,i//6,1,1)
+    box.pack_start(grid,True,True,0)
+    win.show_all();Gtk.main()
+
 def launcher(overview=False):
     win,box=real_window("Grafito / "+("Escritorios" if overview else "Aplicaciones"))
     status=Gtk.Label(label="Elige una ventana o espacio. Se ejecuta en tu sesión Grafito.")
@@ -157,7 +172,7 @@ def launcher(overview=False):
         except (OSError,KeyError) as exc:status.set_text("No disponible: "+str(exc))
     items=[(f"Espacio {i+1}",0x80+i) for i in range(9)] if overview else [
         ("Terminal  ·  Super+Enter",3),("Archivos  ·  Super+E",2),("Brave  ·  Super+B",5),
-        ("Editor  ·  Super+N",1),("Ajustes  ·  Super+I",4),("Equipo  ·  Super+Esc",6),("Ayuda  ·  Super+H",8)]
+        ("Editor  ·  Super+N",1),("Ajustes  ·  Super+I",4),("Equipo  ·  Super+Esc",6),("Ayuda  ·  Super+H",8),("Emoji  ·  Super+.",0x40)]
     grid=Gtk.Grid(row_spacing=10,column_spacing=10,column_homogeneous=True)
     for i,(title,code) in enumerate(items):
         bt=Gtk.Button(label=title);bt.set_size_request(145,55);bt.connect("clicked",request,code);grid.attach(bt,i%3,i//3,1,1)
@@ -169,6 +184,7 @@ if len(sys.argv)>1:
     if sys.argv[1]=="overview":launcher(True);sys.exit(0)
     if sys.argv[1]=="terminal": terminal();sys.exit(0)
     if sys.argv[1]=="monitor": monitor();sys.exit(0)
+    if sys.argv[1]=="emoji": emoji_picker();sys.exit(0)
     if sys.argv[1]=="browser-unavailable":
         win,box=real_window("Grafito / Navegador");box.pack_start(Gtk.Label(label="No hay formatos DMA-BUF importables en esta GPU."),True,True,0);win.show_all();Gtk.main();sys.exit(0)
 

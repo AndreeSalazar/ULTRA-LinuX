@@ -16,10 +16,13 @@ pub struct Draw {
     layout: vk::PipelineLayout,
     count: u32,
     cursor_count: u32,
-    key: Option<(Shell, String)>,
-    rebuilds: u64,
-    cursor_updates: u64,
-    upload_bytes: u64,
+    cursor_theme:crate::cursor::Theme,
+    cursor_frame:grafito_wayland_lab::native::CursorFrame,
+    cursor_pixels:Option<(i32,i32)>,
+    output:(u32,u32),
+    edges:(bool,bool),
+    key:Option<(Shell,String)>,
+    rebuilds:u64,cursor_updates:u64,upload_bytes:u64,
     scene: desktop_scene::Scene,
 }
 impl Drop for Draw {
@@ -69,7 +72,9 @@ impl Draw {
         w: u32,
         h: u32,
     ) -> Res<Self> {
-        let s = scene();
+        let mut s = scene();
+        s.set_raster_scale((w as f32/1280.).min(h as f32/720.));
+        desktop_scene::render_shell_into(&mut s,&shell(),None,None,&clock());
         let n = s.vertices.len();
         if n == 0 || n > MAX_VERTICES || std::mem::size_of::<Vertex>() != 28 {
             return Err("Prisma geometry out of bounds".into());
@@ -83,10 +88,10 @@ impl Draw {
             layout: vk::PipelineLayout::null(),
             count: n as u32,
             cursor_count: 0,
-            key: None,
-            rebuilds: 0,
-            cursor_updates: 0,
-            upload_bytes: 0,
+            cursor_theme:crate::cursor::Theme::new(),
+            cursor_frame:Default::default(),cursor_pixels:None,output:(w,h),
+            edges:(false,false),
+            key:None,rebuilds:0,cursor_updates:0,upload_bytes:0,
             scene: s,
         };
         me.vertices = dev.create_buffer(
@@ -243,50 +248,31 @@ impl Draw {
         println!("GRAFITO_PRISMA_NATIVE vertices={n} vertex_bytes={bytes} logical=1280x720 target={w}x{h} pipelines=1 scope=LAB");
         Ok(me)
     }
-    pub fn stats(&self) -> (u64, u64, u64) {
-        (self.rebuilds, self.cursor_updates, self.upload_bytes)
+    pub fn stats(&self)->(u64,u64,u64){(self.rebuilds,self.cursor_updates,self.upload_bytes)}
+    #[cfg(test)]
+    pub(crate) fn cursor_vertex_count(&self)->u32{self.cursor_count}
+    pub fn set_cursor(&mut self,frame:grafito_wayland_lab::native::CursorFrame,pixels:(i32,i32)){
+        self.cursor_frame=frame;self.cursor_pixels=Some(pixels);
     }
     pub unsafe fn update(&mut self, shell: &Shell) -> Res<()> {
-        let wall_clock = clock();
-        let key = mesh_key(shell);
-        let rebuild = self
-            .key
-            .as_ref()
-            .is_none_or(|(old, t)| *old != key || *t != wall_clock);
+        let wall_clock=clock();
+        let key=mesh_key(shell);
+        let rebuild=self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
         if rebuild {
-            desktop_scene::render_shell_into(&mut self.scene, shell, None, None, &wall_clock);
-            self.key = Some((key, wall_clock));
-            self.rebuilds += 1;
-        } else {
-            self.scene
-                .vertices
-                .truncate((self.count - self.cursor_count) as usize);
-            self.cursor_updates += 1;
+            desktop_scene::render_shell_into(&mut self.scene,shell,None,None,&wall_clock);
+            self.key=Some((key,wall_clock));self.rebuilds+=1;
+        }else{
+            self.scene.vertices.truncate((self.count-self.cursor_count) as usize);
+            self.cursor_updates+=1;
         }
-        let base = self.scene.vertices.len();
-        self.cursor_count = 0;
-        if let Some((x, y)) = shell.pointer {
-            self.cursor_count = 6;
-            let (x, y) = (x as f32, y as f32);
-            for (points, color) in [
-                (
-                    [[x, y], [x + 5., y + 22.], [x + 16., y + 14.]],
-                    [0.02, 0.03, 0.05, 1.],
-                ),
-                (
-                    [[x + 1., y + 1.], [x + 6., y + 18.], [x + 13., y + 13.]],
-                    [0.95, 0.98, 1., 1.],
-                ),
-            ] {
-                for pos in points {
-                    self.scene.vertices.push(Vertex {
-                        pos: [pos[0] / 640. - 1., pos[1] / 360. - 1.],
-                        color,
-                        uv: [u16::MAX; 2],
-                    });
-                }
-            }
+        let base=self.scene.vertices.len();
+        if let Some((x,y))=shell.pointer {
+            let pos=self.cursor_pixels.unwrap_or(((u64::from(x)*u64::from(self.output.0)/1280) as i32,(u64::from(y)*u64::from(self.output.1)/720) as i32));
+            self.cursor_theme.append(&mut self.scene.vertices,&self.cursor_frame,pos,self.output);
+            // A client-controlled image must never exhaust the compositor mesh.
+            if self.scene.vertices.len()>MAX_VERTICES{self.scene.vertices.truncate(base);}
         }
+        self.cursor_count=(self.scene.vertices.len()-base) as u32;
         let n = self.scene.vertices.len();
         if n == 0 || n > MAX_VERTICES {
             return Err("live vertex limit".into());
@@ -295,18 +281,12 @@ impl Draw {
         let ptr = self
             .dev
             .map_memory(self.mem, 0, bytes, vk::MemoryMapFlags::empty())?;
-        let start = if rebuild { 0 } else { base * 28 };
-        let copied = bytes as usize - start;
-        if copied != 0 {
-            std::ptr::copy_nonoverlapping(
-                self.scene.vertices.as_ptr().cast::<u8>().add(start),
-                ptr.cast::<u8>().add(start),
-                copied,
-            );
-        }
+        let start=if rebuild{0}else{base*28};
+        let copied=bytes as usize-start;
+        if copied!=0{std::ptr::copy_nonoverlapping(self.scene.vertices.as_ptr().cast::<u8>().add(start),ptr.cast::<u8>().add(start),copied);}
         self.dev.unmap_memory(self.mem);
-        self.upload_bytes = self.upload_bytes.saturating_add(copied as u64);
-        self.count = n as u32;
+        self.upload_bytes=self.upload_bytes.saturating_add(copied as u64);
+        self.count=n as u32;
         Ok(())
     }
     unsafe fn bind(&self, cmd: vk::CommandBuffer) {
@@ -327,6 +307,13 @@ impl Draw {
         self.dev
             .cmd_draw(cmd, self.count - self.cursor_count, 1, 0, 0);
     }
+    pub fn set_edges(&mut self,edges:(bool,bool)){self.edges=edges;}
+    pub unsafe fn record_edges(&self,cmd:vk::CommandBuffer){
+        self.bind(cmd);
+        for (visible,(start,count)) in [(self.edges.0,self.scene.top_range),(self.edges.1,self.scene.dock_range)]{
+            if visible&&count!=0{self.dev.cmd_draw(cmd,count,1,start,0);}
+        }
+    }
     pub unsafe fn record_cursor(&self, cmd: vk::CommandBuffer) {
         if self.cursor_count != 0 {
             self.bind(cmd);
@@ -335,28 +322,30 @@ impl Draw {
         }
     }
 }
-fn mesh_key(shell: &Shell) -> Shell {
-    let mut key = shell.clone();
-    key.changes = 0;
-    key.pointer = shell.hovered().map(|i| {
-        let r = crate::shell_state::dock_rect(i);
-        (r.x + r.w / 2, r.y + r.h / 2)
-    });
+fn mesh_key(shell:&Shell)->Shell{
+    let mut key=shell.clone();
+    key.changes=0;
+    key.pointer=shell.hovered().map(|i|{let r=crate::shell_state::dock_rect(i);(r.x+r.w/2,r.y+r.h/2)});
     key
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn cursor_motion_does_not_rebuild_base() {
-        let mut a = shell();
-        a.pointer = Some((100, 100));
-        let mut b = a.clone();
-        b.pointer = Some((300, 200));
-        b.changes = 99;
-        assert_eq!(mesh_key(&a), mesh_key(&b));
-        b.pointer = Some((460, 660));
-        assert_ne!(mesh_key(&a), mesh_key(&b));
+    fn native_font_raster_and_edge_ranges_fit_budget(){
+        let mut scene=scene();
+        scene.set_raster_scale(1.5);
+        let mut shell=shell();shell.panel=true;
+        desktop_scene::render_shell_into(&mut scene,&shell,None,None,"23:09");
+        let n=scene.vertices.len() as u32;
+        assert!(n<MAX_VERTICES as u32);
+        for (start,count) in [scene.top_range,scene.dock_range]{assert!(count>0&&start+count<=n);}
+        println!("GRAFITO_NATIVE_CHROME_PASS vertices={n} scale=1.5");
+    }
+    #[test]
+    fn cursor_motion_does_not_rebuild_base(){
+        let mut a=shell();a.pointer=Some((100,100));let mut b=a.clone();b.pointer=Some((300,200));b.changes=99;
+        assert_eq!(mesh_key(&a),mesh_key(&b));b.pointer=Some((460,660));assert_ne!(mesh_key(&a),mesh_key(&b));
     }
     #[test]
     fn shared_native_prisma_geometry() {

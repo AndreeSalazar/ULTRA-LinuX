@@ -19,11 +19,16 @@ pub struct Live {
     clock: Instant,
     capture: bool,
     persistent:bool,
+    screenshot_requested:bool,
     pub launches:u16,
     scroll:(i32,i32),
     launch_keys:[bool;768],
     alt_keys:u8,ctrl_keys:u8,
     pub fullscreen:bool,
+    maximized:bool,
+    edges:(bool,bool),
+    edge_buttons:u8,
+    leds:Option<[Option<bool>;3]>,
     events: Vec<ultra_compositor_core::input::InputEvent>,
 }
 impl Live {
@@ -42,15 +47,37 @@ impl Live {
             dropped: [false; 32],
             clock: Instant::now(),
             capture: false,
-            persistent:false,launches:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,
+            screenshot_requested:false,
+            persistent:false,launches:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
             events: Vec::with_capacity(1024),
         }
     }
     pub fn set_display_size(&mut self,w:u32,h:u32){
         self.width=w as i32;self.height=h as i32;self.x=self.width/2;self.y=self.height/2;self.dirty=true;
     }
+    pub fn position_pixels(&self)->(i32,i32){(self.x,self.y)}
+    pub fn cursor_shell_owned(&self)->bool{self.edge_hit()}
     fn chrome_pos(&self)->(u16,u16){
         ((i64::from(self.x)*1280/i64::from(self.width)) as u16,(i64::from(self.y)*720/i64::from(self.height)) as u16)
+    }
+    pub fn set_window_state(&mut self,fullscreen:bool,maximized:bool){
+        if self.fullscreen!=fullscreen||self.maximized!=maximized{self.dirty=true;}
+        self.fullscreen=fullscreen;self.maximized=maximized;
+        self.refresh_edges();
+    }
+    pub fn edges(&self)->(bool,bool){self.edges}
+    fn refresh_edges(&mut self){
+        let(x,y)=self.chrome_pos();
+        let old=self.edges;
+        self.edges=if self.maximized&&!self.fullscreen{
+            (y<=2||(old.0&&y<40),
+             (y>=717&&(436..=844).contains(&x))||(old.1&&y>=630&&(415..=866).contains(&x)))
+        }else{(false,false)};
+        self.dirty|=old!=self.edges;
+    }
+    fn edge_hit(&self)->bool{
+        let(x,y)=self.chrome_pos();
+        (self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y))
     }
     pub fn persistent(&mut self){self.persistent=true;self.shell.active=0;self.shell.panel=false;self.dirty=true;}
     pub fn capture_events(&mut self) {
@@ -61,6 +88,7 @@ impl Live {
     ) -> impl Iterator<Item = ultra_compositor_core::input::InputEvent> + '_ {
         self.events.drain(..)
     }
+    pub fn take_screenshot_request(&mut self)->bool{std::mem::take(&mut self.screenshot_requested)}
     pub fn take_scroll(&mut self)->(i32,i32){std::mem::take(&mut self.scroll)}
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
         if kind == 0 && code == 3 {
@@ -79,8 +107,15 @@ impl Live {
         if self.persistent&&kind==1&&code<768{
             let idx=code as usize;
             let super_only=self.super_keys!=0&&self.shift_keys==0&&self.alt_keys==0&&self.ctrl_keys==0;
+            // Only physical Print or Super+S launches this one-shot capture.
+            // Consume repeat/release as well so the focused app does not see a dangling key.
+            if value==1&&((matches!(code,99|210)&&self.super_keys==0&&self.shift_keys==0&&self.alt_keys==0&&self.ctrl_keys==0)||(code==31&&super_only)){
+                self.launch_keys[idx]=true;
+                self.screenshot_requested=true;
+                return;
+            }
             let flags=if matches!(code,113..=115){match code{113=>2048,114=>1024,_=>512}}
-                else if super_only{match code{18=>2,28=>4,23|25|30=>8,48=>16,49=>1,1=>32,19|50|57=>64,35|59=>128,15=>256,_=>0}}
+                else if super_only{match code{18=>2,28=>4,23|25|30=>8,48=>16,49=>1,1=>32,19|50|57=>64,35|59=>128,15=>256,52=>4096,_=>0}}
                 else if code==20&&self.super_keys==0&&self.ctrl_keys!=0&&self.alt_keys!=0&&self.shift_keys==0{4}
                 else if code==60&&self.super_keys==0&&self.alt_keys!=0&&self.ctrl_keys==0&&self.shift_keys==0{64}
                 else if code==1&&self.ctrl_keys!=0&&self.shift_keys!=0&&self.super_keys==0{32}
@@ -90,7 +125,13 @@ impl Live {
             }
             if self.launch_keys[idx]{if value==0{self.launch_keys[idx]=false;}return;}
         }
-        if self.capture {
+        let mut suppress=false;
+        if kind==1&&(272..=279).contains(&code){
+            let mask=1u8<<(code-272);
+            if value==1&&self.edge_hit(){self.edge_buttons|=mask;}
+            if self.edge_buttons&mask!=0{suppress=true;if value==0{self.edge_buttons&=!mask;}}
+        }
+        if self.capture&&!suppress {
             use ultra_compositor_core::input::InputEvent as I;
             let event = match (kind, code, value) {
                 (0, 0, _) => Some(I::Move {
@@ -115,13 +156,13 @@ impl Live {
             (2, 6) => {self.scroll.0=self.scroll.0.saturating_add(value).clamp(-120,120);}
             (2, 8) => {self.scroll.1=self.scroll.1.saturating_sub(value).clamp(-120,120);}
             (2, 0) => {
-                self.x = self.x.saturating_add(value).clamp(0, self.width-1);
+                let old=self.x;self.x = self.x.saturating_add(value).clamp(0, self.width-1);self.dirty|=old!=self.x;
             }
             (2, 1) => {
-                self.y = self.y.saturating_add(value).clamp(0, self.height-1);
+                let old=self.y;self.y = self.y.saturating_add(value).clamp(0, self.height-1);self.dirty|=old!=self.y;
             }
             (0, 0) => {
-                let(x,y)=self.chrome_pos(); self.dirty|=self.shell.dispatch(Event::Move(x,y));
+                let(x,y)=self.chrome_pos(); self.dirty|=self.shell.dispatch(Event::Move(x,y));self.refresh_edges();
             }
             (1, 125 | 126) => {
                 let bit = 1 << (code - 125);
@@ -154,7 +195,7 @@ impl Live {
             (1, 272) if value == 1 => {
                 let (x,y)=self.chrome_pos();
                 if self.persistent {
-                    if self.fullscreen||self.super_keys!=0{return;}
+                    if self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}
                     if shell_state::dock_rect(0).contains(x,y){self.launches|=64;}
                     if shell_state::WINDOWS_MENU.contains(x,y){self.launches|=256;return;}
                     if shell_state::dock_rect(2).contains(x,y){self.launches|=2;}
@@ -217,6 +258,33 @@ impl Live {
         }
         Ok(!self.exit)
     }
+    /// Synchronize only supported lock LEDs on active, seat-owned evdev nodes.
+    /// Writes are bounded, best effort, and never affect ordinary input routing.
+    pub fn sync_leds(&mut self,files:&[File],leds:[Option<bool>;3]){
+        if self.leds==Some(leds){return;}
+        self.leds=Some(leds);
+        let(mut supported,mut written)=(0u32,0u32);
+        for f in files {
+            let mut bits=0u8;
+            // Linux EVIOCGBIT(EV_LED, 1), x86_64 ABI. Ignore non-LED devices.
+            if unsafe{libc::ioctl(f.as_raw_fd(),0x80014531u64,&mut bits)}<0||bits&7==0{continue;}
+            supported+=1;
+            let mut events:Vec<libc::input_event>=Vec::with_capacity(4);
+            for(code,value)in leds.iter().enumerate(){
+                if bits&(1u8<<code)!=0{
+                    if let Some(on)=value{
+                        let mut e:libc::input_event=unsafe{std::mem::zeroed()};
+                        e.type_=0x11;e.code=code as u16;e.value=i32::from(*on);events.push(e);
+                    }
+                }
+            }
+            if events.is_empty(){continue;}
+            let syn:libc::input_event=unsafe{std::mem::zeroed()};events.push(syn);
+            let len=events.len()*std::mem::size_of::<libc::input_event>();
+            if unsafe{libc::write(f.as_raw_fd(),events.as_ptr().cast(),len)}==len as isize{written+=1;}
+        }
+        println!("GRAFITO_LOCK_LEDS supported={supported} updated={written}");
+    }
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)
     }
@@ -224,6 +292,18 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn maximized_edge_reveal_is_hysteretic_and_clicks_are_consumed(){
+        let mut l=Live::new();l.persistent();l.capture_events();
+        l.set_window_state(false,true); assert_eq!(l.edges(),(false,false));
+        l.x=500;l.y=0;l.event(0,0,0,0);assert_eq!(l.edges(),(true,false));
+        l.y=20;l.event(0,0,0,0);assert!(l.edges().0);
+        l.event(0,1,272,1);l.event(0,1,272,0);
+        assert!(!l.drain_events().any(|e|matches!(e,ultra_compositor_core::input::InputEvent::Button{..})));
+        l.y=41;l.event(0,0,0,0);assert_eq!(l.edges(),(false,false));
+        l.x=640;l.y=719;l.event(0,0,0,0);assert_eq!(l.edges(),(false,true));
+        l.set_window_state(true,false);assert_eq!(l.edges(),(false,false));
+    }
     #[test]
     fn input_and_escape() {
         let mut s = Live::new();
@@ -261,11 +341,20 @@ mod tests {
         l.event(0,1,125,1);l.event(0,1,28,1);l.event(0,1,28,0);
         assert_eq!(std::mem::take(&mut l.launches),4);
         l.event(0,1,18,1);l.event(0,1,18,0);assert_eq!(std::mem::take(&mut l.launches),2);
-        for (code,expected) in [(48,16),(23,8),(19,64),(15,256),(35,128)]{
+        for (code,expected) in [(48,16),(23,8),(19,64),(15,256),(35,128),(52,4096)]{
             l.event(0,1,code,1);l.event(0,1,code,0);
             assert_eq!(std::mem::take(&mut l.launches),expected);
         }
         l.event(0,2,8,1);l.event(0,2,6,2);assert_eq!(l.take_scroll(),(2,-1));
+    }
+    #[test]
+    fn screenshot_is_one_shot_and_consumed(){
+        let mut l=Live::new(); l.persistent();l.capture_events();
+        l.event(0,1,99,1);assert!(l.take_screenshot_request());
+        l.event(0,1,99,2);l.event(0,1,99,0);
+        assert!(!l.take_screenshot_request());assert_eq!(l.drain_events().count(),0);
+        l.event(0,1,125,1);l.event(0,1,31,1);assert!(l.take_screenshot_request());
+        l.event(0,1,31,0);l.event(0,1,125,0);assert!(!l.take_screenshot_request());
     }
     #[test]
     fn lost_sync_resets_shortcuts() {

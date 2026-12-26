@@ -134,6 +134,7 @@ struct Candidate {
     fourcc: u32,
     modifier: u64,
     format: vk::Format,
+    capture: bool,
 }
 fn eligible(
     pair: (u32, u64),
@@ -244,10 +245,20 @@ fn candidates(
                 Err(e) => return Err(e.into()),
             };
             if eligible(pair, m, p, memory.external_memory_properties, w, h) {
+                // Keep the previously selected pair; ask for TRANSFER_SRC only
+                // if the *combined* external image usage is also exportable.
+                let capture = if m.drm_format_modifier_tiling_features.contains(vk::FormatFeatureFlags::TRANSFER_SRC) {
+                    let cap_info = info.usage(USAGE | vk::ImageUsageFlags::TRANSFER_SRC);
+                    let mut cap_mem = vk::ExternalImageFormatProperties::default();
+                    let mut cap_out = vk::ImageFormatProperties2::default().push_next(&mut cap_mem);
+                    unsafe { inst.get_physical_device_image_format_properties2(physical, &cap_info, &mut cap_out) }.is_ok()
+                        && eligible(pair, m, cap_out.image_format_properties, cap_mem.external_memory_properties, w, h)
+                } else { false };
                 result.push(Candidate {
                     fourcc,
                     modifier: pair.1,
                     format,
+                    capture,
                 });
             }
         }
@@ -363,6 +374,7 @@ unsafe fn record_pattern(
             overlay.record(cmd);
             overlay.record_clients(cmd,clients);
         }
+        ui.record_edges(cmd);
         ui.record_cursor(cmd);
         gpu.dev.cmd_end_render_pass(cmd);
         return Ok(());
@@ -541,7 +553,7 @@ pub fn test(
             c.fourcc, c.modifier, w, h
         )
     }
-    let c = *candidates
+    let mut c = *candidates
         .first()
         .ok_or("no exact exportable Vulkan/KMS pair")?;
     let queues = unsafe { inst.get_physical_device_queue_family_properties(physical) };
@@ -587,14 +599,33 @@ pub fn test(
         fb: None,
         blob: Some(blob),
     };
-    let mut first = make_frame(
+    // Do not request transfer-source usage for diagnostics or non-live paths.
+    c.capture &= persistent && live.is_some();
+    let mut first = match make_frame(
         &ctx, &owner.0, physical, q, c, card, con, crtc, plane, mode, blob, present, prisma,
-    )?;
+    ) {
+        Ok(frame) => frame,
+        Err(e) if c.capture => {
+            eprintln!("GRAFITO_SCREENSHOT_DISABLE reason={e}");
+            c.capture = false;
+            make_frame(&ctx, &owner.0, physical, q, c, card, con, crtc, plane, mode, blob, present, prisma)?
+        }
+        Err(e) => return Err(e),
+    };
     let fb = first.imported.fb.ok_or("framebuffer missing")?;
     if let Some(inputs) = live {
-        let mut second = make_frame(
+        let mut second = match make_frame(
             &ctx, &owner.0, physical, q, c, card, con, crtc, plane, mode, blob, true, true,
-        )?;
+        ) {
+            Ok(frame)=>frame,
+            Err(e) if c.capture=>{
+                eprintln!("GRAFITO_SCREENSHOT_DISABLE_SECOND reason={e}");
+                c.capture=false;
+                make_frame(&ctx,&owner.0,physical,q,c,card,con,crtc,plane,mode,blob,true,true)?
+            }
+            Err(e)=>return Err(e),
+        };
+        println!("GRAFITO_SCREENSHOT_SUPPORTED {} explicit_only=true",c.capture);
         let fb2 = second.imported.fb.ok_or("second framebuffer missing")?;
         if first.imported.handle == second.imported.handle {
             return Err("duplicate GEM handle".into());
@@ -603,12 +634,12 @@ pub fn test(
         if persistent{input.persistent(); input.shell.physical_mode=Some((w as u16,h as u16,mode.vrefresh()));}
         let mut frames = 0u64;
         input.set_display_size(w,h);
-        println!("GRAFITO_DISPLAY_ACTIVE {} client_resolution={}x{} chrome_design=1280x720",crate::mode_label(mode),w,h);
+        println!("GRAFITO_DISPLAY_ACTIVE {} client_resolution={}x{} chrome_design=1280x720 native_millihz={}",crate::mode_label(mode),w,h,crate::mode_refresh_millihz(mode));
         let mut server = if native_wayland {
             let runtime =
                 std::env::var_os("XDG_RUNTIME_DIR").ok_or("private Wayland runtime missing")?;
             input.capture_events();
-            Some(grafito_wayland_lab::native::NativeSession::new_with_mode(Path::new(&runtime),w,h,(mode.vrefresh()*1000) as i32)?)
+            Some(grafito_wayland_lab::native::NativeSession::new_with_mode(Path::new(&runtime),w,h,crate::mode_refresh_millihz(mode) as i32)?)
         } else {
             None
         };
@@ -651,10 +682,12 @@ pub fn test(
         };
         let mut waiting_for_flip = false;
         let mut pending_surface = false;
-        let mut pending_dma=0usize; let mut dma_presented=0u64;
+        let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
         let mut native_generations = 0u64;
         let mut saw_surface = false;
         let mut scene_dirty = true;
+        let mut screenshot_pending=false;
+        let mut screenshot_copies=0u64;let mut screenshot_files=0u64;
         let mut telemetry=crate::telemetry::Sampler::new();
         crate::direct_present::loop_frames(
             card,
@@ -684,7 +717,7 @@ pub fn test(
                         native_generations += 1;
                     }
                 }
-                if let Some(s)=server.as_ref(){input.fullscreen=s.fullscreen();}
+                if let Some(s)=server.as_ref(){input.set_window_state(s.fullscreen(),s.maximized());}
                 if !input.poll(inputs)? {
                     return Ok(Step::Stop);
                 }
@@ -693,6 +726,7 @@ pub fn test(
                         s.route(event);
                     }
                     let (hscroll,vscroll)=input.take_scroll();s.scroll(hscroll,vscroll);
+                    input.sync_leds(inputs,s.leds());
                     // Clicking a workspace in the chrome or using Super+number operates real window placement.
                     // Route decisions are synchronized rather than creating preview windows.
                     if input.shell.active != s.workspace() {
@@ -713,6 +747,10 @@ pub fn test(
                     if let Some(n)=workspace{input.shell.active=n;if let Some(s)=server.as_mut(){s.switch(n);}scene_dirty=true;}
                     apps.update(std::mem::take(&mut input.launches)|flags);
                 }
+                if input.take_screenshot_request(){
+                    if c.capture{screenshot_pending=true;scene_dirty=true;}
+                    else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=transfer_src");}
+                }
                 scene_dirty |= input.take_dirty();
                 if !scene_dirty {
                     if persistent&&!scene_dirty{if let Some(s)=server.as_ref(){s.wait_for_activity(inputs)?;}}
@@ -725,9 +763,31 @@ pub fn test(
                     .map(|(o, s)| (o, s.atlas(), s.atlas_generation));
                 let clients=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{Vec::new()};
                 let retry=server.as_ref().is_some_and(|s|s.dma_windows().len()>clients.len());
-                redraw(back, q, w, h, &input.shell, texture,&clients)?;
+                // Never replace a complete front buffer with a partial scene merely
+                // because a producer fence is not signalled yet. Retry on the next
+                // input/seat iteration without acknowledging an unseen frame.
+                if retry {
+                    dma_deferred=dma_deferred.saturating_add(1);
+                    scene_dirty=true;
+                    return Ok(Step::Idle);
+                }
+                if let Some(ui)=back.gpu.ui.as_mut(){
+                    ui.set_edges(input.edges());
+                    ui.set_cursor(if input.cursor_shell_owned(){Default::default()}else{server.as_ref().map(|s|s.cursor_frame()).unwrap_or_default()},input.position_pixels());
+                }
+                let mut capture=if std::mem::take(&mut screenshot_pending){
+                    match crate::capture::Capture::new(&owner.0,&mem,w,h,c.format){
+                        Ok(capture)=>Some(capture),
+                        Err(e)=>{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason={e}");None}
+                    }
+                }else{None};
+                redraw(back, q, w, h, &input.shell, texture,&clients, capture.as_mut())?;
+                if let Some(cap)=capture.as_ref(){
+                    screenshot_copies=screenshot_copies.saturating_add(1);
+                    if cap.saved{screenshot_files=screenshot_files.saturating_add(1);}
+                }
 
-                scene_dirty = retry;
+                scene_dirty = false;
                 frames += 1;
                 waiting_for_flip = server.is_some();
                 pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
@@ -735,10 +795,12 @@ pub fn test(
                 Ok(Step::Flip)
             },
         )?;
+        println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_copies.saturating_mul(u64::from(w)*u64::from(h)*4));
         if let Some(s) = server.as_ref() {
             if !persistent&&!saw_surface {
                 return Err("no real wl_shm application reached scanout".into());
             }
+            println!("GRAFITO_DMA_DEFERRED count={dma_deferred} policy=retain_front");
             println!("GRAFITO_SHM_CACHE_STATS rebuilds={} skipped={} texture_generation={}",s.atlas_rebuilds,s.atlas_skips,s.atlas_generation);
             println!("GRAFITO_NATIVE_WAYLAND_PASS frames={frames} commits={native_generations} presented={} copied_client_pixels={} readback=0 dma_presented={dma_presented} scope=actual_wayland",s.presented,s.copied);
         } else {
@@ -840,7 +902,7 @@ fn make_frame<'a, 'b>(
         .array_layers(1)
         .samples(vk::SampleCountFlags::TYPE_1)
         .tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
-        .usage(USAGE)
+        .usage(if c.capture{USAGE|vk::ImageUsageFlags::TRANSFER_SRC}else{USAGE})
         .sharing_mode(vk::SharingMode::EXCLUSIVE)
         .initial_layout(vk::ImageLayout::UNDEFINED)
         .push_next(&mut tiling)
@@ -1049,6 +1111,7 @@ fn redraw(
     shell: &crate::shell_state::Shell,
     texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64)>,
     clients:&[crate::dma_client::DrawClient],
+    mut capture:Option<&mut crate::capture::Capture>,
 ) -> Res<()> {
     let gpu = &mut frame.gpu;
     let cmd = frame.cmd;
@@ -1092,17 +1155,22 @@ fn redraw(
         crate::dma_client::barriers(&gpu.dev,cmd,q,clients,true);
         record_pattern(gpu, cmd, w, h, overlay,clients)?;
         crate::dma_client::barriers(&gpu.dev,cmd,q,clients,false);
+        if let Some(cap)=capture.as_ref(){cap.record(cmd,gpu.img,range);}
+        let (old_layout,src_access,src_stage)=if capture.is_some(){
+            (vk::ImageLayout::TRANSFER_SRC_OPTIMAL,vk::AccessFlags::COLOR_ATTACHMENT_WRITE|vk::AccessFlags::TRANSFER_READ,
+                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT|vk::PipelineStageFlags::TRANSFER)
+        }else{(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,vk::AccessFlags::COLOR_ATTACHMENT_WRITE,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)};
         let release = [vk::ImageMemoryBarrier::default()
             .image(gpu.img)
             .subresource_range(range)
-            .old_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+            .old_layout(old_layout)
             .new_layout(vk::ImageLayout::GENERAL)
             .src_queue_family_index(q)
             .dst_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT)
-            .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
+            .src_access_mask(src_access)];
         gpu.dev.cmd_pipeline_barrier(
             cmd,
-            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            src_stage,
             vk::PipelineStageFlags::BOTTOM_OF_PIPE,
             vk::DependencyFlags::empty(),
             &[],
@@ -1115,8 +1183,16 @@ fn redraw(
         gpu.dev
             .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
         gpu.submitted = true;
+        if let Some(cap)=capture.as_deref_mut(){cap.in_flight=true;}
         gpu.dev.wait_for_fences(&[gpu.fence], true, 2_000_000_000)?;
         gpu.submitted = false;
+        if let Some(cap)=capture{
+            cap.in_flight=false;
+            match cap.save(){
+                Ok(path)=>{cap.saved=true;println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",w,h,path.display());},
+                Err(e)=>eprintln!("GRAFITO_SCREENSHOT_SAVE_FAILED {e}"),
+            }
+        }
     }
     Ok(())
 }
@@ -1402,8 +1478,13 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         let before=gpu.ui.as_ref().unwrap().stats();
         shell.pointer=Some((643,363));gpu.ui.as_mut().unwrap().update(&shell)?;
         let after=gpu.ui.as_ref().unwrap().stats();
-        assert_eq!(after.0,before.0);assert_eq!(after.1,before.1+1);assert_eq!(after.2-before.2,168);
-        println!("GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=168");
+        assert_eq!(after.0,before.0);
+        assert_eq!(after.1,before.1+1);
+        let cursor_vertices=gpu.ui.as_ref().unwrap().cursor_vertex_count();
+        assert!((1..=24_576).contains(&cursor_vertices),"bounded visible cursor mesh");
+        let cursor_bytes=u64::from(cursor_vertices)*std::mem::size_of::<crate::desktop_scene::Vertex>() as u64;
+        assert_eq!(after.2-before.2,cursor_bytes,"only cursor vertices may be uploaded");
+        println!("GRAFITO_CURSOR_CACHE_PASS uploaded_bytes={cursor_bytes} vertices={cursor_vertices}");
         // Real external Wayland in QEMU or another environment permitting private Unix sockets.
         // Otherwise exercise the exact texture pipeline with a bounded synthetic fixture only.
         let real_test = std::env::var_os("GRAFITO_REAL_CLIENT_TEST").is_some();
