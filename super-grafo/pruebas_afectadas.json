@@ -1,0 +1,12 @@
+{
+  "afectados": [],
+  "directos": 0,
+  "indirectos": 0,
+  "nota": "Candidatos por ruta y dependencias. No ejecuta pruebas ni identifica pruebas internas al archivo.",
+  "quedan": 0,
+  "recortado": false,
+  "sin_enlaces_conocidos": [
+    "src/compositor-rust/wayland-lab/native-editor.py"
+  ],
+  "total": 0
+}

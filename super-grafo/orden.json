@@ -1,0 +1,135 @@
+{
+  "tintes": {},
+  "direccion": null,
+  "posiciones": {},
+  "posiciones_ciudad": {},
+  "rejilla": false,
+  "bloqueada": false,
+  "grafo": {
+    "": [
+      -883.99994,
+      0.0
+    ],
+    "ASM": [
+      -476.0,
+      110.0
+    ],
+    "C++": [
+      -476.0,
+      220.0
+    ],
+    "COPYING": [
+      -476.0,
+      330.0
+    ],
+    "Museo": [
+      -476.0,
+      440.0
+    ],
+    "Prepara tu Linux.cmd": [
+      -476.0,
+      550.0
+    ],
+    "README.md": [
+      -476.0,
+      660.0
+    ],
+    "conectar-taller.ps1": [
+      -476.0,
+      770.0
+    ],
+    "config": [
+      -476.0,
+      880.0
+    ],
+    "construir-kernel.ps1": [
+      -476.0,
+      990.0
+    ],
+    "docs": [
+      -476.0,
+      1100.0
+    ],
+    "evidencias": [
+      -476.0,
+      1210.0
+    ],
+    "instalar-en-A.ps1": [
+      -476.0,
+      1320.0
+    ],
+    "instalar-imagen-pc.ps1": [
+      -476.0,
+      1430.0
+    ],
+    "prepara_tu_linux.py": [
+      -476.0,
+      1540.0
+    ],
+    "preparar-entorno.ps1": [
+      -476.0,
+      1650.0
+    ],
+    "probar-grafica-cxx.ps1": [
+      -476.0,
+      1760.0
+    ],
+    "probar-guardianes.ps1": [
+      -476.0,
+      1870.0
+    ],
+    "probar-pantallas.ps1": [
+      -476.0,
+      1980.0
+    ],
+    "probar-syscalls.ps1": [
+      -476.0,
+      2090.0
+    ],
+    "revisar-cargador.ps1": [
+      -476.0,
+      2200.0
+    ],
+    "scripts": [
+      -476.0,
+      2310.0
+    ],
+    "src": [
+      -476.0,
+      0.0
+    ],
+    "src/compositor-rust": [
+      0.0,
+      0.0
+    ],
+    "src/compositor-rust/kms-lab": [
+      680.0,
+      0.0
+    ],
+    "src/compositor-rust/render-lab": [
+      340.0,
+      0.0
+    ],
+    "src/compositor-rust/vulkan-lab": [
+      340.0,
+      110.0
+    ],
+    "src/compositor-rust/wayland-lab": [
+      340.0,
+      220.0
+    ],
+    "src/paquetes-rust": [
+      0.0,
+      110.0
+    ],
+    "super-grafo": [
+      -476.0,
+      2420.0
+    ]
+  },
+  "foco": "",
+  "desplegadas": [
+    "src",
+    "src/compositor-rust"
+  ]
+}

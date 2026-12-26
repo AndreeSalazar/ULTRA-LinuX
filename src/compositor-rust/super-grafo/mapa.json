@@ -1,0 +1,215 @@
+{
+  "crates": [
+    {
+      "archivos": 11,
+      "capa": 0,
+      "lineas": 2667,
+      "lo_usan": [
+        "grafito-kms-lab",
+        "ultra-compositor-render",
+        "grafito-vulkan-lab",
+        "grafito-wayland-lab"
+      ],
+      "marcados": 0,
+      "nombre": "ultra-compositor-core",
+      "ruta": "",
+      "usa": []
+    },
+    {
+      "archivos": 15,
+      "capa": 2,
+      "lineas": 5911,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "grafito-kms-lab",
+      "ruta": "kms-lab",
+      "usa": [
+        "grafito-wayland-lab",
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 3,
+      "capa": 1,
+      "lineas": 391,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "ultra-compositor-render",
+      "ruta": "render-lab",
+      "usa": [
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 12,
+      "capa": 1,
+      "lineas": 5593,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "grafito-vulkan-lab",
+      "ruta": "vulkan-lab",
+      "usa": [
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 8,
+      "capa": 1,
+      "lineas": 3536,
+      "lo_usan": [
+        "grafito-kms-lab"
+      ],
+      "marcados": 0,
+      "nombre": "grafito-wayland-lab",
+      "ruta": "wayland-lab",
+      "usa": [
+        "ultra-compositor-core"
+      ]
+    }
+  ],
+  "historia": {
+    "archivos": [
+      0,
+      83
+    ],
+    "commits": 312,
+    "desde": "2026-10-18",
+    "grandes": [
+      [
+        "kms-lab/src/vulkan_bridge.rs",
+        1966
+      ],
+      [
+        "wayland-lab/src/lib.rs",
+        1495
+      ],
+      [
+        "src/lib.rs",
+        1228
+      ],
+      [
+        "vulkan-lab/src/shell_scene.rs",
+        1160
+      ],
+      [
+        "vulkan-lab/src/desktop_scene.rs",
+        989
+      ],
+      [
+        "vulkan-lab/src/main.rs",
+        978
+      ],
+      [
+        "vulkan-lab/src/shell_state.rs",
+        825
+      ],
+      [
+        "kms-lab/src/main.rs",
+        749
+      ],
+      [
+        "wayland-lab/src/native.rs",
+        517
+      ],
+      [
+        "wayland-lab/src/close_worker.rs",
+        510
+      ]
+    ],
+    "hasta": "2026-12-26",
+    "lineas": [
+      0,
+      23263
+    ],
+    "tocados": [
+      [
+        "kms-lab/src/main.rs",
+        15
+      ],
+      [
+        "vulkan-lab/src/main.rs",
+        14
+      ],
+      [
+        "wayland-lab/src/main.rs",
+        14
+      ],
+      [
+        "kms-lab/src/vulkan_bridge.rs",
+        12
+      ],
+      [
+        "vulkan-lab/src/desktop_scene.rs",
+        11
+      ],
+      [
+        "src/lib.rs",
+        10
+      ],
+      [
+        "vulkan-lab/src/options.rs",
+        10
+      ],
+      [
+        "vulkan-lab/src/shell_scene.rs",
+        10
+      ],
+      [
+        "kms-lab/src/native_input.rs",
+        8
+      ],
+      [
+        "wayland-lab/src/native.rs",
+        8
+      ]
+    ]
+  },
+  "resumen": {
+    "analisis_ms": 98,
+    "analisis_recortado": false,
+    "archivos_indexados": 81,
+    "archivos_leidos": 60,
+    "cabeceras_exportadas": null,
+    "carpeta": ".",
+    "ciclos": {
+      "archivos": 0,
+      "dependen_de_un_if": 0,
+      "total": 0
+    },
+    "compile_commands": null,
+    "dependencias": 56,
+    "diagnosticos_gcc": 0,
+    "diagnosticos_marcados": {
+      "archivos": 0,
+      "sarif_del_proyecto": [],
+      "total": 0
+    },
+    "enlaces_ambiguos_por_sufijo": 0,
+    "entradas_indexadas": 94,
+    "fallo_conectado": {
+      "archivos_que_fallan": 5,
+      "causas": 5,
+      "se_pueden_romper": 1
+    },
+    "guardianes": null,
+    "indice_recortado": false,
+    "limite_entradas": 2000000,
+    "megabytes": 0.7,
+    "recortado": false,
+    "referencias_sin_destino_local": 637,
+    "reutilizados_de_la_cache": 0,
+    "revisiones_gcc": {
+      "archivos": 0,
+      "pendientes": 0
+    },
+    "siguiente": "fallos, ciclos o senales para ver lo peor; camino/peso/archivo para bajar a un archivo",
+    "sospechas": {
+      "Elegancia": 144,
+      "Rendimiento": 0,
+      "Seguridad": 10,
+      "a_proposito": 0
+    },
+    "version": 1
+  },
+  "vivo": null
+}

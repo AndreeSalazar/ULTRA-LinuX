@@ -1,0 +1,25 @@
+{
+  "afectados": [
+    {
+      "ruta": "src/compositor-rust/kms-lab/src/main.rs",
+      "saltos": 1
+    },
+    {
+      "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
+      "saltos": 1
+    },
+    {
+      "ruta": "src/compositor-rust/vulkan-lab/src/main.rs",
+      "saltos": 2
+    }
+  ],
+  "directos": 2,
+  "indirectos": 1,
+  "nota": "Impacto potencial segun el grafo lexico. Excluye los archivos de origen.",
+  "quedan": 0,
+  "recortado": false,
+  "sin_enlaces_conocidos": [
+    "src/compositor-rust/wayland-lab/native-editor.py"
+  ],
+  "total": 3
+}

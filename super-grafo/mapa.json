@@ -1,0 +1,228 @@
+{
+  "crates": [
+    {
+      "archivos": 11,
+      "capa": 0,
+      "lineas": 2667,
+      "lo_usan": [
+        "grafito-kms-lab",
+        "ultra-compositor-render",
+        "grafito-vulkan-lab",
+        "grafito-wayland-lab"
+      ],
+      "marcados": 0,
+      "nombre": "ultra-compositor-core",
+      "ruta": "src/compositor-rust",
+      "usa": []
+    },
+    {
+      "archivos": 15,
+      "capa": 2,
+      "lineas": 5911,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "grafito-kms-lab",
+      "ruta": "src/compositor-rust/kms-lab",
+      "usa": [
+        "grafito-wayland-lab",
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 3,
+      "capa": 1,
+      "lineas": 391,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "ultra-compositor-render",
+      "ruta": "src/compositor-rust/render-lab",
+      "usa": [
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 12,
+      "capa": 1,
+      "lineas": 5593,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "grafito-vulkan-lab",
+      "ruta": "src/compositor-rust/vulkan-lab",
+      "usa": [
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 8,
+      "capa": 1,
+      "lineas": 3536,
+      "lo_usan": [
+        "grafito-kms-lab"
+      ],
+      "marcados": 0,
+      "nombre": "grafito-wayland-lab",
+      "ruta": "src/compositor-rust/wayland-lab",
+      "usa": [
+        "ultra-compositor-core"
+      ]
+    },
+    {
+      "archivos": 5,
+      "capa": 0,
+      "lineas": 1241,
+      "lo_usan": [],
+      "marcados": 0,
+      "nombre": "ultra-pkg",
+      "ruta": "src/paquetes-rust",
+      "usa": []
+    }
+  ],
+  "historia": {
+    "archivos": [
+      7,
+      2990
+    ],
+    "commits": 312,
+    "desde": "2026-10-18",
+    "grandes": [
+      [
+        "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+        1966
+      ],
+      [
+        "src/compositor-rust/wayland-lab/src/lib.rs",
+        1495
+      ],
+      [
+        "src/compositor-rust/src/lib.rs",
+        1228
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/shell_scene.rs",
+        1160
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
+        989
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/main.rs",
+        978
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/shell_state.rs",
+        825
+      ],
+      [
+        "src/compositor-rust/kms-lab/src/main.rs",
+        749
+      ],
+      [
+        "src/compositor-rust/wayland-lab/src/native.rs",
+        517
+      ],
+      [
+        "src/compositor-rust/wayland-lab/src/close_worker.rs",
+        510
+      ]
+    ],
+    "hasta": "2026-12-26",
+    "lineas": [
+      466,
+      808164
+    ],
+    "tocados": [
+      [
+        "src/compositor-rust/kms-lab/src/main.rs",
+        15
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/main.rs",
+        14
+      ],
+      [
+        "src/compositor-rust/wayland-lab/src/main.rs",
+        14
+      ],
+      [
+        "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+        12
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
+        11
+      ],
+      [
+        "src/compositor-rust/src/lib.rs",
+        10
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/options.rs",
+        10
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/shell_scene.rs",
+        10
+      ],
+      [
+        "src/compositor-rust/kms-lab/src/native_input.rs",
+        8
+      ],
+      [
+        "src/compositor-rust/wayland-lab/src/native.rs",
+        8
+      ]
+    ]
+  },
+  "resumen": {
+    "analisis_ms": 347,
+    "analisis_recortado": false,
+    "archivos_indexados": 2991,
+    "archivos_leidos": 352,
+    "cabeceras_exportadas": null,
+    "carpeta": ".",
+    "ciclos": {
+      "archivos": 0,
+      "dependen_de_un_if": 0,
+      "total": 0
+    },
+    "compile_commands": null,
+    "dependencias": 155,
+    "diagnosticos_gcc": 0,
+    "diagnosticos_marcados": {
+      "archivos": 0,
+      "sarif_del_proyecto": [],
+      "total": 0
+    },
+    "enlaces_ambiguos_por_sufijo": 0,
+    "entradas_indexadas": 3324,
+    "fallo_conectado": {
+      "archivos_que_fallan": 5,
+      "causas": 5,
+      "se_pueden_romper": 1
+    },
+    "guardianes": {
+      "banderas": 16,
+      "perfil": "src/guardian/produccion/perfil-gcc.sh"
+    },
+    "indice_recortado": false,
+    "limite_entradas": 2000000,
+    "megabytes": 2.3,
+    "recortado": false,
+    "referencias_sin_destino_local": 2449,
+    "reutilizados_de_la_cache": 0,
+    "revisiones_gcc": {
+      "archivos": 0,
+      "pendientes": 0
+    },
+    "siguiente": "fallos, ciclos o senales para ver lo peor; camino/peso/archivo para bajar a un archivo",
+    "sospechas": {
+      "Elegancia": 162,
+      "Rendimiento": 0,
+      "Seguridad": 10,
+      "a_proposito": 22
+    },
+    "version": 1
+  },
+  "vivo": null
+}

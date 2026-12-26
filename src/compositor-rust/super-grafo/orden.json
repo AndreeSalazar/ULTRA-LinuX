@@ -1,0 +1,52 @@
+{
+  "tintes": {},
+  "direccion": null,
+  "posiciones": {},
+  "posiciones_ciudad": {},
+  "rejilla": false,
+  "bloqueada": false,
+  "grafo": {
+    "": [
+      0.0,
+      0.0
+    ],
+    "Cargo.lock": [
+      -476.0,
+      0.0
+    ],
+    "Cargo.toml": [
+      -476.0,
+      110.0
+    ],
+    "examples": [
+      -476.0,
+      220.0
+    ],
+    "kms-lab": [
+      680.0,
+      0.0
+    ],
+    "render-lab": [
+      340.0,
+      0.0
+    ],
+    "src": [
+      -476.0,
+      330.0
+    ],
+    "super-grafo": [
+      -476.0,
+      440.0
+    ],
+    "vulkan-lab": [
+      340.0,
+      110.0
+    ],
+    "wayland-lab": [
+      340.0,
+      220.0
+    ]
+  },
+  "foco": "",
+  "desplegadas": []
+}

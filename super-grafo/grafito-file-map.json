@@ -1,0 +1,3644 @@
+{
+  "src/compositor-rust/Cargo.toml": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/Cargo.toml",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/examples/input_benchmark.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/examples/input_benchmark.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/examples/layout_benchmark.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/examples/layout_benchmark.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/examples/nostd_smoke.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/examples/nostd_smoke.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/Cargo.toml": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/Cargo.toml",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/build.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/build.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 15,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 21,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 22,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 36,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 38,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 5
+    }
+  },
+  "src/compositor-rust/kms-lab/probar-metal.sh": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/probar-metal.sh",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/seat-supervisor.sh": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/seat-supervisor.sh",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/capture.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod capture;",
+            "linea": 6
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": "causa",
+    "ruta": "src/compositor-rust/kms-lab/src/capture.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 30,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 69,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 193,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-005",
+          "linea": 193,
+          "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados",
+          "titulo": "from_raw_parts confia en el puntero y la longitud",
+          "visto": "from_raw_parts("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 195,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 5
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/client_overlay.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod client_overlay;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/client_overlay.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 28,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 46,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 2
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/client_overlay.wgsl": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/src/client_overlay.wgsl",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/cursor.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod cursor;",
+            "linea": 23
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/cursor.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 109,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 1
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/direct_present.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod direct_present;",
+            "linea": 12
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::direct_present::Step",
+            "linea": 705
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": "causa",
+    "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 15,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-004",
+          "linea": 16,
+          "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero",
+          "titulo": "Memoria sin un valor valido",
+          "visto": "zeroed("
+        }
+      ],
+      "total": 2
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::gbm_path",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/gbm_path.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/kms-lab/src/dma_client.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod dma_client;",
+            "linea": 10
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/dma_client.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 25,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 36,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 50,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 53,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 58,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 76,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 80,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 89,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 111,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 189,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 190,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 11
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/gbm_path.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::gbm_path",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod gbm_path;",
+            "linea": 14
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::gbm_path",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs"
+        }
+      ],
+      "total": 3
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/gbm_path.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 205,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 215,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 221,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 3
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/main.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [],
+      "total": 0
+    },
+    "papel": "arrastra",
+    "ruta": "src/compositor-rust/kms-lab/src/main.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 474,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 675,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 678,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 682,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 4
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod direct_present;",
+            "linea": 12
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod gbm_path;",
+            "linea": 14
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/gbm_path.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod capture;",
+            "linea": 6
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/capture.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod client_overlay;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/client_overlay.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod dma_client;",
+            "linea": 10
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/dma_client.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod modifier_blob;",
+            "linea": 15
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/modifier_blob.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod native_app;",
+            "linea": 17
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/native_app.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod telemetry;",
+            "linea": 18
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/telemetry.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod native_input;",
+            "linea": 20
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/native_input.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod prisma_render;",
+            "linea": 22
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/prisma_render.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod cursor;",
+            "linea": 23
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/cursor.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod seat;",
+            "linea": 25
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/seat.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod vulkan_bridge;",
+            "linea": 27
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #../../vulkan-lab/src/desktop_scene.rs;",
+            "linea": 31
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #../../vulkan-lab/src/motion.rs;",
+            "linea": 34
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/motion.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #../../vulkan-lab/src/shell_state.rs;",
+            "linea": 37
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        }
+      ],
+      "total": 16
+    }
+  },
+  "src/compositor-rust/kms-lab/src/modifier_blob.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod modifier_blob;",
+            "linea": 15
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::modifier_blob",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/modifier_blob.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/native_app.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod native_app;",
+            "linea": 17
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/native_app.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 19,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 1
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/native_input.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod native_input;",
+            "linea": 20
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": "causa",
+    "ruta": "src/compositor-rust/kms-lab/src/native_input.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 241,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-004",
+          "linea": 241,
+          "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero",
+          "titulo": "Memoria sin un valor valido",
+          "visto": "zeroed("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 243,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 284,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 290,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-004",
+          "linea": 290,
+          "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero",
+          "titulo": "Memoria sin un valor valido",
+          "visto": "zeroed("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 296,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-004",
+          "linea": 296,
+          "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero",
+          "titulo": "Memoria sin un valor valido",
+          "visto": "zeroed("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 298,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 9
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::prisma_render",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/prisma_render.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/kms-lab/src/prisma_render.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod prisma_render;",
+            "linea": 22
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::prisma_render",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/native_input.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": "causa",
+    "ruta": "src/compositor-rust/kms-lab/src/prisma_render.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 34,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 43,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-004",
+          "linea": 45,
+          "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero",
+          "titulo": "Memoria sin un valor valido",
+          "visto": "zeroed("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 67,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 4
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/seat.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod seat;",
+            "linea": 25
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/seat.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 40,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 91,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 102,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 147,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 171,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 189,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 233,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 237,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 239,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 240,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 10
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/telemetry.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod telemetry;",
+            "linea": 18
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/kms-lab/src/telemetry.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/kms-lab/src/vulkan_bridge.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod vulkan_bridge;",
+            "linea": 27
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": "causa",
+    "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 75,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 81,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 100,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 193,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 210,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 240,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 254,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 498,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 500,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 518,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 519,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 522,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 527,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 536,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 545,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 548,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 560,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 574,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 575,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 586,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 649,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 651,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 667,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 930,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 931,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 935,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 946,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 956,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 959,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 963,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 977,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 983,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 995,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1082,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1092,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1139,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1224,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1226,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1237,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1238,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1247,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1268,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1291,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 1298,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-005",
+          "linea": 1410,
+          "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados",
+          "titulo": "from_raw_parts confia en el puntero y la longitud",
+          "visto": "from_raw_parts("
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-005",
+          "linea": 1489,
+          "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados",
+          "titulo": "from_raw_parts confia en el puntero y la longitud",
+          "visto": "from_raw_parts("
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-005",
+          "linea": 1592,
+          "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados",
+          "titulo": "from_raw_parts confia en el puntero y la longitud",
+          "visto": "from_raw_parts("
+        },
+        {
+          "eje": "Seguridad",
+          "exacta": false,
+          "ficha": "RS-005",
+          "linea": 1614,
+          "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados",
+          "titulo": "from_raw_parts confia en el puntero y la longitud",
+          "visto": "from_raw_parts("
+        }
+      ],
+      "total": 48
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::direct_present::Step",
+            "linea": 705
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::gbm_path",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/gbm_path.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::modifier_blob",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/modifier_blob.rs"
+        }
+      ],
+      "total": 3
+    }
+  },
+  "src/compositor-rust/render-lab/Cargo.toml": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/render-lab/Cargo.toml",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/render-lab/src/backend.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod backend;",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/render-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/render-lab/src/backend.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::scene::Scene",
+            "linea": 2
+          },
+          "ruta": "src/compositor-rust/render-lab/src/scene.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/render-lab/src/main.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [],
+      "total": 0
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/render-lab/src/main.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod backend;",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/render-lab/src/backend.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod scene;",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/render-lab/src/scene.rs"
+        }
+      ],
+      "total": 2
+    }
+  },
+  "src/compositor-rust/render-lab/src/scene.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::scene::Scene",
+            "linea": 2
+          },
+          "ruta": "src/compositor-rust/render-lab/src/backend.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod scene;",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/render-lab/src/main.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/render-lab/src/scene.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 26,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 98,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 100,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 103,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 104,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 5
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/src/adaptive.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod adaptive;",
+            "linea": 13
+          },
+          "ruta": "src/compositor-rust/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/src/adaptive.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/src/bin/grafito-audio.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/src/bin/grafito-audio.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/src/controls.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod controls;",
+            "linea": 14
+          },
+          "ruta": "src/compositor-rust/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/src/controls.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::input::KEY_MAX",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/src/input.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/src/decoration.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod decoration;",
+            "linea": 15
+          },
+          "ruta": "src/compositor-rust/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/src/decoration.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/src/dock.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod dock;",
+            "linea": 16
+          },
+          "ruta": "src/compositor-rust/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/src/dock.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/src/input.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::input::KEY_MAX",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/src/controls.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod input;",
+            "linea": 17
+          },
+          "ruta": "src/compositor-rust/src/lib.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/src/input.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/src/lib.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [],
+      "total": 0
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/src/lib.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod controls;",
+            "linea": 14
+          },
+          "ruta": "src/compositor-rust/src/controls.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod input;",
+            "linea": 17
+          },
+          "ruta": "src/compositor-rust/src/input.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod adaptive;",
+            "linea": 13
+          },
+          "ruta": "src/compositor-rust/src/adaptive.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod decoration;",
+            "linea": 15
+          },
+          "ruta": "src/compositor-rust/src/decoration.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod dock;",
+            "linea": 16
+          },
+          "ruta": "src/compositor-rust/src/dock.rs"
+        }
+      ],
+      "total": 5
+    }
+  },
+  "src/compositor-rust/src/main.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/src/main.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 10,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 12,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 14,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 21,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 4
+    }
+  },
+  "src/compositor-rust/vulkan-lab/Cargo.toml": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/vulkan-lab/Cargo.toml",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/vulkan-lab/build.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/vulkan-lab/build.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 3,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 9,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 10,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 24,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 26,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 5
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/chrome.wgsl": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/vulkan-lab/src/chrome.wgsl",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/desktop_scene.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #../../vulkan-lab/src/desktop_scene.rs;",
+            "linea": 31
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod desktop_scene;",
+            "linea": 6
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 125,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 130,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 2
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::motion::MotionFrame",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/motion.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #prisma.rs;",
+            "linea": 6
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/prisma.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #shell_scene.rs;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_scene.rs"
+        }
+      ],
+      "total": 3
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/host_window.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod host_window;",
+            "linea": 7
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::host_window",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/presentation.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/host_window.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/interop.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod interop;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/interop.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/main.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [],
+      "total": 0
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/main.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 24,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 66,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 393,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 713,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 716,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 5
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod desktop_scene;",
+            "linea": 6
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod motion;",
+            "linea": 9
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/motion.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod shell_state;",
+            "linea": 12
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod host_window;",
+            "linea": 7
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/host_window.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod interop;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/interop.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod options;",
+            "linea": 10
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/options.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod presentation;",
+            "linea": 11
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/presentation.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod stream;",
+            "linea": 13
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/stream.rs"
+        }
+      ],
+      "total": 8
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/motion.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #../../vulkan-lab/src/motion.rs;",
+            "linea": 34
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::motion::MotionFrame",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod motion;",
+            "linea": 9
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::motion::SHEEN_MS",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/options.rs"
+        }
+      ],
+      "total": 4
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/motion.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::Event",
+            "linea": 133
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/options.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod options;",
+            "linea": 10
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/options.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 132,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 1
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::motion::SHEEN_MS",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/motion.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::parse_key",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        }
+      ],
+      "total": 2
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/presentation.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod presentation;",
+            "linea": 11
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/presentation.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 38,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 294,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 2
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::host_window",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/host_window.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/prisma.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #prisma.rs;",
+            "linea": 6
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/prisma.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::Shell",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/shell_scene.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #shell_scene.rs;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/shell_scene.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 837,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 1
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/shell_state.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod #../../vulkan-lab/src/shell_state.rs;",
+            "linea": 37
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::Event",
+            "linea": 133
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/motion.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::Shell",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/prisma.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_scene.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod shell_state;",
+            "linea": 12
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::parse_key",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/options.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::parse_point",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/stream.rs"
+        }
+      ],
+      "total": 7
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 256,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 257,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 260,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 266,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 269,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 275,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 278,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 285,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 350,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 369,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 431,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 529,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 537,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 542,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        }
+      ],
+      "total": 14
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/vulkan-lab/src/stream.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod stream;",
+            "linea": 13
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/main.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/vulkan-lab/src/stream.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use crate::shell_state::parse_point",
+            "linea": 3
+          },
+          "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs"
+        }
+      ],
+      "total": 1
+    }
+  },
+  "src/compositor-rust/wayland-lab/Cargo.toml": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/Cargo.toml",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/desktop_lab.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/desktop_lab.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/dock_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/dock_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/font_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/font_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/grafito-fonts.conf.in": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/grafito-fonts.conf.in",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/gtk_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/gtk_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/native-editor.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/native-editor.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/close_worker.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod close_worker;",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use super::close_worker::CloseQueue",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/x11.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/close_worker.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/egl_backend.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod egl_backend;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/egl_backend.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 49,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 52,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 65,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 3
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/focus.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod focus;",
+            "linea": 9
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/focus.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/lib.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [],
+      "total": 0
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/lib.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 601,
+          "motivo": "expect convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "expect("
+        }
+      ],
+      "total": 1
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod close_worker;",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/close_worker.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod egl_backend;",
+            "linea": 8
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/egl_backend.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod focus;",
+            "linea": 9
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/focus.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod native;",
+            "linea": 11
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/native.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod x11;",
+            "linea": 13
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/x11.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod xauth;",
+            "linea": 15
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/xauth.rs"
+        }
+      ],
+      "total": 6
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/main.rs": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/src/main.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/native.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod native;",
+            "linea": 11
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/native.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 64,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 130,
+          "motivo": "unwrap convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "unwrap("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 211,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 457,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 4
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/x11.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod x11;",
+            "linea": 13
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+        }
+      ],
+      "total": 1
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/x11.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 150,
+          "motivo": "expect convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "expect("
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 160,
+          "motivo": "expect convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "expect("
+        }
+      ],
+      "total": 2
+    },
+    "usa": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use super::close_worker::CloseQueue",
+            "linea": 4
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/close_worker.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use super::xauth::AuthSession",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/xauth.rs"
+        }
+      ],
+      "total": 2
+    }
+  },
+  "src/compositor-rust/wayland-lab/src/xauth.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "lo_usan": {
+      "lista": [
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "mod xauth;",
+            "linea": 15
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+        },
+        {
+          "motivo": {
+            "condicion": null,
+            "confianza": "lexica",
+            "escrito": "use super::xauth::AuthSession",
+            "linea": 5
+          },
+          "ruta": "src/compositor-rust/wayland-lab/src/x11.rs"
+        }
+      ],
+      "total": 2
+    },
+    "papel": null,
+    "ruta": "src/compositor-rust/wayland-lab/src/xauth.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "usa": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/transient_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/transient_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/x11_crash_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/x11_crash_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/x11_input_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/x11_input_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/x11_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/x11_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  },
+  "src/compositor-rust/wayland-lab/xauth_probe.py": {
+    "dependencias": "ninguna conocida (no es C, C++, ASM, Rust ni Python, o nada lo usa ni usa nada)",
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/xauth_probe.py",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    }
+  }
+}
