@@ -49,6 +49,19 @@ impl Rect {
     }
 }
 pub const PANEL: Rect = Rect::new(866, 64, 382, 552);
+pub const WINDOWS_MENU: Rect = Rect::new(213, 5, 100, 30);
+pub const STACK_BADGE: Rect = Rect::new(780, 7, 106, 26);
+pub const WINDOW_LIST: Rect = Rect::new(780, 46, 470, 420);
+pub fn window_row(i: usize) -> Rect {
+    Rect::new(792, 104 + i as u16 * 47, 446, 42)
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowStatus {
+    Focused,
+    Visible,
+    Grouped,
+    Minimized,
+}
 pub const PANEL_BUTTON: Rect = Rect::new(1154, 5, 110, 30);
 pub const DOCK: Rect = Rect::new(436, 640, 408, 65);
 pub const MUTE: Rect = Rect::new(886, 126, 164, 62);
@@ -93,6 +106,7 @@ pub enum Event {
     MoveFocused(u8),
     Escape,
     TogglePanel,
+    ToggleWindows,
     Cycle,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +116,7 @@ pub struct Shell {
     focus: [Option<usize>; 9],
     sequence: u32,
     pub panel: bool,
+    pub window_menu: bool,
     pub volume: u16,
     pub brightness: u16,
     pub muted: bool,
@@ -132,6 +147,7 @@ impl Default for Shell {
             focus: [Some(2), None, None, None, None, None, None, None, None],
             sequence: 1,
             panel: true,
+            window_menu: false,
             volume: 65,
             brightness: 80,
             muted: false,
@@ -160,8 +176,32 @@ impl Shell {
     pub fn occupied(&self, n: usize) -> bool {
         self.windows[n].iter().any(Option::is_some)
     }
+    #[cfg(test)]
     pub fn app_open(&self, app: App) -> bool {
         self.row().iter().flatten().any(|w| w.app == app)
+    }
+    pub fn focused(&self, app: App) -> bool {
+        self.window().is_some_and(|w| w.shown && w.app == app)
+    }
+    pub fn window_entries(&self) -> Vec<(Window, WindowStatus)> {
+        let visible = self.visible();
+        let mut windows: Vec<_> = self.row().iter().flatten().copied().collect();
+        windows.sort_by_key(|w| w.created);
+        windows
+            .into_iter()
+            .map(|w| {
+                let status = if !w.shown {
+                    WindowStatus::Minimized
+                } else if self.focused(w.app) {
+                    WindowStatus::Focused
+                } else if visible.iter().any(|v| v.app == w.app) {
+                    WindowStatus::Visible
+                } else {
+                    WindowStatus::Grouped
+                };
+                (w, status)
+            })
+            .collect()
     }
     pub fn shown_count(&self) -> usize {
         self.row().iter().flatten().filter(|w| w.shown).count()
@@ -300,6 +340,7 @@ impl Shell {
             .map(|(i, _)| i);
     }
     fn open(&mut self, app: App) {
+        self.window_menu = false;
         if app == App::Settings {
             self.panel = !self.panel;
             return;
@@ -324,6 +365,7 @@ impl Shell {
         }
     }
     fn snap(&mut self, n: u8) {
+        self.window_menu = false;
         let ws = self.active as usize;
         let Some(i) = self.focus[ws] else { return };
         let Some(w) = self.windows[ws][i].as_mut().filter(|w| w.shown) else {
@@ -352,9 +394,16 @@ impl Shell {
         let before = self.clone();
         match event {
             Event::Move(x, y) if x < 1280 && y < 720 => self.pointer = Some((x, y)),
-            Event::Workspace(n) if n < 9 => self.active = n,
+            Event::Workspace(n) if n < 9 => {
+                self.active = n;
+                self.window_menu = false;
+            }
             Event::Snap(n) if (1..=9).contains(&n) => self.snap(n),
-            Event::MoveFocused(n) if n < 9 => self.move_focused(n),
+            Event::MoveFocused(n) if n < 9 => {
+                self.move_focused(n);
+                self.window_menu = false;
+            }
+            Event::Escape if self.window_menu => self.window_menu = false,
             Event::Escape => {
                 if self.full() && !self.panel {
                     let ws = self.active as usize;
@@ -365,7 +414,11 @@ impl Shell {
                 self.panel = false;
                 self.pointer = None;
             }
-            Event::TogglePanel => self.panel = !self.panel,
+            Event::TogglePanel if !self.full() => {
+                self.panel = !self.panel;
+                self.window_menu = false;
+            }
+            Event::ToggleWindows if !self.full() => self.window_menu = !self.window_menu,
             Event::Cycle => self.cycle_window(),
             Event::Click(x, y) if x < 1280 && y < 720 => self.click(x, y),
             _ => {}
@@ -389,8 +442,25 @@ impl Shell {
         }
     }
     fn click(&mut self, x: u16, y: u16) {
-        if !self.full() && self.stacked_count() > 0 && Rect::new(780, 7, 106, 26).contains(x, y) {
-            self.cycle_window();
+        if !self.full()
+            && (WINDOWS_MENU.contains(x, y)
+                || (self.stacked_count() > 0 && STACK_BADGE.contains(x, y)))
+        {
+            self.window_menu = !self.window_menu;
+            return;
+        }
+        // The overview is modal to pointer input: no accidental clicks through.
+        if self.window_menu {
+            if let Some((w, _)) = self
+                .window_entries()
+                .into_iter()
+                .enumerate()
+                .find(|(i, _)| window_row(*i).contains(x, y))
+                .map(|(_, entry)| entry)
+            {
+                self.open(w.app);
+            }
+            self.window_menu = false;
             return;
         }
         if !self.full() && PANEL_BUTTON.contains(x, y) {
@@ -516,6 +586,9 @@ pub fn parse_key(v: &str) -> Result<Event, &'static str> {
     }
     if v == "escape" {
         return Ok(Event::Escape);
+    }
+    if v == "super+w" {
+        return Ok(Event::ToggleWindows);
     }
     if v == "super+a" {
         return Ok(Event::TogglePanel);
@@ -654,6 +727,73 @@ mod tests {
         assert_ne!(s.window().unwrap().app, current);
         assert!(s.visible().iter().any(|w| w.app == s.window().unwrap().app));
         assert_eq!(s.shown_count(), 6);
+    }
+    #[test]
+    fn overview_recovers_grouped_and_minimized_without_losing_snap() {
+        let mut s = Shell::default();
+        for i in [1, 3, 4, 5, 0] {
+            let r = dock_rect(i);
+            s.dispatch(Event::Click(r.x + 2, r.y + 2));
+        }
+        assert_eq!(
+            s.window_entries()
+                .iter()
+                .filter(|(_, status)| *status == WindowStatus::Grouped)
+                .count(),
+            2
+        );
+        let (i, (grouped, _)) = s
+            .window_entries()
+            .into_iter()
+            .enumerate()
+            .find(|(_, (_, status))| *status == WindowStatus::Grouped)
+            .unwrap();
+        s.dispatch(Event::Click(833, 20));
+        assert!(s.window_menu);
+        let r = window_row(i);
+        s.dispatch(Event::Click(r.x + 20, r.y + 20));
+        assert!(!s.window_menu);
+        assert!(s.focused(grouped.app));
+        assert!(s.visible().iter().any(|w| w.app == grouped.app));
+        s.dispatch(Event::Snap(7));
+        let r = s.rect();
+        s.dispatch(Event::Click(r.x + 40, r.y + 20));
+        assert!(!s.focused(grouped.app));
+        let (i, (w, status)) = s
+            .window_entries()
+            .into_iter()
+            .enumerate()
+            .find(|(_, (w, _))| w.app == grouped.app)
+            .unwrap();
+        assert_eq!(status, WindowStatus::Minimized);
+        assert_eq!(w.placement, Some(7));
+        s.dispatch(parse_key("super+w").unwrap());
+        let r = window_row(i);
+        s.dispatch(Event::Click(r.x + 20, r.y + 20));
+        assert!(s.focused(grouped.app));
+        assert_eq!(s.window().unwrap().placement, Some(7));
+        assert_eq!(s.shown_count(), 6);
+    }
+    #[test]
+    fn overview_cancel_is_modal_and_workspace_local() {
+        let mut s = Shell::default();
+        let before = s.windows;
+        s.dispatch(Event::ToggleWindows);
+        s.dispatch(Event::Click(927, 490));
+        assert!(!s.window_menu);
+        assert_eq!(s.windows, before);
+        s.dispatch(Event::ToggleWindows);
+        s.dispatch(Event::Escape);
+        assert!(!s.window_menu);
+        assert!(s.panel);
+        s.dispatch(Event::ToggleWindows);
+        s.dispatch(Event::Workspace(1));
+        assert!(!s.window_menu);
+        assert!(s.window_entries().is_empty());
+        s.dispatch(Event::Workspace(0));
+        s.dispatch(Event::Snap(5));
+        assert!(!s.dispatch(Event::ToggleWindows));
+        assert!(!s.dispatch(Event::TogglePanel));
     }
     #[test]
     fn reject_bad_input() {

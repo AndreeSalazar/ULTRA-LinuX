@@ -143,7 +143,7 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.25");
+        println!("Grafito Vulkan lab 0.26");
         return Ok(());
     }
     let shell = if let options::Mode::Shell(theme) = opts.mode {
@@ -157,6 +157,11 @@ fn main() -> Res<()> {
             "GRAFITO_CAPACITY open={} stacked={}",
             state.shown_count(),
             state.stacked_count()
+        );
+        println!(
+            "GRAFITO_OVERVIEW open={} entries={:?}",
+            state.window_menu,
+            state.window_entries()
         );
         for (win, rect) in state.layout_view() {
             println!("GRAFITO_WINDOW {:?} rect={:?}", win.app, rect);

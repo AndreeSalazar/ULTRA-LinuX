@@ -1052,3 +1052,27 @@ pipeline de producción. La captura portátil se validó en lavapipe;
 GUI GTK no validada en cloud porque el entorno denegó la creación
 del socket Wayland privado; probar en ULTRA. No usar sudo.
 A/EFI e Hyprland intactos; interoperabilidad KMS aislada.
+
+### Grafito Vivo 0.26: gestor de ventanas y dock contextual
+
+El menu Ventanas, el aviso de capacidad y Super+W abren un gestor
+modal por espacio. Estados: foco (cian), visible (gris), agrupada
+(ambar), minimizada (violeta). La lista conserva orden de creacion,
+incluye minimizadas, permite recuperar una ventana sin perder su
+posicion; el click fuera y Escape cierran sin atravesar la interfaz.
+El dock refleja los mismos estados y muestra etiqueta al pasar el
+puntero; reloj permanece visible con el aviso de saturacion. No
+realiza consultas de layout por cada icono, no requiere daemon.
+La ventana activa recibe un contorno y titulo discretos.
+
+21/21 pruebas Vulkan en Windows y Linux, pruebas de recuperar con
+snap, cancelacion sin click-through y aislamiento entre espacios.
+RTX 3060 fisica Windows offscreen y Linux lavapipe: seis ventanas
+conservadas, una minimizada, una agrupada, cuatro visibles; render
+un draw. Captura en evidencias/compositor-rust-2026-12-25/grafito-vivo-gestor.png.
+No equivale a un compositor Vulkan conectado a clientes reales.
+
+Binario Linux SHA256 52e9544fc8e5d80b295b8c4569a7c5e9fd4708334ecdb462a56d4279e0ff9bb9.
+Preview portable: python /windows/Users/Salazar/Grafito-METAL/vivo.py --captura --demo=gestor
+Sin --captura vista GTK (W abre gestor); 0.25 queda respaldado.
+KMS, A:, EFI y Hyprland no se modificaron. GUI fisica Linux pendiente.

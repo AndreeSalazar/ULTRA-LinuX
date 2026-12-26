@@ -221,11 +221,25 @@ fn center_panel(s: &mut Scene, state: &Shell, accent: Col, motion: Option<Motion
         }
     }
 }
-fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col) {
+fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col, focused: bool) {
     let (x, y, w, h) = xy(r);
     s.card(x, y, w, h);
-    s.glass_round(x + 1., y + 1., w - 2., 50., 14., c(0x252e39));
-    s.rect(x + 1., y + 35., w - 2., 16., c(0x252e39));
+    if focused {
+        s.round(x + 1., y + 1., w - 2., h - 2., 14., accent);
+        s.glass_round(x + 3., y + 3., w - 6., h - 6., 12., c(0x202832));
+    }
+
+    let inset = if focused { 3. } else { 1. };
+    let title = c(if focused { 0x294047 } else { 0x252e39 });
+    s.glass_round(
+        x + inset,
+        y + inset,
+        w - 2. * inset,
+        50. - inset,
+        12.,
+        title,
+    );
+    s.rect(x + inset, y + 35., w - 2. * inset, 16., title);
     s.rect(x + 1., y + 50., w - 2., 1., c(0x3e4a56));
     for (i, col) in [0xf27475u32, 0xe5b979, 0x78c997].into_iter().enumerate() {
         let cx = x + 21. + i as f32 * 22.;
@@ -246,6 +260,9 @@ fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col) {
     s.text(x + 90., y + 31., app.label(), 15., true, c(0xecf0f4));
     s.round(x + w - 160., y + 12., 42., 26., 6., c(0x1c252d));
     s.center(x + w - 139., y + 30., "LAB", 10., true, accent);
+    if focused {
+        s.circle(x + w - 24., y + 25., 4., accent);
+    }
 }
 fn library(s: &mut Scene, r: Rect, state: &Shell, accent: Col) {
     let (x, y, w, h) = xy(r);
@@ -545,6 +562,59 @@ fn compact(s: &mut Scene, r: Rect, app: App, accent: Col) {
         );
     }
 }
+fn overview(s: &mut Scene, state: &Shell, accent: Col) {
+    let (x, y, w, h) = xy(u::WINDOW_LIST);
+    let white = c(0xecf0f4);
+    let muted = c(0xaeb7c3);
+    s.glass_round(x, y, w, h, 16., c(0x53616b));
+    s.glass_round(x + 1., y + 1., w - 2., h - 2., 15., c(0x1c252e));
+    s.text(x + 18., y + 29., "Gestor de ventanas", 19., true, white);
+    let entries = state.window_entries();
+    s.text(
+        x + 18.,
+        y + 48.,
+        &format!(
+            "Espacio {:02}  /  {} abiertas",
+            state.active + 1,
+            entries.len()
+        ),
+        12.,
+        false,
+        muted,
+    );
+    if entries.is_empty() {
+        s.center(
+            x + w / 2.,
+            y + 187.,
+            "Sin ventanas en este espacio",
+            15.,
+            false,
+            muted,
+        );
+    }
+    for (i, (win, status)) in entries.into_iter().enumerate() {
+        let (rx, ry, rw, rh) = xy(u::window_row(i));
+        let (label, col, bg) = match status {
+            u::WindowStatus::Focused => ("En foco", accent, 0x30474a),
+            u::WindowStatus::Visible => ("Visible", muted, 0x28343f),
+            u::WindowStatus::Grouped => ("Agrupada", c(0xf5d39a), 0x403629),
+            u::WindowStatus::Minimized => ("Minimizada", c(0xb7a0e8), 0x332e41),
+        };
+        s.round(rx, ry, rw, rh, 9., c(bg));
+        s.circle(rx + 17., ry + 21., 4., col);
+        s.text(rx + 33., ry + 26., win.app.label(), 14., true, white);
+        s.text(rx + rw - 138., ry + 26., label, 13., true, col);
+        s.text(rx + rw - 26., ry + 26., ">", 14., true, col);
+    }
+    s.text(
+        x + 18.,
+        y + h - 20.,
+        "Selecciona para recuperar  /  Esc para salir",
+        12.,
+        false,
+        muted,
+    );
+}
 pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> Scene {
     let glass = state.effective_glass();
     let mut s = Scene::new(glass);
@@ -573,7 +643,17 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
         s.center(29., 25., "G", 15., true, accent);
         s.text(51., 26., "Grafito", 16., true, white);
         s.text(144., 26., "Escritorio", 13., false, muted);
-        s.text(226., 26., "Ventanas", 13., false, muted);
+        if state.window_menu {
+            s.round(213., 5., 100., 30., 8., c(0x3a4b53));
+        }
+        s.text(
+            226.,
+            26.,
+            "Ventanas",
+            13.,
+            state.window_menu,
+            if state.window_menu { accent } else { muted },
+        );
         s.round(427., 5., 340., 30., 9., c(0x192029));
         for i in 0..9 {
             let (x, y, w, h) = xy(u::workspace_rect(i));
@@ -596,6 +676,7 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
                 s.circle(x + w / 2., y + h - 3., 1.8, accent);
             }
         }
+        s.text(335., 26., clock, 14., true, white);
         if state.stacked_count() > 0 {
             s.round(780., 7., 106., 26., 7., c(0x483a26));
             s.center(
@@ -606,8 +687,6 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
                 true,
                 c(0xf5d39a),
             );
-        } else {
-            s.text(798., 26., clock, 14., true, white);
         }
         s.round(900., 9., 83., 22., 6., c(0x26343d));
         s.center(941., 24., "VULKAN", 10., true, accent);
@@ -647,7 +726,13 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
     if !visible.is_empty() {
         for (win, r) in visible {
             let start = s.vertices.len();
-            window_frame(&mut s, r, win.app, accent);
+            window_frame(
+                &mut s,
+                r,
+                win.app,
+                accent,
+                state.focused(win.app) && !win.maximized,
+            );
             if r.w >= 740 && r.h >= 500 {
                 app_preview(&mut s, r, win.app, state, accent);
             } else {
@@ -688,6 +773,7 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
         s.glass_round(dx, dy, dw, dh, 20., c(0x586875));
         s.glass_round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x26343e));
         let hover = state.hovered();
+        let entries = state.window_entries();
         for i in 0..7 {
             let (x, y, _, _) = xy(u::dock_rect(i));
             let lift = if hover == Some(i) {
@@ -707,18 +793,47 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
                     0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
                 ][i],
             );
-            if state.app_open(u::APPS[i]) || (i == 6 && state.panel) {
-                s.circle(x + 21.5, dy + 58., 2.5, accent);
+            let status = entries
+                .iter()
+                .find(|(w, _)| w.app == u::APPS[i])
+                .map(|(_, status)| *status);
+            let (detail, indicator) = match status {
+                Some(u::WindowStatus::Focused) => ("En foco", accent),
+                Some(u::WindowStatus::Visible) => ("Visible", muted),
+                Some(u::WindowStatus::Grouped) => ("Agrupada", c(0xf5d39a)),
+                Some(u::WindowStatus::Minimized) => ("Minimizada", c(0xb7a0e8)),
+                None if i == 6 && state.panel => ("Abierto", accent),
+                None => ("Abrir", muted),
+            };
+            match status {
+                Some(u::WindowStatus::Focused) => {
+                    s.round(x + 13.5, dy + 55., 16., 5., 2.5, indicator)
+                }
+                Some(u::WindowStatus::Minimized) => {
+                    s.circle(x + 21.5, dy + 58., 3.5, indicator);
+                    s.circle(x + 21.5, dy + 58., 1.9, c(0x26343e));
+                }
+                Some(_) => s.circle(x + 21.5, dy + 58., 3., indicator),
+                None if i == 6 && state.panel => s.circle(x + 21.5, dy + 58., 3., indicator),
+                _ => {}
             }
             if hover == Some(i) {
                 let label = u::APPS[i].label();
-                let tw = s.text_width(label, 12., true) + 24.;
-                s.round(x + 21.5 - tw / 2., dy - 37., tw, 29., 8., c(0x252f38));
-                s.center(x + 21.5, dy - 18., label, 12., true, white);
+                let tw = s
+                    .text_width(label, 13., true)
+                    .max(s.text_width(detail, 11., false))
+                    + 30.;
+                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 10., c(0x4b5965));
+                s.glass_round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 9., c(0x252f38));
+                s.center(x + 21.5, dy - 36., label, 13., true, white);
+                s.center(x + 21.5, dy - 19., detail, 11., false, indicator);
             }
         }
         s.rect(dx + 69., dy + 15., 1., 33., c(0x52606b));
         s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
+    }
+    if state.window_menu && !state.full() {
+        overview(&mut s, state, accent);
     }
     s
 }
