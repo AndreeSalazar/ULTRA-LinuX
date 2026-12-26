@@ -1,0 +1,58 @@
+{
+  "active": "35b1b6248c9387fb6411ffaaa95b5ef74b4a65a4cfa3759df9915aa804a1ed3a",
+  "protected_unchanged": true,
+  "previous_048_preserved": true,
+  "046_preserved": true,
+  "baseline": {
+    "efi": {
+      "A:\\EFI\\BMO-X2\\BOOTX64.EFI": "fd626947031dda41f0c2f972c17d0efa8d703a4ca8098dbf10b9af55da564c68",
+      "A:\\EFI\\BMO-X2\\entry.elf": "5860225b1923657778204b532d3636bc2662228e8edb7407c6f470102d2d2f71",
+      "A:\\EFI\\BMO-X2\\retire06.elf": "d02cb28c2aa23c146571c80363a119b8a6da30edd4fcb6fd9ec5b3cd2d875b90",
+      "A:\\EFI\\BMO-X2\\branch07.elf": "c5b02ee7668f57fe5f17a19759b5861cbd4a736d4837d0a4a44af0235064f390",
+      "A:\\EFI\\BMO-X2\\owner08.elf": "e1ec771ca58297edf686ddc0d3fe8a4e0f0c9347a7a8b3e21557706bfd61078f",
+      "A:\\EFI\\BMO-X2\\revoke09.elf": "6f176628c0fb5cf61f7e8492f3c95f51a0cb704cca5931c0bb3a7a8606f54993",
+      "A:\\EFI\\BMO-X2\\active10.elf": "70dc9db9cdf3fc49c462a589548080f2ce4edfada79221b49ad4326b26178d7c",
+      "A:\\EFI\\BMO-X2\\segment14.elf": "141e7f17dfc26277a24043b5ae1007cd0ced4a938ac5941c6d402475a922d85c",
+      "A:\\EFI\\BMO-X2\\limine.conf": "c551b00ea246964716306081b316162fde9c665dcdde10b16a7930fb7aa534e0",
+      "A:\\EFI\\ULTRA\\ULTRA-PC.EFI": "11a498d929c181a1843125d1e4511052e59eba68b1852eb5d04021c1e2657a12",
+      "A:\\EFI\\ULTRA\\ULTRA.EFI": "a3c966ba95eecf1156918940caa68c0abeb386ced0af587fd3bf9e32ac8483e4",
+      "A:\\EFI\\BMO-TEST\\reposo.elf": "b80f40c35b93a3e1b40eb966c01fa67fc8c6ed6fd33a53b89bc3000e9918356a",
+      "A:\\EFI\\BMO-TEST\\pause.elf": "d9468d4160a9f850a05ae16655a55d3265141becbf7818e53791b344636bb6c1"
+    },
+    "data": "8776b2b2b85ff3804ac84c4cbbceff86e77ed1a2f95560f7b71149b9364d86be",
+    "images": {
+      "A:\\ULTRA\\sistema-7.3.0-rc7-g32c52ec87d62.erofs": [
+        1527803904,
+        1797107428000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-20261224-170404": [
+        2912415744,
+        1797715020000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-20261225-114235": [
+        2912423936,
+        1798149652000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-20261225-121545": [
+        2912436224,
+        1798216688000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-20261225-134410": [
+        2917396480,
+        1798218842000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-20261225-140550": [
+        2920947712,
+        1798224006000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-20261225-220144": [
+        2920955904,
+        1798225348000000000
+      ],
+      "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs": [
+        2923032576,
+        1798254050000000000
+      ]
+    }
+  }
+}
