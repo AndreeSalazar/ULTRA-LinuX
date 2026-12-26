@@ -296,3 +296,7 @@ La ruta lenta valida y produce una autorizacion temporal ligada a generacion, sa
 - Compilacion Linux exacta fuente 8429de7916ee700b6cb0a16c8fa4463c42037599b7257e2c49b7947b8d83796c, ELF 0a25a1c08861cfee73d19bac48d4d6eb73b0788380de1d8f5facc60df5b29ce8. 61 tests KMS y 9 Wayland PASS, 10 KMS ignorados; variante sin XWayland compilada. [Pruebas](../evidencias/grafito-auditoria-vulkan-2026-12-26/lote-a-kms-tests.log). El lote B portable no forma parte de este ELF. No instalado en A:; 0.53.1 sigue activa.
 
 QEMU lote A: exit 0, 8 flips virtuales y restauracion, seat liberado; 10 pruebas especiales ejecutadas en guest (10/10), Wayland/XWayland software, notificaciones, clipboard incluida captura, bloqueo/confinamiento puntero, gestor de archivos sobre juego simulado, PipeWire null sink con control 500%, historial privado, fuentes y wallpaper. GRAFITO_PRESENT_PHASES observado; no RTX, DMA cliente real ni FPS de juego comprobados. [Informe QEMU](../evidencias/grafito-auditoria-vulkan-2026-12-26/lote-a-qemu-report.txt).
+
+## Referencias externas contrastadas
+
+[Ver matriz de fuentes primarias, implementacion propia y proximo contrato](GRAFITO-054-REFERENCIAS-EXTERNAS.md).
