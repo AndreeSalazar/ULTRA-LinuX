@@ -14,14 +14,14 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chmod 755 "$tmp"
-cp "$base/grafito-kms-035" "$tmp/grafito-kms-lab"
-cp "$base/seat-supervisor-035.sh" "$tmp/seat-supervisor.sh"
+cp "$base/grafito-kms-036" "$tmp/grafito-kms-lab"
+cp "$base/seat-supervisor-036.sh" "$tmp/seat-supervisor.sh"
 chmod 755 "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh"
 child=${tmp#/arch}
-echo 'Grafito Vulkan directo: ensayo visual de 8 segundos tras preflight, retorno automatico.'
+echo 'Grafito Prisma nativo: escena LAB de 15 segundos, retorno automatico.'
 rc=0
 ultra-entrar /usr/bin/bash "$child/seat-supervisor.sh" "$child/grafito-kms-lab" metal > "$tmp/informe.txt" 2>&1 || rc=$?
 cat "$tmp/informe.txt"
-report="$base/informe-directo-$(date +%s).txt"
+report="$base/informe-prisma-$(date +%s).txt"
 cp "$tmp/informe.txt" "$report" && sync && echo "Informe: $report"
 exit "$rc"

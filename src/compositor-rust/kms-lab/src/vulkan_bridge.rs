@@ -86,6 +86,7 @@ struct Gpu<'a> {
     pass: vk::RenderPass,
     framebuffer: vk::Framebuffer,
     submitted: bool,
+    ui: Option<crate::prisma_render::Draw>,
 }
 impl Drop for Gpu<'_> {
     fn drop(&mut self) {
@@ -99,6 +100,7 @@ impl Drop for Gpu<'_> {
             if self.pool != vk::CommandPool::null() {
                 self.dev.destroy_command_pool(self.pool, None);
             }
+            drop(self.ui.take());
             if self.framebuffer != vk::Framebuffer::null() {
                 self.dev.destroy_framebuffer(self.framebuffer, None);
             }
@@ -253,6 +255,8 @@ unsafe fn pattern(
     w: u32,
     h: u32,
     range: vk::ImageSubresourceRange,
+    memory: &vk::PhysicalDeviceMemoryProperties,
+    prisma: bool,
 ) -> Res<()> {
     gpu.view = gpu.dev.create_image_view(
         &vk::ImageViewCreateInfo::default()
@@ -292,6 +296,11 @@ unsafe fn pattern(
             .layers(1),
         None,
     )?;
+    if prisma {
+        gpu.ui = Some(crate::prisma_render::Draw::new(
+            &gpu.dev, memory, gpu.pass, w, h,
+        )?);
+    }
     let clear = [vk::ClearValue {
         color: vk::ClearColorValue {
             float32: [0.026, 0.032, 0.050, 1.],
@@ -312,6 +321,11 @@ unsafe fn pattern(
             .clear_values(&clear),
         vk::SubpassContents::INLINE,
     );
+    if let Some(ui) = &gpu.ui {
+        ui.record(cmd);
+        gpu.dev.cmd_end_render_pass(cmd);
+        return Ok(());
+    }
     // Fractional coordinates are bounded to the actual mode. Colors are
     // chosen to make a correctly oriented physical scanout obvious.
     let rects = [
@@ -393,6 +407,7 @@ pub fn test(
     plane: control::plane::Handle,
     mode: control::Mode,
     present: bool,
+    prisma: bool,
     pump: &dyn Fn(i32) -> Res<()>,
 ) -> Res<()> {
     let (w, h) = mode.size();
@@ -531,6 +546,7 @@ pub fn test(
         pass: vk::RenderPass::null(),
         framebuffer: vk::Framebuffer::null(),
         submitted: false,
+        ui: None,
     };
     let extent = vk::Extent3D {
         width: w,
@@ -626,7 +642,7 @@ pub fn test(
                 .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
         )?;
         if present {
-            pattern(&mut gpu, cmd, c.format, w, h, range)?;
+            pattern(&mut gpu, cmd, c.format, w, h, range, &mem, prisma)?;
             let barrier = [vk::ImageMemoryBarrier::default()
                 .old_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
                 .new_layout(vk::ImageLayout::GENERAL)
@@ -745,7 +761,17 @@ pub fn test(
     )?;
     println!("GRAFITO_VULKAN_DMA_KMS_TEST_PASS {}x{} pitch={} offset={} modifier=0x{:016x} no_modeset=true",w,h,pitch,offset,c.modifier);
     if present {
-        crate::direct_present::once(card, con, crtc, plane, mode, fb, blob, 8000, pump)?;
+        crate::direct_present::once(
+            card,
+            con,
+            crtc,
+            plane,
+            mode,
+            fb,
+            blob,
+            if prisma { 15000 } else { 8000 },
+            pump,
+        )?;
     }
     // Explicit success-path cleanup, RAII handles all early errors.
     card.destroy_framebuffer(fb)?;
@@ -758,6 +784,221 @@ pub fn test(
     drop(owned);
     drop(gpu);
     println!("GRAFITO_VULKAN_DMA_CLEANUP_PASS");
+    Ok(())
+}
+// GPU regression only: no DRM device and no modeset; explicit software ICD.
+#[cfg(test)]
+#[test]
+#[ignore = "requires software Vulkan driver"]
+fn prisma_native_shader_offscreen() -> Res<()> {
+    let entry = unsafe { ash::Entry::load() }?;
+    let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_2);
+    let instance = unsafe {
+        entry.create_instance(
+            &vk::InstanceCreateInfo::default().application_info(&app),
+            None,
+        )
+    }?;
+    let ctx = Instance {
+        _entry: entry,
+        instance,
+    };
+    let inst = &ctx.instance;
+    let p=unsafe{inst.enumerate_physical_devices()}?.into_iter().find(|&p|unsafe{inst.get_physical_device_properties(p)}.device_type==vk::PhysicalDeviceType::CPU).ok_or("software GPU required")?;
+    let queues = unsafe { inst.get_physical_device_queue_family_properties(p) };
+    let q = queues
+        .iter()
+        .position(|f| f.queue_count > 0 && f.queue_flags.contains(vk::QueueFlags::GRAPHICS))
+        .ok_or("graphics queue")? as u32;
+    let priorities = [1.0];
+    let qi = [vk::DeviceQueueCreateInfo::default()
+        .queue_family_index(q)
+        .queue_priorities(&priorities)];
+    let dev = unsafe {
+        inst.create_device(
+            p,
+            &vk::DeviceCreateInfo::default().queue_create_infos(&qi),
+            None,
+        )
+    }?;
+    let mut gpu = Gpu {
+        _instance: &ctx,
+        dev,
+        img: vk::Image::null(),
+        mem: vk::DeviceMemory::null(),
+        pool: vk::CommandPool::null(),
+        fence: vk::Fence::null(),
+        view: vk::ImageView::null(),
+        pass: vk::RenderPass::null(),
+        framebuffer: vk::Framebuffer::null(),
+        submitted: false,
+        ui: None,
+    };
+    let mem = unsafe { inst.get_physical_device_memory_properties(p) };
+    let memory_type = |bits: u32, flags: vk::MemoryPropertyFlags| -> Res<u32> {
+        (0..mem.memory_type_count)
+            .find(|&i| {
+                bits & (1 << i) != 0 && mem.memory_types[i as usize].property_flags.contains(flags)
+            })
+            .ok_or("memory type".into())
+    };
+    let (w, h) = (1920, 1080);
+    let format = vk::Format::B8G8R8A8_UNORM;
+    let extent = vk::Extent3D {
+        width: w,
+        height: h,
+        depth: 1,
+    };
+    let bytes = u64::from(w) * u64::from(h) * 4;
+    struct Readback {
+        dev: ash::Device,
+        buffer: vk::Buffer,
+        memory: vk::DeviceMemory,
+    }
+    impl Drop for Readback {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = self.dev.device_wait_idle();
+                self.dev.destroy_buffer(self.buffer, None);
+                self.dev.free_memory(self.memory, None);
+            }
+        }
+    }
+    unsafe {
+        gpu.img = gpu.dev.create_image(
+            &vk::ImageCreateInfo::default()
+                .image_type(vk::ImageType::TYPE_2D)
+                .format(format)
+                .extent(extent)
+                .mip_levels(1)
+                .array_layers(1)
+                .samples(vk::SampleCountFlags::TYPE_1)
+                .tiling(vk::ImageTiling::OPTIMAL)
+                .usage(vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let r = gpu.dev.get_image_memory_requirements(gpu.img);
+        gpu.mem = gpu.dev.allocate_memory(
+            &vk::MemoryAllocateInfo::default()
+                .allocation_size(r.size)
+                .memory_type_index(memory_type(
+                    r.memory_type_bits,
+                    vk::MemoryPropertyFlags::DEVICE_LOCAL,
+                )?),
+            None,
+        )?;
+        gpu.dev.bind_image_memory(gpu.img, gpu.mem, 0)?;
+        let mut readback = Readback {
+            dev: gpu.dev.clone(),
+            buffer: vk::Buffer::null(),
+            memory: vk::DeviceMemory::null(),
+        };
+        readback.buffer = gpu.dev.create_buffer(
+            &vk::BufferCreateInfo::default()
+                .size(bytes)
+                .usage(vk::BufferUsageFlags::TRANSFER_DST)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let r = gpu.dev.get_buffer_memory_requirements(readback.buffer);
+        readback.memory = gpu.dev.allocate_memory(
+            &vk::MemoryAllocateInfo::default()
+                .allocation_size(r.size)
+                .memory_type_index(memory_type(
+                    r.memory_type_bits,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+                )?),
+            None,
+        )?;
+        gpu.dev
+            .bind_buffer_memory(readback.buffer, readback.memory, 0)?;
+        gpu.pool = gpu.dev.create_command_pool(
+            &vk::CommandPoolCreateInfo::default().queue_family_index(q),
+            None,
+        )?;
+        let cmd = gpu.dev.allocate_command_buffers(
+            &vk::CommandBufferAllocateInfo::default()
+                .command_pool(gpu.pool)
+                .level(vk::CommandBufferLevel::PRIMARY)
+                .command_buffer_count(1),
+        )?[0];
+        gpu.dev
+            .begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default())?;
+        let range = vk::ImageSubresourceRange::default()
+            .aspect_mask(vk::ImageAspectFlags::COLOR)
+            .level_count(1)
+            .layer_count(1);
+        pattern(&mut gpu, cmd, format, w, h, range, &mem, true)?;
+        let b = [vk::ImageMemoryBarrier::default()
+            .image(gpu.img)
+            .subresource_range(range)
+            .old_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+            .new_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)
+            .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)
+            .dst_access_mask(vk::AccessFlags::TRANSFER_READ)
+            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)];
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &b,
+        );
+        let region = [vk::BufferImageCopy::default()
+            .image_subresource(
+                vk::ImageSubresourceLayers::default()
+                    .aspect_mask(vk::ImageAspectFlags::COLOR)
+                    .layer_count(1),
+            )
+            .image_extent(extent)];
+        gpu.dev.cmd_copy_image_to_buffer(
+            cmd,
+            gpu.img,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            readback.buffer,
+            &region,
+        );
+        gpu.dev.end_command_buffer(cmd)?;
+        gpu.fence = gpu
+            .dev
+            .create_fence(&vk::FenceCreateInfo::default(), None)?;
+        let cmds = [cmd];
+        let submit = [vk::SubmitInfo::default().command_buffers(&cmds)];
+        gpu.dev
+            .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
+        gpu.submitted = true;
+        gpu.dev.wait_for_fences(&[gpu.fence], true, 5_000_000_000)?;
+        gpu.submitted = false;
+        let data = gpu
+            .dev
+            .map_memory(readback.memory, 0, bytes, vk::MemoryMapFlags::empty())?;
+        let pixels = std::slice::from_raw_parts(data.cast::<u8>(), bytes as usize);
+        let unique: std::collections::BTreeSet<_> = pixels
+            .chunks_exact(4)
+            .map(|p| u32::from_le_bytes(p.try_into().unwrap()))
+            .collect();
+        let nonblack = pixels
+            .chunks_exact(4)
+            .filter(|p| p[0] > 15 || p[1] > 15 || p[2] > 15)
+            .count();
+        let cyan = pixels
+            .chunks_exact(4)
+            .filter(|p| p[1] > 140 && p[0] > 100 && p[2] < 120)
+            .count();
+        let opaque = pixels.chunks_exact(4).filter(|p| p[3] == 255).count();
+        gpu.dev.unmap_memory(readback.memory);
+        println!("PRISMA_OFFSCREEN_PASS {}x{} unique={} nonblack={nonblack} cyan={cyan} opaque={opaque} scope=software_test_only",w,h,unique.len());
+        assert!(
+            unique.len() > 500
+                && nonblack > 1_000_000
+                && cyan > 1000
+                && opaque == w as usize * h as usize
+        );
+    }
     Ok(())
 }
 #[cfg(test)]

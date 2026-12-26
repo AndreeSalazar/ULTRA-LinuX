@@ -8,9 +8,21 @@ mod direct_present;
 mod gbm_path;
 mod modifier_blob;
 #[allow(unsafe_code)]
+mod prisma_render;
+#[allow(unsafe_code)]
 mod seat;
 #[allow(unsafe_code)]
 mod vulkan_bridge;
+// Share the existing logical scene, window policy, fonts and shader sources.
+#[allow(dead_code, unused_imports)]
+#[path = "../../vulkan-lab/src/desktop_scene.rs"]
+mod desktop_scene;
+#[allow(dead_code)]
+#[path = "../../vulkan-lab/src/motion.rs"]
+mod motion;
+#[allow(dead_code)]
+#[path = "../../vulkan-lab/src/shell_state.rs"]
+mod shell_state;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use drm::{ClientCapability, Device as _, DriverCapability};
@@ -144,6 +156,7 @@ fn run() -> Res<()> {
                 | "--seat-test-only"
                 | "--seat-vulkan-test"
                 | "--seat-vulkan-present"
+                | "--seat-vulkan-prisma"
                 | "--seat-vm-present"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
@@ -158,6 +171,7 @@ fn run() -> Res<()> {
             | "--seat-test-only"
             | "--seat-vulkan-test"
             | "--seat-vulkan-present"
+            | "--seat-vulkan-prisma"
             | "--seat-vm-present"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
@@ -371,9 +385,10 @@ fn run_card(
     }
     if matches!(
         a[1].as_str(),
-        "--seat-vulkan-test" | "--seat-vulkan-present"
+        "--seat-vulkan-test" | "--seat-vulkan-present" | "--seat-vulkan-prisma"
     ) {
-        let present = a[1] == "--seat-vulkan-present";
+        let prisma = a[1] == "--seat-vulkan-prisma";
+        let present = a[1] == "--seat-vulkan-present" || prisma;
         if present {
             let device = Path::new("/sys/class/drm")
                 .join(path.file_name().unwrap())
@@ -393,7 +408,17 @@ fn run_card(
             }
             direct_present::install_signals()?;
         }
-        return vulkan_bridge::test(&card, path, con.handle(), crtc, plane, mode, present, pump);
+        return vulkan_bridge::test(
+            &card,
+            path,
+            con.handle(),
+            crtc,
+            plane,
+            mode,
+            present,
+            prisma,
+            pump,
+        );
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);

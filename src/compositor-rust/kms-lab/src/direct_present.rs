@@ -91,7 +91,7 @@ pub fn once(
     hold_ms: u64,
     pump: &dyn Fn(i32) -> Res<()>,
 ) -> Res<()> {
-    if !(1000..=8000).contains(&hold_ms) {
+    if !(1000..=15000).contains(&hold_ms) {
         return Err("hold outside bounded interval".into());
     }
     let prior = card.get_crtc(crtc)?;
