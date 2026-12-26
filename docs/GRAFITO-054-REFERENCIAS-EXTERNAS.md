@@ -42,3 +42,5 @@ direct scanout solo en caso simple, (5) damage/atlas parcial y medicion,
 (6) ampliar elegibilidad por planos, cursores y overlays. El objetivo es ciclos
 bajos en reposo y juego, con mejora medida. No afirmar menor CPU que Hyprland
 hasta A/B fisico; los 80 tests Linux del lote A son evidencia de laboratorio.
+
+La UAPI [sync_file.h](https://github.com/torvalds/linux/blob/master/include/uapi/linux/sync_file.h) y [sync_file.c](https://github.com/torvalds/linux/blob/master/drivers/dma-buf/sync_file.c) aclaran una diferencia crucial: poll solo notifica que se senalo el fence, incluso si termino con error. Grafito consulta status agregado (sin array de detalles) para distinguir pendiente, exito y error; conserva poll para despertar y no agrega una segunda consulta a cada intento. Pendiente de comprobar DMA real en RTX.

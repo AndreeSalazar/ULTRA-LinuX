@@ -1,0 +1,95 @@
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> /workspace/scratch/5d7a9f2ad346/src-054-lote-b/wayland-lab/src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+   Compiling grafito-kms-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-b/kms-lab)
+    Finished `release` profile [optimized] target(s) in 3.51s
+     Running unittests src/main.rs (/workspace/scratch/5d7a9f2ad346/buildenv/target/release/build/grafito-kms-lab/ab7848041d3fe995/out/grafito_kms_lab-ab7848041d3fe995)
+
+running 73 tests
+test cursor::tests::xcursor_decode_checked_bounds_and_hotspot ... ok
+test capture::tests::png_check_scanline_order_and_crc ... ok
+test cursor::tests::native_pixel_geometry_ignores_desktop_ui_scale ... ok
+test cursor::tests::fallback_and_hidden ... ok
+test desktop_scene::tests::obsidian_readable_foregrounds ... ok
+test desktop_scene::prisma::tests::simple_bounded_geometry ... ok
+test desktop_scene::tests::text_contrast ... ok
+test direct_present::timing_tests::bounded_host_intervals ... ok
+test direct_present::timing_tests::exactly_one_idle_wait ... ok
+test dma_client::fault_tests::fences_distinguish_pending_ready_and_permanent_error ... ok
+test dma_client::fault_tests::timeout_is_per_blocking_window_and_never_signals_completion ... ok
+test dma_client::tests::cache_limits_are_exact_and_overflow_safe ... ok
+test dma_client::tests::clip_physical ... ok
+test dma_client::tests::dead_weak_imports_prune_only_after_completed_submission ... ok
+test dma_client::tests::input_bounds ... ok
+test dma_client::tests::ordinary_file_is_not_dmabuf ... ok
+test dma_client::tests::scanout_geometry_rejects_scaling_clipping_and_offset ... ok
+test modifier_blob::tests::exact_pair_not_cartesian ... ok
+test modifier_blob::tests::reject_bad_blob ... ok
+test motion::tests::bounded_and_idle ... ok
+test motion::tests::live_track_is_bounded_and_reduced ... ok
+test motion::tests::reduced_finishes_in_one ... ok
+test native_app::native_history_watcher_roundtrip ... ignored, requires disposable QEMU guest, UID 1000 and installed clipboard supervisor; --test-threads=1
+test native_app::shortcut_tests::extended_app_dispatch_is_fixed_and_uses_real_wrappers ... ok
+test desktop_scene::tests::scene_bounded ... ok
+test native_input::shortcut_map::tests::global_chords_are_exact_and_do_not_capture_window_actions ... ok
+test native_input::tests::daily_controls_launch_real_apps ... ok
+test native_input::tests::dropped_input_recovers_without_exit_or_phantom_shortcuts ... ok
+test native_input::tests::dock_click_not_forwarded_to_live_client ... ok
+test native_input::tests::global_apps_have_exact_modifiers_and_captured_release ... ok
+test native_input::tests::input_and_escape ... ok
+test native_input::tests::lost_sync_resets_shortcuts ... ok
+test native_input::tests::maximized_edge_reveal_is_hysteretic_and_clicks_are_consumed ... ok
+test native_input::tests::persistent_exit_and_real_launch ... ok
+test native_input::tests::pointer_gain_has_fractional_precision_and_bounded_motion ... ok
+test native_input::tests::screenshot_is_one_shot_and_consumed ... ok
+test native_input::tests::relative_packets_keep_unclamped_raw_motion_and_hide_shell_edges ... ok
+test prisma_render::tests::cursor_motion_does_not_rebuild_base ... ok
+test desktop_scene::tests::glyph_merge_preserves_every_quantized_pixel_and_caches ... ok
+test seat::tests::credentials_fail_closed ... ok
+test shell_state::tests::adaptive_tab_stack ... ok
+test shell_state::tests::exact_snap_and_restore_two_windows ... ok
+test shell_state::tests::library_and_theme ... ok
+test shell_state::tests::overview_cancel_is_modal_and_workspace_local ... ok
+test shell_state::tests::overview_recovers_grouped_and_minimized_without_losing_snap ... ok
+test shell_state::tests::reject_bad_input ... ok
+test shell_state::tests::state_changes_only_on_events ... ok
+test shell_state::tests::windows_and_keypad ... ok
+test telemetry::tests::parse_kernel_metrics ... ok
+test telemetry::tests::uptime_precision ... ok
+test tests::frame_centering ... ok
+test tests::pitch_padding_untouched ... ok
+test tests::reject_dimensions ... ok
+test vulkan_bridge::native_dock_real_task_lifecycle ... ignored, requires actual GTK3 Wayland process
+test vulkan_bridge::native_fullscreen_transient ... ignored, requires actual GTK3 Wayland process
+test vulkan_bridge::native_gtk_editor_input ... ignored, requires GTK3 and actual Wayland client process
+test vulkan_bridge::native_mako_real_notification ... ignored, requires actual Mako, notify-send and D-Bus in an isolated guest
+test vulkan_bridge::native_relative_pointer_roundtrip ... ignored, requires a real local Wayland socket and Python3 wire client
+test vulkan_bridge::native_screenshot_clipboard_replaces_previous_image ... ignored, requires private native Wayland socket and installed real wl-clipboard tools
+test vulkan_bridge::native_xwayland_clipboard_roundtrip ... ignored, requires actual rootless XWayland, Xlib and installed wl-clipboard on private guest socket
+test vulkan_bridge::native_xwayland_demand ... ignored, requires actual rootless XWayland and Xlib client in isolated guest
+test vulkan_bridge::prisma_native_shader_offscreen ... ignored, requires software Vulkan driver
+test vulkan_bridge::tests::layout_bounds ... ok
+test vulkan_bridge::tests::modifier_identity_and_export_features ... ok
+test wallpaper::tests::aspect_and_choice ... ok
+test prisma_render::tests::shared_native_prisma_geometry ... ok
+test prisma_render::tests::native_font_raster_and_edge_ranges_fit_budget ... ok
+test desktop_scene::shell_scene::tests::retained_scene_reuses_glyphs_and_preserves_pixels ... ok
+test desktop_scene::shell_scene::tests::rendered_state_changes_and_mesh_bounded ... ok
+test desktop_scene::tests::material_isolated ... ok
+test desktop_scene::shell_scene::tests::targeted_transition_final_exact_and_reduced ... ok
+test desktop_scene::shell_scene::tests::minimize_and_menu_exit_settle_exactly ... ok
+test desktop_scene::shell_scene::tests::graphite_chrome_keeps_shared_hitboxes_and_mesh_budget ... ok
+
+test result: ok. 63 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.32s
+

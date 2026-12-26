@@ -300,3 +300,28 @@ QEMU lote A: exit 0, 8 flips virtuales y restauracion, seat liberado; 10 pruebas
 ## Referencias externas contrastadas
 
 [Ver matriz de fuentes primarias, implementacion propia y proximo contrato](GRAFITO-054-REFERENCIAS-EXTERNAS.md).
+
+## Guardian Rust de Grafito (report-only en 0.54)
+
+Separado del renderer, un worker con estado atomico y reloj monotonico, espera aparcada en reposo y plazo diagnostico de 3 s. Informa fase (setup, dispatch, Vulkan, KMS, restore, cleanup) una vez por atasco y progreso cuando se reanuda. No modifica recursos ni ejecuta kills, no sustituye la recuperacion del seat, tampoco garantiza recuperacion de un driver colgado. El watchdog externo y la UI de alerta siguen pendientes.
+
+| Regla | Prioridad | Contrato | Gate |
+|---|---|---|---|
+| GUARD-01 | P0 | Guardian reporta atasco externo a la ruta del renderer; nunca confirma una operacion que no observo. | Inyeccion de bloqueo, un aviso, estado identificado, nada liberado por timeout. |
+| GUARD-02 | P0 | Un fallo cliente se aisla sin cerrar el proceso; un fallo de GPU o KMS entra en rescate, nunca en liberacion especulativa. | Error de cliente y fallo real de driver diferenciados; sesion recuperable. |
+| GUARD-03 | P0 | No enviar senales, matar juegos, alterar OOM o relojes solo por consumo; autoridad de recuperacion separada. | Auditoria de llamadas y prueba de sobrecarga sin kill. |
+| GUARD-04 | P0 | Un watchdog externo al proceso debe quedar disponible ante bloqueo de driver que impida incluso recuperar o reportar. | Inyeccion de proceso no responsivo y escalamiento con autorizacion de sesion; nunca matar proceso ajeno. |
+| GUARD-05 | P1 | El trabajador duerme en reposo y se despierta por cambios de estado o plazo; no sondeo rapido residente. | 60 s idle, contar despertares, ciclos y RSS del worker. |
+| GUARD-06 | P1 | Registrar fase, plazo y clase de fallo; avisos deduplicados y progreso cuando se reanuda, sin datos privados. | Inyeccion de atasco y recuperacion; un aviso por episodio. |
+| GUARD-07 | P1 | El reloj es monotonico; progreso real renueva plazo, no un heartbeat artificial que oculte bloqueo. | Pruebas de reloj y eventos desordenados. |
+| GUARD-08 | P2 | Diagnostico util para usuario en informe y centro de control cuando corresponda; no alerta cosmetica por cada frame. | Simular fallo; aviso y opcion recuperar sin spam. |
+
+## Integracion 0.54 final: lotes B-E
+
+- B: fence pendiente conservado por generacion de escena, espera conjunta Wayland/entrada/fence, timeout de 5 s, ventana invalida minimizada mediante politica existente; conservar frente y proceso. 63 KMS + 9 Wayland + 10 pruebas especiales en QEMU (lote B). No prueba DMA RTX real.
+- C: `src/frame_transaction.rs` no_std con identidad, dos slots y estados libres/renderizado/GPU-listo/flip-pendiente/visible. Integrado antes de redraw, despues de fence y tras confirmacion de framebuffer en commit bloqueante. Sin nuevo camino asincrono. 47 pruebas de core.
+- D: consulta SYNC_IOC_FILE_INFO con status 0/1/<0 (un fence senalado puede fallar). ABI Linux validada contra headers, 56 bytes, ioctl 0xc0383e04; descriptor memfd ordinario rechazado.
+- E: guardian Rust report-only integrado en session, etapas de render/commit/restauracion/limpieza. Worker aparcado, tres pruebas incluyendo atasco real inyectado: un aviso, sin senales ni liberacion, no es watchdog externo. 67 KMS + 9 Wayland + 47 core y variante no-XWayland/no-alloc PASS, ABI Linux validada. Fuente exacta b8954fabb849c4588f1cdb3778c9a01d01fa8cad0cca65f5c048a557abd74d83, ELF 8d21198330e36fae2c7c8f8188d872063b6da6547665bca2555b3e1d8ebda451.
+- El modelo no afirma direct scanout, commit no bloqueante, explicit sync Wayland ni recuperacion de un driver totalmente bloqueado. Ensayo RTX y ciclos fisicos pendientes. 132 reglas/14 dominios, 57 P0.
+
+Regresion E QEMU exit 0: 10/10 pruebas especiales, 8 flips virtuales confirmados, `GRAFITO_OUTPUT_TRANSACTIONS completed=8 pending=false front=0`, guardia iniciada y detenida con alarms=0 en todas las sesiones de laboratorio. 133 pruebas de Rust/Linux contando 67 KMS, 9 Wayland, 47 core y 10 guest; ABI C validada por separado. [Informe](../evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-qemu-report.txt). No prueba que DMA cliente RTX, direct scanout o ciclos fisicos esten verificados.

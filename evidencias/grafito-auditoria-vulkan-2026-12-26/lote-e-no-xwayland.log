@@ -1,0 +1,18 @@
+   Compiling grafito-kms-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-e/kms-lab)
+    Checking ultra-compositor-core v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-e)
+    Checking grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-e/wayland-lab)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> /workspace/scratch/5d7a9f2ad346/src-054-lote-e/wayland-lab/src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 1.26s

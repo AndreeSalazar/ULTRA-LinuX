@@ -1,0 +1,51 @@
+   Compiling ultra-compositor-core v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-b)
+    Finished `release` profile [optimized] target(s) in 5.72s
+     Running unittests src/lib.rs (/workspace/scratch/5d7a9f2ad346/buildenv/target/release/build/ultra-compositor-core/a4166db627bbe172/out/ultra_compositor_core-a4166db627bbe172)
+
+running 43 tests
+test adaptive::tests::adapts_to_resized_and_portrait ... ok
+test adaptive::tests::crowded_workspace_caps_tiles ... ok
+test controls::desktop_standard_tests::super_q_consumes_both_transitions ... ok
+test controls::tests::control_moves_and_returns_window_then_requests_close ... ok
+test controls::tests::explicit_boost_not_accidental ... ok
+test controls::tests::mute_and_zero_are_independent ... ok
+test controls::tests::numpad_snap_chords_and_ordinary_input ... ok
+test controls::tests::shortcut_press_release_consumed_only_on_matching_chord ... ok
+test controls::tests::shortcuts_move_and_media ... ok
+test daily_windows_tests::minimize_retains_and_cycle_restores_client ... ok
+test decoration::tests::subtract_has_exact_area ... ok
+test dock::tests::bounded_identity_and_status ... ok
+test decoration::tests::body_and_buttons_share_exact_geometry ... ok
+test dock::tests::task_view_tracks_other_workspaces_and_minimized_clients ... ok
+test input::drag_tests::move_and_resize_stay_in_work_area ... ok
+test input::tests::key_tracks_focus_and_rejects_repeats_or_invalid_codes ... ok
+test input::tests::motion_clamps_and_routes_to_visible_tile ... ok
+test input::tests::nonactive_workspace_cannot_receive_pointer ... ok
+test invoke_wait::tests::admission_rejects_bad_inputs_and_overflow ... ok
+test invoke_wait::tests::cancellation_does_not_release ... ok
+test invoke_wait::tests::success_and_duplicate ... ok
+test input::tests::cached_route_matches_rebuilt_layout ... ok
+test invoke_wait::tests::timeout_does_not_release ... ok
+test input::tests::buttons_validate_and_release ... ok
+test tests::alloc_compatibility_matches_fixed_layout ... ok
+test tests::crowded_auto_focus_and_snap_conflicts ... ok
+test tests::dialog_cycles_and_family_workspace_invariants ... ok
+test tests::dense_remove_keeps_order_and_reuses_slot ... ok
+test tests::floating_clips_to_output ... ok
+test tests::focus_cycle_wraps ... ok
+test tests::frame_gate_coalesces_and_idle_sleeps ... ok
+test tests::fullscreen_dialogs_center_and_restore_focus ... ok
+test tests::maximized_dialog_keeps_parent_and_chrome_state ... ok
+test tests::hidden_workspace_does_not_render ... ok
+test tests::fullscreen_only_visible_and_per_workspace ... ok
+test tests::keypad_snap_exact_and_resize_safe ... ok
+test tests::nine_workspaces ... ok
+test tests::maximize_is_not_fullscreen_and_restores_layout ... ok
+test tests::tiled_geometry_is_bounded_and_disjoint ... ok
+test tests::move_and_unmap_restore_focus ... ok
+test tests::layout_recovers_after_capacity_and_geometry_errors ... ok
+test tests::too_small_output_fails_without_panic ... ok
+test tests::map_rejects_invalid_duplicate_and_capacity ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

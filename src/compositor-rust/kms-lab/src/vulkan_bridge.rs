@@ -99,6 +99,7 @@ impl Drop for Gpu<'_> {
     fn drop(&mut self) {
         unsafe {
             if self.submitted {
+                crate::guardian::mark(crate::guardian::Stage::Cleanup);
                 let _ = self.dev.device_wait_idle();
             }
             if self.fence != vk::Fence::null() {
@@ -783,7 +784,7 @@ pub fn test(
             blob,
             if persistent{0}else{60000},
             pump,
-            &mut |front| {
+            &mut |front,ownership| {
                 use crate::direct_present::Step;
                 let dispatch_begin=std::time::Instant::now();
                 if let Some(s) = server.as_mut() {
@@ -904,22 +905,40 @@ pub fn test(
                 let prepare_begin=std::time::Instant::now();
                 let show_shm=server.as_ref().is_some_and(|s|s.has_shm_clients());
                 let atlas_info=server.as_ref().filter(|_|show_shm).map(|s|(s.atlas_generation,s.atlas().len() as u64));
+                use crate::dma_client::Blocked;
+                let (clients,ready_dma,blocked)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){
+                    d.borrow_mut().prepare(s.dma_windows(),s.generation)
+                }else{(Vec::new(),0,server.as_ref().and_then(|s|s.dma_windows().iter().find(|w|!w.visible.is_empty())).map(|w|Blocked::Invalid(w.id)))};
+                let prepare_elapsed=prepare_begin.elapsed();
+                let setup_begin=std::time::Instant::now();
+                // Front remains unchanged and no callback for an unseen scene.
+                if let Some(blocked)=blocked {
+                    dma_retry_wall.record(prepare_elapsed);
+                    dma_deferred=dma_deferred.saturating_add(1);
+                    scene_dirty=true;
+                    match blocked {
+                        Blocked::Pending(_)=>{
+                            if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){
+                                let d=d.borrow();let wait_begin=std::time::Instant::now();
+                                s.wait_for_dma_activity(inputs,d.pending_fds())?;
+                                event_wait_wall.record(wait_begin.elapsed());
+                                return Ok(Step::AlreadyWaited);
+                            }
+                        }
+                        Blocked::Invalid(id)|Blocked::TimedOut(id)=>{
+                            let reason=if matches!(blocked,Blocked::Invalid(_)){"invalid"}else{"timeout"};
+                            if server.as_mut().is_some_and(|s|s.quarantine_dma_window(id)){
+                                if let Some(d)=importer.as_ref(){let mut d=d.borrow_mut();d.quarantines=d.quarantines.saturating_add(1);}
+                                eprintln!("GRAFITO_DMA_QUARANTINE id={id} reason={reason} minimized=true client_alive=true retained_front=true");
+                            }else{return Err("DMA quarantine failed; restore session".into());}
+                        }
+                    }
+                    return Ok(Step::Idle);
+                }
                 let texture = overlay
                     .as_mut()
                     .zip(server.as_ref())
                     .map(|(o, s)| (o, s.atlas(), s.atlas_generation,show_shm));
-                let (clients,ready_dma,retry)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{(Vec::new(),0,server.as_ref().is_some_and(|s|!s.dma_windows().is_empty()))};
-                let prepare_elapsed=prepare_begin.elapsed();
-                let setup_begin=std::time::Instant::now();
-                // Never replace a complete front buffer with a partial scene merely
-                // because a producer fence is not signalled yet. Retry on the next
-                // input/seat iteration without acknowledging an unseen frame.
-                if retry {
-                    dma_retry_wall.record(prepare_elapsed);
-                    dma_deferred=dma_deferred.saturating_add(1);
-                    scene_dirty=true;
-                    return Ok(Step::Idle);
-                }
                 if let Some(s)=server.as_ref(){
                     if !s.fullscreen(){probed_fullscreen=false;}
                     if persistent&&s.fullscreen()&&!probed_fullscreen&&preflight_attempts<8
@@ -966,7 +985,11 @@ pub fn test(
                 }else{None};
                 let setup_elapsed=setup_begin.elapsed();
                 let draw_begin=std::time::Instant::now();
+                let tx=ownership.begin(1-front).map_err(|e|format!("frame begin: {e:?}"))?;
+                crate::guardian::mark(crate::guardian::Stage::Vulkan);
                 let fence_wait=redraw(back, q, w, h, &input.shell, if input.shell.gaming||opaque_cover{None}else{wallpaper.as_mut()},texture,&clients,opaque_cover,top_texture,capture.as_mut())?;
+                // redraw returns only after this GPU fence succeeded.
+                ownership.gpu_ready(tx).map_err(|e|format!("frame GPU ready: {e:?}"))?;
                 if opaque_cover{hidden_base_skips+=1;}
                 if capture.is_none(){
                     let draw_elapsed=draw_begin.elapsed();
@@ -999,7 +1022,7 @@ pub fn test(
                 waiting_for_flip = server.is_some();
                 pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
                 pending_dma=ready_dma;
-                Ok(Step::Flip)
+                Ok(Step::Flip(tx))
             },
         )?;
         println!("GRAFITO_RENDER_STATS hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
@@ -1025,7 +1048,7 @@ pub fn test(
         let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         if persistent{println!("GRAFITO_TELEMETRY compositor_pss_kib={:?} system_used_mib={:?} cpu_percent={:?}",telemetry.pss_kib,telemetry.used_mib,telemetry.cpu_percent);}
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
-        if let Some(d)=importer.as_ref(){let d=d.borrow();let c=d.cache_stats();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0 live={} referenced_bytes={} peak_live={} peak_referenced_bytes={} pruned={} pruned_bytes={}",d.imports,d.draws,c.live,c.referenced_bytes,c.peak_live,c.peak_referenced_bytes,c.pruned,c.pruned_bytes);}
+        if let Some(d)=importer.as_ref(){let d=d.borrow();let c=d.cache_stats();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0 live={} referenced_bytes={} peak_live={} peak_referenced_bytes={} pruned={} pruned_bytes={} fence_exports={} fence_reuses={} quarantines={}",d.imports,d.draws,c.live,c.referenced_bytes,c.peak_live,c.peak_referenced_bytes,c.pruned,c.pruned_bytes,d.fence_exports,d.fence_reuses,d.quarantines);}
         drop(apps);drop(server);drop(importer);drop(overlay);
         second.cleanup()?;
     } else if present {

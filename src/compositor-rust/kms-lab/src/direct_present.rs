@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One blocking atomic scanout, bounded hold, exact rollback, seat dispatch.
 use crate::{gbm_path, Card, Props, Res};
+use ultra_compositor_core::frame_transaction::{FrameId,Output};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -86,6 +87,7 @@ struct Saved<'a> {
 impl Drop for Saved<'_> {
     fn drop(&mut self) {
         if self.committed {
+            crate::guardian::mark(crate::guardian::Stage::Restore);
             if (self.pump)(0).is_ok() {
                 match self.card.atomic_commit(FLAGS, self.restore.clone()) {
                     Ok(()) => eprintln!("GRAFITO_EMERGENCY_RESTORE_COMMIT"),
@@ -106,7 +108,7 @@ pub enum Step {
     /// The step has already blocked on a bounded readiness wait.
     /// Do not delay the event by waiting again on the seat socket.
     AlreadyWaited,
-    Flip,
+    Flip(FrameId),
     Stop,
 }
 /// Only unresolved work (e.g. an unsignalled DMA fence) or an unbound
@@ -136,7 +138,7 @@ pub fn once(
         new_blob,
         hold_ms,
         pump,
-        &mut |_| Ok(Step::Idle),
+        &mut |_,_| Ok(Step::Idle),
     )
 }
 pub fn loop_frames(
@@ -149,7 +151,7 @@ pub fn loop_frames(
     new_blob: u64,
     hold_ms: u64,
     pump: &dyn Fn(i32) -> Res<()>,
-    step: &mut dyn FnMut(usize) -> Res<Step>,
+    step: &mut dyn FnMut(usize,&mut Output) -> Res<Step>,
 ) -> Res<()> {
     if (!(1000..=60000).contains(&hold_ms) && !(hold_ms==0 && fbs.len()==2))
         || !(1..=2).contains(&fbs.len())
@@ -188,6 +190,7 @@ pub fn loop_frames(
         committed: false,
         pump,
     };
+    crate::guardian::mark(crate::guardian::Stage::Kms);
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, req.clone())?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;
@@ -215,6 +218,7 @@ pub fn loop_frames(
     if matches{crate::telemetry::startup_mark("first_modeset");}
     let deadline = (hold_ms!=0).then(||Instant::now()+Duration::from_millis(hold_ms));
     if deadline.is_none(){println!("GRAFITO_SESSION_UNTIMED exit=super_shift_m");}
+    let mut ownership=Output::new();
     let mut front = 0usize;
     let mut flips = 0usize;
     let started=Instant::now();let mut last_flip=None;
@@ -233,21 +237,27 @@ pub fn loop_frames(
         if STOP.load(Ordering::Relaxed) {
             break;
         }
+        crate::guardian::mark(crate::guardian::Stage::Dispatch);
         let begin_step=Instant::now();
-        let action=step(front)?;
+        let action=step(front,&mut ownership)?;
+        if !matches!(action,Step::Flip(_))&&!ownership.is_idle(){return Err("unretired render transaction".into());}
         match action {
             Step::Idle | Step::AlreadyWaited => {
+                crate::guardian::idle();
                 if action==Step::AlreadyWaited{waited_rounds=waited_rounds.saturating_add(1);}
                 if let Some(ms)=extra_idle_seat_wait(action,fbs.len()==2){pump(ms)?;extra_yields=extra_yields.saturating_add(1);}
             }
             Step::Stop => break,
-            Step::Flip if fbs.len() == 2 => {
+            Step::Flip(tx) if fbs.len() == 2 => {
                 step_ready.record(begin_step.elapsed());
                 let back = 1 - front;
+                if ownership.visible()!=front{return Err("output ownership mismatch".into());}
                 pump(0)?;
+                ownership.queue(tx).map_err(|e|format!("frame admission: {e:?}"))?;
                 // Blocking atomic commit retires the previous scanout before its buffer is reused.
                 let mut flip = AtomicModeReq::new();
                 flip.add_raw_property(plane.into(), fbprop, u32::from(fbs[back]) as u64);
+                crate::guardian::mark(crate::guardian::Stage::Kms);
                 let begin_commit=Instant::now();
                 card.atomic_commit(AtomicCommitFlags::empty(), flip)?;
                 kms_wait.record(begin_commit.elapsed());
@@ -258,6 +268,9 @@ pub fn loop_frames(
                     return Err("page flip framebuffer mismatch".into());
                 }
                 post_query.record(begin_query.elapsed());
+                // Only the matched hardware framebuffer may retire the prior front.
+                let retired=ownership.presented(tx,back).map_err(|e|format!("frame completion: {e:?}"))?;
+                if retired!=front{return Err("frame retirement mismatch".into());}
                 front = back;
                 flips += 1;
                 if flips==1{crate::telemetry::startup_mark("first_flip");}
@@ -276,21 +289,24 @@ pub fn loop_frames(
                     window_time=now;window_flips=0;interval_window=Timing::default();window_late=0;window_idle_or_slow=0;
                 }
             }
-            Step::Flip => return Err("flip requires two framebuffers".into()),
+            Step::Flip(_) => return Err("flip requires two framebuffers".into()),
         }
     }
     if fbs.len() == 2 {
         println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
+        println!("GRAFITO_OUTPUT_TRANSACTIONS completed={flips} pending={} front={} scope=blocking_commit_verified",!ownership.is_idle(),ownership.visible());
         let active_fps=if active.sum_us>0{1_000_000.0*active.count as f64/active.sum_us as f64}else{0.};
         let wall_fps=flips as f64/started.elapsed().as_secs_f64().max(0.001);
         println!("GRAFITO_FRAME_TIMING measured_hz={} native_millihz={exact_mhz} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={} wall_fps={wall_fps:.2} active_late_intervals={late_active} kms_commit_mean_us={} kms_commit_p95_ms={:?} scope=host_completed_flips",mode.vrefresh(),active.count,active.percentile_ms(50).unwrap_or(0),active.percentile_ms(95).unwrap_or(0),started.elapsed().as_millis(),kms_wait.mean_us(),kms_wait.percentile_ms(95));
         println!("GRAFITO_PRESENT_PHASES ready_steps={} step_mean_us={} step_p95_ms={:?} kms_query_mean_us={} kms_query_p95_ms={:?} event_waited_rounds={waited_rounds} extra_seat_yields={extra_yields} scope=host_completed_flips",step_ready.count,step_ready.mean_us(),step_ready.percentile_ms(95),post_query.mean_us(),post_query.percentile_ms(95));
 
     }
+    crate::guardian::mark(crate::guardian::Stage::Restore);
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;
     card.atomic_commit(FLAGS, saved.restore.clone())?;
     saved.committed = false;
+    crate::guardian::mark(crate::guardian::Stage::Cleanup);
     let after = card.get_crtc(crtc)?;
     if after.mode().map(timing) != prior.mode().map(timing)
         || after.framebuffer() != prior.framebuffer()
@@ -317,7 +333,8 @@ mod timing_tests{
         assert_eq!(extra_idle_seat_wait(Step::AlreadyWaited,true),None);
         assert_eq!(extra_idle_seat_wait(Step::Idle,true),Some(1)); // DMA retry
         assert_eq!(extra_idle_seat_wait(Step::Idle,false),None); // single buffer pre-wait
-        assert_eq!(extra_idle_seat_wait(Step::Flip,true),None);
+        let mut o=Output::new();let tx=o.begin(1).unwrap();
+        assert_eq!(extra_idle_seat_wait(Step::Flip(tx),true),None);
         assert_eq!(extra_idle_seat_wait(Step::Stop,true),None);
     }
     #[test]fn bounded_host_intervals(){

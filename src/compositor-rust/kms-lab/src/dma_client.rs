@@ -4,7 +4,7 @@
 //! the compositor completes its submission before releasing a client buffer.
 use ash::vk;
 use grafito_wayland_lab::native::{AllocatorBuffer,DmaFormat,DmaFourcc,DmaModifier,DmaWindow,Dmabuf,WeakDmabuf};
-use std::{collections::HashMap,os::fd::{AsRawFd,FromRawFd,IntoRawFd,OwnedFd}};
+use std::{collections::HashMap,os::fd::{AsFd,AsRawFd,BorrowedFd,FromRawFd,IntoRawFd,OwnedFd},time::{Duration,Instant}};
 use crate::Res;
 const DMA:vk::ExternalMemoryHandleTypeFlags=vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
 const MAX_BYTES:u64=256*1024*1024;
@@ -46,8 +46,12 @@ pub struct Importer {
     pub imports:u64,
     pub draws:u64,
     cache:CacheStats,
+    pending:HashMap<WeakDmabuf,OwnedFd>,
+    pending_generation:Option<u64>,
+    blocked:Option<(u64,Instant)>,
+    pub fence_exports:u64, pub fence_reuses:u64, pub quarantines:u64,
 }
-impl Drop for Importer{fn drop(&mut self){unsafe{let _=self.dev.device_wait_idle();} self.images.clear();}}
+impl Drop for Importer{fn drop(&mut self){crate::guardian::mark(crate::guardian::Stage::Cleanup);unsafe{let _=self.dev.device_wait_idle();} self.images.clear();}}
 struct Texture {
     dev:ash::Device,
     image:vk::Image,
@@ -72,17 +76,37 @@ fn dma_fence(d:&Dmabuf)->Res<OwnedFd>{
     // _IOWR('b', 2, struct dma_buf_export_sync_file), Linux x86_64.
     // Reject ordinary files masquerading as buffers; no mapping or CPU read.
     let mut info=ExportSyncFile{flags:1,fd:-1};
-    if unsafe{libc::ioctl(f.as_raw_fd(),0xc0086202u64,&mut info)}!=0||info.fd<0{
+    if unsafe{libc::ioctl(f.as_raw_fd(),0xc0086202u64,&mut info)}!=0{
         return Err(std::io::Error::last_os_error().into());
     }
+    if info.fd<0{return Err(std::io::Error::new(std::io::ErrorKind::InvalidData,"dma fence fd missing").into());}
     Ok(unsafe{OwnedFd::from_raw_fd(info.fd)})
 }
-fn ready(d:&Dmabuf)->Res<bool>{
-    let f=dma_fence(d)?;
-    let mut poll=libc::pollfd{fd:f.as_raw_fd(),events:libc::POLLIN,revents:0};
-    let r=unsafe{libc::poll(&mut poll,1,0)};
-    if r<0{return Err(std::io::Error::last_os_error().into());}
-    Ok(r==1&&poll.revents&libc::POLLIN!=0&&poll.revents&(libc::POLLERR|libc::POLLNVAL)==0)
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum FenceState { Ready, Pending, Invalid }
+/// Linux sync_file UAPI: a signaled fence can also represent producer failure.
+/// Poll is a wake notification only; query aggregate status without allocating
+/// the optional per-fence array. See include/uapi/linux/sync_file.h.
+#[repr(C)]
+struct SyncFileInfo { name:[u8;32], status:i32, flags:u32, num_fences:u32, pad:u32, fence_info:u64 }
+const SYNC_IOC_FILE_INFO:libc::c_ulong=0xc0383e04;
+const _:()=assert!(core::mem::size_of::<SyncFileInfo>()==56);
+fn sync_state(result:i32,status:i32,transient:bool)->FenceState{
+    if result!=0{return if transient{FenceState::Pending}else{FenceState::Invalid};}
+    match status{1=>FenceState::Ready,0=>FenceState::Pending,_=>FenceState::Invalid}
+}
+fn query_fence(f:&OwnedFd)->FenceState{
+    let mut info=SyncFileInfo{name:[0;32],status:0,flags:0,num_fences:0,pad:0,fence_info:0};
+    let result=unsafe{libc::ioctl(f.as_raw_fd(),SYNC_IOC_FILE_INFO,&mut info)};
+    let transient=result!=0&&matches!(std::io::Error::last_os_error().kind(),std::io::ErrorKind::Interrupted|std::io::ErrorKind::WouldBlock);
+    sync_state(result,info.status,transient)
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Blocked { Pending(u64), Invalid(u64), TimedOut(u64) }
+const MAX_PENDING:Duration=Duration::from_secs(5);
+fn pending_outcome(previous:&mut Option<(u64,Instant)>,id:u64,now:Instant)->Blocked{
+    if previous.as_ref().is_none_or(|(old,_)|*old!=id){*previous=Some((id,now));}
+    if previous.as_ref().is_some_and(|(_,since)|now.saturating_duration_since(*since)>=MAX_PENDING){Blocked::TimedOut(id)}else{Blocked::Pending(id)}
 }
 fn valid_size(w:i32,h:i32,stride:u32,offset:u32)->bool{
     (1..=4096).contains(&w)&&(1..=4096).contains(&h)&&u64::from(stride)>=w as u64*4
@@ -136,7 +160,7 @@ impl Importer {
                 }
             }
         }
-        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default()})
+        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default(),pending:HashMap::new(),pending_generation:None,blocked:None,fence_exports:0,fence_reuses:0,quarantines:0})
     }
     pub fn formats(&self)->Vec<DmaFormat>{self.formats.iter().map(|f|DmaFormat{code:f.code,modifier:DmaModifier::from(f.modifier)}).collect()}
     pub fn cache_stats(&self)->CacheStats{
@@ -206,19 +230,49 @@ impl Importer {
         println!("GRAFITO_CLIENT_DMA_IMPORT {}x{} fourcc={:?} modifier=0x{:x}",size.w,size.h,fmt.code,format.modifier);
         Ok(())
     }
-    pub fn prepare(&mut self,windows:&[DmaWindow])->(Vec<DrawClient>,usize,bool){
-        let mut draws=Vec::new();let mut ready_surfaces=0;let mut retry=false;
+    /// A pending sync-file is a snapshot of the producer dependency. Re-use
+    /// only while the scene/commit generation is unchanged; never cache Ready.
+    pub fn pending_fds(&self)->impl Iterator<Item=BorrowedFd<'_>>{
+        self.pending.values().map(|fd|fd.as_fd())
+    }
+    pub fn prepare(&mut self,windows:&[DmaWindow],generation:u64)->(Vec<DrawClient>,usize,Option<Blocked>){
+        if self.pending_generation!=Some(generation){self.pending.clear();self.pending_generation=Some(generation);}
+        let mut draws=Vec::new();let mut ready_surfaces=0;let mut pending_id=None;
         for w in windows {
             if w.visible.is_empty(){continue;}
-            let Some(t)=self.images.get(&w.buffer.weak()) else{retry=true;continue;};
-            if !ready(&w.buffer).unwrap_or(false){retry=true;continue;}
+            let key=w.buffer.weak();
+            let Some(t)=self.images.get(&key) else{self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));};
+            if !self.pending.contains_key(&key){
+                match dma_fence(&w.buffer){
+                    Ok(fd)=>{self.fence_exports=self.fence_exports.saturating_add(1);self.pending.insert(w.buffer.weak(),fd);}
+                    Err(e)=>{
+                        if e.downcast_ref::<std::io::Error>().is_some_and(|e|matches!(e.kind(),std::io::ErrorKind::Interrupted|std::io::ErrorKind::WouldBlock)){
+                            pending_id.get_or_insert(w.id);continue;
+                        }
+                        self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));
+                    }
+                }
+            }else{self.fence_reuses=self.fence_reuses.saturating_add(1);}
+            let state=query_fence(&self.pending[&key]);
+            match state{
+                FenceState::Pending=>{pending_id.get_or_insert(w.id);continue;}
+                FenceState::Invalid=>{self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));}
+                FenceState::Ready=>{self.pending.remove(&key);}
+            }
             ready_surfaces+=1;
             for r in &w.visible{
                 draws.push(DrawClient{image:t.image,set:t.set,origin:w.origin,size:w.size,clip:(r.x(),r.y(),r.width(),r.height())});
             }
         }
-        self.draws+=draws.len() as u64;(draws,ready_surfaces,retry)
+        if let Some(id)=pending_id {
+            let outcome=pending_outcome(&mut self.blocked,id,Instant::now());
+            if matches!(outcome,Blocked::TimedOut(_)){self.pending.clear();self.blocked=None;}
+            return (Vec::new(),0,Some(outcome));
+        }
+        self.blocked=None;self.pending.clear();
+        self.draws+=draws.len() as u64;(draws,ready_surfaces,None)
     }
+
 }
 pub struct DrawClient{image:vk::Image,pub set:vk::DescriptorSet,origin:(i32,i32),size:(i32,i32),clip:(u32,u32,u32,u32)}
 fn range()->vk::ImageSubresourceRange{vk::ImageSubresourceRange::default().aspect_mask(vk::ImageAspectFlags::COLOR).level_count(1).layer_count(1)}
@@ -295,3 +349,29 @@ mod tests{use super::*;#[test]fn input_bounds(){assert!(valid_size(1920,1080,768
     assert!(!exact_geometry((0,0),(1920,1080),1920,1080,full,&[(0,0,960,1080),(960,0,960,1080)]));
 }
 #[test]fn clip_physical(){let d=DrawClient{image:vk::Image::null(),set:vk::DescriptorSet::null(),origin:(30,54),size:(1220,568),clip:(30,54,1220,568)};let(v,s)=d.bounds(1920,1080,1280,720).unwrap();assert_eq!(v.x,45.);assert_eq!(s.extent.width,1830);assert_eq!(s.offset.y,81);}}
+
+#[cfg(test)]
+mod fault_tests{
+    use super::*;
+    #[test]fn fences_distinguish_pending_ready_and_permanent_error(){
+        assert_eq!(sync_state(0,0,false),FenceState::Pending);
+        assert_eq!(sync_state(-1,0,true),FenceState::Pending);
+        assert_eq!(sync_state(-1,0,false),FenceState::Invalid);
+        assert_eq!(sync_state(0,1,false),FenceState::Ready);
+        assert_eq!(sync_state(0,-libc::EIO,false),FenceState::Invalid);
+        assert_eq!(sync_state(0,-libc::ETIME,false),FenceState::Invalid);
+        assert_eq!(sync_state(0,2,false),FenceState::Invalid);
+    }
+    #[test]fn ordinary_fd_cannot_be_a_successful_sync_file(){
+        let raw=unsafe{libc::memfd_create(c"grafito-not-sync".as_ptr(),libc::MFD_CLOEXEC)};
+        assert!(raw>=0);let fd=unsafe{OwnedFd::from_raw_fd(raw)};
+        assert_eq!(query_fence(&fd),FenceState::Invalid);
+    }
+    #[test]fn timeout_is_per_blocking_window_and_never_signals_completion(){
+        let start=Instant::now();let mut blocked=None;
+        assert_eq!(pending_outcome(&mut blocked,1,start),Blocked::Pending(1));
+        assert_eq!(pending_outcome(&mut blocked,1,start+Duration::from_secs(4)),Blocked::Pending(1));
+        assert_eq!(pending_outcome(&mut blocked,1,start+MAX_PENDING),Blocked::TimedOut(1));
+        assert_eq!(pending_outcome(&mut blocked,2,start+MAX_PENDING),Blocked::Pending(2));
+    }
+}

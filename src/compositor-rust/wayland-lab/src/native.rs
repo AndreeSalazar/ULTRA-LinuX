@@ -13,6 +13,7 @@ pub struct Decoration {
     pub visible:Vec<Rect>,
 }
 pub struct DmaWindow {
+    pub id:u64,
     pub buffer:Dmabuf,
     pub origin:(i32,i32),
     pub clip:Rect,
@@ -336,6 +337,18 @@ impl NativeSession {
         Ok(())
     }
     pub fn dma_windows(&self)->&[DmaWindow]{&self.dma_windows}
+    /// Keep the client alive but hide an unsampleable window. Reflow through
+    /// the existing desktop policy; no incomplete frame is acknowledged.
+    pub fn quarantine_dma_window(&mut self,id:u64)->bool{
+        if !self.dma_windows.iter().any(|w|w.id==id&&!w.visible.is_empty()){return false;}
+        if self.state.policy.minimize(id).is_err(){return false;}
+        self.state.release_unfocused_constraint(None);
+        self.state.reflow();
+        let focus=self.state.policy.focused().and_then(|id|self.state.windows.iter().find(|w|w.id==id)).and_then(|w|KeyboardFocus::for_window(&w.window));
+        if let Some(kbd)=self.state.seat.get_keyboard(){kbd.set_focus(&mut self.state,focus,SERIAL_COUNTER.next_serial());}
+        self.state.policy.invalidate_output();self.dirty=true;true
+    }
+
     pub fn decorations(&self)->&[Decoration]{&self.decorations}
     fn update_decorations(&mut self){
         self.decorations.clear();
@@ -552,13 +565,18 @@ impl NativeSession {
     /// Sleep until Wayland or physical input is ready. Seat revocation is checked
     /// by the outer compositor at least every 40 ms (no indefinite idle sleep).
     pub fn wait_for_activity(&self,files:&[std::fs::File])->Result<()>{
+        self.wait_for_dma_activity(files,core::iter::empty())
+    }
+    pub fn wait_for_dma_activity<'a>(&self,files:&[std::fs::File],dma:impl Iterator<Item=std::os::fd::BorrowedFd<'a>>)->Result<()>{
         use rustix::event::{poll,PollFd,PollFlags,Timespec};
-        let mut fds=Vec::with_capacity(files.len()+2);
+        let dma:Vec<_>=dma.collect();
+        let mut fds=Vec::with_capacity(files.len()+dma.len()+3);
         fds.push(PollFd::new(&self.listener,PollFlags::IN));
         fds.push(PollFd::new(&self.display,PollFlags::IN));
         #[cfg(feature = "xwayland")]
         if let Some(loop_)=self.xloop.as_ref(){fds.push(PollFd::new(loop_,PollFlags::IN));}
         for f in files {fds.push(PollFd::new(f,PollFlags::IN));}
+        for f in &dma {fds.push(PollFd::new(f,PollFlags::IN));}
         match poll(&mut fds,Some(&Timespec{tv_sec:0,tv_nsec:40_000_000})){
             Ok(_)=>Ok(()),Err(rustix::io::Errno::INTR)=>Ok(()),Err(e)=>Err(e.into()),
         }
@@ -614,7 +632,7 @@ impl NativeSession {
                 let d=smithay::wayland::dmabuf::get_dmabuf(b).ok()?;
                 let size=d.size();let scale=state.buffer_scale();
                 if scale<1||state.buffer_transform()!=Transform::Normal||size.w%scale!=0||size.h%scale!=0{return None}
-                Some(DmaWindow{buffer:d.clone(),origin:offset,clip,visible:vec![clip],size:(size.w/scale,size.h/scale)})
+                Some(DmaWindow{id:placement.id,buffer:d.clone(),origin:offset,clip,visible:vec![clip],size:(size.w/scale,size.h/scale)})
             }).flatten();
             if let Some(dma)=dma {
                 self.surfaces+=1;

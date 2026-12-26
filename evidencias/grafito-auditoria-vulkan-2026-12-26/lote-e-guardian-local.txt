@@ -1,0 +1,9 @@
+
+running 3 tests
+test tests::idle_never_alarms_and_deadline_is_monotone ... ok
+test tests::progress_and_stage_identity_reset_deadline ... ok
+GRAFITO_GUARDIAN_STALL stage=vulkan elapsed_ms=4010 action=report_only recovery=existing_seat_supervisor
+test tests::real_worker_reports_stall_once_without_touching_the_renderer ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

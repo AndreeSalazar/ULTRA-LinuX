@@ -16,6 +16,7 @@ mod modifier_blob;
 #[allow(unsafe_code)]
 mod native_app;
 mod telemetry;
+mod guardian;
 #[allow(unsafe_code)]
 mod native_input;
 #[allow(unsafe_code)]
@@ -214,6 +215,7 @@ fn run() -> Res<()> {
     }
     let path = Path::new(&a[2]);
     safe_card(path)?;
+    let _guardian=if !inspect&&mediated{let g=guardian::Guardian::start()?;guardian::mark(guardian::Stage::Setup);Some(g)}else{None};
     if mediated {
         let live = matches!(
             a[1].as_str(),
@@ -693,12 +695,15 @@ fn vm_flip(
         blob,
         0,
         pump,
-        &mut |_| {
+        &mut |front,ownership| {
             count += 1;
             if count > 8 {
                 Ok(direct_present::Step::Stop)
             } else {
-                Ok(direct_present::Step::Flip)
+                // Dumb VM buffers were CPU-filled before entering the loop.
+                let tx=ownership.begin(1-front).map_err(|e|format!("vm begin: {e:?}"))?;
+                ownership.gpu_ready(tx).map_err(|e|format!("vm ready: {e:?}"))?;
+                Ok(direct_present::Step::Flip(tx))
             }
         },
     );

@@ -102,7 +102,8 @@
         "kms-lab/src/direct_present.rs",
         "kms-lab/src/vulkan_bridge.rs",
         "wayland-lab/src/native.rs",
-        "src/invoke_wait.rs"
+        "src/invoke_wait.rs",
+        "src/frame_transaction.rs"
       ]
     },
     "FAST": {
@@ -111,6 +112,15 @@
         "kms-lab/src/direct_present.rs",
         "kms-lab/src/vulkan_bridge.rs",
         "kms-lab/src/dma_client.rs"
+      ]
+    },
+    "GUARD": {
+      "title": "Guardian Rust de progreso y recuperacion",
+      "scope": [
+        "kms-lab/src/guardian.rs",
+        "kms-lab/src/direct_present.rs",
+        "kms-lab/src/vulkan_bridge.rs",
+        "kms-lab/seat-supervisor.sh"
       ]
     }
   },
@@ -282,7 +292,8 @@
       "priority": "P0",
       "rule": "Definir estados de buffer Rust: libre, renderizando, GPU-listo, flip-pendiente, visible, retirado.",
       "gate": "Transiciones válidas exhaustivas y doble release rechazado.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
     },
     {
       "id": "SYNC-02",
@@ -322,7 +333,8 @@
       "priority": "P0",
       "rule": "Distinguir Ready, Pending y Invalid; no reintentar indefinidamente un error permanente.",
       "gate": "Fence jamás señalado, fd inválido y cliente desconectado sin congelar escritorio.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
     },
     {
       "id": "SYNC-07",
@@ -403,7 +415,8 @@
       "priority": "P1",
       "rule": "Cachear sync-file pendiente por versión de buffer y esperar de forma acotada, no reexportar en loop.",
       "gate": "Conteo FD y wakeups en fence retrasado, último frente preservado.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
     },
     {
       "id": "DMA-07",
@@ -1107,6 +1120,75 @@
       "priority": "P1",
       "rule": "No fijar presupuesto de ciclos inventado: establecer linea base y reducirla sin perder estabilidad, fidelidad o respuesta.",
       "gate": "Comparar medianas y colas con intervalos; no promover regresiones.",
+      "status": "pendiente"
+    },
+    {
+      "id": "GUARD-01",
+      "group": "GUARD",
+      "priority": "P0",
+      "rule": "Guardian reporta atasco externo a la ruta del renderer; nunca confirma una operacion que no observo.",
+      "gate": "Inyeccion de bloqueo, un aviso, estado identificado, nada liberado por timeout.",
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
+    },
+    {
+      "id": "GUARD-02",
+      "group": "GUARD",
+      "priority": "P0",
+      "rule": "Un fallo cliente se aisla sin cerrar el proceso; un fallo de GPU o KMS entra en rescate, nunca en liberacion especulativa.",
+      "gate": "Error de cliente y fallo real de driver diferenciados; sesion recuperable.",
+      "status": "pendiente"
+    },
+    {
+      "id": "GUARD-03",
+      "group": "GUARD",
+      "priority": "P0",
+      "rule": "No enviar senales, matar juegos, alterar OOM o relojes solo por consumo; autoridad de recuperacion separada.",
+      "gate": "Auditoria de llamadas y prueba de sobrecarga sin kill.",
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
+    },
+    {
+      "id": "GUARD-04",
+      "group": "GUARD",
+      "priority": "P0",
+      "rule": "Un watchdog externo al proceso debe quedar disponible ante bloqueo de driver que impida incluso recuperar o reportar.",
+      "gate": "Inyeccion de proceso no responsivo y escalamiento con autorizacion de sesion; nunca matar proceso ajeno.",
+      "status": "pendiente"
+    },
+    {
+      "id": "GUARD-05",
+      "group": "GUARD",
+      "priority": "P1",
+      "rule": "El trabajador duerme en reposo y se despierta por cambios de estado o plazo; no sondeo rapido residente.",
+      "gate": "60 s idle, contar despertares, ciclos y RSS del worker.",
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
+    },
+    {
+      "id": "GUARD-06",
+      "group": "GUARD",
+      "priority": "P1",
+      "rule": "Registrar fase, plazo y clase de fallo; avisos deduplicados y progreso cuando se reanuda, sin datos privados.",
+      "gate": "Inyeccion de atasco y recuperacion; un aviso por episodio.",
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
+    },
+    {
+      "id": "GUARD-07",
+      "group": "GUARD",
+      "priority": "P1",
+      "rule": "El reloj es monotonico; progreso real renueva plazo, no un heartbeat artificial que oculte bloqueo.",
+      "gate": "Pruebas de reloj y eventos desordenados.",
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-kms-tests.log y lote-e-core-tests.log; prototipo/implementacion segun regla, gate fisico y fallos reales pendientes"
+    },
+    {
+      "id": "GUARD-08",
+      "group": "GUARD",
+      "priority": "P2",
+      "rule": "Diagnostico util para usuario en informe y centro de control cuando corresponda; no alerta cosmetica por cada frame.",
+      "gate": "Simular fallo; aviso y opcion recuperar sin spam.",
       "status": "pendiente"
     }
   ]
