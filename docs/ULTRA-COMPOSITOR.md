@@ -1099,3 +1099,28 @@ Prueba portable: python /windows/Users/Salazar/Grafito-METAL/vivo.py --captura -
 La vista GTK mantiene render por evento final; no inicia animacion
 en vivo con procesos por fotograma. Version 0.26 respaldada.
 Sin modificar A:, EFI, Hyprland, KMS ni publicar cambios.
+
+### Grafito Vivo 0.28: texto compacto y cache de glifos
+
+Fusion vertical de corridas horizontales de cobertura alfa 4-bit
+con identicos x, ancho y alfa, sin solapamiento. Cache acotada a 512
+glifos por escena (caracter, tamano exacto, peso), reutiliza metricas
+y rectangulos. Sin dependencia adicional, atlas o cambio de shader.
+Test reconstruye cada pixel cuantizado de glifos y cache hit/miss.
+
+RTX 3060 comparativa 0.27 vs 0.28:
+* escritorio 125007 -> 101115 vertices (-19.11%)
+* inicio 152631 -> 122361 (-19.83%)
+* gestor 174759 -> 139863 (-19.97%), bytes 4893252 -> 3916164
+* mitades 74043 -> 60765 (-17.93%).
+* gestor movimiento 80ms: 174759 -> 139863.
+Los cinco PPM son identicos SHA256, incluidos los fotogramas animados.
+Gestor: 408 hits, 205 rasterizaciones; 22213 corridas -> 16397 rects.
+Esto reduce geometria, no equivale a ahorro medido de RAM o FPS.
+Linux lavapipe: escritorio, gestor y movimiento exactos; el escritorio
+historico conserva SHA 6f492f7c562dd1a24be704cd90dcee63feb626ab4c65ea3634642541ef26e839.
+23/23 tests Rust en Windows y Linux.
+
+Binario Linux SHA256 d63fa243b58e6f623ccb06ed9d64942632dd3bc47b927ac935c1c17de036b800.
+Portable vivo.py actualizado, 0.27 respaldado. Sin modificar A:, EFI,
+Hyprland, KMS ni publicar cambios.

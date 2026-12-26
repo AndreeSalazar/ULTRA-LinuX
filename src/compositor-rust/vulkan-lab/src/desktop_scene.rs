@@ -4,9 +4,10 @@
 use crate::motion::MotionFrame;
 #[path = "shell_scene.rs"]
 mod shell_scene;
-use fontdue::{Font, FontSettings};
+use fontdue::{Font, FontSettings, Metrics};
 pub use shell_scene::build_shell_transition;
 use std::f32::consts::PI;
+use std::{collections::BTreeMap, rc::Rc};
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Vertex {
@@ -29,12 +30,79 @@ fn a(mut c: Col, alpha: f32) -> Col {
 }
 const W: f32 = 1280.;
 const H: f32 = 720.;
+const GLYPH_CACHE_LIMIT: usize = 512;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct GlyphRect {
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+    alpha: u8,
+}
+struct Glyph {
+    metrics: Metrics,
+    rects: Vec<GlyphRect>,
+    horizontal_runs: usize,
+}
+#[derive(Default, Debug)]
+pub struct GlyphStats {
+    pub hits: usize,
+    pub misses: usize,
+    pub runs: usize,
+    pub rects: usize,
+}
+/// Merge only equal quantized coverage in the same contiguous columns.
+/// Rectangles are disjoint; every covered glyph pixel retains its alpha.
+fn glyph_rectangles(bitmap: &[u8], width: usize, height: usize) -> (Vec<GlyphRect>, usize) {
+    let mut out: Vec<GlyphRect> = Vec::new();
+    let mut previous: Vec<usize> = Vec::new();
+    let mut current: Vec<usize> = Vec::new();
+    let mut runs = 0;
+    for y in 0..height {
+        current.clear();
+        let mut x = 0;
+        while x < width {
+            let alpha = bitmap[y * width + x] >> 4;
+            let mut end = x + 1;
+            while end < width && bitmap[y * width + end] >> 4 == alpha {
+                end += 1;
+            }
+            if alpha != 0 {
+                runs += 1;
+                let w = end - x;
+                let idx = if let Some(&i) = previous.iter().find(|&&i| {
+                    let r = out[i];
+                    r.x == x && r.w == w && r.alpha == alpha && r.y + r.h == y
+                }) {
+                    out[i].h += 1;
+                    i
+                } else {
+                    let i = out.len();
+                    out.push(GlyphRect {
+                        x,
+                        y,
+                        w,
+                        h: 1,
+                        alpha,
+                    });
+                    i
+                };
+                current.push(idx);
+            }
+            x = end;
+        }
+        core::mem::swap(&mut current, &mut previous);
+    }
+    (out, runs)
+}
 pub struct Scene {
     pub vertices: Vec<Vertex>,
     regular: Font,
     bold: Font,
     glass: bool,
     material: Option<[f32; 4]>,
+    glyph_cache: BTreeMap<(char, u32, bool), Rc<Glyph>>,
+    pub glyph_stats: GlyphStats,
 }
 impl Scene {
     fn new(glass: bool) -> Self {
@@ -42,6 +110,8 @@ impl Scene {
             vertices: Vec::new(),
             glass,
             material: None,
+            glyph_cache: BTreeMap::new(),
+            glyph_stats: GlyphStats::default(),
             regular: Font::from_bytes(
                 include_bytes!("../assets/Inter-Regular.ttf") as &[u8],
                 FontSettings::default(),
@@ -163,32 +233,41 @@ impl Scene {
     }
     fn text(&mut self, mut x: f32, baseline: f32, text: &str, size: f32, bold: bool, color: Col) {
         for ch in text.chars() {
-            let (m, b) = if bold {
-                self.bold.rasterize(ch, size)
+            let key = (ch, size.to_bits(), bold);
+            let glyph = if let Some(g) = self.glyph_cache.get(&key) {
+                self.glyph_stats.hits += 1;
+                Rc::clone(g)
             } else {
-                self.regular.rasterize(ch, size)
+                self.glyph_stats.misses += 1;
+                let (m, b) = if bold {
+                    self.bold.rasterize(ch, size)
+                } else {
+                    self.regular.rasterize(ch, size)
+                };
+                let (rects, horizontal_runs) = glyph_rectangles(&b, m.width, m.height);
+                let g = Rc::new(Glyph {
+                    metrics: m,
+                    rects,
+                    horizontal_runs,
+                });
+                if self.glyph_cache.len() < GLYPH_CACHE_LIMIT {
+                    self.glyph_cache.insert(key, Rc::clone(&g));
+                }
+                g
             };
+            let m = &glyph.metrics;
             let left = (x + m.xmin as f32).round();
             let top = (baseline - m.ymin as f32 - m.height as f32).round();
-            for row in 0..m.height {
-                let mut p = 0;
-                while p < m.width {
-                    let value = b[row * m.width + p] >> 4;
-                    let mut end = p + 1;
-                    while end < m.width && b[row * m.width + end] >> 4 == value {
-                        end += 1
-                    }
-                    if value > 0 {
-                        self.rect(
-                            left + p as f32,
-                            top + row as f32,
-                            (end - p) as f32,
-                            1.,
-                            a(color, color[3] * value as f32 / 15.),
-                        );
-                    }
-                    p = end;
-                }
+            self.glyph_stats.runs += glyph.horizontal_runs;
+            self.glyph_stats.rects += glyph.rects.len();
+            for r in &glyph.rects {
+                self.rect(
+                    left + r.x as f32,
+                    top + r.y as f32,
+                    r.w as f32,
+                    r.h as f32,
+                    a(color, color[3] * r.alpha as f32 / 15.),
+                );
             }
             x += m.advance_width;
         }
@@ -790,6 +869,39 @@ fn contrast(a: Col, b: Col) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn glyph_merge_preserves_every_quantized_pixel_and_caches() {
+        let mut s = Scene::new(false);
+        for &(ch, size, bold) in &[
+            ('A', 28., true),
+            ('i', 15., false),
+            ('á', 12., false),
+            ('W', 36., true),
+            (' ', 13., false),
+        ] {
+            let (m, b) = if bold {
+                s.bold.rasterize(ch, size)
+            } else {
+                s.regular.rasterize(ch, size)
+            };
+            let (rects, runs) = glyph_rectangles(&b, m.width, m.height);
+            assert!(rects.len() <= runs);
+            let mut decoded = vec![0u8; b.len()];
+            for r in rects {
+                for y in r.y..r.y + r.h {
+                    for x in r.x..r.x + r.w {
+                        assert_eq!(decoded[y * m.width + x], 0);
+                        decoded[y * m.width + x] = r.alpha;
+                    }
+                }
+            }
+            assert_eq!(decoded, b.iter().map(|v| v >> 4).collect::<Vec<_>>());
+        }
+        s.text(10., 40., "AAAA", 20., true, c(0xffffff));
+        assert_eq!((s.glyph_stats.misses, s.glyph_stats.hits), (1, 3));
+        assert!(s.glyph_stats.rects < s.glyph_stats.runs);
+    }
+
     #[test]
     fn text_contrast() {
         for bg in [0x14161a, 0x191b20, 0x202329, 0x252a31] {

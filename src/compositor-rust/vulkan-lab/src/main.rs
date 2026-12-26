@@ -143,7 +143,7 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.27");
+        println!("Grafito Vulkan lab 0.28");
         return Ok(());
     }
     let mut previous_shell = None;
@@ -421,6 +421,7 @@ fn main() -> Res<()> {
             } else {
                 desktop_scene::build_frame(glass, frame)
             };
+            println!("GRAFITO_GLYPHS {:?}", scene.glyph_stats);
             let count = scene.vertices.len() as u32;
             let bytes =
                 (scene.vertices.len() * std::mem::size_of::<desktop_scene::Vertex>()) as u64;
