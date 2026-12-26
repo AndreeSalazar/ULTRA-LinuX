@@ -103,8 +103,17 @@ impl Drop for Saved<'_> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Idle,
+    /// The step has already blocked on a bounded readiness wait.
+    /// Do not delay the event by waiting again on the seat socket.
+    AlreadyWaited,
     Flip,
     Stop,
+}
+/// Only unresolved work (e.g. an unsignalled DMA fence) or an unbound
+/// laboratory idle step needs a separate yield. Seat is still dispatched
+/// at the beginning of every iteration, and before any modeset/flip.
+fn extra_idle_seat_wait(step:Step, double_buffered:bool)->Option<i32>{
+    (step==Step::Idle&&double_buffered).then_some(1)
 }
 pub fn once(
     card: &Card,
@@ -210,6 +219,8 @@ pub fn loop_frames(
     let mut flips = 0usize;
     let started=Instant::now();let mut last_flip=None;
     let mut active=Timing::default();let mut kms_wait=Timing::default();
+    let mut post_query=Timing::default();let mut step_ready=Timing::default();
+    let mut waited_rounds=0u64;let mut extra_yields=0u64;
     let mut idle_gaps=0u64;let mut late_active=0u64;
     let mut interval_window=Timing::default();let mut window_time=Instant::now();let mut window_flips=0u64;
     let mut window_late=0u64;let mut window_idle_or_slow=0u64;
@@ -222,10 +233,16 @@ pub fn loop_frames(
         if STOP.load(Ordering::Relaxed) {
             break;
         }
-        match step(front)? {
-            Step::Idle => {if fbs.len()==2{pump(1)?;}}
+        let begin_step=Instant::now();
+        let action=step(front)?;
+        match action {
+            Step::Idle | Step::AlreadyWaited => {
+                if action==Step::AlreadyWaited{waited_rounds=waited_rounds.saturating_add(1);}
+                if let Some(ms)=extra_idle_seat_wait(action,fbs.len()==2){pump(ms)?;extra_yields=extra_yields.saturating_add(1);}
+            }
             Step::Stop => break,
             Step::Flip if fbs.len() == 2 => {
+                step_ready.record(begin_step.elapsed());
                 let back = 1 - front;
                 pump(0)?;
                 // Blocking atomic commit retires the previous scanout before its buffer is reused.
@@ -234,11 +251,13 @@ pub fn loop_frames(
                 let begin_commit=Instant::now();
                 card.atomic_commit(AtomicCommitFlags::empty(), flip)?;
                 kms_wait.record(begin_commit.elapsed());
+                let begin_query=Instant::now();
                 if card.get_crtc(crtc)?.framebuffer() != Some(fbs[back])
                     || card.get_plane(plane)?.framebuffer() != Some(fbs[back])
                 {
                     return Err("page flip framebuffer mismatch".into());
                 }
+                post_query.record(begin_query.elapsed());
                 front = back;
                 flips += 1;
                 if flips==1{crate::telemetry::startup_mark("first_flip");}
@@ -265,6 +284,7 @@ pub fn loop_frames(
         let active_fps=if active.sum_us>0{1_000_000.0*active.count as f64/active.sum_us as f64}else{0.};
         let wall_fps=flips as f64/started.elapsed().as_secs_f64().max(0.001);
         println!("GRAFITO_FRAME_TIMING measured_hz={} native_millihz={exact_mhz} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={} wall_fps={wall_fps:.2} active_late_intervals={late_active} kms_commit_mean_us={} kms_commit_p95_ms={:?} scope=host_completed_flips",mode.vrefresh(),active.count,active.percentile_ms(50).unwrap_or(0),active.percentile_ms(95).unwrap_or(0),started.elapsed().as_millis(),kms_wait.mean_us(),kms_wait.percentile_ms(95));
+        println!("GRAFITO_PRESENT_PHASES ready_steps={} step_mean_us={} step_p95_ms={:?} kms_query_mean_us={} kms_query_p95_ms={:?} event_waited_rounds={waited_rounds} extra_seat_yields={extra_yields} scope=host_completed_flips",step_ready.count,step_ready.mean_us(),step_ready.percentile_ms(95),post_query.mean_us(),post_query.percentile_ms(95));
 
     }
     pump(0)?;
@@ -293,6 +313,13 @@ pub fn loop_frames(
 #[cfg(test)]
 mod timing_tests{
     use super::*;
+    #[test]fn exactly_one_idle_wait(){
+        assert_eq!(extra_idle_seat_wait(Step::AlreadyWaited,true),None);
+        assert_eq!(extra_idle_seat_wait(Step::Idle,true),Some(1)); // DMA retry
+        assert_eq!(extra_idle_seat_wait(Step::Idle,false),None); // single buffer pre-wait
+        assert_eq!(extra_idle_seat_wait(Step::Flip,true),None);
+        assert_eq!(extra_idle_seat_wait(Step::Stop,true),None);
+    }
     #[test]fn bounded_host_intervals(){
         let mut t=Timing::default();assert_eq!(t.percentile_ms(95),None);
         for us in [13_333,13_333,26_666,250_000]{t.record_us(us);}

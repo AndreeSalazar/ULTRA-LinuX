@@ -752,6 +752,16 @@ pub fn test(
         let mut hidden_base_skips=0u64;
         let mut redraw_wall=crate::direct_present::Timing::default();
         let mut fence_wall=crate::direct_present::Timing::default();
+        // Fixed-size host timing bins only, no per-frame logs or disk writes.
+        // Frame phases are recorded for completed non-screenshot draws;
+        // retries and blocking idle waits belong to their own populations.
+        let mut dispatch_wall=crate::direct_present::Timing::default();
+        let mut input_control_wall=crate::direct_present::Timing::default();
+        let mut dma_prepare_wall=crate::direct_present::Timing::default();
+        let mut scene_setup_wall=crate::direct_present::Timing::default();
+        let mut command_wall=crate::direct_present::Timing::default();
+        let mut event_wait_wall=crate::direct_present::Timing::default();
+        let mut dma_retry_wall=crate::direct_present::Timing::default();
         let mut last_report=std::time::Instant::now();
         crate::telemetry::startup_mark("apps_and_buffers_ready");
         let mut waiting_for_flip = false;
@@ -775,6 +785,7 @@ pub fn test(
             pump,
             &mut |front| {
                 use crate::direct_present::Step;
+                let dispatch_begin=std::time::Instant::now();
                 if let Some(s) = server.as_mut() {
                     if waiting_for_flip {
                         s.presented()?;
@@ -791,6 +802,11 @@ pub fn test(
                         native_generations += 1;
                     }
                 }
+                // The previous redraw waits its fence before returning. Do not retire imported textures
+                // while either frame has unresolved GPU work; this also runs on the idle path.
+                if let Some(d)=importer.as_ref(){d.borrow_mut().prune_completed(!first.gpu.submitted && !second.gpu.submitted);}
+                let dispatch_elapsed=dispatch_begin.elapsed();
+                let control_begin=std::time::Instant::now();
                 if let Some(s)=server.as_ref(){
                     input.set_top_layer_rects(s.top_layer_rects());
                     input.set_window_state(s.fullscreen(),s.maximized());
@@ -873,10 +889,19 @@ pub fn test(
                     else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=transfer_src");}
                 }
                 scene_dirty |= input.take_dirty();
+                let control_elapsed=control_begin.elapsed();
                 if !scene_dirty {
-                    if persistent&&!scene_dirty{if let Some(s)=server.as_ref(){s.wait_for_activity(inputs)?;}}
+                    if persistent{
+                        if let Some(s)=server.as_ref(){
+                            let wait_begin=std::time::Instant::now();
+                            s.wait_for_activity(inputs)?;
+                            event_wait_wall.record(wait_begin.elapsed());
+                            return Ok(Step::AlreadyWaited);
+                        }
+                    }
                     return Ok(Step::Idle);
                 }
+                let prepare_begin=std::time::Instant::now();
                 let show_shm=server.as_ref().is_some_and(|s|s.has_shm_clients());
                 let atlas_info=server.as_ref().filter(|_|show_shm).map(|s|(s.atlas_generation,s.atlas().len() as u64));
                 let texture = overlay
@@ -884,10 +909,13 @@ pub fn test(
                     .zip(server.as_ref())
                     .map(|(o, s)| (o, s.atlas(), s.atlas_generation,show_shm));
                 let (clients,ready_dma,retry)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{(Vec::new(),0,server.as_ref().is_some_and(|s|!s.dma_windows().is_empty()))};
+                let prepare_elapsed=prepare_begin.elapsed();
+                let setup_begin=std::time::Instant::now();
                 // Never replace a complete front buffer with a partial scene merely
                 // because a producer fence is not signalled yet. Retry on the next
                 // input/seat iteration without acknowledging an unseen frame.
                 if retry {
+                    dma_retry_wall.record(prepare_elapsed);
                     dma_deferred=dma_deferred.saturating_add(1);
                     scene_dirty=true;
                     return Ok(Step::Idle);
@@ -936,10 +964,17 @@ pub fn test(
                         Err(e)=>{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason={e}");None}
                     }
                 }else{None};
+                let setup_elapsed=setup_begin.elapsed();
                 let draw_begin=std::time::Instant::now();
                 let fence_wait=redraw(back, q, w, h, &input.shell, if input.shell.gaming||opaque_cover{None}else{wallpaper.as_mut()},texture,&clients,opaque_cover,top_texture,capture.as_mut())?;
                 if opaque_cover{hidden_base_skips+=1;}
-                if capture.is_none(){redraw_wall.record(draw_begin.elapsed());fence_wall.record(fence_wait);}
+                if capture.is_none(){
+                    let draw_elapsed=draw_begin.elapsed();
+                    redraw_wall.record(draw_elapsed);fence_wall.record(fence_wait);
+                    dispatch_wall.record(dispatch_elapsed);input_control_wall.record(control_elapsed);
+                    dma_prepare_wall.record(prepare_elapsed);scene_setup_wall.record(setup_elapsed);
+                    command_wall.record(draw_elapsed.saturating_sub(fence_wait));
+                }
                 if !show_shm{no_shm_frames+=1;}
                 if let Some((generation,bytes))=atlas_info{
                     if last_atlas_upload!=Some(generation){last_atlas_upload=Some(generation);atlas_uploads+=1;atlas_bytes=atlas_bytes.saturating_add(bytes);}
@@ -968,6 +1003,11 @@ pub fn test(
             },
         )?;
         println!("GRAFITO_RENDER_STATS hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
+        println!("GRAFITO_RENDER_PHASES draws={} dispatch_mean_us={} dispatch_p95_ms={:?} input_control_mean_us={} input_control_p95_ms={:?} dma_prepare_mean_us={} dma_prepare_p95_ms={:?} setup_mean_us={} setup_p95_ms={:?} command_host_mean_us={} command_host_p95_ms={:?} event_wait_count={} event_wait_mean_us={} dma_retry_count={} dma_retry_prepare_mean_us={} scope=host_cumulative_non_screenshot_draws",
+            dispatch_wall.count,dispatch_wall.mean_us(),dispatch_wall.percentile_ms(95),
+            input_control_wall.mean_us(),input_control_wall.percentile_ms(95),dma_prepare_wall.mean_us(),dma_prepare_wall.percentile_ms(95),
+            scene_setup_wall.mean_us(),scene_setup_wall.percentile_ms(95),command_wall.mean_us(),command_wall.percentile_ms(95),
+            event_wait_wall.count,event_wait_wall.mean_us(),dma_retry_wall.count,dma_retry_wall.mean_us());
         println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_copies.saturating_mul(u64::from(w)*u64::from(h)*4));
         if let Some(s) = server.as_ref() {
             if !persistent&&!saw_surface {
@@ -985,7 +1025,7 @@ pub fn test(
         let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         if persistent{println!("GRAFITO_TELEMETRY compositor_pss_kib={:?} system_used_mib={:?} cpu_percent={:?}",telemetry.pss_kib,telemetry.used_mib,telemetry.cpu_percent);}
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
-        if let Some(d)=importer.as_ref(){let d=d.borrow();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0",d.imports,d.draws);}
+        if let Some(d)=importer.as_ref(){let d=d.borrow();let c=d.cache_stats();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0 live={} referenced_bytes={} peak_live={} peak_referenced_bytes={} pruned={} pruned_bytes={}",d.imports,d.draws,c.live,c.referenced_bytes,c.peak_live,c.peak_referenced_bytes,c.pruned,c.pruned_bytes);}
         drop(apps);drop(server);drop(importer);drop(overlay);
         second.cleanup()?;
     } else if present {

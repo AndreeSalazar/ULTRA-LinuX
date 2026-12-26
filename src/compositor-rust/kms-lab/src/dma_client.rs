@@ -9,6 +9,30 @@ use crate::Res;
 const DMA:vk::ExternalMemoryHandleTypeFlags=vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
 const MAX_BYTES:u64=256*1024*1024;
 const MAX_IMAGES:usize=48;
+#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
+pub struct CacheStats {
+    pub live:usize,
+    pub referenced_bytes:u64,
+    pub peak_live:usize,
+    pub peak_referenced_bytes:u64,
+    pub pruned:u64,
+    pub pruned_bytes:u64,
+}
+fn cache_capacity_ok(live:usize,used:u64,request:u64)->bool{
+    live<MAX_IMAGES&&request>0&&request<=MAX_BYTES&&used.checked_add(request).is_some_and(|n|n<=MAX_BYTES)
+}
+/// Weak keys are authoritative: even an invisible client buffer may still be
+/// owned/reused by Wayland. Never evict a strong/live buffer merely to save bytes.
+fn prune_dead<T>(images:&mut HashMap<WeakDmabuf,T>,completed:bool,bytes:impl Fn(&T)->u64)->(u64,u64){
+    if !completed{return (0,0);}
+    let mut removed=0u64;let mut released=0u64;
+    images.retain(|k,t|{
+        if !k.is_gone(){return true;}
+        removed=removed.saturating_add(1);
+        released=released.saturating_add(bytes(t));false
+    });
+    (removed,released)
+}
 #[derive(Clone,Copy)]
 struct Format { code:DmaFourcc, modifier:u64, vk:vk::Format, opaque:bool }
 pub struct Importer {
@@ -21,6 +45,7 @@ pub struct Importer {
     images:HashMap<WeakDmabuf,Texture>,
     pub imports:u64,
     pub draws:u64,
+    cache:CacheStats,
 }
 impl Drop for Importer{fn drop(&mut self){unsafe{let _=self.dev.device_wait_idle();} self.images.clear();}}
 struct Texture {
@@ -111,11 +136,28 @@ impl Importer {
                 }
             }
         }
-        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0})
+        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default()})
     }
     pub fn formats(&self)->Vec<DmaFormat>{self.formats.iter().map(|f|DmaFormat{code:f.code,modifier:DmaModifier::from(f.modifier)}).collect()}
+    pub fn cache_stats(&self)->CacheStats{
+        CacheStats{live:self.images.len(),referenced_bytes:self.images.values().map(|t|t.bytes).sum(),..self.cache}
+    }
+    /// Call at a frame boundary only, after every submission that could sample
+    /// these images has completed. Direct client scanout is TEST_ONLY, so KMS
+    /// owns our compositor framebuffer, never these sampled textures.
+    pub fn prune_completed(&mut self,all_submissions_completed:bool){
+        let (removed,bytes)=prune_dead(&mut self.images,all_submissions_completed,|t|t.bytes);
+        if removed==0{return;}
+        self.cache.pruned=self.cache.pruned.saturating_add(removed);
+        self.cache.pruned_bytes=self.cache.pruned_bytes.saturating_add(bytes);
+        let s=self.cache_stats();
+        println!("GRAFITO_CLIENT_DMA_PRUNE removed={removed} referenced_bytes_released={bytes} live={} referenced_bytes={} total_pruned={} peak_live={} peak_referenced_bytes={}",s.live,s.referenced_bytes,s.pruned,s.peak_live,s.peak_referenced_bytes);
+    }
     pub fn import(&mut self,d:&Dmabuf)->Res<()>{
-        self.images.retain(|k,_|!k.is_gone());
+        // This callback runs synchronously within Wayland dispatch, outside GPU
+        // submission (the previous redraw waits its fence before returning).
+        // Preserve the pre-existing cache cleanup on import for capacity.
+        self.prune_completed(true);
         if self.images.contains_key(&d.weak()){return Ok(());}
         let size=d.size();let fmt=d.format();
         let format=self.formats.iter().copied().find(|f|f.code==fmt.code&&f.modifier==u64::from(fmt.modifier)).ok_or("unsupported client DMA format")?;
@@ -133,7 +175,7 @@ impl Importer {
             tex.image=self.dev.create_image(&vk::ImageCreateInfo::default().image_type(vk::ImageType::TYPE_2D).format(format.vk).extent(vk::Extent3D{width:size.w as u32,height:size.h as u32,depth:1}).mip_levels(1).array_layers(1).samples(vk::SampleCountFlags::TYPE_1).tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT).usage(vk::ImageUsageFlags::SAMPLED).sharing_mode(vk::SharingMode::EXCLUSIVE).push_next(&mut explicit).push_next(&mut external),None)?;
             let r=self.dev.get_image_memory_requirements(tex.image);
             let used=self.images.values().map(|t|t.bytes).sum::<u64>();
-            if r.size==0||r.size>MAX_BYTES||used.checked_add(r.size).is_none_or(|n|n>MAX_BYTES){return Err("DMA texture memory budget".into());}
+            if !cache_capacity_ok(self.images.len(),used,r.size){return Err("DMA texture memory budget".into());}
             let fd=d.handles().next().ok_or("missing fd")?.try_clone_to_owned()?;
             let loader=ash::khr::external_memory_fd::Device::new(&self.instance,&self.dev);
             let mut props=vk::MemoryFdPropertiesKHR::default();
@@ -158,6 +200,9 @@ impl Importer {
                 vk::WriteDescriptorSet::default().dst_set(tex.set).dst_binding(1).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&sampler)],&[]);
         }
         self.images.insert(d.weak(),tex);self.imports+=1;
+        let stats=self.cache_stats();
+        self.cache.peak_live=self.cache.peak_live.max(stats.live);
+        self.cache.peak_referenced_bytes=self.cache.peak_referenced_bytes.max(stats.referenced_bytes);
         println!("GRAFITO_CLIENT_DMA_IMPORT {}x{} fourcc={:?} modifier=0x{:x}",size.w,size.h,fmt.code,format.modifier);
         Ok(())
     }
@@ -211,6 +256,35 @@ mod tests{use super::*;#[test]fn input_bounds(){assert!(valid_size(1920,1080,768
     let mut b=Dmabuf::builder((64,64),DmaFourcc::Xrgb8888,DmaModifier::Linear,DmaFlags::empty());
     assert!(b.add_plane(fd,0,0,256));let buffer=b.build().unwrap();
     assert!(dma_fence(&buffer).is_err());
+}
+#[test]fn cache_limits_are_exact_and_overflow_safe(){
+    assert!(cache_capacity_ok(MAX_IMAGES-1,MAX_BYTES-1,1));
+    assert!(!cache_capacity_ok(MAX_IMAGES,0,1));
+    assert!(!cache_capacity_ok(0,MAX_BYTES,1));
+    assert!(!cache_capacity_ok(0,0,0));
+    assert!(!cache_capacity_ok(0,u64::MAX,1));
+}
+#[test]fn dead_weak_imports_prune_only_after_completed_submission(){
+    use grafito_wayland_lab::native::DmaFlags;
+    fn buffer()->Dmabuf{
+        let f=unsafe{libc::memfd_create(c"grafito-cache-fixture".as_ptr(),libc::MFD_CLOEXEC)};
+        assert!(f>=0);
+        let fd=unsafe{OwnedFd::from_raw_fd(f)};
+        let mut b=Dmabuf::builder((64,64),DmaFourcc::Xrgb8888,DmaModifier::Linear,DmaFlags::empty());
+        assert!(b.add_plane(fd,0,0,256));b.build().unwrap()
+    }
+    let live=buffer();let retained=live.clone();let dead=buffer();
+    let mut images=HashMap::from([(live.weak(),8u64),(dead.weak(),16u64)]);
+    drop(dead);drop(live);
+    assert_eq!(prune_dead(&mut images,false,|n|*n),(0,0));
+    assert_eq!(images.len(),2);
+    assert_eq!(prune_dead(&mut images,true,|n|*n),(1,16));
+    assert_eq!(images.len(),1);
+    assert!(images.contains_key(&retained.weak()));
+    assert_eq!(prune_dead(&mut images,true,|n|*n),(0,0));
+    drop(retained);
+    assert_eq!(prune_dead(&mut images,true,|n|*n),(1,8));
+    assert!(images.is_empty());
 }
 #[test]fn scanout_geometry_rejects_scaling_clipping_and_offset(){
     let full=(0,0,1920,1080);

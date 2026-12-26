@@ -1,0 +1,92 @@
+    Checking bitflags v2.13.2
+   Compiling rustix v1.1.7
+    Checking linux-raw-sys v0.12.1
+    Checking cfg-if v1.0.5
+    Checking libc v0.2.192
+    Checking wayland-sys v0.31.11
+    Checking smallvec v1.16.7
+    Checking downcast-rs v1.2.1
+    Checking typenum v1.20.1
+    Checking zerocopy v0.8.66
+    Checking drm-fourcc v2.2.0
+    Checking equivalent v1.0.3
+    Checking num-traits v0.2.19
+    Checking log v0.4.35
+    Checking pin-project-lite v0.2.19
+    Checking tracing-core v0.1.37
+    Checking linux-raw-sys v0.9.4
+    Checking drm-sys v0.8.1
+    Checking generic-array v0.14.7
+    Checking tracing v0.1.45
+    Checking approx v0.4.0
+    Checking thiserror v1.0.69
+    Checking pixman-sys v0.1.0
+    Checking linux-raw-sys v0.4.15
+    Checking xkeysym v0.2.1
+    Checking fastrand v2.5.0
+    Checking once_cell v1.21.4
+    Checking cpufeatures v0.2.17
+   Compiling smithay v0.7.0
+    Checking hashbrown v0.17.2
+    Checking rustix v0.38.44
+    Checking block-buffer v0.10.4
+    Checking crypto-common v0.1.7
+    Checking getrandom v0.3.4
+    Checking digest v0.10.7
+    Checking rand_core v0.9.5
+    Checking memmap2 v0.9.12
+    Checking getrandom v0.4.4
+    Checking sha2 v0.10.9
+    Checking indexmap v2.15.0
+    Checking errno v0.3.15
+    Checking xkbcommon v0.8.0
+    Checking pixman v0.2.1
+    Checking bytemuck v1.25.2
+    Checking profiling v1.0.18
+    Checking thiserror v2.0.24
+    Checking cgmath v0.18.0
+    Checking libloading v0.8.9
+    Checking cursor-icon v1.2.0
+    Checking foldhash v0.1.5
+    Checking allocator-api2 v0.2.22
+    Checking appendlist v1.4.0
+    Checking atomic_float v1.1.0
+    Checking gbm-sys v0.4.0
+   Compiling grafito-kms-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-a/kms-lab)
+    Checking ultra-compositor-core v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-a)
+    Checking hashbrown v0.15.5
+    Checking ttf-parser v0.21.1
+    Checking khronos-egl v6.0.0
+    Checking ash v0.38.0+1.3.281
+    Checking glow v0.16.0
+    Checking fontdue v0.9.3
+    Checking ppv-lite86 v0.2.21
+    Checking rand_chacha v0.9.0
+    Checking rand v0.9.5
+    Checking wayland-backend v0.3.17
+    Checking polling v3.12.0
+    Checking drm-ffi v0.9.1
+    Checking tempfile v3.27.0
+    Checking calloop v0.14.5
+    Checking drm v0.14.1
+    Checking wayland-server v0.31.14
+    Checking gbm v0.18.0
+    Checking wayland-protocols v0.32.13
+    Checking wayland-protocols-misc v0.3.12
+    Checking wayland-protocols-wlr v0.3.12
+    Checking grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-054-lote-a/wayland-lab)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> /workspace/scratch/5d7a9f2ad346/src-054-lote-a/wayland-lab/src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 10.70s

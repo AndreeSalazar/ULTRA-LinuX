@@ -209,7 +209,8 @@
       "priority": "P1",
       "rule": "No dormir otra vez después del poll que ya esperó actividad.",
       "gate": "Prueba determinista de clasificación de espera, mantener chequeo seat.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-a-kms-tests.log; ELF 0a25a1c08861cfee73d19bac48d4d6eb73b0788380de1d8f5facc60df5b29ce8. Pendiente prueba metal y gate completo."
     },
     {
       "id": "SCH-03",
@@ -377,7 +378,8 @@
       "priority": "P1",
       "rule": "Depurar importaciones débiles caducadas solo en frontera segura tras fence completado.",
       "gate": "Cerrar app GPU sin crear otra; contador cae; no release prematuro.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-auditoria-vulkan-2026-12-26/lote-a-kms-tests.log; ELF 0a25a1c08861cfee73d19bac48d4d6eb73b0788380de1d8f5facc60df5b29ce8. Pendiente prueba metal y gate completo."
     },
     {
       "id": "DMA-04",
