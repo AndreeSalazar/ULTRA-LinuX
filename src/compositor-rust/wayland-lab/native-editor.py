@@ -10,7 +10,7 @@ else:
 from pathlib import Path
 import tempfile
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk
+from gi.repository import Gtk, Gdk, Gio, Pango
 if os.environ.get("WAYLAND_DISPLAY")!="grafito-live" or os.environ.get("GDK_BACKEND")!="wayland":
     raise SystemExit("Grafito isolated session only")
 css=Gtk.CssProvider()
@@ -30,7 +30,7 @@ def real_window(title):
     header=Gtk.Box(spacing=8)
     name=Gtk.Label(label=title); name.set_xalign(0)
     header.pack_start(name,True,True,0)
-    for label,tip,cb in [("−","Minimizar",lambda _:win.iconify()),("□","Maximizar / restaurar",lambda _:toggle_full(win)),("×","Cerrar",lambda _:win.destroy())]:
+    for label,tip,cb in [("−","Minimizar",lambda _:win.iconify()),("[ ]","Maximizar / restaurar",lambda _:toggle_full(win)),("×","Cerrar",lambda _:win.destroy())]:
         button=Gtk.Button(label=label);button.set_tooltip_text(tip);button.set_size_request(36,32);button.connect("clicked",cb);header.pack_start(button,False,False,0)
     box.pack_start(header,False,False,0)
     win.connect("destroy",Gtk.main_quit)
@@ -346,20 +346,81 @@ def monitor():
         return True
     update();GLib.timeout_add_seconds(1,update);win.show_all();Gtk.main()
 
+# Each entry preserves the complete Unicode sequence, including VS16 and ZWJ.
+EMOJI = [
+    ("\U0001f600","sonrisa feliz"), ("\U0001f602","risa lagrimas"),
+    ("\U0001f60e","gafas genial"), ("\U0001f60d","corazones amor"),
+    ("\U0001f914","pensar duda"), ("\U0001f62d","llorar tristeza"),
+    ("\U0001f44d","pulgar arriba"), ("\U0001f44d\U0001f3fd","pulgar piel media"),
+    ("\U0001f44f","aplausos"), ("\U0001f525","fuego"),
+    ("\u2764\ufe0f","corazon rojo"), ("\u2728","brillos"),
+    ("\U0001f680","cohete"), ("\U0001f4bb","computadora"),
+    ("\U0001f469\u200d\U0001f4bb","programadora"),
+    ("\U0001f468\u200d\U0001f4bb","programador"),
+    ("\U0001f3ae","juegos"), ("\U0001f3b5","musica"),
+    ("\U0001f1f5\U0001f1ea","bandera Peru"),
+    ("\U0001f30e","mundo"), ("\u2705","correcto"),
+    ("\u26a0\ufe0f","advertencia"), ("\u274c","error"),
+    ("\U0001f389","fiesta"), ("\U0001f9e0","cerebro"),
+    ("\U0001f4c1","carpeta"), ("\U0001f4f7","camara"),
+    ("\u2600\ufe0f","sol"), ("\U0001f319","luna"),
+]
+SYMBOLS = [("\u2190","izquierda"),("\u2192","derecha"),("\u2191","arriba"),
+    ("\u2193","abajo"),("\u2713","marca"),("\u00b7","punto"),
+    ("\u00b0","grado"),("\u03c0","pi"),("\u00b1","mas menos"),("\u2260","distinto")]
+
 def emoji_picker():
-    win,box=real_window("Grafito / Emoji y símbolos")
-    label=Gtk.Label(label="Elige un símbolo. Se copia al portapapeles Wayland; vuelve a tu app y pega con Ctrl+V.")
+    win,box=real_window("Grafito / Emoji y simbolos")
+    win.set_default_size(690,540)
+    label=Gtk.Label(label="Busca, elige y pega con Ctrl+V. El texto conserva su secuencia Unicode.")
     label.set_line_wrap(True);box.pack_start(label,False,False,0)
-    grid=Gtk.Grid(row_spacing=8,column_spacing=8,column_homogeneous=True)
+    search=Gtk.SearchEntry();search.set_placeholder_text("Buscar emoji o simbolo")
+    box.pack_start(search,False,False,0)
+    scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    grid=Gtk.FlowBox();grid.set_selection_mode(Gtk.SelectionMode.NONE)
+    grid.set_homogeneous(True);grid.set_min_children_per_line(4);grid.set_max_children_per_line(6)
+    grid.set_row_spacing(6);grid.set_column_spacing(6)
     clipboard=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     def copy(_,value):
         clipboard.set_text(value,-1)
-        label.set_text("Copiado: "+value+"  ·  Alt+Tab y Ctrl+V. Mantén abierta esta ventana hasta pegar.")
-    chars=["😀","😂","😎","🤔","😅","🙂","🥳","❤️","✨","🔥","💻","🎮","🎵","🚀","✅","⚠️","❌","🔒","🧠","👀","👍","👋","ñ","á","é","í","ó","ú","ü","¿","¡","→","←","∞","≠","≤"]
-    for i,ch in enumerate(chars):
-        b=Gtk.Button(label=ch);b.set_size_request(54,48);b.connect("clicked",copy,ch);grid.attach(b,i%6,i//6,1,1)
-    box.pack_start(grid,True,True,0)
+        label.set_text("Copiado: "+value+"  |  Alt+Tab y Ctrl+V. Mantén abierta esta ventana hasta pegar.")
+    entries={}
+    def populate(items,emoji):
+        for ch,name in items:
+            b=Gtk.Button();b.set_tooltip_text(name);b.set_size_request(86,64)
+            content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=3)
+            glyph=Gtk.Label(label=ch)
+            glyph.override_font(Pango.FontDescription.from_string("Noto Color Emoji 24" if emoji else "Sans 24"))
+            desc=Gtk.Label(label=name);desc.set_max_width_chars(11);desc.set_ellipsize(Pango.EllipsizeMode.END)
+            content.pack_start(glyph,True,True,0);content.pack_start(desc,False,False,0);b.add(content)
+            b.connect("clicked",copy,ch);grid.add(b);entries[b]=(ch,name)
+    populate(EMOJI,True);populate(SYMBOLS,False)
+    grid.set_filter_func(lambda row,*_: any(search.get_text().casefold() in value.casefold() for value in entries[row.get_child()]))
+    search.connect("search-changed",lambda *_:grid.invalidate_filter())
+    scroll.add(grid);box.pack_start(scroll,True,True,0)
     win.show_all();Gtk.main()
+
+# Use a real installed desktop entry icon first, then a themed symbolic icon.
+# Never show a broken image; leave the readable app name when no asset exists.
+APP_ICONS={
+  3:(("Alacritty.desktop","alacritty.desktop"),"utilities-terminal"),
+  2:(("thunar.desktop","Thunar.desktop"),"system-file-manager"),
+  5:(("brave-browser.desktop","com.brave.Browser.desktop"),"web-browser"),
+  1:((),"accessories-text-editor"),4:((),"preferences-system"),
+  6:((),"utilities-system-monitor"),8:((),"help-browser"),0x40:((),"face-smile"),
+}
+def launcher_icon(code):
+    ids,fallback=APP_ICONS.get(code,((),""))
+    theme=Gtk.IconTheme.get_default()
+    if theme is None:return None
+    for appid in ids:
+        info=Gio.DesktopAppInfo.new(appid)
+        icon=info.get_icon() if info else None
+        if icon and theme.lookup_by_gicon(icon,24,Gtk.IconLookupFlags.FORCE_SIZE):
+            return Gtk.Image.new_from_gicon(icon,Gtk.IconSize.LARGE_TOOLBAR)
+    if fallback and theme.has_icon(fallback):
+        return Gtk.Image.new_from_icon_name(fallback,Gtk.IconSize.LARGE_TOOLBAR)
+    return None
 
 def launcher(overview=False):
     win,box=real_window("Grafito / "+("Escritorios" if overview else "Aplicaciones"))
@@ -376,7 +437,12 @@ def launcher(overview=False):
         ("Editor  ·  Super+N",1),("Ajustes  ·  Super+I",4),("Equipo  ·  Super+Esc",6),("Ayuda  ·  Super+H",8),("Emoji  ·  Super+.",0x40)]
     grid=Gtk.Grid(row_spacing=10,column_spacing=10,column_homogeneous=True)
     for i,(title,code) in enumerate(items):
-        bt=Gtk.Button(label=title);bt.set_size_request(145,55);bt.connect("clicked",request,code);grid.attach(bt,i%3,i//3,1,1)
+        bt=Gtk.Button();bt.set_size_request(145,55)
+        content=Gtk.Box(spacing=7)
+        icon=launcher_icon(code)
+        if icon:content.pack_start(icon,False,False,0)
+        content.pack_start(Gtk.Label(label=title),True,True,0);bt.add(content)
+        bt.connect("clicked",request,code);grid.attach(bt,i%3,i//3,1,1)
     box.pack_start(grid,True,True,0)
     win.show_all();Gtk.main()
 if len(sys.argv)>1:
