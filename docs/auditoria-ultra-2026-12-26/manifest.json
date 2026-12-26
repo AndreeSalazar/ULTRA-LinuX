@@ -1,0 +1,34 @@
+{
+  "COMPONENTES.tsv": {
+    "bytes": 188544,
+    "sha256": "146915a394944b0d4aae7b435643412ba247ee8dfd2856e58ce73a252631eeb4"
+  },
+  "CONTRATOS.tsv": {
+    "bytes": 14988,
+    "sha256": "e1c1ebf133229f32f4ec08f4e3319cf397e97dcd451fd64c09795881c53ce9cd"
+  },
+  "DEPENDENCIAS.tsv": {
+    "bytes": 176162,
+    "sha256": "06df04d2a950a52a7a76e978cd42d9f4443ce3554758c241413ac56917c88eb5"
+  },
+  "INVENTARIO-REPOSITORIO.tsv": {
+    "bytes": 692730,
+    "sha256": "9536ce5ed6b88ef62e7440521888d2686f1c84a3c3faac3c8224cb6ddf5a74d6"
+  },
+  "MATRIZ.md": {
+    "bytes": 22007,
+    "sha256": "b8f92cf24fe821dee063c6348a91b40941bf7c5eb843dfea8ad4595fc23e4527"
+  },
+  "PAQUETES.tsv": {
+    "bytes": 354397,
+    "sha256": "4eae2bea1d496f09ad98c1a77a212b4095ac61c9d1d20ab7a0fcec4f8ca05acb"
+  },
+  "RECETA-FALTANTES.tsv": {
+    "bytes": 2394,
+    "sha256": "b71809eabeb28e9399fbd1cfc1c0a2db224886410462380505d64afb540ec0e8"
+  },
+  "RESUMEN.json": {
+    "bytes": 3403,
+    "sha256": "83ef8c6be3c4a71a2e7e97e7c00f45628575bc5cab8fb7ac324bb2a001bbd3e3"
+  }
+}

@@ -1,0 +1,79 @@
+id	categoria	contrato	estado	prioridad	evidencia	criterio_mejora
+ARR-01	Arranque	UEFI directo sin GRUB	CUMPLE_HISTORICO	P1	docs/ARRANQUE-SIN-GRUB.md	Arrancar PC y perfil genérico sin cargador alternativo.
+ARR-02	Arranque	PID 1 propio en C y consola BusyBox	CUMPLE_QEMU	P0	evidencias/ultra-e-menu-2026-12-26/report-boot.txt	Arranque frío, PID 1 correcto, consola recuperable y apagado limpio.
+ARR-03	Arranque	Menú E abre la misma versión que daily	CUMPLE_QEMU	P0	evidencias/ultra-e-menu-2026-12-26/report-boot.txt; installation.json	Prueba E una vez por release; hash idéntico del ELF y versión física.
+ARR-04	Arranque	Aislamiento de imagen inmutable y datos	CUMPLE_VERIFICACION	P0	evidencias/ultra-e-menu-2026-12-26/report-boot.txt; installation.json	Validar 168870 entradas y preservar EFI/datos/daily.
+ARR-05	Arranque	Rescate Hyprland NVIDIA, automático y Cage	CUMPLE_RUTAS_QEMU	P0	evidencias/ultra-e-menu-2026-12-26/report.txt	Arranque físico de rescate y retorno a consola.
+ARR-06	Arranque	Perfil hardware auto verificado	PARCIAL	P1	docs/ARRANQUE-SIN-GRUB.md	Probar perfiles PC y genérico en hardware distinto sin adivinar configuración.
+ARR-07	Arranque	Selector firmado que actualice E sin repack	NO_IMPLEMENTADO	P0	docs/ULTRA-AUDITORIA-SUPER-GRAFO-2026-12-26.md	Elección validada, firma/pin, falla cerrada hacia rescate; no scripts FAT arbitrarios.
+ARR-08	Arranque	Respaldo anterior activable	CUMPLE_VERIFICACION	P0	evidencias/ultra-e-menu-2026-12-26/installation.json	Simular restauración en copia; validar retorno físico antes de eliminar backups.
+SEG-01	Seguridad	Raíz privada pivot_root y navegador sandbox	CUMPLE_QEMU_HISTORICO	P0	docs/GRAFITO-ARRANQUE-0411.md	Verificar NoNewPrivs, seccomp, user namespace y UID real en 0.49.
+SEG-02	Seguridad	Menú privilegiado separado de apps de usuario	PARCIAL	P0	src/rootfs/bin/ultra-escritorio; src/raiz.c	Comprobar que /bmo y raíces privilegiadas no se exponen a clientes.
+SEG-03	Seguridad	Canal de versiones firmado Ed25519 y SHA256	CUMPLE_PREPARACION	P1	docs/ACTUALIZACIONES-FIRMADAS.md	Rechazar firma inválida, hash incorrecto y versión manipulada.
+SEG-04	Seguridad	Activación A/B recuperable tras apagón	PARCIAL	P0	docs/ACTUALIZACIONES-FIRMADAS.md	Prueba real de interrupción, sin escribir raíz activa incompleta; rollback comprobado.
+SEG-05	Seguridad	Guardianes C17 GCC/LLVM y cobertura UB	PARCIAL	P1	docs/COBERTURA-UB.md; docs/GUARDIAN-CUSTODIA.md	Repetir evidencia para fuentes actuales, distinguir minas y producción.
+SEG-06	Seguridad	Invariantes de sigaction, tm e input_event	REVISION_HEURISTICA	P0	evidencias/super-grafo-ultra-2026-12-26/senales.json	Revisar tipo C, validez zeroed, inicialización y retornos.
+SEG-07	Seguridad	Invariantes de un slice de captura GPU	REVISION_HEURISTICA	P0	evidencias/super-grafo-ultra-2026-12-26/senales.json	Demostrar puntero, tamaño, inicialización, fence y vida útil; tests límite.
+SEG-08	Seguridad	Concentración de lógica Vulkan/FFI	PARCIAL	P0	evidencias/super-grafo-ultra-2026-12-26/senales.json	Dividir recursos, presentación y composición conservando pruebas.
+SEG-09	Seguridad	Certificación completa del sistema	PENDIENTE	P1	evidencias/super-grafo-ultra-2026-12-26/super-grafo-auditoria.json	Ejecutar revisión Linux y ampliar cobertura; cero señales no significa cero vulnerabilidades.
+GPU-01	Gráficos	Vulkan DRM/KMS directo RTX 3060 sin Hyprland	CUMPLE_METAL_HISTORICO	P0	docs/GRAFITO-DIRECTO-035.md; docs/GRAFITO-DMA-041.md	Repetir 0.49 en monitor, validar presentación y retorno.
+GPU-02	Gráficos	Seat y KMS atomic test-only	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Repetir selección GPU, permisos y recuperación física.
+GPU-03	Gráficos	Liberación KMS en retorno normal e interrumpido	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Consola restaurada, seat liberado; interrupción física.
+GPU-04	Gráficos	1920×1080 y 75 Hz lógicos en cliente	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Confirmar 74.97 Hz nativos, p95 de frametime, diferentes monitores.
+GPU-05	Gráficos	DMA-BUF y cero lectura CPU en presentación	CUMPLE_METAL_HISTORICO	P0	docs/GRAFITO-DMA-041.md	Prueba 0.49 con clientes acelerados e importación efectiva.
+GPU-06	Gráficos	Buffer y caché de cursores sin regenerar escena	CUMPLE_QEMU	P1	evidencias/grafito-049-qemu-2026-12-26/report.txt	Medir movimiento sostenido y latencia de entrada en metal.
+GPU-07	Gráficos	Precisión global de texto y escalado HiDPI	PARCIAL	P1	docs/GRAFITO-OBSIDIANA-048.md	Comparar píxeles nativos en 1080p, 1440p y escala fraccional.
+GPU-08	Gráficos	Multi-monitor, HDR y escalado por salida	PENDIENTE	P2	src/compositor-rust/kms-lab/src/vulkan_bridge.rs	Probar hotplug, modos por monitor y recuperación sin alterar sesión.
+GPU-09	Gráficos	Fondo estático Vulkan detrás de clientes, carga única	CUMPLE_QEMU	P1	evidencias/grafito-049-qemu-2026-12-26/report.txt	Medir VRAM y CPU idle física; conservar una sola textura.
+GPU-10	Gráficos	Importar PNG/JPEG y encuadrar	PARCIAL	P1	docs/ULTRA-AUDITORIA-SUPER-GRAFO-2026-12-26.md; src/compositor-rust/wayland-lab/native-editor.py	Probar selector interactivo, formatos, transparencia, tamaño límite.
+GPU-11	Gráficos	Fondos animados MP4/WebM y pausa oculta	NO_IMPLEMENTADO	P2	src/compositor-rust/kms-lab/src/wallpaper.rs	Decodificación acotada, pausar cuando escritorio cubierto, cero proceso innecesario al jugar.
+GPU-12	Gráficos	Comparativa de consumo físico respecto a Hyprland	PENDIENTE	P0	docs/AUDITORIA-RAM-2026-12-25.md	Mismo equipo, carga, Hz y tiempo; PSS RAM, VRAM, CPU y p95 FPS.
+WAY-01	Wayland y ventanas	Cliente GTK real y entrada	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Brave/GTK nativos, entrada y foco en METAL.
+WAY-02	Wayland y ventanas	Resize, mover y cerrar ventana	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Aplicaciones distintas y arrastre con ratón; verificar geometría.
+WAY-03	Wayland y ventanas	Tres botones y maximizar/minimizar/restaurar	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Chrome no tapa apps; maximizar y restaurar geometría exacta.
+WAY-04	Wayland y ventanas	Diálogo modal sobre pantalla completa	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Validar selector real, foco padre y regreso.
+WAY-05	Wayland y ventanas	xdg_popup y menús emergentes	NO_CUMPLE	P0	src/compositor-rust/wayland-lab/src/lib.rs	Configurar posición, grab, eventos, reposición y cierre sin descartar popup.
+WAY-06	Wayland y ventanas	Subsurfaces, orden y clipping	PARCIAL	P0	src/compositor-rust/wayland-lab/src/lib.rs	Fixture real con árbol y daño de subsurface, z-order y eventos.
+WAY-07	Wayland y ventanas	Portales de archivos/captura de pantalla	PARCIAL	P0	docs/ULTRA-AUDITORIA-SUPER-GRAFO-2026-12-26.md	Portal GTK, selector de archivos real y captura de aplicación.
+WAY-08	Wayland y ventanas	Dock de tarea real y estado de ventana	CUMPLE_QEMU	P1	evidencias/grafito-049-qemu-2026-12-26/report.txt	Activar/restaurar apps físicas sin duplicar.
+WAY-09	Wayland y ventanas	Registro de apps e iconos dinámicos	PARCIAL	P1	src/compositor-rust/kms-lab/src/native_app.rs	Leer .desktop, app_id y WM_CLASS; apps no conocidas también aparecen.
+WAY-10	Wayland y ventanas	Configuración singleton y foco	CUMPLE_QEMU	P1	evidencias/grafito-049-qemu-2026-12-26/report.txt	Guardar resolución, tema, ratón y fondo; aplicar y recuperar perfil real.
+WAY-11	Wayland y ventanas	Texto Unicode y emoji	CUMPLE_QEMU	P1	evidencias/grafito-049-qemu-2026-12-26/report.txt	Probar caracteres, emoji compuesto, app GTK y navegador.
+WAY-12	Wayland y ventanas	Portapapeles texto sintético	CUMPLE_QEMU_LIMITADO	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Prueba copiar/pegar entre aplicaciones reales.
+WAY-13	Wayland y ventanas	Portapapeles archivos y arrastrar/soltar	PARCIAL	P0	docs/PORTAPAPELES.md; docs/ULTRA-ARCHIVOS-RAM.md	Probar MIME uri-list, copia/movimiento y drag-and-drop.
+WAY-14	Wayland y ventanas	Captura Super+S e imágenes	PARCIAL	P1	docs/GRAFITO-DIARIO-044.md; src/compositor-rust/kms-lab/src/capture.rs	Captura física 0.49, resolución y liberación sin lectura continua.
+WAY-15	Wayland y ventanas	Vista general con preview de ventanas reales	PARCIAL	P1	src/compositor-rust/wayland-lab/native-editor.py	Vista general de apps Wayland/X11 con miniaturas seguras y navegación.
+X11-01	X11 y gaming	XWayland rootless solo bajo demanda	CUMPLE_QEMU_SOFTWARE	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Arrancar Steam y Xlib real en metal; cerrar sesión y servidor.
+X11-02	X11 y gaming	Cookie privada, sin TCP y limpieza reinicio	CUMPLE_QEMU	P0	evidencias/grafito-049-qemu-2026-12-26/report.txt	Repetir cookie incorrecta, socket, lock, procesos y dos sesiones.
+X11-03	X11 y gaming	DRI3/GLAMOR acelerado	NO_CUMPLE	P0	src/compositor-rust/wayland-lab/src/x11.rs	Ruta física NVIDIA/AMD, buffers DMA y Steam acelerado; mantener fallback.
+X11-04	X11 y gaming	Steam GUI en Grafito	PARCIAL	P0	docs/ULTRA-AUDITORIA-SUPER-GRAFO-2026-12-26.md	Arranque, sesión, biblioteca, juego y cierre; error antiguo XOpenDisplay superado con cliente real.
+X11-05	X11 y gaming	Gaming multilib 32/64 y ABI NVIDIA	PENDIENTE	P0	evidencias/ultra-pkg-2026-12-26/inventario.tsv	Steam, Proton, DXVK/VKD3D, versiones emparejadas y compatibilidad real.
+X11-06	X11 y gaming	Heronite/GOG/Epic y juegos concretos	PARCIAL	P0	docs/CONTINUIDAD-JUEGOS-2026-10-24.md	Prueba real por título con logs, FPS, pausa y cambio de ventana.
+X11-07	X11 y gaming	Medición objetiva de FPS y latencia de juego	PENDIENTE	P1	docs/MANGOHUD-STEAM.md	Mismos ajustes y escena, p95/p99, GPU y CPU, no inferir por FPS virtual.
+SYS-01	Servicios y recursos	PipeWire y audio maestro	CUMPLE_METAL_HISTORICO	P1	docs/AUDIO-JUEGOS.md	Salida física 0.49, mute, guardado de volumen y latencia.
+SYS-02	Servicios y recursos	Audio 1 ms sin cortes	PENDIENTE	P1	docs/AUDIO-JUEGOS.md	Medir xruns y latencia real bajo carga, no prometer meta.
+SYS-03	Servicios y recursos	Monitor USB y auxiliares Rust	CUMPLE_QEMU_HISTORICO	P1	docs/AUDITORIA-RAM-2026-12-25.md	Inserción/retiro, permisos y latencia de notificación real.
+SYS-04	Servicios y recursos	Recuperar memoria sin matar juegos de forma arbitraria	PARCIAL	P0	docs/OOM-Y-MICROTIRONES.md	Memory.high, OOM nativo, reservas, juego+Brave y condiciones reales.
+SYS-05	Servicios y recursos	Diagnóstico RSS, PSS, RAM y CPU	EVIDENCIA_SUBSISTEMA	P1	docs/AUDITORIA-RAM-2026-12-25.md	Separar RSS compartido, PSS e I/O; comparar mismo escenario.
+SYS-06	Servicios y recursos	zram y gestión de inactividad	PENDIENTE	P2	docs/OOM-Y-MICROTIRONES.md	Kernel con soporte y A/B frente a swap/compresión, sin activar a ciegas.
+SYS-07	Servicios y recursos	Latencia de disco y almacenamiento	PARCIAL	P1	docs/PLAN-LATENCIA-SATA.md; docs/ALMACENAMIENTO-C.md	Medir I/O PSI, fsync y p95 con juego; revisar SSD sin cambios destructivos.
+SYS-08	Servicios y recursos	Red Realtek enlace y estabilidad	CUMPLE_METAL_HISTORICO	P1	docs/RED-RENDIMIENTO.md	Medir 100 Mbps real, negociación y router; no exigir 1Gbps sin hardware.
+SYS-09	Servicios y recursos	Hora y zona local persistentes	PARCIAL	P2	src/rootfs/bin/ultra-preparar-hora	Verificar RTC, zona y NTP sin depender de cron de otra sesión.
+FILE-01	Archivos y recuperación	ULTRA Archivos motor Rust y paginación	EVIDENCIA_SUBSISTEMA	P1	docs/ULTRA-ARCHIVOS-RAM.md	Pruebas de listado/copia/move con nombres especiales y errores reales.
+FILE-02	Archivos y recuperación	Archivos, papelera y no sobrescritura	PARCIAL	P0	docs/ULTRA-ARCHIVOS-RAM.md	Mantener datos, comprobar destino existente, links y restauración.
+FILE-03	Archivos y recuperación	Chequeo ext4 de juegos sin escritura primero	CUMPLE_DISEÑO	P0	src/rootfs/bin/ultra-reparar-juegos	No reparar sin palabra exacta y respaldo; ensayo en imagen desechable.
+FILE-04	Archivos y recuperación	Discos Windows separados y acceso seguro	PARCIAL	P0	docs/ALMACENAMIENTO-C.md; docs/STEAM-WINDOWS.md	Verificar permisos, mounts, NTFS/ext4 y recuperación con copia.
+PKG-01	Independencia Arch	Inventario exacto de 582 paquetes instalados	CUMPLE_METADATA	P1	evidencias/ultra-pkg-2026-12-26/inventario.tsv; evidencias/ultra-e-menu-2026-12-26/report-boot.txt	Comparación por SHA en cada nueva EROFS.
+PKG-02	Independencia Arch	2 852 requisitos tienen candidato por nombre o proveedor	CUMPLE_METADATA_LIMITADO	P1	evidencias/ultra-pkg-2026-12-26/inventario.tsv	Resolver versiones, arquitectura, SONAME y alternativas, no solo nombre.
+PKG-03	Independencia Arch	100 solicitudes presentes por nombre	PARCIAL	P1	docs/ULTRA-INDEPENDENCIA-ARCH.md; docs/auditoria-ultra-2026-12-26/RECETA-FALTANTES.tsv	Conciliar las 10 discrepancias con receta y binarios reales.
+PKG-04	Independencia Arch	Proveniencia no Arch del sistema diario	NO_CUMPLE	P1	scripts/build-baseline.sh; evidencias/ultra-pkg-2026-12-26/inventario.tsv	Construir imagen sin proveedor Arch; upstream y pilotos firmados.
+PKG-05	Independencia Arch	ULTRA PKG 0.4 lector, hashes y preparación UPKG	CUMPLE_LABORATORIO	P1	src/paquetes-rust/README.md	Prueba paquetes reales, rutas malformadas y staging aislado.
+PKG-06	Independencia Arch	Composición make/zlib/bzip2	CUMPLE_LABORATORIO	P1	evidencias/ultra-pkg-family-2026-12-26	Ampliar familia, dependencias, reproducibilidad y consumidores.
+PKG-07	Independencia Arch	Catálogo con resolución exacta de dependencias y ABI	PARCIAL	P0	src/paquetes-rust/README.md	Versiones, virtuales, conflictos, multilib y dependencias reales.
+PKG-08	Independencia Arch	Bootstrap completo sin pacman/repositorios Arch	NO_IMPLEMENTADO	P1	scripts/build-baseline.sh; docs/ULTRA-INDEPENDENCIA-ARCH.md	Base esencial y toolchain upstream, firmware propietario y licencias.
+PKG-09	Independencia Arch	Activación transaccional UPKG/A-B en raíz nueva	PENDIENTE	P0	src/paquetes-rust/README.md	Imagen firmada y prueba de fallos/reversión real; no modificar EROFS activo.
+SG-01	SUPER GRAFO	Mapa actualizado y archivos de código consultados	CUMPLE_AUDITORIA	P1	docs/auditoria-ultra-2026-12-26/COMPONENTES.tsv	Regenerar mapa al cambiar código, guardar fecha y SHA.
+SG-02	SUPER GRAFO	Resolución de links Bash/manifest y rutas activas	PARCIAL	P0	docs/ULTRA-AUDITORIA-SUPER-GRAFO-2026-12-26.md	Detectar E/daily, scripts ejecutados y archivos instalados; test diferencias.
+SG-03	SUPER GRAFO	Señales heurísticas confirmadas por ejecución	PARCIAL	P0	evidencias/super-grafo-ultra-2026-12-26/senales.json	Revisar las 10 señales de seguridad, no promover falsa certeza.
+SG-04	SUPER GRAFO	Grafo de dependencias real de paquetes	PARCIAL	P1	docs/auditoria-ultra-2026-12-26/DEPENDENCIAS.tsv	Integrar requisitos, candidatos, ABI y versiones como grafo externo.
+SG-05	SUPER GRAFO	Pruebas afectadas completas por fuente y cambios	PARCIAL	P1	evidencias/super-grafo-ultra-2026-12-26/super-grafo-auditoria.json	Vincular tests Rust internos y QEMU, no limitar a convenciones de rutas.
