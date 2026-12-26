@@ -7,6 +7,8 @@ mod gbm_path;
 mod modifier_blob;
 #[allow(unsafe_code)]
 mod seat;
+#[allow(unsafe_code)]
+mod vulkan_bridge;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use drm::{ClientCapability, Device as _, DriverCapability};
@@ -138,6 +140,7 @@ fn run() -> Res<()> {
                 | "--gbm-test-only"
                 | "--seat-modifiers"
                 | "--seat-test-only"
+                | "--seat-vulkan-test"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -145,7 +148,10 @@ fn run() -> Res<()> {
             "usage: grafito-kms-lab --inspect|--test-only|--vm-present /dev/dri/cardN".into(),
         );
     }
-    let mediated = matches!(a[1].as_str(), "--seat-modifiers" | "--seat-test-only");
+    let mediated = matches!(
+        a[1].as_str(),
+        "--seat-modifiers" | "--seat-test-only" | "--seat-vulkan-test"
+    );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame" | "--vm-gbm");
@@ -172,6 +178,40 @@ fn run() -> Res<()> {
     let card = Card(OpenOptions::new().read(true).write(!inspect).open(path)?);
     run_card(&a, path, card, modifiers, inspect, vm, false)
 }
+fn choose_route(
+    card: &Card,
+    resources: &control::ResourceHandles,
+    con: &control::connector::Info,
+) -> Res<(control::crtc::Handle, control::Mode)> {
+    let mode = *con
+        .modes()
+        .iter()
+        .find(|m| m.mode_type().contains(control::ModeTypeFlags::PREFERRED))
+        .unwrap_or(&con.modes()[0]);
+    let compatible: Vec<_> = con
+        .encoders()
+        .iter()
+        .filter_map(|e| card.get_encoder(*e).ok())
+        .flat_map(|e| resources.filter_crtcs(e.possible_crtcs()))
+        .collect();
+    let current = con
+        .current_encoder()
+        .and_then(|e| card.get_encoder(e).ok())
+        .and_then(|e| e.crtc());
+    let crtc = current
+        .filter(|c| compatible.contains(c))
+        .or_else(|| {
+            compatible
+                .iter()
+                .copied()
+                .find(|c| card.get_crtc(*c).is_ok_and(|i| i.mode().is_none()))
+        })
+        .ok_or("no unambiguous compatible CRTC")?;
+
+    let mode = card.get_crtc(crtc)?.mode().unwrap_or(mode);
+    Ok((crtc, mode))
+}
+
 fn run_card(
     a: &[String],
     path: &Path,
@@ -217,17 +257,18 @@ fn run_card(
         card.set_client_capability(ClientCapability::Atomic, true)?;
         let mut count = 0usize;
         for con in &connected {
-            let Some(crtc) = con
-                .current_encoder()
-                .and_then(|e| card.get_encoder(e).ok())
-                .and_then(|e| e.crtc())
-            else {
-                continue;
+            let (crtc, mode) = match choose_route(&card, &resources, con) {
+                Ok(route) => route,
+                Err(_) => continue,
             };
-            let mode = card
-                .get_crtc(crtc)?
-                .mode()
-                .ok_or("active CRTC lacks mode")?;
+            println!(
+                "KMS_ROUTE connector={} crtc={} mode={}x{} refresh={} scope=query_only",
+                u32::from(con.handle()),
+                u32::from(crtc),
+                mode.size().0,
+                mode.size().1,
+                mode.vrefresh()
+            );
             let (w, h) = mode.size();
             for plane in card.plane_handles()? {
                 let info = card.get_plane(plane)?;
@@ -273,7 +314,7 @@ fn run_card(
             }
         }
         if count == 0 {
-            return Err("no active primary plane with explicit supported modifiers".into());
+            return Err("no compatible primary plane with explicit supported modifiers".into());
         }
         println!("KMS_MODIFIERS count={count} scope=query_only");
         return Ok(());
@@ -292,30 +333,7 @@ fn run_card(
         card.acquire_master_lock()?;
     }
     let con = &connected[0];
-    let mode = *con
-        .modes()
-        .iter()
-        .find(|m| m.mode_type().contains(control::ModeTypeFlags::PREFERRED))
-        .unwrap_or(&con.modes()[0]);
-    let compatible: Vec<_> = con
-        .encoders()
-        .iter()
-        .filter_map(|e| card.get_encoder(*e).ok())
-        .flat_map(|e| resources.filter_crtcs(e.possible_crtcs()))
-        .collect();
-    let current = con
-        .current_encoder()
-        .and_then(|e| card.get_encoder(e).ok())
-        .and_then(|e| e.crtc());
-    let crtc = current
-        .filter(|c| compatible.contains(c))
-        .or_else(|| {
-            compatible
-                .iter()
-                .copied()
-                .find(|c| card.get_crtc(*c).is_ok_and(|i| i.mode().is_none()))
-        })
-        .ok_or("no unambiguous compatible CRTC")?;
+    let (crtc, mode) = choose_route(&card, &resources, con)?;
     let mut primary = Vec::new();
     for p in card.plane_handles()? {
         let info = card.get_plane(p)?;
@@ -338,6 +356,9 @@ fn run_card(
     let (w, h) = mode.size();
     if w == 0 || h == 0 || w > 7680 || h > 4320 {
         return Err("mode outside laboratory bounds".into());
+    }
+    if a[1] == "--seat-vulkan-test" {
+        return vulkan_bridge::test(&card, path, con.handle(), crtc, plane, mode);
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);

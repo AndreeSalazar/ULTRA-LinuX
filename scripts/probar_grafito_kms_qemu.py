@@ -78,7 +78,7 @@ try:
         import shlex
         guest='/usr/bin/bash /tmp/seat-supervisor.sh /tmp/grafito-kms-lab qemu'
         t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),45)
-        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t
+        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t and 'KMS_ROUTE connector=' in t and 'GRAFITO_DMA_BRIDGE_UNVERIFIED' in t
         cmd('ultra-entrar /usr/bin/bash -c "test ! -S /run/seatd.sock"')
         report.append('GRAFITO_SEAT_VM_PASS (no modeset)\n')
         print(report[-1],flush=True)

@@ -45,7 +45,7 @@ impl Drop for Frame<'_> {
         }
     }
 }
-fn build_request(
+pub(super) fn build_request(
     card: &Card,
     con: control::connector::Handle,
     crtc: control::crtc::Handle,

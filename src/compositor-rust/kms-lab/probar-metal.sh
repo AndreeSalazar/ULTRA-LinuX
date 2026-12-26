@@ -14,14 +14,14 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chmod 755 "$tmp"
-cp "$base/grafito-kms-033" "$tmp/grafito-kms-lab"
-cp "$base/seat-supervisor.sh" "$tmp/seat-supervisor.sh"
+cp "$base/grafito-kms-034" "$tmp/grafito-kms-lab"
+cp "$base/seat-supervisor-034.sh" "$tmp/seat-supervisor.sh"
 chmod 755 "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh"
 child=${tmp#/arch}
-echo 'Prueba de permisos y KMS atomico. Sin Cage, Hyprland, Vulkan WSI ni modeset real.'
+echo 'Vulkan DMA-BUF + KMS TEST_ONLY; sin Cage, Hyprland ni modeset real.'
 rc=0
 ultra-entrar /usr/bin/bash "$child/seat-supervisor.sh" "$child/grafito-kms-lab" metal > "$tmp/informe.txt" 2>&1 || rc=$?
 cat "$tmp/informe.txt"
-report="$base/informe-kms-$(date +%s).txt"
+report="$base/informe-vulkan-$(date +%s).txt"
 cp "$tmp/informe.txt" "$report" && sync && echo "Informe: $report"
 exit "$rc"

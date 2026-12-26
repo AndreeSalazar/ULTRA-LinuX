@@ -1,0 +1,632 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! One native Vulkan image, exported by DMA-BUF and imported in the same DRM
+//! device. A KMS TEST_ONLY validates scanout without ever changing the display.
+use crate::{gbm_path, modifier_blob, Card, Props, Res};
+use ash::vk;
+use drm::{
+    buffer::{self, DrmFourcc, DrmModifier, PlanarBuffer},
+    control::{self, AtomicCommitFlags, Device as _, FbCmd2Flags},
+    Device as _, DriverCapability,
+};
+use std::{
+    collections::BTreeSet,
+    ffi::CStr,
+    fs,
+    os::fd::{AsFd, FromRawFd, OwnedFd},
+    path::Path,
+};
+const DMA: vk::ExternalMemoryHandleTypeFlags = vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
+const USAGE: vk::ImageUsageFlags = vk::ImageUsageFlags::from_raw(
+    vk::ImageUsageFlags::COLOR_ATTACHMENT.as_raw() | vk::ImageUsageFlags::TRANSFER_DST.as_raw(),
+);
+struct NativeBuffer {
+    size: (u32, u32),
+    format: DrmFourcc,
+    modifier: DrmModifier,
+    handle: buffer::Handle,
+    pitch: u32,
+    offset: u32,
+}
+impl PlanarBuffer for NativeBuffer {
+    fn size(&self) -> (u32, u32) {
+        self.size
+    }
+    fn format(&self) -> DrmFourcc {
+        self.format
+    }
+    fn modifier(&self) -> Option<DrmModifier> {
+        Some(self.modifier)
+    }
+    fn pitches(&self) -> [u32; 4] {
+        [self.pitch, 0, 0, 0]
+    }
+    fn handles(&self) -> [Option<buffer::Handle>; 4] {
+        [Some(self.handle), None, None, None]
+    }
+    fn offsets(&self) -> [u32; 4] {
+        [self.offset, 0, 0, 0]
+    }
+}
+struct Import<'a> {
+    card: &'a Card,
+    handle: Option<buffer::Handle>,
+    fb: Option<control::framebuffer::Handle>,
+    blob: Option<u64>,
+}
+impl Drop for Import<'_> {
+    fn drop(&mut self) {
+        if let Some(fb) = self.fb.take() {
+            let _ = self.card.destroy_framebuffer(fb);
+        }
+        if let Some(blob) = self.blob.take() {
+            let _ = self.card.destroy_property_blob(blob);
+        }
+        if let Some(h) = self.handle.take() {
+            let _ = self.card.close_buffer(h);
+        }
+    }
+}
+struct Instance {
+    _entry: ash::Entry,
+    instance: ash::Instance,
+}
+impl Drop for Instance {
+    fn drop(&mut self) {
+        unsafe { self.instance.destroy_instance(None) }
+    }
+}
+struct Gpu<'a> {
+    _instance: &'a Instance,
+    dev: ash::Device,
+    img: vk::Image,
+    mem: vk::DeviceMemory,
+    pool: vk::CommandPool,
+    fence: vk::Fence,
+    submitted: bool,
+}
+impl Drop for Gpu<'_> {
+    fn drop(&mut self) {
+        unsafe {
+            if self.submitted {
+                let _ = self.dev.device_wait_idle();
+            }
+            if self.fence != vk::Fence::null() {
+                self.dev.destroy_fence(self.fence, None);
+            }
+            if self.pool != vk::CommandPool::null() {
+                self.dev.destroy_command_pool(self.pool, None);
+            }
+            if self.img != vk::Image::null() {
+                self.dev.destroy_image(self.img, None);
+            }
+            if self.mem != vk::DeviceMemory::null() {
+                self.dev.free_memory(self.mem, None);
+            }
+            self.dev.destroy_device(None);
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Candidate {
+    fourcc: u32,
+    modifier: u64,
+    format: vk::Format,
+}
+fn eligible(
+    pair: (u32, u64),
+    m: vk::DrmFormatModifierPropertiesEXT,
+    p: vk::ImageFormatProperties,
+    e: vk::ExternalMemoryProperties,
+    w: u32,
+    h: u32,
+) -> bool {
+    let features = vk::FormatFeatureFlags::COLOR_ATTACHMENT | vk::FormatFeatureFlags::TRANSFER_DST;
+    m.drm_format_modifier == pair.1
+        && m.drm_format_modifier_plane_count == 1
+        && m.drm_format_modifier_tiling_features.contains(features)
+        && e.compatible_handle_types.contains(DMA)
+        && e.external_memory_features
+            .contains(vk::ExternalMemoryFeatureFlags::EXPORTABLE)
+        && p.max_extent.width >= w
+        && p.max_extent.height >= h
+        && p.max_extent.depth >= 1
+        && p.max_mip_levels >= 1
+        && p.max_array_layers >= 1
+        && p.sample_counts.contains(vk::SampleCountFlags::TYPE_1)
+        && p.max_resource_size >= u64::from(w) * u64::from(h) * 4
+}
+fn checked_layout(
+    w: u32,
+    h: u32,
+    pitch: u64,
+    offset: u64,
+    size: u64,
+    allocation: u64,
+) -> Res<(u32, u32)> {
+    if w == 0
+        || h == 0
+        || pitch < u64::from(w) * 4
+        || size == 0
+        || offset.checked_add(size).is_none_or(|end| end > allocation)
+    {
+        return Err("invalid exported image layout".into());
+    }
+    Ok((pitch.try_into()?, offset.try_into()?))
+}
+fn candidates(
+    inst: &ash::Instance,
+    physical: vk::PhysicalDevice,
+    pairs: &BTreeSet<(u32, u64)>,
+    w: u32,
+    h: u32,
+) -> Res<Vec<Candidate>> {
+    let mut result = Vec::new();
+    for (fourcc, format) in [
+        (modifier_blob::XR24, vk::Format::B8G8R8A8_UNORM),
+        (modifier_blob::XB24, vk::Format::R8G8B8A8_UNORM),
+    ] {
+        let mut list = vk::DrmFormatModifierPropertiesListEXT::default();
+        unsafe {
+            inst.get_physical_device_format_properties2(
+                physical,
+                format,
+                &mut vk::FormatProperties2::default().push_next(&mut list),
+            );
+        }
+        let n = list.drm_format_modifier_count;
+        if n > 4096 {
+            return Err("excessive modifier count".into());
+        }
+        if n == 0 {
+            continue;
+        }
+        let mut mods = vec![vk::DrmFormatModifierPropertiesEXT::default(); n as usize];
+        let mut list = vk::DrmFormatModifierPropertiesListEXT::default()
+            .drm_format_modifier_properties(&mut mods);
+        unsafe {
+            inst.get_physical_device_format_properties2(
+                physical,
+                format,
+                &mut vk::FormatProperties2::default().push_next(&mut list),
+            );
+        }
+        let actual = list.drm_format_modifier_count as usize;
+        if actual > mods.len() {
+            return Err("modifier list changed".into());
+        }
+        for m in mods.into_iter().take(actual) {
+            let pair = (fourcc, m.drm_format_modifier);
+            if !pairs.contains(&pair) || m.drm_format_modifier_plane_count != 1 {
+                continue;
+            }
+            let mut external =
+                vk::PhysicalDeviceExternalImageFormatInfo::default().handle_type(DMA);
+            let mut modifier = vk::PhysicalDeviceImageDrmFormatModifierInfoEXT::default()
+                .drm_format_modifier(pair.1)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE);
+            let info = vk::PhysicalDeviceImageFormatInfo2::default()
+                .format(format)
+                .ty(vk::ImageType::TYPE_2D)
+                .tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
+                .usage(USAGE)
+                .push_next(&mut external)
+                .push_next(&mut modifier);
+            let mut memory = vk::ExternalImageFormatProperties::default();
+            let mut out = vk::ImageFormatProperties2::default().push_next(&mut memory);
+            let p = match unsafe {
+                inst.get_physical_device_image_format_properties2(physical, &info, &mut out)
+            } {
+                Ok(()) => out.image_format_properties,
+                Err(vk::Result::ERROR_FORMAT_NOT_SUPPORTED) => continue,
+                Err(e) => return Err(e.into()),
+            };
+            if eligible(pair, m, p, memory.external_memory_properties, w, h) {
+                result.push(Candidate {
+                    fourcc,
+                    modifier: pair.1,
+                    format,
+                });
+            }
+        }
+    }
+    result.sort_by_key(|c| (c.fourcc != modifier_blob::XR24, c.modifier));
+    result.dedup();
+    Ok(result)
+}
+pub fn test(
+    card: &Card,
+    path: &Path,
+    con: control::connector::Handle,
+    crtc: control::crtc::Handle,
+    plane: control::plane::Handle,
+    mode: control::Mode,
+) -> Res<()> {
+    let (w, h) = mode.size();
+    let (w, h) = (u32::from(w), u32::from(h));
+    let plane_info = card.get_plane(plane)?;
+    let blob_id = Props::read(card, plane)?.get("IN_FORMATS")?.1;
+    if blob_id == 0 {
+        return Err("missing IN_FORMATS blob".into());
+    }
+    let pairs =
+        modifier_blob::parse(&card.get_property_blob(blob_id)?).ok_or("malformed IN_FORMATS")?;
+    let pairs: BTreeSet<_> = pairs
+        .into_iter()
+        .filter(|(f, _)| plane_info.formats().contains(f))
+        .collect();
+    if pairs.is_empty() {
+        return Err("no explicit plane pairs".into());
+    }
+    if card
+        .get_driver_capability(DriverCapability::AddFB2Modifiers)
+        .unwrap_or(0)
+        == 0
+    {
+        return Err("KMS AddFB2Modifiers unavailable".into());
+    }
+    let node = path.file_name().ok_or("DRM node")?;
+    let sys = fs::read_to_string(Path::new("/sys/class/drm").join(node).join("dev"))?;
+    let (major, minor) = sys.trim().split_once(':').ok_or("DRM device identity")?;
+    let (major, minor) = (major.parse::<i64>()?, minor.parse::<i64>()?);
+    // No window system or EGL loader: choose only the physical Vulkan device matching the DRM card.
+    let entry = unsafe { ash::Entry::load() }?;
+    let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_2);
+    let instance = unsafe {
+        entry.create_instance(
+            &vk::InstanceCreateInfo::default().application_info(&app),
+            None,
+        )
+    }?;
+    let ctx = Instance {
+        _entry: entry,
+        instance,
+    };
+    let inst = &ctx.instance;
+    let req_ext = [
+        ash::khr::external_memory_fd::NAME,
+        ash::ext::external_memory_dma_buf::NAME,
+        ash::ext::image_drm_format_modifier::NAME,
+        ash::ext::physical_device_drm::NAME,
+    ];
+    let mut matches = Vec::new();
+    for p in unsafe { inst.enumerate_physical_devices() }? {
+        let ext = unsafe { inst.enumerate_device_extension_properties(p) }?;
+        if !req_ext.iter().all(|n| {
+            ext.iter()
+                .any(|e| unsafe { CStr::from_ptr(e.extension_name.as_ptr()) } == *n)
+        }) {
+            continue;
+        }
+        let mut drm = vk::PhysicalDeviceDrmPropertiesEXT::default();
+        unsafe {
+            inst.get_physical_device_properties2(
+                p,
+                &mut vk::PhysicalDeviceProperties2::default().push_next(&mut drm),
+            );
+        }
+        if drm.has_primary != 0
+            && drm.primary_major == major
+            && drm.primary_minor == minor
+            && unsafe { inst.get_physical_device_properties(p) }.api_version >= vk::API_VERSION_1_2
+        {
+            matches.push(p)
+        }
+    }
+    if matches.len() != 1 {
+        return Err("Vulkan DRM identity/required extensions did not uniquely match".into());
+    }
+    let physical = matches[0];
+    let props = unsafe { inst.get_physical_device_properties(physical) };
+    println!(
+        "GRAFITO_VULKAN_DRM_MATCH {} primary={major}:{minor}",
+        unsafe { CStr::from_ptr(props.device_name.as_ptr()) }.to_string_lossy()
+    );
+    let candidates = candidates(inst, physical, &pairs, w, h)?;
+    for c in &candidates {
+        println!(
+            "GRAFITO_DMA_CANDIDATE fourcc=0x{:08x} modifier=0x{:016x} {}x{}",
+            c.fourcc, c.modifier, w, h
+        )
+    }
+    let c = *candidates
+        .first()
+        .ok_or("no exact exportable Vulkan/KMS pair")?;
+    let queues = unsafe { inst.get_physical_device_queue_family_properties(physical) };
+    let q = queues
+        .iter()
+        .position(|p| p.queue_count > 0 && p.queue_flags.contains(vk::QueueFlags::GRAPHICS))
+        .ok_or("no graphics queue")? as u32;
+    let priorities = [1f32];
+    let qinfo = [vk::DeviceQueueCreateInfo::default()
+        .queue_family_index(q)
+        .queue_priorities(&priorities)];
+    let enabled = [
+        req_ext[0].as_ptr(),
+        req_ext[1].as_ptr(),
+        req_ext[2].as_ptr(),
+    ];
+    // EXT_image_drm_format_modifier requires bind_memory2/get_memory_requirements2
+    // already core in Vulkan 1.1, and image_format_list in Vulkan 1.2.
+    let dev = unsafe {
+        inst.create_device(
+            physical,
+            &vk::DeviceCreateInfo::default()
+                .queue_create_infos(&qinfo)
+                .enabled_extension_names(&enabled),
+            None,
+        )
+    }?;
+    let mut gpu = Gpu {
+        _instance: &ctx,
+        dev,
+        img: vk::Image::null(),
+        mem: vk::DeviceMemory::null(),
+        pool: vk::CommandPool::null(),
+        fence: vk::Fence::null(),
+        submitted: false,
+    };
+    let extent = vk::Extent3D {
+        width: w,
+        height: h,
+        depth: 1,
+    };
+    let mods = [c.modifier];
+    let mut tiling =
+        vk::ImageDrmFormatModifierListCreateInfoEXT::default().drm_format_modifiers(&mods);
+    let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(DMA);
+    let info = vk::ImageCreateInfo::default()
+        .image_type(vk::ImageType::TYPE_2D)
+        .format(c.format)
+        .extent(extent)
+        .mip_levels(1)
+        .array_layers(1)
+        .samples(vk::SampleCountFlags::TYPE_1)
+        .tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
+        .usage(USAGE)
+        .sharing_mode(vk::SharingMode::EXCLUSIVE)
+        .initial_layout(vk::ImageLayout::UNDEFINED)
+        .push_next(&mut tiling)
+        .push_next(&mut external);
+    gpu.img = unsafe { gpu.dev.create_image(&info, None) }?;
+    let req = unsafe { gpu.dev.get_image_memory_requirements(gpu.img) };
+    if req.size == 0 || req.size > 512 * 1024 * 1024 {
+        return Err("image allocation outside diagnostic bound".into());
+    }
+    let mem = unsafe { inst.get_physical_device_memory_properties(physical) };
+    let idx = (0..mem.memory_type_count)
+        .filter(|i| req.memory_type_bits & (1 << i) != 0)
+        .find(|i| {
+            mem.memory_types[*i as usize]
+                .property_flags
+                .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
+        })
+        .ok_or("no device-local memory type")?;
+    let mut export = vk::ExportMemoryAllocateInfo::default().handle_types(DMA);
+    let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(gpu.img);
+    gpu.mem = unsafe {
+        gpu.dev.allocate_memory(
+            &vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(idx)
+                .push_next(&mut export)
+                .push_next(&mut dedicated),
+            None,
+        )
+    }?;
+    unsafe { gpu.dev.bind_image_memory(gpu.img, gpu.mem, 0) }?;
+    let mod_api = ash::ext::image_drm_format_modifier::Device::new(inst, &gpu.dev);
+    let mut actual = vk::ImageDrmFormatModifierPropertiesEXT::default();
+    unsafe { mod_api.get_image_drm_format_modifier_properties(gpu.img, &mut actual) }?;
+    if actual.drm_format_modifier != c.modifier {
+        return Err("driver changed negotiated modifier".into());
+    }
+    let layout = unsafe {
+        gpu.dev.get_image_subresource_layout(
+            gpu.img,
+            vk::ImageSubresource {
+                aspect_mask: vk::ImageAspectFlags::MEMORY_PLANE_0_EXT,
+                mip_level: 0,
+                array_layer: 0,
+            },
+        )
+    };
+    let (pitch, offset) =
+        checked_layout(w, h, layout.row_pitch, layout.offset, layout.size, req.size)?;
+    // Initialize the Vulkan image on the GPU; no readback or CPU mapping. The
+    // fence is bounded. TEST_ONLY never reads/scans the image.
+    gpu.pool = unsafe {
+        gpu.dev.create_command_pool(
+            &vk::CommandPoolCreateInfo::default().queue_family_index(q),
+            None,
+        )
+    }?;
+    let cmd = unsafe {
+        gpu.dev.allocate_command_buffers(
+            &vk::CommandBufferAllocateInfo::default()
+                .command_pool(gpu.pool)
+                .level(vk::CommandBufferLevel::PRIMARY)
+                .command_buffer_count(1),
+        )
+    }?[0];
+    let range = vk::ImageSubresourceRange::default()
+        .aspect_mask(vk::ImageAspectFlags::COLOR)
+        .level_count(1)
+        .layer_count(1);
+    unsafe {
+        gpu.dev.begin_command_buffer(
+            cmd,
+            &vk::CommandBufferBeginInfo::default()
+                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+        )?;
+        let barrier = [vk::ImageMemoryBarrier::default()
+            .old_layout(vk::ImageLayout::UNDEFINED)
+            .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .image(gpu.img)
+            .subresource_range(range)
+            .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)];
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::TOP_OF_PIPE,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &barrier,
+        );
+        gpu.dev.cmd_clear_color_image(
+            cmd,
+            gpu.img,
+            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+            &vk::ClearColorValue {
+                float32: [0.08, 0.78, 0.90, 1.],
+            },
+            &[range],
+        );
+        let barrier = [vk::ImageMemoryBarrier::default()
+            .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+            .new_layout(vk::ImageLayout::GENERAL)
+            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .image(gpu.img)
+            .subresource_range(range)
+            .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)];
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &barrier,
+        );
+        gpu.dev.end_command_buffer(cmd)?;
+        gpu.fence = gpu
+            .dev
+            .create_fence(&vk::FenceCreateInfo::default(), None)?;
+        let cmds = [cmd];
+        let submit = [vk::SubmitInfo::default().command_buffers(&cmds)];
+        gpu.dev
+            .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
+        gpu.submitted = true;
+        gpu.dev.wait_for_fences(&[gpu.fence], true, 2_000_000_000)?;
+        gpu.submitted = false;
+    }
+    println!(
+        "GRAFITO_VULKAN_CLEAR_PASS {}x{} fence=true readback=0",
+        w, h
+    );
+    let fd_api = ash::khr::external_memory_fd::Device::new(inst, &gpu.dev);
+    let fd = unsafe {
+        fd_api.get_memory_fd(
+            &vk::MemoryGetFdInfoKHR::default()
+                .memory(gpu.mem)
+                .handle_type(DMA),
+        )
+    }?;
+    if fd < 0 {
+        return Err("invalid exported DMA-BUF descriptor".into());
+    }
+    let owned = unsafe { OwnedFd::from_raw_fd(fd) };
+    let handle = card.prime_fd_to_buffer(owned.as_fd())?;
+    let mut imported = Import {
+        card,
+        handle: Some(handle),
+        fb: None,
+        blob: None,
+    };
+    let fmt = DrmFourcc::try_from(c.fourcc)?;
+    let buffer = NativeBuffer {
+        size: (w, h),
+        format: fmt,
+        modifier: DrmModifier::from(c.modifier),
+        handle,
+        pitch,
+        offset,
+    };
+    let fb = card.add_planar_framebuffer(&buffer, FbCmd2Flags::MODIFIERS)?;
+    imported.fb = Some(fb);
+    let blob: u64 = card.create_property_blob(&mode)?.into();
+    imported.blob = Some(blob);
+    let (mut request, _, fb_prop) = gbm_path::build_request(card, con, crtc, plane, mode, blob)?;
+    request.add_raw_property(plane.into(), fb_prop, u32::from(fb) as u64);
+    card.atomic_commit(
+        AtomicCommitFlags::TEST_ONLY | AtomicCommitFlags::ALLOW_MODESET,
+        request,
+    )?;
+    println!("GRAFITO_VULKAN_DMA_KMS_TEST_PASS {}x{} pitch={} offset={} modifier=0x{:016x} no_modeset=true",w,h,pitch,offset,c.modifier);
+    // Explicit success-path cleanup, RAII handles all early errors.
+    card.destroy_framebuffer(fb)?;
+    imported.fb = None;
+    card.destroy_property_blob(blob)?;
+    imported.blob = None;
+    card.close_buffer(handle)?;
+    imported.handle = None;
+    drop(imported);
+    drop(owned);
+    drop(gpu);
+    println!("GRAFITO_VULKAN_DMA_CLEANUP_PASS");
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn modifier_identity_and_export_features() {
+        let m = vk::DrmFormatModifierPropertiesEXT {
+            drm_format_modifier: 7,
+            drm_format_modifier_plane_count: 1,
+            drm_format_modifier_tiling_features: vk::FormatFeatureFlags::COLOR_ATTACHMENT
+                | vk::FormatFeatureFlags::TRANSFER_DST,
+        };
+        let p = vk::ImageFormatProperties {
+            max_extent: vk::Extent3D {
+                width: 1920,
+                height: 1080,
+                depth: 1,
+            },
+            max_mip_levels: 1,
+            max_array_layers: 1,
+            sample_counts: vk::SampleCountFlags::TYPE_1,
+            max_resource_size: 8294400,
+        };
+        let e = vk::ExternalMemoryProperties {
+            external_memory_features: vk::ExternalMemoryFeatureFlags::EXPORTABLE,
+            compatible_handle_types: DMA,
+            export_from_imported_handle_types: DMA,
+        };
+        assert!(eligible((modifier_blob::XR24, 7), m, p, e, 1920, 1080));
+        assert!(!eligible((modifier_blob::XR24, 8), m, p, e, 1920, 1080));
+        assert!(!eligible((modifier_blob::XR24, 7), m, p, e, 3840, 2160));
+        assert!(!eligible(
+            (modifier_blob::XR24, 7),
+            vk::DrmFormatModifierPropertiesEXT {
+                drm_format_modifier_plane_count: 2,
+                ..m
+            },
+            p,
+            e,
+            1920,
+            1080
+        ));
+        assert!(!eligible(
+            (modifier_blob::XR24, 7),
+            m,
+            p,
+            vk::ExternalMemoryProperties::default(),
+            1920,
+            1080
+        ));
+    }
+    #[test]
+    fn layout_bounds() {
+        assert_eq!(
+            checked_layout(1920, 1080, 7680, 0, 8294400, 8294400).unwrap(),
+            (7680, 0)
+        );
+        assert!(checked_layout(1920, 1080, 100, 0, 8294400, 8294400).is_err());
+        assert!(checked_layout(1920, 1080, 7680, u64::MAX, 1, u64::MAX).is_err());
+        assert!(checked_layout(1920, 1080, 7680, 0, 8294400, 1000).is_err());
+    }
+}

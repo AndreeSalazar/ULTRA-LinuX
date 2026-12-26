@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == dbb539327d20ac582e1290f6823768991e12bbbda4fbaec7794d8a22c1e6c36a ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 71cd58a07eff5e6546777aef93634a1ee2251c4a4365c5805f60d76916d62d00 ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -34,7 +34,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.33 | $profile | $card | TEST_ONLY"
+echo "GRAFITO KMS 0.34 | $profile | $card | TEST_ONLY"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 cleanup() {
@@ -54,3 +54,9 @@ probe() {
 if ! probe --seat-modifiers; then echo 'GRAFITO_MODIFIERS_UNVERIFIED'; fi
 probe --seat-test-only
 echo 'GRAFITO_KMS_TEST_ONLY_PASS'
+if probe --seat-vulkan-test; then
+    echo 'GRAFITO_DMA_BRIDGE_PASS'
+else
+    echo 'GRAFITO_DMA_BRIDGE_UNVERIFIED'
+    [[ $profile == qemu ]] || exit 1
+fi
