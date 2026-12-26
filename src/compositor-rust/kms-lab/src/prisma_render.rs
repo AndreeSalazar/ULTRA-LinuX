@@ -16,6 +16,10 @@ pub struct Draw {
     layout: vk::PipelineLayout,
     count: u32,
     cursor_count: u32,
+    key: Option<(Shell, String)>,
+    rebuilds: u64,
+    cursor_updates: u64,
+    upload_bytes: u64,
     scene: desktop_scene::Scene,
 }
 impl Drop for Draw {
@@ -79,6 +83,10 @@ impl Draw {
             layout: vk::PipelineLayout::null(),
             count: n as u32,
             cursor_count: 0,
+            key: None,
+            rebuilds: 0,
+            cursor_updates: 0,
+            upload_bytes: 0,
             scene: s,
         };
         me.vertices = dev.create_buffer(
@@ -235,8 +243,27 @@ impl Draw {
         println!("GRAFITO_PRISMA_NATIVE vertices={n} vertex_bytes={bytes} logical=1280x720 target={w}x{h} pipelines=1 scope=LAB");
         Ok(me)
     }
+    pub fn stats(&self) -> (u64, u64, u64) {
+        (self.rebuilds, self.cursor_updates, self.upload_bytes)
+    }
     pub unsafe fn update(&mut self, shell: &Shell) -> Res<()> {
-        desktop_scene::render_shell_into(&mut self.scene, shell, None, None, &clock());
+        let wall_clock = clock();
+        let key = mesh_key(shell);
+        let rebuild = self
+            .key
+            .as_ref()
+            .is_none_or(|(old, t)| *old != key || *t != wall_clock);
+        if rebuild {
+            desktop_scene::render_shell_into(&mut self.scene, shell, None, None, &wall_clock);
+            self.key = Some((key, wall_clock));
+            self.rebuilds += 1;
+        } else {
+            self.scene
+                .vertices
+                .truncate((self.count - self.cursor_count) as usize);
+            self.cursor_updates += 1;
+        }
+        let base = self.scene.vertices.len();
         self.cursor_count = 0;
         if let Some((x, y)) = shell.pointer {
             self.cursor_count = 6;
@@ -268,12 +295,17 @@ impl Draw {
         let ptr = self
             .dev
             .map_memory(self.mem, 0, bytes, vk::MemoryMapFlags::empty())?;
-        std::ptr::copy_nonoverlapping(
-            self.scene.vertices.as_ptr().cast::<u8>(),
-            ptr.cast::<u8>(),
-            bytes as usize,
-        );
+        let start = if rebuild { 0 } else { base * 28 };
+        let copied = bytes as usize - start;
+        if copied != 0 {
+            std::ptr::copy_nonoverlapping(
+                self.scene.vertices.as_ptr().cast::<u8>().add(start),
+                ptr.cast::<u8>().add(start),
+                copied,
+            );
+        }
         self.dev.unmap_memory(self.mem);
+        self.upload_bytes = self.upload_bytes.saturating_add(copied as u64);
         self.count = n as u32;
         Ok(())
     }
@@ -303,9 +335,29 @@ impl Draw {
         }
     }
 }
+fn mesh_key(shell: &Shell) -> Shell {
+    let mut key = shell.clone();
+    key.changes = 0;
+    key.pointer = shell.hovered().map(|i| {
+        let r = crate::shell_state::dock_rect(i);
+        (r.x + r.w / 2, r.y + r.h / 2)
+    });
+    key
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cursor_motion_does_not_rebuild_base() {
+        let mut a = shell();
+        a.pointer = Some((100, 100));
+        let mut b = a.clone();
+        b.pointer = Some((300, 200));
+        b.changes = 99;
+        assert_eq!(mesh_key(&a), mesh_key(&b));
+        b.pointer = Some((460, 660));
+        assert_ne!(mesh_key(&a), mesh_key(&b));
+    }
     #[test]
     fn shared_native_prisma_geometry() {
         let s = scene();

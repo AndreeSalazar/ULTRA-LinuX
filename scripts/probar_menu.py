@@ -22,8 +22,11 @@ def main():
         smi = root / 'nvidia-smi'
         smi.write_text('#!/bin/bash\necho TEST-NVIDIA-STATUS\n')
         smi.chmod(0o755)
+        grafito = root / 'grafito'
+        grafito.write_text('#!/bin/bash\necho BACKEND:grafito >> ' + str(root / 'calls') + '\n')
+        grafito.chmod(0o755)
         menu = root / 'menu'
-        menu.write_text(source.replace('/usr/local/libexec/ultra-sesion', str(backend))
+        menu.write_text(source.replace('/usr/local/libexec/ultra-sesion', str(backend)).replace('/usr/local/libexec/ultra-grafito-sesion',str(grafito))
                        .replace('/run/ultra-escritorio', tmp)
                        .replace('/usr/bin/nvidia-smi', str(smi)))
         subprocess.run(['bash', '-n', str(menu)], check=True)
@@ -62,7 +65,7 @@ def main():
                     process.wait()
                 os.close(master)
 
-        exercise([(b'\r', b'codigo 0'), (b'x', b'Al cerrar')], [b'BACKEND:auto:--hyprland'])
+        exercise([(b'\r', b'codigo 0'), (b'x', b'Al cerrar')], [b'BACKEND:grafito'])
         exercise([(b'\x1b[B', b'Al cerrar'), (b'\r', b'codigo 13'),
                   (b'x', b'Al cerrar'), (b'\x1b[B', b'Al cerrar'),
                   (b'\r', b'codigo 0'), (b'x', b'Al cerrar'),
@@ -70,8 +73,9 @@ def main():
                   (b'x', b'Al cerrar'), (b'5', b'Al cerrar'),
                   (b'\r', b'TEST-NVIDIA-STATUS'), (b'x', b'Al cerrar')],
                  [b'BACKEND:nvidia:--hyprland', b'BACKEND:software:ultra-terminal'])
-        # Up wraps to the exit item; Enter exits without invoking a backend.
-        for key in (b'\x1b[A\r', b'\x1b', b'6\r'):
+        exercise([(b'\x1b[A', b'Al cerrar'), (b'\r', b'codigo 0'), (b'x', b'Al cerrar')], [b'BACKEND:auto:--hyprland'])
+        # Explicit exit remains option six; Escape exits without invoking a backend.
+        for key in (b'\x1b', b'6\r'):
             master, slave = pty.openpty()
             process = subprocess.Popen(['bash', str(menu)], stdin=slave, stdout=slave,
                                        stderr=slave)

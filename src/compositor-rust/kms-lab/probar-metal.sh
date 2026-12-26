@@ -14,8 +14,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chmod 755 "$tmp"
-cp "$base/grafito-kms-038" "$tmp/grafito-kms-lab"
-cp "$base/seat-supervisor-038.sh" "$tmp/seat-supervisor.sh"
+cp "$base/grafito-kms-039" "$tmp/grafito-kms-lab"
+cp "$base/seat-supervisor-039.sh" "$tmp/seat-supervisor.sh"
 cp "$base/native-editor.py" "$tmp/native-editor.py"
 chmod 755 "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh" "$tmp/native-editor.py"
 child=${tmp#/arch}

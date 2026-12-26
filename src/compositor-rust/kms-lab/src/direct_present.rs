@@ -122,7 +122,7 @@ pub fn loop_frames(
     pump: &dyn Fn(i32) -> Res<()>,
     step: &mut dyn FnMut(usize) -> Res<Step>,
 ) -> Res<()> {
-    if !(1000..=60000).contains(&hold_ms)
+    if (!(1000..=60000).contains(&hold_ms) && !(hold_ms == 0 && fbs.len() == 2))
         || !(1..=2).contains(&fbs.len())
         || (fbs.len() == 2 && fbs[0] == fbs[1])
     {
@@ -183,10 +183,13 @@ pub fn loop_frames(
         mode.size().0,
         mode.size().1
     );
-    let deadline = Instant::now() + Duration::from_millis(hold_ms);
+    let deadline = (hold_ms != 0).then(|| Instant::now() + Duration::from_millis(hold_ms));
+    if deadline.is_none() {
+        println!("GRAFITO_SESSION_UNTIMED exit=super_shift_m");
+    }
     let mut front = 0usize;
     let mut flips = 0usize;
-    while matches && !STOP.load(Ordering::Relaxed) && Instant::now() < deadline {
+    while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d| Instant::now() < d) {
         pump(8)?;
         if STOP.load(Ordering::Relaxed) {
             break;

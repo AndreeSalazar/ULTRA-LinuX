@@ -164,6 +164,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-prisma"
                 | "--seat-vulkan-live"
                 | "--seat-vulkan-wayland"
+                | "--seat-vulkan-session"
                 | "--seat-vm-present"
                 | "--seat-vm-flip"
         ))
@@ -182,6 +183,7 @@ fn run() -> Res<()> {
             | "--seat-vulkan-prisma"
             | "--seat-vulkan-live"
             | "--seat-vulkan-wayland"
+            | "--seat-vulkan-session"
             | "--seat-vm-present"
             | "--seat-vm-flip"
     );
@@ -208,7 +210,7 @@ fn run() -> Res<()> {
     if mediated {
         let live = matches!(
             a[1].as_str(),
-            "--seat-vulkan-live" | "--seat-vulkan-wayland"
+            "--seat-vulkan-live" | "--seat-vulkan-wayland" | "--seat-vulkan-session"
         );
         return seat::with_card(path, live, |file, pump, inputs| {
             let card = Card(file);
@@ -426,10 +428,14 @@ fn run_card(
             | "--seat-vulkan-prisma"
             | "--seat-vulkan-live"
             | "--seat-vulkan-wayland"
+            | "--seat-vulkan-session"
     ) {
         let prisma = matches!(
             a[1].as_str(),
-            "--seat-vulkan-prisma" | "--seat-vulkan-live" | "--seat-vulkan-wayland"
+            "--seat-vulkan-prisma"
+                | "--seat-vulkan-live"
+                | "--seat-vulkan-wayland"
+                | "--seat-vulkan-session"
         );
         let present = a[1] == "--seat-vulkan-present" || prisma;
         if present {
@@ -462,7 +468,11 @@ fn run_card(
             prisma,
             pump,
             live,
-            a[1] == "--seat-vulkan-wayland",
+            matches!(
+                a[1].as_str(),
+                "--seat-vulkan-wayland" | "--seat-vulkan-session"
+            ),
+            a[1] == "--seat-vulkan-session",
         );
     }
     if a[1] == "--seat-vm-flip" {
@@ -651,7 +661,7 @@ fn vm_flip(
         mode,
         &fbs,
         blob,
-        4000,
+        0,
         pump,
         &mut |_| {
             count += 1;

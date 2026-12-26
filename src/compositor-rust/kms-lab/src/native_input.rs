@@ -17,6 +17,8 @@ pub struct Live {
     dropped: [bool; 32],
     clock: Instant,
     capture: bool,
+    persistent: bool,
+    pub launches: u8,
     events: Vec<ultra_compositor_core::input::InputEvent>,
 }
 impl Live {
@@ -34,8 +36,16 @@ impl Live {
             dropped: [false; 32],
             clock: Instant::now(),
             capture: false,
+            persistent: false,
+            launches: 0,
             events: Vec::with_capacity(1024),
         }
+    }
+    pub fn persistent(&mut self) {
+        self.persistent = true;
+        self.shell.active = 0;
+        self.shell.panel = false;
+        self.dirty = true;
     }
     pub fn capture_events(&mut self) {
         self.capture = true;
@@ -47,6 +57,10 @@ impl Live {
     }
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
         if kind == 0 && code == 3 {
+            if self.persistent {
+                self.exit = true;
+                return;
+            }
             self.dropped[i] = true;
             self.super_keys = 0;
             self.shift_keys = 0;
@@ -69,7 +83,7 @@ impl Live {
                     code,
                     pressed: value == 1,
                 }),
-                (1, 1..=767, 0 | 1) if code != 1 => Some(I::Key {
+                (1, 1..=767, 0 | 1) if code != 1 || self.persistent => Some(I::Key {
                     code,
                     pressed: value == 1,
                 }),
@@ -107,7 +121,7 @@ impl Live {
                     self.shift_keys |= bit
                 }
             }
-            (1, 1) if value == 1 => self.exit = true,
+            (1, 1) if value == 1 && !self.persistent => self.exit = true,
             (1, 50) if value == 1 && self.super_keys != 0 && self.shift_keys != 0 => {
                 self.exit = true
             }
@@ -119,6 +133,14 @@ impl Live {
             }
             (1, 272) if value == 1 => {
                 let (x, y) = (self.x as u16, self.y as u16);
+                if self.persistent {
+                    if shell_state::dock_rect(0).contains(x, y) {
+                        self.launches |= 1;
+                    }
+                    if shell_state::dock_rect(2).contains(x, y) {
+                        self.launches |= 2;
+                    }
+                }
                 // Only controls and workspaces are functional in this milestone.
                 // Do not open mock windows pretending to launch an application.
                 let allowed = shell_state::PANEL_BUTTON.contains(x, y)
@@ -196,6 +218,23 @@ mod tests {
         s.event(0, 0, 0, 0);
         assert_eq!(s.shell.pointer, Some((1279, 360)));
         s.event(0, 1, 1, 1);
+        assert!(s.exit);
+    }
+    #[test]
+    fn persistent_exit_and_real_launch() {
+        let mut s = Live::new();
+        s.persistent();
+        s.capture_events();
+        s.event(0, 1, 1, 1);
+        assert!(!s.exit);
+        assert_eq!(s.shell.active, 0);
+        s.x = 460;
+        s.y = 660;
+        s.event(0, 1, 272, 1);
+        assert_eq!(s.launches, 1);
+        s.event(0, 1, 125, 1);
+        s.event(0, 1, 42, 1);
+        s.event(0, 1, 50, 1);
         assert!(s.exit);
     }
     #[test]

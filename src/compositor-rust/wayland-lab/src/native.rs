@@ -132,6 +132,28 @@ impl NativeSession {
     pub fn atlas(&self) -> &[u8] {
         &self.atlas
     }
+    /// Sleep until Wayland or physical input is ready. Seat revocation is checked
+    /// by the outer compositor at least every 40 ms (no indefinite idle sleep).
+    pub fn wait_for_activity(&self, files: &[std::fs::File]) -> Result<()> {
+        use rustix::event::{poll, PollFd, PollFlags, Timespec};
+        let mut fds = Vec::with_capacity(files.len() + 2);
+        fds.push(PollFd::new(&self.listener, PollFlags::IN));
+        fds.push(PollFd::new(&self.display, PollFlags::IN));
+        for f in files {
+            fds.push(PollFd::new(f, PollFlags::IN));
+        }
+        match poll(
+            &mut fds,
+            Some(&Timespec {
+                tv_sec: 0,
+                tv_nsec: 40_000_000,
+            }),
+        ) {
+            Ok(_) => Ok(()),
+            Err(rustix::io::Errno::INTR) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
     pub fn pump(&mut self) -> Result<bool> {
         for _ in 0..8 {
             let Some(stream) = self.listener.accept()? else {

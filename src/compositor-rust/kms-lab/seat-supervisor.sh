@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == d14b81334fd3b14f7ef5d2c029e6d0fbfc8072da1ed0929130edd1100280631b ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == dbeb48f1c16940a3b9153204b45917f44f5b4f821fb5a0ea9d3a9ffdd1498d5a ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -16,7 +16,7 @@ exec 9>/run/ultra-escritorio/lock
 flock -n 9 || { echo 'Sesion ULTRA ocupada'; exit 2; }
 [[ ! -e /run/seatd.sock && ! -L /run/seatd.sock ]] || { echo 'Socket seatd ocupado'; exit 2; }
 case "$profile" in
-    metal)
+    metal|metal-session)
         [[ -t 0 ]] || { echo 'Se requiere consola fisica'; exit 2; }
         unset SEATD_VTBOUND
         cards=()
@@ -48,7 +48,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.38 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.39 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -57,8 +57,9 @@ cleanup() {
     wait "$pid" 2>/dev/null || true
     if [[ -S /run/seatd.sock ]]; then echo 'AMARILLO: socket sigue presente'; return 1; fi
     if [[ -n $runtime ]]; then
-        rm -f -- "$runtime/grafito-live" "$runtime/grafito-live.lock"
-        rmdir -- "$runtime" || true
+        if [[ $runtime =~ ^/tmp/grafito-live\.[A-Za-z0-9]{6}$ && -d $runtime && ! -L $runtime ]]; then
+            /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/rm -rf --one-file-system -- "$runtime" || echo 'AMARILLO: runtime temporal no eliminado'
+        fi
     fi
     echo 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS'
 }
@@ -93,7 +94,11 @@ else
     home=$(getent passwd ultra | cut -d: -f6)
     client=$(dirname "$bin")/native-editor.py
     [[ -f "$client" && -d "$home" ]] || exit 2
-    /usr/bin/timeout --preserve-status -k 3s 75s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME="$home" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" --seat-vulkan-wayland "$card" 9>&-
-
+    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME="$home" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin")
+    if [[ $profile == metal-session ]]; then
+        "${command[@]}" --seat-vulkan-session "$card" 9>&-
+    else
+        /usr/bin/timeout --preserve-status -k 3s 75s "${command[@]}" --seat-vulkan-wayland "$card" 9>&-
+    fi
     echo 'GRAFITO_METAL_WAYLAND_PASS'
 fi

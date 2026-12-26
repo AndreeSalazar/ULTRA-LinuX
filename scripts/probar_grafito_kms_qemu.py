@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """KMS test in snapshot-only ULTRA VM, no host GPU or storage."""
-import argparse, hashlib, json, pathlib, re, socket, subprocess, tarfile, time
+import argparse, hashlib, json, pathlib, re, socket, subprocess, tarfile, time, struct, uuid, zlib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
-p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
+p.add_argument('--package-menu',action='store_true'); p.add_argument('--menu-boot',action='store_true'); p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
@@ -20,11 +20,68 @@ binary=verify(a.binary,'grafito-kms-lab')
 native=verify(a.native_tests,'grafito-native-tests') if a.native_tests else None
 driver=BUILD/'vulkan-swrast-26.2.5-1-x86_64.pkg.tar.zst' if native else None
 if driver: assert hashlib.sha256(driver.read_bytes()).hexdigest()=='e14837dfe51c29d8bdb29422b40daaafc2291908c4a6349a0e63addd09fa546b'
-disk=verify(a.base,'prueba-gpt.img')
+def gpt_from_erofs(source, dest):
+ # Synthetic Linux data partition; never read or write a physical drive.
+ with source.open('rb') as f:
+  f.seek(1024)
+  if f.read(4)!=struct.pack('<I',0xe0f5e1e2):
+   raise ValueError('La entrada no tiene la firma EROFS.')
+ size=source.stat().st_size
+ if not 0<size<4*1024**3: raise ValueError('EROFS fuera del limite FAT32.')
+ sectors=(size+511)//512
+ data_at=((2048+sectors+2047)//2048)*2048
+ total=data_at+131072+34
+ entries=bytearray(16384)
+ linux=uuid.UUID('0fc63daf-8483-4772-8e79-3d69d8477de4').bytes_le
+ disk_id=uuid.uuid4().bytes_le
+ for i,first,last,label in ((0,2048,2048+sectors-1,'ULTRA-SISTEMA-A'),(1,data_at,total-34,'ULTRA-DATOS')):
+  offset=i*128
+  entries[offset:offset+16]=linux
+  entries[offset+16:offset+32]=uuid.uuid4().bytes_le
+  struct.pack_into('<QQ',entries,offset+32,first,last)
+  name=label.encode('utf-16-le')
+  entries[offset+56:offset+56+len(name)]=name
+ with dest.open('xb') as out, source.open('rb') as src:
+  out.truncate(total*512)
+  mbr=bytearray(512);mbr[450]=0xee
+  struct.pack_into('<II',mbr,454,1,total-1)
+  struct.pack_into('<H',mbr,510,0xaa55);out.write(mbr)
+  for here,other,table in ((1,total-1,2),(total-1,1,total-33)):
+   h=bytearray(512);h[:8]=b'EFI PART'
+   struct.pack_into('<II',h,8,0x10000,92)
+   struct.pack_into('<QQQQ',h,24,here,other,34,total-34)
+   h[56:72]=disk_id
+   struct.pack_into('<QIII',h,72,table,128,128,zlib.crc32(entries))
+   struct.pack_into('<I',h,16,zlib.crc32(h[:92]))
+   out.seek(here*512);out.write(h)
+   out.seek(table*512);out.write(entries)
+  out.seek(2048*512)
+  while chunk:=src.read(4*1024*1024):out.write(chunk)
+ return dest
+disk=verify(a.base,'base.erofs' if a.package_menu else 'sistema-pc.erofs' if a.menu_boot else 'prueba-gpt.img')
 wayland=verify(a.wayland_frame,'grafito-wayland-lab') if a.wayland_frame else None
+out=BUILD/('grafito-kms-qemu-'+time.strftime('%Y%m%d-%H%M%S'));out.mkdir()
+if a.package_menu:
+    assert a.seat and native
+    with disk.open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()=='efa41742186d58cb256ed86311d854b86cb0d7cc65635b7db1b1259e3a1a6138'
+    disk=gpt_from_erofs(disk,out/'prueba-gpt.img')
+    kernel=BUILD/'grafito-menu-039/ULTRA-PC.EFI'
+    assert hashlib.sha256(kernel.read_bytes()).hexdigest()=='11a498d929c181a1843125d1e4511052e59eba68b1852eb5d04021c1e2657a12'
+    stage=out/'etapa.qcow2'; output=out/'salida.raw'
+    subprocess.run(['C:/Program Files/qemu/qemu-img.exe','create','-f','qcow2',str(stage),'24G'],check=True,creationflags=subprocess.CREATE_NO_WINDOW)
+    with output.open('xb') as f:f.truncate(4*1024**3)
+    extra=['-drive',f'file={stage},format=qcow2,if=virtio','-drive',f'file={output},format=raw,if=virtio']
+    payload=out/'menu-payload.tar'
+    with tarfile.open(payload,'x') as tf:
+        for src,dst in [(ROOT/'src/rootfs/bin/ultra-menu','usr/local/libexec/ultra-menu'),(ROOT/'src/rootfs/bin/ultra-grafito-sesion','usr/local/libexec/ultra-grafito-sesion'),(ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh','usr/local/libexec/grafito/seat-supervisor.sh'),(ROOT/'src/compositor-rust/wayland-lab/native-editor.py','usr/local/libexec/grafito/native-editor.py'),(binary,'usr/local/libexec/grafito/grafito-kms-lab')]:
+            i=tf.gettarinfo(str(src),dst);assert i.isreg();i.mode=0o755;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
+elif a.menu_boot:
+    disk=gpt_from_erofs(disk,out/'prueba-gpt.img');kernel=BUILD/'grafito-menu-039/ULTRA-PC.EFI';extra=[]
+else:
+    kernel=BUILD/'gestion-pc/ULTRA.EFI';extra=[]
 with disk.open('rb') as f:
     f.seek(512); assert f.read(8)==b'EFI PART'
-out=BUILD/('grafito-kms-qemu-'+time.strftime('%Y%m%d-%H%M%S'));out.mkdir()
 with tarfile.open(out/'probe.tar','x') as tf:
     i=tf.gettarinfo(str(binary),'tmp/grafito-kms-lab');i.mode=0o755;i.uid=i.gid=0
     with binary.open('rb') as f:tf.addfile(i,f)
@@ -33,6 +90,10 @@ with tarfile.open(out/'probe.tar','x') as tf:
         with (ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh').open('rb') as f:tf.addfile(i,f)
     if native:
         for src,name in [(native,'tmp/grafito-native-tests'),(driver,'tmp/grafito-swrast.pkg.tar.zst'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py'),(ROOT/'src/compositor-rust/wayland-lab/native-editor.py','tmp/native-editor.py')]:
+            i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
+    if a.package_menu:
+        for src,name in [(payload,'tmp/menu-payload.tar'),(ROOT/'scripts/probar_menu.py','tmp/probar_menu.py'),(BUILD/'gestion-pc/paquetes.py','tmp/paquetes.py')]:
             i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
             with src.open('rb') as f:tf.addfile(i,f)
     if wayland:
@@ -44,7 +105,7 @@ def port():
 serial_port=port();qmp_port=port()
 assert serial_port!=qmp_port
 qlog=(out/'qemu.log').open('wb');slog=(out/'serial.log').open('wb')
-q=subprocess.Popen(['C:/Program Files/qemu/qemu-system-x86_64.exe','-machine','pc','-accel','whpx','-cpu','host','-smp','2','-m','2048','-kernel',str(BUILD/'gestion-pc/ULTRA.EFI'),'-drive',f'file={disk},format=raw,if=virtio,snapshot=on','-drive',f'file={out/"probe.tar"},format=raw,if=virtio,readonly=on','-vga',a.vga,'-display','none','-nic','user,restrict=on','-no-reboot','-serial',f'tcp:127.0.0.1:{serial_port},server=on,wait=on','-qmp',f'tcp:127.0.0.1:{qmp_port},server=on,wait=off'],stdout=qlog,stderr=qlog,creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+q=subprocess.Popen(['C:/Program Files/qemu/qemu-system-x86_64.exe','-machine','pc','-accel','whpx','-cpu','host','-smp','4' if a.package_menu else '2','-m','4096' if a.package_menu else '2048','-kernel',str(kernel),'-drive',f'file={disk},format=raw,if=virtio,snapshot=on','-drive',f'file={out/"probe.tar"},format=raw,if=virtio,readonly=on',*extra,'-vga',a.vga,'-display','none','-nic','user,model=virtio-net-pci' if a.package_menu else 'user,restrict=on','-no-reboot','-serial',f'tcp:127.0.0.1:{serial_port},server=on,wait=on','-qmp',f'tcp:127.0.0.1:{qmp_port},server=on,wait=off'],stdout=qlog,stderr=qlog,creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 c=None;pending=b''; seq=0;report=[]
 def connect(port):
     for _ in range(100):
@@ -78,6 +139,17 @@ def cmd(s,seconds=70,check=True):
 try:
     c=connect(serial_port);c.settimeout(.3);wait_for(b'ultra:~#',120)
     cmd('stty -echo')
+    if a.menu_boot:
+        c.sendall(b'e\n')
+        t=wait_for(b'Al cerrar Grafito o Hyprland',30).decode(errors='replace')
+        print(t,flush=True);report.append(t)
+        assert 'Grafito Vulkan / Wayland' in t and 'Hyprland NVIDIA (rescate y juegos)' in t and 'Hyprland automatico (rescate)' in t
+        c.sendall(b'6\r')
+        t=wait_for(b'ultra:~#',20).decode(errors='replace')
+        print(t,flush=True);report.append(t)
+        cmd("ultra-entrar /usr/bin/bash -c 'test -x /usr/local/libexec/grafito/grafito-kms-lab && test -x /usr/local/libexec/ultra-grafito-sesion'")
+        report.append('GRAFITO_E_MENU_BOOT_PASS\n');print(report[-1],flush=True)
+        raise SystemExit(0)
     cmd('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
     cmd('ultra-entrar /usr/bin/bash -c "modprobe virtio_gpu || modprobe bochs || true; ls -l /dev/dri; cat /sys/class/dmi/id/product_name; cat /sys/class/dmi/id/sys_vendor"')
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --inspect /dev/dri/card0"')
@@ -85,12 +157,30 @@ try:
         import shlex
         guest='/usr/bin/bash /tmp/seat-supervisor.sh /tmp/grafito-kms-lab qemu'
         t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),45)
-        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t and 'KMS_ROUTE connector=' in t and 'GRAFITO_DMA_BRIDGE_UNVERIFIED' in t and t.count('GRAFITO_DIRECT_SCANOUT fb_match=true')==3 and 'GRAFITO_VM_FLIP_PASS frames=8' in t and 'GRAFITO_LIVE_FLIPS count=8' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=false' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=true' in t and 'GRAFITO_VM_DIRECT_RECOVERY_PASS' in t
+        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t and 'KMS_ROUTE connector=' in t and 'GRAFITO_DMA_BRIDGE_UNVERIFIED' in t and t.count('GRAFITO_DIRECT_SCANOUT fb_match=true')==3 and 'GRAFITO_VM_FLIP_PASS frames=8' in t and 'GRAFITO_SESSION_UNTIMED' in t and 'GRAFITO_LIVE_FLIPS count=8' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=false' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=true' in t and 'GRAFITO_VM_DIRECT_RECOVERY_PASS' in t
         cmd('ultra-entrar /usr/bin/bash -c "test ! -S /run/seatd.sock"')
         if native:
             guest='''set -e; icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name "lvp*json" | head -1); lib=""; if [ -z "$icd" ]; then r=$(mktemp -d /tmp/grafito-lvp.XXXXXX); chmod 755 "$r"; bsdtar -xf /tmp/grafito-swrast.pkg.tar.zst -C "$r"; lib="$r/usr/lib"; test -f "$lib/libvulkan_lvp.so"; icd="$r/lvp.json"; printf '{"file_format_version":"1.0.0","ICD":{"library_path":"%s/libvulkan_lvp.so","api_version":"1.3.0"}}' "$lib" > "$icd"; chmod 644 "$icd"; ldd "$lib/libvulkan_lvp.so"; fi; test -n "$icd"; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=/tmp GRAFITO_REAL_CLIENT_TEST=1 LD_LIBRARY_PATH="$lib" VK_DRIVER_FILES="$icd" /tmp/grafito-native-tests --ignored --nocapture --test-threads=1'''
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),120)
-            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and '2 passed; 0 failed' in t
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and 'GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=168' in t and '2 passed; 0 failed' in t
+        if a.package_menu:
+            print('PREPARANDO IMAGEN EROFS AISLADA',flush=True)
+            def arch(guest,seconds=90):return cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),seconds)
+            t=arch('set -e; mkdir -p /tmp/etapa /tmp/instalado /tmp/nuevo; mkfs.ext4 -F -q /dev/vdc; mount /dev/vdc /tmp/etapa; mount -t erofs -o ro /dev/vda1 /tmp/instalado; test -s /tmp/instalado/ULTRA-SISTEMA; sha256sum /dev/vda1',60)
+            assert 'efa41742186d58cb256ed86311d854b86cb0d7cc65635b7db1b1259e3a1a6138' in t
+            arch('set -e; mkdir /tmp/etapa/raiz; cp -a /tmp/instalado/. /tmp/etapa/raiz/; tar -xf /tmp/menu-payload.tar -C /tmp/etapa/raiz; bash -n /tmp/etapa/raiz/usr/local/libexec/ultra-menu; bash -n /tmp/etapa/raiz/usr/local/libexec/ultra-grafito-sesion; bash -n /tmp/etapa/raiz/usr/local/libexec/grafito/seat-supervisor.sh; python /tmp/probar_menu.py /tmp/etapa/raiz/usr/local/libexec/ultra-menu',240)
+            arch('if ! command -v mkfs.erofs >/dev/null; then for p in /sys/class/net/*; do iface=${p##*/}; [ "$iface" = lo ] && continue; ip link set "$iface" up; ip addr replace 10.0.2.15/24 dev "$iface"; ip route replace default via 10.0.2.2; break; done; echo nameserver 10.0.2.3 > /etc/resolv.conf; python /tmp/paquetes.py / erofs-utils; fi; command -v mkfs.erofs',240)
+            print('EMPAQUETANDO SOLO MENU Y SESION',flush=True)
+            t=arch('set -e; root=/tmp/etapa/raiz; image=/tmp/etapa/grafito.erofs; mkfs.erofs --quiet --workers=4 -zlz4hc,level=8 -T 0 "$image" "$root"; fsck.erofs "$image"; mount -t erofs -o ro,loop "$image" /tmp/nuevo; for f in ULTRA-SISTEMA usr/local/libexec/ultra-sesion usr/local/libexec/ultra-hyprland usr/bin/Hyprland etc/ultra/hyprland.lua; do cmp "/tmp/instalado/$f" "/tmp/nuevo/$f"; done; for f in usr/local/libexec/ultra-menu usr/local/libexec/ultra-grafito-sesion usr/local/libexec/grafito/seat-supervisor.sh usr/local/libexec/grafito/native-editor.py usr/local/libexec/grafito/grafito-kms-lab; do cmp "$root/$f" "/tmp/nuevo/$f"; done; python /tmp/probar_menu.py /tmp/nuevo/usr/local/libexec/ultra-menu; n=$(stat -c %s "$image"); test "$n" -lt 4294967296; sum=$(sha256sum "$image" | cut -d " " -f1); dd if="$image" of=/dev/vdd bs=4M conv=fsync status=none; printf "IMAGEN-PC %s %s\n" "$n" "$sum"',1200)
+            m=re.search(r'IMAGEN-PC (\d+) ([a-f0-9]{64})',t);assert m
+            n=int(m[1]);h=hashlib.sha256();dest=out/'sistema-pc.erofs'
+            with output.open('rb') as src,dest.open('xb') as dst:
+                remaining=n
+                while remaining:
+                    b=src.read(min(remaining,4*1024**2));assert b;h.update(b);dst.write(b);remaining-=len(b)
+            assert h.hexdigest()==m[2]
+            (out/'imagen.json').write_text(json.dumps(dict(bytes=n,sha256=m[2],base='efa41742186d58cb256ed86311d854b86cb0d7cc65635b7db1b1259e3a1a6138'),indent=2))
+            print('EXPORT_VERIFIED',dest,m[2],flush=True)
         report.append('GRAFITO_SEAT_VM_PASS (bounded modeset, restored)\n')
         print(report[-1],flush=True)
         raise SystemExit(0)
