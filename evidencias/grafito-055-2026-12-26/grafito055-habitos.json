@@ -1,0 +1,101 @@
+{
+  "archivos_total": 9,
+  "clave": "grafito055-habitos",
+  "estados": {
+    "pendiente": 6
+  },
+  "grupos": [
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "7a1747d5888ad9c5d711f99e1c81ec21c2972a8aeedd7f4bf3a7717763bb58a1",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src",
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:src",
+      "huella": "86af74b29c6524d0fa13d24d7522c5273edfa0bed3418e8e1540fa8e9fb23283",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:src",
+        "referencia:src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 3,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "1198edd36e83975861548791f58cdfd8f068c7492b3fc6bfd43b3b312690bb82",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src",
+      "huella": "268404ddd4209b6d1391ebfea4b4fff7fdf1f94b51cd216857682e6326fcf9c7",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:kms-lab/src",
+      "huella": "da427916987eb04c7fdc6045871771193be0700d8be75a3b64ac0948460f23ff",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:src",
+      "huella": "62ecc62a0481f9ec3f9ed73027fbb4acfc24249240319a7f359e0d63d2a6daa8",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 6,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/src/capture.rs",
+    "kms-lab/src/native_input.rs",
+    "kms-lab/src/shortcut_map.rs",
+    "src/controls.rs"
+  ],
+  "profundidad": 3,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [],
+  "total": 6
+}

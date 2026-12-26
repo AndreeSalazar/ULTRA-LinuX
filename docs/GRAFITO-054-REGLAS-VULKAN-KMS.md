@@ -327,3 +327,7 @@ Separado del renderer, un worker con estado atomico y reloj monotonico, espera a
 Regresion E QEMU exit 0: 10/10 pruebas especiales, 8 flips virtuales confirmados, `GRAFITO_OUTPUT_TRANSACTIONS completed=8 pending=false front=0`, guardia iniciada y detenida con alarms=0 en todas las sesiones de laboratorio. 133 pruebas de Rust/Linux contando 67 KMS, 9 Wayland, 47 core y 10 guest; ABI C validada por separado. [Informe](../evidencias/grafito-auditoria-vulkan-2026-12-26/lote-e-qemu-report.txt). No prueba que DMA cliente RTX, direct scanout o ciclos fisicos esten verificados.
 
 Imagen Experimental 0.54 exportada y arranque dual QEMU PASS, SHA ba514ff8c5a00236811cab1b945a3187b064bd6bf8233357485d673a59b372b2 (2960510976 bytes). 168890 entradas intactas; solo 3 archivos payload (ELF, supervisor, version); dos directorios admitidos por comparador. Preflight en lectura A: PASS; 0.53.1 respaldo C verificado, 0.50 estable/Hyprland y EFI/datos no modificados. Instalacion pendiente de autorizacion. [Arranque y comparacion](../evidencias/grafito-auditoria-vulkan-2026-12-26/experimental-054-report-boot.txt).
+
+## Seguimiento 0.55
+
+[Microtirones y atlas por region](GRAFITO-055-MICROTIRONES-ATLAS.md): DMG-03, DMG-04, DMG-10, MET-02. Implementacion en laboratorio hasta terminar pruebas.

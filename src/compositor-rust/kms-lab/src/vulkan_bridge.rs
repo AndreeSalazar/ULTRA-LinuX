@@ -749,7 +749,7 @@ pub fn test(
         let mut preflight_attempts=0u32;let mut preflight_pass=0u32;
         let mut probed_fullscreen=false;
         let mut no_shm_frames=0u64;let mut atlas_uploads=0u64;let mut atlas_bytes=0u64;
-        let mut last_atlas_upload=None;let mut fullscreen_frames=0u64;let mut dma_frames=0u64;
+        let mut fullscreen_frames=0u64;let mut dma_frames=0u64;
         let mut hidden_base_skips=0u64;
         let mut redraw_wall=crate::direct_present::Timing::default();
         let mut fence_wall=crate::direct_present::Timing::default();
@@ -771,8 +771,8 @@ pub fn test(
         let mut native_generations = 0u64;
         let mut saw_surface = false;
         let mut scene_dirty = true;
-        let mut screenshot_pending=false;
-        let mut screenshot_copies=0u64;let mut screenshot_files=0u64;
+        let mut screenshot_pending:Option<ultra_compositor_core::Rect>=None;
+        let mut screenshot_copies=0u64;let mut screenshot_files=0u64;let mut screenshot_bytes=0u64;
         let mut telemetry=crate::telemetry::Sampler::new();
         crate::direct_present::loop_frames(
             card,
@@ -885,9 +885,15 @@ pub fn test(
                         }
                     }
                 }
-                if input.take_screenshot_request(){
-                    if c.capture{screenshot_pending=true;scene_dirty=true;}
-                    else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=transfer_src");}
+                let capture_window=input.take_screenshot_window();
+                let capture_screen=input.take_screenshot_request();
+                if capture_window||capture_screen{
+                    if c.capture{
+                        let full=ultra_compositor_core::Rect::new(0,0,w,h).ok();
+                        let chosen=if capture_window{server.as_ref().and_then(|s|s.focused_rect()).and_then(|r|full.and_then(|f|ultra_compositor_core::shm_blit::intersect(r,f)))}else{full};
+                        if let Some(rect)=chosen{screenshot_pending=Some(rect);scene_dirty=true;}
+                        else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=no_focused_window");}
+                    }else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=transfer_src");}
                 }
                 scene_dirty |= input.take_dirty();
                 let control_elapsed=control_begin.elapsed();
@@ -904,7 +910,6 @@ pub fn test(
                 }
                 let prepare_begin=std::time::Instant::now();
                 let show_shm=server.as_ref().is_some_and(|s|s.has_shm_clients());
-                let atlas_info=server.as_ref().filter(|_|show_shm).map(|s|(s.atlas_generation,s.atlas().len() as u64));
                 use crate::dma_client::Blocked;
                 let (clients,ready_dma,blocked)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){
                     d.borrow_mut().prepare(s.dma_windows(),s.generation)
@@ -922,7 +927,7 @@ pub fn test(
                                 let d=d.borrow();let wait_begin=std::time::Instant::now();
                                 s.wait_for_dma_activity(inputs,d.pending_fds())?;
                                 event_wait_wall.record(wait_begin.elapsed());
-                                return Ok(Step::AlreadyWaited);
+                                return Ok(Step::DmaWaited);
                             }
                         }
                         Blocked::Invalid(id)|Blocked::TimedOut(id)=>{
@@ -933,17 +938,17 @@ pub fn test(
                             }else{return Err("DMA quarantine failed; restore session".into());}
                         }
                     }
-                    return Ok(Step::Idle);
+                    return Ok(Step::DmaDeferred);
                 }
                 let texture = overlay
                     .as_mut()
                     .zip(server.as_ref())
-                    .map(|(o, s)| (o, s.atlas(), s.atlas_generation,show_shm));
+                    .map(|(o, s)| (o, s.atlas(), s.atlas_generation,show_shm,s.atlas_damage()));
                 if let Some(s)=server.as_ref(){
                     if !s.fullscreen(){probed_fullscreen=false;}
                     if persistent&&s.fullscreen()&&!probed_fullscreen&&preflight_attempts<8
                         &&s.surfaces==1&&s.dma_windows().len()==1&&clients.len()==1&&ready_dma==1
-                        &&s.decorations().is_empty()&&input.edges()==(false,false)&&!screenshot_pending{
+                        &&s.decorations().is_empty()&&input.edges()==(false,false)&&screenshot_pending.is_none(){
                         let client=&s.dma_windows()[0];
                         if let Some(desc)=crate::dma_client::scanout_candidate(client,w,h){
                             probed_fullscreen=true;preflight_attempts+=1;
@@ -977,8 +982,8 @@ pub fn test(
                     ui.set_decorations(server.as_ref().map(|s|s.decorations()).unwrap_or(&[]));
                     ui.set_cursor(if input.cursor_shell_owned(){Default::default()}else{server.as_ref().map(|s|s.cursor_frame()).unwrap_or_default()},input.position_pixels());
                 }
-                let mut capture=if std::mem::take(&mut screenshot_pending){
-                    match crate::capture::Capture::new(&owner.0,&mem,w,h,c.format){
+                let mut capture=if let Some(rect)=screenshot_pending.take(){
+                    match crate::capture::Capture::new_region(&owner.0,&mem,w,h,c.format,rect){
                         Ok(capture)=>Some(capture),
                         Err(e)=>{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason={e}");None}
                     }
@@ -999,9 +1004,7 @@ pub fn test(
                     command_wall.record(draw_elapsed.saturating_sub(fence_wait));
                 }
                 if !show_shm{no_shm_frames+=1;}
-                if let Some((generation,bytes))=atlas_info{
-                    if last_atlas_upload!=Some(generation){last_atlas_upload=Some(generation);atlas_uploads+=1;atlas_bytes=atlas_bytes.saturating_add(bytes);}
-                }
+                if let Some(o)=overlay.as_ref(){let stats=o.upload_stats();atlas_uploads=stats.full.saturating_add(stats.partial);atlas_bytes=stats.bytes;}
                 if !clients.is_empty(){dma_frames+=1;}
                 if server.as_ref().is_some_and(|s|s.fullscreen()){fullscreen_frames+=1;}
                 if persistent&&last_report.elapsed()>=std::time::Duration::from_secs(5){
@@ -1010,7 +1013,7 @@ pub fn test(
                     last_report=std::time::Instant::now();
                 }
                 if let Some(cap)=capture.as_mut(){
-                    screenshot_copies=screenshot_copies.saturating_add(1);
+                    screenshot_copies=screenshot_copies.saturating_add(1);screenshot_bytes=screenshot_bytes.saturating_add(cap.bytes_readback());
                     if cap.saved{screenshot_files=screenshot_files.saturating_add(1);}
                     if let (Some(file),Some(s))=(cap.clipboard_file.take(),server.as_mut()){
                         if let Err(e)=s.screenshot_to_clipboard(file){eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_FAILED {e}");}
@@ -1025,13 +1028,14 @@ pub fn test(
                 Ok(Step::Flip(tx))
             },
         )?;
+        if let Some(o)=overlay.as_ref(){let s=o.upload_stats();println!("GRAFITO_SHM_TRANSFER_STATS full={} partial={} bytes={} scope=main_atlas",s.full,s.partial,s.bytes);}
         println!("GRAFITO_RENDER_STATS hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
         println!("GRAFITO_RENDER_PHASES draws={} dispatch_mean_us={} dispatch_p95_ms={:?} input_control_mean_us={} input_control_p95_ms={:?} dma_prepare_mean_us={} dma_prepare_p95_ms={:?} setup_mean_us={} setup_p95_ms={:?} command_host_mean_us={} command_host_p95_ms={:?} event_wait_count={} event_wait_mean_us={} dma_retry_count={} dma_retry_prepare_mean_us={} scope=host_cumulative_non_screenshot_draws",
             dispatch_wall.count,dispatch_wall.mean_us(),dispatch_wall.percentile_ms(95),
             input_control_wall.mean_us(),input_control_wall.percentile_ms(95),dma_prepare_wall.mean_us(),dma_prepare_wall.percentile_ms(95),
             scene_setup_wall.mean_us(),scene_setup_wall.percentile_ms(95),command_wall.mean_us(),command_wall.percentile_ms(95),
             event_wait_wall.count,event_wait_wall.mean_us(),dma_retry_wall.count,dma_retry_wall.mean_us());
-        println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_copies.saturating_mul(u64::from(w)*u64::from(h)*4));
+        println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_bytes);
         if let Some(s) = server.as_ref() {
             if !persistent&&!saw_surface {
                 return Err("no real wl_shm application reached scanout".into());
@@ -1346,7 +1350,7 @@ fn redraw(
     h: u32,
     shell: &crate::shell_state::Shell,
     mut wallpaper:Option<&mut crate::wallpaper::Wallpaper>,
-    texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64,bool)>,
+    texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64,bool,Option<(u64,ultra_compositor_core::Rect)>)>,
     clients:&[crate::dma_client::DrawClient],
     opaque_cover:bool,
     top_texture:Option<(&mut crate::client_overlay::Overlay,&[u8],u64,ultra_compositor_core::Rect)>,
@@ -1386,8 +1390,8 @@ fn redraw(
             &[],
             &acquire,
         );
-        let overlay = if let Some((overlay, pixels, generation, show_shm)) = texture {
-            if show_shm{overlay.upload(cmd, pixels, generation)?;}
+        let overlay = if let Some((overlay, pixels, generation, show_shm,damage)) = texture {
+            if show_shm{overlay.upload_damage(cmd, pixels, generation,damage)?;}
             Some((&*overlay,show_shm))
         } else {
             None
@@ -1434,7 +1438,7 @@ fn redraw(
         if let Some(cap)=capture{
             cap.in_flight=false;
             match cap.save(){
-                Ok((path,file))=>{cap.saved=true;cap.clipboard_file=Some(file);println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",w,h,path.display());},
+                Ok((path,file))=>{cap.saved=true;cap.clipboard_file=Some(file);let (cw,ch)=cap.dimensions();println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",cw,ch,path.display());},
                 Err(e)=>eprintln!("GRAFITO_SCREENSHOT_SAVE_FAILED {e}"),
             }
         }
@@ -1854,10 +1858,51 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         assert_eq!(backdrop,[101,61,31,255],"wallpaper below actual window");
         assert!(real > 40_000, "actual client pixels missing: {real}");
         assert_eq!(sample, [0x6f, 0xb9, 0x23, 255], "actual client position");
+        let base_generation=server.as_ref().map_or(1,|s|s.atlas_generation);
+        let damage=ultra_compositor_core::Rect::new(48,74,17,13).unwrap();
+        let mut changed=atlas.to_vec();
+        for y in 74..87{for x in 48..65{changed[(y*1280+x)*4..(y*1280+x)*4+4].copy_from_slice(&[0xe1,0x34,0x43,0xff]);}}
+        let before=overlay.upload_stats();let mut partial_pixels=None;
+        for partial in [true,false]{
+            gpu.dev.reset_fences(&[gpu.fence])?;
+            gpu.dev.reset_command_pool(gpu.pool,vk::CommandPoolResetFlags::empty())?;
+            gpu.dev.begin_command_buffer(cmd,&vk::CommandBufferBeginInfo::default())?;
+            gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
+            if partial{overlay.upload_damage(cmd,&changed,base_generation+1,Some((base_generation,damage)))?;}
+            else{overlay.upload(cmd,&changed,base_generation+2)?;}
+            record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some((&overlay,true)),&[],false,None)?;
+            gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::PipelineStageFlags::TRANSFER,vk::DependencyFlags::empty(),&[],&[],&b);
+            gpu.dev.cmd_copy_image_to_buffer(cmd,gpu.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,readback.buffer,&region);
+            gpu.dev.end_command_buffer(cmd)?;
+            gpu.dev.queue_submit(gpu.dev.get_device_queue(q,0),&submit,gpu.fence)?;
+            gpu.submitted=true;gpu.dev.wait_for_fences(&[gpu.fence],true,5_000_000_000)?;gpu.submitted=false;
+            let data=gpu.dev.map_memory(readback.memory,0,bytes,vk::MemoryMapFlags::empty())?;
+            let pixels=std::slice::from_raw_parts(data.cast::<u8>(),bytes as usize).to_vec();gpu.dev.unmap_memory(readback.memory);
+            if partial{let at=(120*1920+84)*4;assert_eq!(&pixels[at..at+4],&[0x43,0x34,0xe1,255],"partial damage visible");let stats=overlay.upload_stats();assert_eq!(stats.bytes-before.bytes,17*13*4);assert_eq!(stats.partial-before.partial,1);partial_pixels=Some(pixels);}
+            else{assert_eq!(partial_pixels.as_ref(),Some(&pixels),"partial atlas output differs from full upload");}
+        }
+        println!("GRAFITO_SHM_DAMAGE_PASS partial_bytes={} full_bytes={} exact_pixels=true scope=software_test_only",17*13*4,atlas.len());
+        let crop_rect=ultra_compositor_core::Rect::new(72,111,21,15).unwrap();
+        let mut crop=crate::capture::Capture::new_region(&gpu.dev,&mem,w,h,format,crop_rect)?;
         gpu.dev.reset_fences(&[gpu.fence])?;
         gpu.dev.reset_command_pool(gpu.pool,vk::CommandPoolResetFlags::empty())?;
         gpu.dev.begin_command_buffer(cmd,&vk::CommandBufferBeginInfo::default())?;
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
+        record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some((&overlay,true)),&[],false,None)?;
+        crop.record(cmd,gpu.img,b[0].subresource_range);
+        gpu.dev.end_command_buffer(cmd)?;
+        gpu.dev.queue_submit(gpu.dev.get_device_queue(q,0),&submit,gpu.fence)?;
+        gpu.submitted=true;crop.in_flight=true;gpu.dev.wait_for_fences(&[gpu.fence],true,5_000_000_000)?;gpu.submitted=false;crop.in_flight=false;
+        let full_pixels=partial_pixels.as_ref().ok_or("no reference image")?;
+        let crop_pixels=crop.test_pixels()?;
+        assert_eq!(crop_pixels.len(),21*15*4);
+        for y in 0..15usize{let start=((111+y)*w as usize+72)*4;assert_eq!(&crop_pixels[y*84..(y+1)*84],&full_pixels[start..start+84]);}
+        println!("GRAFITO_CAPTURE_WINDOW_PASS width=21 height=15 bytes={} exact=true scope=software_test_only",crop_pixels.len());
+        gpu.dev.reset_fences(&[gpu.fence])?;
+        gpu.dev.reset_command_pool(gpu.pool,vk::CommandPoolResetFlags::empty())?;
+        gpu.dev.begin_command_buffer(cmd,&vk::CommandBufferBeginInfo::default())?;
+        gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
+        overlay.upload(cmd,atlas,base_generation+3)?;
         let client=crate::dma_client::DrawClient::fixture(overlay.fixture_set());
         wallpaper.upload(cmd)?;
         record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some((&overlay,false)),&[client],false,None)?;

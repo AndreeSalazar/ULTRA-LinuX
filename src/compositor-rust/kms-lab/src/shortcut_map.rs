@@ -2,7 +2,7 @@
 //! Fixed global evdev shortcuts for the native Grafito session.
 //! Window shortcuts are delegated to the portable compositor controls.
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Action { Launch(u16), Extra(u8), Screenshot, Exit }
+pub enum Action { Launch(u16), Extra(u8), Screenshot, ScreenshotWindow, Exit }
 
 /// Exact modifier mask; extra modifiers must not accidentally launch an app.
 pub const SUPER:u8=1;
@@ -21,6 +21,7 @@ pub fn lookup(code:u16,mods:u8)->Option<Action>{
     if media!=0{return Some(Launch(media));}
     let action=match (mods,code){
         (0,99|210)|(SUPER,31)=>Screenshot,
+        (ALT,99|210)|(SUPER,99|210)=>ScreenshotWindow,
         (3,50)=>Exit,                               // Super+Shift+M: console
         (SUPER,49)=>Launch(1),                      // editor
         (SUPER,18)=>Launch(2),                      // files
@@ -50,7 +51,7 @@ pub fn lookup(code:u16,mods:u8)->Option<Action>{
         (SUPER,46)=>Extra(0x5f),                  // dismiss notifications
         (3,49)=>Extra(0x60),                      // restore notification
         (3,23)=>Extra(0x61),                      // incident log
-        (5,87)=>Extra(0x62),                     // diagnostics start; Super+F11 reserved fullscreen
+        (SUPER,87)=>Extra(0x62),                 // Hyprland diagnostic start; Super+Alt+F11 fullscreen
         (3,87)=>Extra(0x63),                     // diagnostics marker
         (9,87)=>Extra(0x64),                     // diagnostics panel
         (SUPER,36)=>Extra(0x65),                 // native games launcher
@@ -82,13 +83,16 @@ mod tests{
         assert_eq!(lookup(18,SUPER|CTRL),Some(Action::Extra(0x54)));
         assert_eq!(lookup(18,SUPER|ALT|CTRL),None);
         assert_eq!(lookup(50,SUPER|SHIFT|ALT),None);
-        assert_eq!(lookup(87,SUPER),None);
-        assert_eq!(lookup(87,SUPER|ALT),Some(Action::Extra(0x62)));
+        assert_eq!(lookup(87,SUPER),Some(Action::Extra(0x62)));
+        assert_eq!(lookup(87,SUPER|ALT),None); // native fullscreen via core
         assert_eq!(lookup(32,SUPER|SHIFT),Some(Action::Extra(0x50)));
         assert_eq!(lookup(36,SUPER),Some(Action::Extra(0x65)));
         assert_eq!(lookup(99,0),Some(Action::Screenshot));
         assert_eq!(lookup(31,SUPER),Some(Action::Screenshot));
         assert_eq!(lookup(31,SUPER|SHIFT),None);
+        assert_eq!(lookup(99,ALT),Some(Action::ScreenshotWindow));
+        assert_eq!(lookup(99,SUPER),Some(Action::ScreenshotWindow));
+        assert_eq!(lookup(99,CTRL),None);
         assert_eq!(lookup(20,CTRL|ALT),Some(Action::Launch(4)));
         assert_eq!(lookup(1,CTRL|SHIFT),Some(Action::Extra(0x67)));
         for code in EXTRA_FIRST..=EXTRA_LAST{assert_eq!(extra_bit(code).count_ones(),1);}

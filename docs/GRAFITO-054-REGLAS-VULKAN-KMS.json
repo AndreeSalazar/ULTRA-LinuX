@@ -139,7 +139,8 @@
       "priority": "P1",
       "rule": "Registrar todos los intervalos en escena activa, incluidos superiores a tres periodos; separar idle y descartes.",
       "gate": "Traza sintética 13/26/120 ms conserva el pico y p99.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-055-2026-12-26/qemu-report.txt y software-vulkan.log; region conservadora old+new, telemetria real bytes/cadencia; prueba RTX y gate fisico pendientes"
     },
     {
       "id": "MET-03",
@@ -464,7 +465,8 @@
       "priority": "P1",
       "rule": "Registrar región dañada antigua+nueva al mover/cerrar y subir solo rectángulos válidos.",
       "gate": "SHA/píxel exacto frente a render full y fallback si daño ambiguo.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-055-2026-12-26/qemu-report.txt y software-vulkan.log; region conservadora old+new, telemetria real bytes/cadencia; prueba RTX y gate fisico pendientes"
     },
     {
       "id": "DMG-04",
@@ -520,7 +522,8 @@
       "priority": "P1",
       "rule": "Medir bytes acumulados de atlas y mallas, distinguir flujo de memoria de consumo residente.",
       "gate": "Sesión pareada; reducir ancho de banda sin romper píxeles.",
-      "status": "pendiente"
+      "status": "aplicado",
+      "evidence": "evidencias/grafito-055-2026-12-26/qemu-report.txt y software-vulkan.log; region conservadora old+new, telemetria real bytes/cadencia; prueba RTX y gate fisico pendientes"
     },
     {
       "id": "KMS-01",

@@ -1,0 +1,85 @@
+{
+  "archivos_total": 6,
+  "clave": "grafito055-cadencia",
+  "estados": {
+    "pendiente": 5
+  },
+  "grupos": [
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "7aabe398a73d80f20e1c52537fdfe720bd285cb0c1fd39bc2c5da1324312a21a",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src",
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:wayland-lab/src",
+      "huella": "849f7fe3392201ed7f7ff7457cc6930e2f2e6f372343755ca0ab9ace81d84b2a",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:wayland-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "59a902530ee24f69c5452e1ce84171314e7cf1d6fbdd4120e3f028507194c87c",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:wayland-lab/src",
+      "huella": "c07a6d0bffd651ad3443b57f15f3308b2132180ed8dc3f500e2fa332dd24fd78",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:kms-lab/src",
+      "huella": "83c1c6e34f6262bb1098c9863839b883964e62d22b146845f310cef60b33f7ff",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 5,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/src/direct_present.rs",
+    "wayland-lab/src/native.rs"
+  ],
+  "profundidad": 3,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [],
+  "total": 5
+}

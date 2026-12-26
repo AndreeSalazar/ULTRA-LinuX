@@ -27,6 +27,26 @@ impl Timing{
         self.bins.iter().position(|&n|{sum+=u128::from(n);sum>=target})
     }
 }
+/// Gap classifications are observations, not causal conclusions. In particular
+/// DMA and idle can both be seen between flips.
+#[derive(Default)]
+struct Cadence {all:Timing,without_idle:Timing,idle_only:u64,dma_only:u64,mixed:u64,continuous:u64,long_without_idle:u64}
+impl Cadence {
+    fn record(&mut self,us:u64,period:u64,idle:bool,dma:bool){
+        self.all.record_us(us);
+        match (idle,dma){
+            (false,false)=>self.continuous+=1,
+            (false,true)=>self.dma_only+=1,
+            (true,false)=>self.idle_only+=1,
+            (true,true)=>self.mixed+=1,
+        }
+        if !idle{self.without_idle.record_us(us);if us>3*period{self.long_without_idle+=1;}}
+    }
+    fn report(&self,label:&str){
+        println!("GRAFITO_CADENCE scope={label} all={} all_p95_ms={:?} all_p99_ms={:?} all_max_us={} without_idle={} no_idle_p95_ms={:?} no_idle_p99_ms={:?} no_idle_max_us={} continuous={} dma_observed={} idle_observed={} mixed={} long_without_idle={}",
+            self.all.count,self.all.percentile_ms(95),self.all.percentile_ms(99),self.all.max_us,self.without_idle.count,self.without_idle.percentile_ms(95),self.without_idle.percentile_ms(99),self.without_idle.max_us,self.continuous,self.dma_only,self.idle_only,self.mixed,self.long_without_idle);
+    }
+}
 static STOP: AtomicBool = AtomicBool::new(false);
 extern "C" fn stop(_: libc::c_int) {
     STOP.store(true, Ordering::Relaxed);
@@ -108,6 +128,8 @@ pub enum Step {
     /// The step has already blocked on a bounded readiness wait.
     /// Do not delay the event by waiting again on the seat socket.
     AlreadyWaited,
+    DmaWaited,
+    DmaDeferred,
     Flip(FrameId),
     Stop,
 }
@@ -115,7 +137,7 @@ pub enum Step {
 /// laboratory idle step needs a separate yield. Seat is still dispatched
 /// at the beginning of every iteration, and before any modeset/flip.
 fn extra_idle_seat_wait(step:Step, double_buffered:bool)->Option<i32>{
-    (step==Step::Idle&&double_buffered).then_some(1)
+    (matches!(step,Step::Idle|Step::DmaDeferred)&&double_buffered).then_some(1)
 }
 pub fn once(
     card: &Card,
@@ -226,6 +248,7 @@ pub fn loop_frames(
     let mut post_query=Timing::default();let mut step_ready=Timing::default();
     let mut waited_rounds=0u64;let mut extra_yields=0u64;
     let mut idle_gaps=0u64;let mut late_active=0u64;
+    let mut classified=Cadence::default();let mut classified_window=Cadence::default();let(mut idle_seen,mut dma_seen)=(false,false);
     let mut interval_window=Timing::default();let mut window_time=Instant::now();let mut window_flips=0u64;
     let mut window_late=0u64;let mut window_idle_or_slow=0u64;
     let exact_mhz=crate::mode_refresh_millihz(mode);
@@ -242,9 +265,10 @@ pub fn loop_frames(
         let action=step(front,&mut ownership)?;
         if !matches!(action,Step::Flip(_))&&!ownership.is_idle(){return Err("unretired render transaction".into());}
         match action {
-            Step::Idle | Step::AlreadyWaited => {
+            Step::Idle | Step::AlreadyWaited | Step::DmaWaited | Step::DmaDeferred => {
                 crate::guardian::idle();
-                if action==Step::AlreadyWaited{waited_rounds=waited_rounds.saturating_add(1);}
+                if matches!(action,Step::AlreadyWaited|Step::DmaWaited){waited_rounds=waited_rounds.saturating_add(1);}
+                idle_seen|=matches!(action,Step::Idle|Step::AlreadyWaited);dma_seen|=matches!(action,Step::DmaWaited|Step::DmaDeferred);
                 if let Some(ms)=extra_idle_seat_wait(action,fbs.len()==2){pump(ms)?;extra_yields=extra_yields.saturating_add(1);}
             }
             Step::Stop => break,
@@ -277,15 +301,17 @@ pub fn loop_frames(
                 let now=Instant::now();
                 if let Some(previous)=last_flip {
                     let us=now.duration_since(previous).as_micros().min(u64::MAX as u128) as u64;
+                    classified.record(us,period_us,idle_seen,dma_seen);classified_window.record(us,period_us,idle_seen,dma_seen);
                     if us>3*period_us{idle_gaps+=1;window_idle_or_slow+=1;}else{
                         active.record_us(us);interval_window.record_us(us);
                         if us>period_us.saturating_mul(3)/2{late_active+=1;window_late+=1;}
                     }
                 }
-                last_flip=Some(now);window_flips+=1;
+                idle_seen=false;dma_seen=false;last_flip=Some(now);window_flips+=1;
                 if hold_ms==0&&window_time.elapsed()>=Duration::from_secs(5){
                     let wall=window_time.elapsed().as_secs_f64();
                     println!("GRAFITO_FRAME_WINDOW native_millihz={exact_mhz} flips={window_flips} wall_fps={:.2} active_p95_ms={:?} active_intervals={} active_late_intervals={window_late} idle_or_slow_gaps={window_idle_or_slow} interval_max_us={} scope=host_completed_flips",window_flips as f64/wall,interval_window.percentile_ms(95),interval_window.count,interval_window.max_us);
+                    classified_window.report("window");classified_window=Cadence::default();
                     window_time=now;window_flips=0;interval_window=Timing::default();window_late=0;window_idle_or_slow=0;
                 }
             }
@@ -294,6 +320,7 @@ pub fn loop_frames(
     }
     if fbs.len() == 2 {
         println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
+        classified.report("session");
         println!("GRAFITO_OUTPUT_TRANSACTIONS completed={flips} pending={} front={} scope=blocking_commit_verified",!ownership.is_idle(),ownership.visible());
         let active_fps=if active.sum_us>0{1_000_000.0*active.count as f64/active.sum_us as f64}else{0.};
         let wall_fps=flips as f64/started.elapsed().as_secs_f64().max(0.001);
@@ -331,6 +358,8 @@ mod timing_tests{
     use super::*;
     #[test]fn exactly_one_idle_wait(){
         assert_eq!(extra_idle_seat_wait(Step::AlreadyWaited,true),None);
+        assert_eq!(extra_idle_seat_wait(Step::DmaWaited,true),None);
+        assert_eq!(extra_idle_seat_wait(Step::DmaDeferred,true),Some(1));
         assert_eq!(extra_idle_seat_wait(Step::Idle,true),Some(1)); // DMA retry
         assert_eq!(extra_idle_seat_wait(Step::Idle,false),None); // single buffer pre-wait
         let mut o=Output::new();let tx=o.begin(1).unwrap();
@@ -344,4 +373,16 @@ mod timing_tests{
         assert_eq!(t.percentile_ms(95),Some(128));assert_eq!(t.max_us,250_000);
         assert_eq!(t.mean_us(),75_833);
     }
+}
+
+#[cfg(test)]
+#[test]fn classify_long_gap_without_discarding_it(){
+    let mut c=Cadence::default();
+    c.record(13_333,13_333,false,false);
+    c.record(120_000,13_333,false,true);
+    c.record(600_000,13_333,true,false);
+    c.record(300_000,13_333,true,true);
+    assert_eq!(c.all.count,4);assert_eq!(c.all.max_us,600_000);
+    assert_eq!(c.without_idle.count,2);assert_eq!(c.without_idle.max_us,120_000);
+    assert_eq!(c.long_without_idle,1);assert_eq!((c.continuous,c.dma_only,c.idle_only,c.mixed),(1,1,1,1));
 }

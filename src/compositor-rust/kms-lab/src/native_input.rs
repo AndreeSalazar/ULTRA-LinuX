@@ -34,6 +34,7 @@ pub struct Live {
     capture: bool,
     persistent:bool,
     screenshot_requested:bool,
+    screenshot_window:bool,
     pub launches:u16,
     extra:u32,
     pub dock_clicked:u8,
@@ -67,7 +68,7 @@ impl Live {
             dropped: [false; 32],held:[[0;96];32],blocked:[[0;96];32],forwarded:[false;768],
             clock: Instant::now(),
             capture: false,
-            screenshot_requested:false,
+            screenshot_requested:false,screenshot_window:false,
             persistent:false,launches:0,extra:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
             events: Vec::with_capacity(1024),raw_motion:[(0,0);32],adjusted_motion:[(0,0);32],constrained:false,top_layers:Vec::new(),
         }
@@ -141,6 +142,7 @@ impl Live {
         self.events.drain(..).filter_map(|e|match e{PhysicalEvent::Logical(e)=>Some(e),_=>None})
     }
     pub fn take_screenshot_request(&mut self)->bool{std::mem::take(&mut self.screenshot_requested)}
+    pub fn take_screenshot_window(&mut self)->bool{std::mem::take(&mut self.screenshot_window)}
     pub fn take_scroll(&mut self)->(i32,i32){std::mem::take(&mut self.scroll)}
     pub fn take_extra(&mut self)->u32{std::mem::take(&mut self.extra)}
     fn modifiers(&self)->u8{
@@ -167,7 +169,7 @@ impl Live {
         }
         self.super_keys=0;self.shift_keys=0;self.alt_keys=0;self.ctrl_keys=0;
         self.launch_keys.fill(false);self.edge_buttons=0;self.launches=0;self.extra=0;
-        self.dock_clicked=0;self.screenshot_requested=false;self.scroll=(0,0);
+        self.dock_clicked=0;self.screenshot_requested=false;self.screenshot_window=false;self.scroll=(0,0);
         self.raw_motion.fill((0,0));self.adjusted_motion.fill((0,0));
         self.remainder=(0,0);
         // Report counts only, never actual keycodes or text.
@@ -211,6 +213,7 @@ impl Live {
                         shortcut_map::Action::Launch(flags)=>self.launches|=flags,
                         shortcut_map::Action::Extra(code)=>self.extra|=shortcut_map::extra_bit(code),
                         shortcut_map::Action::Screenshot=>self.screenshot_requested=true,
+                        shortcut_map::Action::ScreenshotWindow=>self.screenshot_window=true,
                         shortcut_map::Action::Exit=>{println!("GRAFITO_SESSION_INPUT_EXIT reason=shortcut");self.exit=true;},
                     }
                     return;
@@ -538,6 +541,9 @@ mod tests {
         assert!(!l.take_screenshot_request());assert_eq!(l.drain_events().count(),0);
         l.event(0,1,125,1);l.event(0,1,31,1);assert!(l.take_screenshot_request());
         l.event(0,1,31,0);l.event(0,1,125,0);assert!(!l.take_screenshot_request());
+        l.event(0,1,56,1);l.event(0,1,99,1);assert!(l.take_screenshot_window());assert!(!l.take_screenshot_request());
+        l.event(0,1,56,0);l.event(0,1,99,0);assert!(!l.take_screenshot_window());
+
     }
     #[test]
     fn lost_sync_resets_shortcuts() {

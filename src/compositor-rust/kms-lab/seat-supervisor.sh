@@ -22,7 +22,7 @@ mark_startup() {
     last_startup=$now
 }
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == 8d21198330e36fae2c7c8f8188d872063b6da6547665bca2555b3e1d8ebda451 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 124b4a8b3fd1f17917b5aa6ca4046f86f522825d48b9e6e910bde4461eb435e5 ]] || { echo 'SHA incorrecto'; exit 2; }
 mark_startup binary_verified
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
@@ -79,7 +79,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.54 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.55 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''

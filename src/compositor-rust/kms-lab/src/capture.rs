@@ -16,6 +16,8 @@ pub struct Capture {
     dev: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    x:u32,
+    y:u32,
     w: u32,
     h: u32,
     bgra: bool,
@@ -50,6 +52,15 @@ impl Capture {
         h: u32,
         format: vk::Format,
     ) -> Res<Self> {
+        let rect=ultra_compositor_core::Rect::new(0,0,w,h).map_err(|_|"bad capture extent")?;
+        Self::new_region(dev,memory,w,h,format,rect)
+    }
+    pub fn dimensions(&self)->(u32,u32){(self.w,self.h)}
+    pub fn bytes_readback(&self)->u64{self.len as u64}
+    pub fn new_region(dev:&ash::Device,memory:&vk::PhysicalDeviceMemoryProperties,screen_w:u32,screen_h:u32,format:vk::Format,rect:ultra_compositor_core::Rect)->Res<Self>{
+        let full=ultra_compositor_core::Rect::new(0,0,screen_w,screen_h).map_err(|_|"bad capture screen")?;
+        if !full.contains(rect){return Err("capture region outside output".into());}
+        let (w,h)=(rect.width(),rect.height());
         let len = pixel_bytes(w, h)?;
         let bgra = match format {
             vk::Format::B8G8R8A8_UNORM => true,
@@ -60,8 +71,7 @@ impl Capture {
             dev: dev.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
-            w,
-            h,
+            x:rect.x(),y:rect.y(),w,h,
             bgra,
             len,
             in_flight: false,
@@ -130,6 +140,7 @@ impl Capture {
                     .aspect_mask(vk::ImageAspectFlags::COLOR)
                     .layer_count(1),
             )
+            .image_offset(vk::Offset3D{x:self.x as i32,y:self.y as i32,z:0})
             .image_extent(vk::Extent3D {
                 width: self.w,
                 height: self.h,
@@ -158,6 +169,15 @@ impl Capture {
             &to_host,
             &[],
         );
+    }
+    #[cfg(test)]
+    pub fn test_pixels(&self)->Res<Vec<u8>>{
+        if self.in_flight{return Err("capture fence not completed".into());}
+        unsafe{
+            let ptr=self.dev.map_memory(self.memory,0,self.len as u64,vk::MemoryMapFlags::empty())?;
+            let bytes=std::slice::from_raw_parts(ptr.cast::<u8>(),self.len).to_vec();
+            self.dev.unmap_memory(self.memory);Ok(bytes)
+        }
     }
     /// Save only when the command submission's fence signalled successfully.
     pub fn save(&self) -> Res<(PathBuf,File)> {

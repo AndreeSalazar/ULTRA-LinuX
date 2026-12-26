@@ -1,0 +1,6 @@
+Command: cargo run --manifest-path src/compositor-rust/Cargo.toml --example shm_blit_benchmark --offline --release
+Host: Andre Windows, 2026-12-26 14:13 Lima; 7 iterations median, equality checked.
+GRAFITO_SHM_CPU_BENCH case=opaque_full exact=true old_p50_us=10229 new_p50_us=1524 iterations=7 scope=windows_synthetic
+GRAFITO_SHM_CPU_BENCH case=opaque_clipped exact=true old_p50_us=690 new_p50_us=81 iterations=7 scope=windows_synthetic
+GRAFITO_SHM_CPU_BENCH case=alpha_clipped exact=true old_p50_us=686 new_p50_us=441 iterations=7 scope=windows_synthetic
+CPU-only conversion from existing private rows; excludes shared mmap copy, GPU, KMS and game. Timings not physical Linux FPS or overall compositor.

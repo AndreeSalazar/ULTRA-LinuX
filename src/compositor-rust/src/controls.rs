@@ -185,7 +185,7 @@ impl Shortcuts {
             62 if alt && !super_key && !ctrl && !shift => {
                 Some(DesktopAction::Window(WindowAction::Close))
             }
-            87 if super_key && !alt && !ctrl && !shift => {
+            87 if super_key && alt && !ctrl && !shift => {
                 Some(DesktopAction::Window(WindowAction::Fullscreen))
             }
             30 if super_key && !alt && !ctrl && !shift => Some(DesktopAction::OpenAudioPanel),

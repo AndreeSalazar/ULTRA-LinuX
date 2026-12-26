@@ -122,7 +122,7 @@ while :; do
             printf 'Abriendo Grafito Vulkan %s...\n' "$version"
             /usr/bin/bash /usr/local/libexec/ultra-grafito-sesion > /run/ultra-escritorio/grafito.log 2>&1
             result=$?
-            { printf 'modo=nvidia\ncompositor=grafito\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito.log; } > /run/ultra-escritorio/informe-gpu.txt
+            { printf 'modo=nvidia\ncompositor=grafito\ncanal=estable\nversion=%s\nsalida=%d\n' "$version" "$result"; tail -c 12000 /run/ultra-escritorio/grafito.log; } > /run/ultra-escritorio/informe-gpu.txt
             guardar_fallo_grafito estable "$result" /run/ultra-escritorio/grafito.log || echo "AMARILLO: informe no preservado"
             printf '\nSesion Grafito terminada (codigo %d).\n' "$result"
             (( result == 0 )) || /usr/bin/tail -n 14 /run/ultra-escritorio/grafito.log
@@ -135,7 +135,7 @@ while :; do
                 printf 'Abriendo Grafito Experimental %s...\n' "$experimental_version"
                 /usr/bin/bash "$experimental_launcher" > /run/ultra-escritorio/grafito-experimental.log 2>&1
                 result=$?
-                { printf 'modo=nvidia\ncompositor=grafito\ncanal=experimental\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito-experimental.log; } > /run/ultra-escritorio/informe-gpu.txt
+                { printf 'modo=nvidia\ncompositor=grafito\ncanal=experimental\nversion=%s\nsalida=%d\n' "$experimental_version" "$result"; tail -c 12000 /run/ultra-escritorio/grafito-experimental.log; } > /run/ultra-escritorio/informe-gpu.txt
                 guardar_fallo_grafito experimental "$result" /run/ultra-escritorio/grafito-experimental.log || echo "AMARILLO: informe no preservado"
                 printf '\nSesion Grafito Experimental terminada (codigo %d).\n' "$result"
                 if (( result != 0 )); then

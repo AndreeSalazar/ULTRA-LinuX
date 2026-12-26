@@ -3,6 +3,9 @@
 //! No display readback, no external compositor and no per-frame allocation.
 use crate::Res;
 use ash::vk;
+use ultra_compositor_core::{Rect,shm_blit::upload_rect};
+#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
+pub struct UploadStats {pub full:u64,pub partial:u64,pub bytes:u64}
 #[cfg(test)]
 use grafito_wayland_lab::native::{HEIGHT, WIDTH};
 
@@ -22,6 +25,7 @@ pub struct Overlay {
     generation: Option<u64>,
     width:u32,height:u32,
     atlas_w:u32,atlas_h:u32,bytes:u64,
+    stats:UploadStats,
 }
 impl Drop for Overlay {
     fn drop(&mut self) {
@@ -73,7 +77,7 @@ impl Overlay {
             layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
             generation: None,
-            width:w,height:h,atlas_w,atlas_h,bytes,
+            width:w,height:h,atlas_w,atlas_h,bytes,stats:UploadStats::default(),
         };
         let memory_type = |bits: u32, flags: vk::MemoryPropertyFlags| -> Res<u32> {
             (0..memory.memory_type_count)
@@ -304,12 +308,11 @@ impl Overlay {
             .level_count(1)
             .layer_count(1)
     }
-    pub unsafe fn upload(
-        &mut self,
-        cmd: vk::CommandBuffer,
-        pixels: &[u8],
-        generation: u64,
-    ) -> Res<()> {
+    pub fn upload_stats(&self)->UploadStats{self.stats}
+    pub unsafe fn upload(&mut self,cmd:vk::CommandBuffer,pixels:&[u8],generation:u64)->Res<()>{
+        self.upload_damage(cmd,pixels,generation,None)
+    }
+    pub unsafe fn upload_damage(&mut self,cmd:vk::CommandBuffer,pixels:&[u8],generation:u64,damage:Option<(u64,Rect)>)->Res<()> {
         if self.generation == Some(generation) {
             return Ok(());
         }
@@ -317,10 +320,20 @@ impl Overlay {
         if pixels.len() as u64 != self.bytes {
             return Err("client atlas length".into());
         }
-        let ptr =
-            self.dev
-                .map_memory(self.staging_memory, 0, self.bytes, vk::MemoryMapFlags::empty())?;
-        std::ptr::copy_nonoverlapping(pixels.as_ptr(), ptr.cast::<u8>(), pixels.len());
+        let full=Rect::new(0,0,self.atlas_w,self.atlas_h).map_err(|_|"bad atlas extent")?;
+        let rect=upload_rect(full,self.generation,generation,damage);
+        let n=u64::from(rect.width())*u64::from(rect.height())*4;
+        let ptr=self.dev.map_memory(self.staging_memory,0,n,vk::MemoryMapFlags::empty())?.cast::<u8>();
+        if rect==full{
+            std::ptr::copy_nonoverlapping(pixels.as_ptr(),ptr,pixels.len());
+        }else{
+            let row=rect.width() as usize*4;
+            let stride=self.atlas_w as usize*4;
+            let start=rect.y() as usize*stride+rect.x() as usize*4;
+            for y in 0..rect.height() as usize{
+                std::ptr::copy_nonoverlapping(pixels.as_ptr().add(start+y*stride),ptr.add(y*row),row);
+            }
+        }
         self.dev.unmap_memory(self.staging_memory);
         let initialized = self.generation.is_some();
         let old = if initialized {
@@ -354,15 +367,16 @@ impl Overlay {
             &[],
             &b,
         );
-        let rect = [vk::BufferImageCopy::default()
+        let copy_regions = [vk::BufferImageCopy::default()
             .image_subresource(
                 vk::ImageSubresourceLayers::default()
                     .aspect_mask(vk::ImageAspectFlags::COLOR)
                     .layer_count(1),
             )
+            .image_offset(vk::Offset3D{x:rect.x() as i32,y:rect.y() as i32,z:0})
             .image_extent(vk::Extent3D {
-                width: self.atlas_w,
-                height: self.atlas_h,
+                width: rect.width(),
+                height: rect.height(),
                 depth: 1,
             })];
         self.dev.cmd_copy_buffer_to_image(
@@ -370,7 +384,7 @@ impl Overlay {
             self.staging,
             self.image,
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-            &rect,
+            &copy_regions,
         );
         let b = [vk::ImageMemoryBarrier::default()
             .image(self.image)
@@ -391,6 +405,8 @@ impl Overlay {
             &b,
         );
         self.generation = Some(generation);
+        if rect==full{self.stats.full=self.stats.full.saturating_add(1);}else{self.stats.partial=self.stats.partial.saturating_add(1);}
+        self.stats.bytes=self.stats.bytes.saturating_add(n);
         Ok(())
     }
     #[cfg(test)]

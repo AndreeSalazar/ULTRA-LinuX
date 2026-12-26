@@ -1,0 +1,111 @@
+{
+  "archivos_total": 12,
+  "clave": "grafito055-atlas",
+  "estados": {
+    "pendiente": 7
+  },
+  "grupos": [
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:kms-lab/src",
+      "huella": "f9201dd7d6b6fea7a8570d9067eb950a629789f23a396795a7378fc3c1330fa2",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:kms-lab/src",
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:src",
+      "huella": "a335c0f6de8f415708f84c24b641a3d9e7099da8fb34f6747b80173348e35cdd",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:wayland-lab/src",
+      "huella": "e6f730e79af37f6719e17f9d0e5c19c8e44ab20684b0634eaba24b4c65c3fd67",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:wayland-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:kms-lab/src",
+      "huella": "c098a1184ffbde7bad26b9e63efb56c6cc143665c80c7c71fcdc80421611d929",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src",
+      "huella": "e379222915e2c2dead50aecbbe5308d9109f7e4d86b05abbd0a5ec1a8692d6b7",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:wayland-lab/src",
+      "huella": "02cdc99fc71a5a67f4f47d6d73ae30a647cf7b9a434f2e20cd4470f080251500",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 4,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:kms-lab/src",
+      "huella": "548cf385d4f4eb72a7e4f5f03b0699d22fa6e40d5773243ee6ffab5c6a0b5a8e",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ],
+  "grupos_fuera_del_mapa": [],
+  "grupos_total": 7,
+  "marcas_fuera_del_mapa": 0,
+  "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+  "origenes": [
+    "kms-lab/src/client_overlay.rs",
+    "kms-lab/src/vulkan_bridge.rs",
+    "src/shm_blit.rs",
+    "wayland-lab/src/native.rs"
+  ],
+  "profundidad": 3,
+  "quedan": 0,
+  "recortado": false,
+  "siguiente": null,
+  "sin_enlaces": [],
+  "total": 7
+}

@@ -51,6 +51,7 @@ pub struct NativeSession {
     pub atlas_generation:u64,
     pub atlas_rebuilds:u64,
     pub atlas_skips:u64,
+    atlas_damage:Option<(u64,Rect)>,
     shm_cache:Vec<(WlSurface,Rect,(i32,i32))>,
     shm_epoch:u64,
     cached_shm_surfaces:usize,
@@ -100,48 +101,19 @@ fn copy_shm_surface(atlas:&mut [u8],width:usize,height:usize,root:&WlSurface,cli
                     {
                         return 0;
                     }
-                    // Shared pool may be mutated by a client; never build a Rust reference into it.
-                    // Copy bounded rows into our private rgba atlas; DRM images are not mapped or read.
-                    let mut row = vec![0u8; w * 4];
-                    let mut copied = 0;
-                    for y in 0..h {
-                        let dy = offset.1.saturating_add(y as i32);
-                        if dy < clip.y() as i32
-                            || dy >= (clip.y() + clip.height()) as i32
-                            || dy < 0
-                            || dy >= height as i32
-                        {
-                            continue;
-                        }
-                        unsafe {
-                            std::ptr::copy_nonoverlapping(
-                                ptr.add(off + y * stride),
-                                row.as_mut_ptr(),
-                                w * 4,
-                            )
-                        }
-                        for (x, src) in row.chunks_exact(4).enumerate() {
-                            let dx = offset.0.saturating_add(x as i32);
-                            if dx < clip.x() as i32
-                                || dx >= (clip.x() + clip.width()) as i32
-                                || dx < 0
-                                || dx >= width as i32
-                            {
-                                continue;
-                            }
-                            let a = if format { src[3] } else { 255 };
-                            let i = (dy as usize * width + dx as usize) * 4;
-                            let dst = &mut atlas[i..i + 4];
-                            let inv = 255 - u32::from(a);
-                            for (k, v) in [src[2], src[1], src[0]].into_iter().enumerate() {
-                                dst[k] = (u32::from(v.min(a)) + u32::from(dst[k]) * inv / 255)
-                                    .min(255) as u8
-                            }
-                            dst[3] = (u32::from(a) + u32::from(dst[3]) * inv / 255).min(255) as u8;
-                            copied += 1;
-                        }
+                    // Copy only the clipped private row; never form a Rust slice over
+                    // client-controlled mutable mmap. Opaque pixels avoid alpha math.
+                    let Some(span)=ultra_compositor_core::shm_blit::clip_span(w,h,width,height,clip,offset)else{return 0;};
+                    if width.checked_mul(height).and_then(|n|n.checked_mul(4))!=Some(atlas.len()){return 0;}
+                    let mut row=vec![0u8;span.width*4];
+                    for y in 0..span.height{
+                        let src=off+(span.src_y+y)*stride+span.src_x*4;
+                        let dst=((span.dst_y+y)*width+span.dst_x)*4;
+                        unsafe{std::ptr::copy_nonoverlapping(ptr.add(src),row.as_mut_ptr(),row.len());}
+                        let end=dst+row.len();
+                        if !ultra_compositor_core::shm_blit::blend_row(&mut atlas[dst..end],&row,format){return 0;}
                     }
-                    copied
+                    span.width*span.height
                 })
                 .unwrap_or(0)
             })
@@ -248,7 +220,7 @@ impl NativeSession {
             atlas: vec![0; width as usize * height as usize * 4],
             width:width as usize,height:height as usize,
             generation: 0,
-            atlas_generation:0,atlas_rebuilds:0,atlas_skips:0,
+            atlas_generation:0,atlas_rebuilds:0,atlas_skips:0,atlas_damage:None,
             shm_cache:Vec::new(),shm_epoch:0,cached_shm_surfaces:0,
             top_atlas:Vec::new(),top_cache:Vec::new(),top_rect:None,top_epoch:0,top_generation:0,top_surfaces:0,
             copied: 0,
@@ -550,7 +522,7 @@ impl NativeSession {
         let x1=layers.iter().map(|(_,r,_)|r.x()+r.width()).max().unwrap();let y1=layers.iter().map(|(_,r,_)|r.y()+r.height()).max().unwrap();
         let bounds=Rect::new(x0,y0,x1-x0,y1-y0).unwrap();
         let w=bounds.width() as usize;let h=bounds.height() as usize;
-        self.top_atlas.fill(0);self.top_atlas=vec![0;w*h*4];
+        self.top_atlas.resize(w*h*4,0);self.top_atlas.fill(0);
         self.top_rect=Some(bounds);self.top_generation=self.top_generation.saturating_add(1);self.top_surfaces=0;self.top_epoch=self.state.shm_epoch;
         for (root,r,offset) in &layers{
             let clip=Rect::new(r.x()-x0,r.y()-y0,r.width(),r.height()).unwrap();
@@ -562,22 +534,30 @@ impl NativeSession {
     pub fn atlas(&self) -> &[u8] {
         &self.atlas
     }
+    pub fn atlas_damage(&self)->Option<(u64,Rect)>{self.atlas_damage}
     /// Sleep until Wayland or physical input is ready. Seat revocation is checked
     /// by the outer compositor at least every 40 ms (no indefinite idle sleep).
     pub fn wait_for_activity(&self,files:&[std::fs::File])->Result<()>{
         self.wait_for_dma_activity(files,core::iter::empty())
     }
-    pub fn wait_for_dma_activity<'a>(&self,files:&[std::fs::File],dma:impl Iterator<Item=std::os::fd::BorrowedFd<'a>>)->Result<()>{
+    pub fn wait_for_dma_activity<'a>(&'a self,files:&'a[std::fs::File],dma:impl Iterator<Item=std::os::fd::BorrowedFd<'a>>)->Result<()>{
         use rustix::event::{poll,PollFd,PollFlags,Timespec};
-        let dma:Vec<_>=dma.collect();
-        let mut fds=Vec::with_capacity(files.len()+dma.len()+3);
-        fds.push(PollFd::new(&self.listener,PollFlags::IN));
-        fds.push(PollFd::new(&self.display,PollFlags::IN));
+        // The seat admits at most 32 input devices and DMA cache at most 48.
+        // Listener/display/XWayland add 3; fixed stack storage avoids heap
+        // allocation on every idle/fence wake. Only populated entries are polled.
+        let mut fds:[PollFd<'a>;96]=core::array::from_fn(|_|PollFd::new(&self.listener,PollFlags::empty()));
+        let mut used=0usize;
+        let mut push=|fd:PollFd<'a>|->Result<()>{
+            if used==fds.len(){return Err("poll descriptor budget exceeded".into());}
+            fds[used]=fd;used+=1;Ok(())
+        };
+        push(PollFd::new(&self.listener,PollFlags::IN))?;
+        push(PollFd::new(&self.display,PollFlags::IN))?;
         #[cfg(feature = "xwayland")]
-        if let Some(loop_)=self.xloop.as_ref(){fds.push(PollFd::new(loop_,PollFlags::IN));}
-        for f in files {fds.push(PollFd::new(f,PollFlags::IN));}
-        for f in &dma {fds.push(PollFd::new(f,PollFlags::IN));}
-        match poll(&mut fds,Some(&Timespec{tv_sec:0,tv_nsec:40_000_000})){
+        if let Some(loop_)=self.xloop.as_ref(){push(PollFd::new(loop_,PollFlags::IN))?;}
+        for f in files{push(PollFd::new(f,PollFlags::IN))?;}
+        for f in dma{push(PollFd::from_borrowed_fd(f,PollFlags::IN))?;}
+        match poll(&mut fds[..used],Some(&Timespec{tv_sec:0,tv_nsec:40_000_000})){
             Ok(_)=>Ok(()),Err(rustix::io::Errno::INTR)=>Ok(()),Err(e)=>Err(e.into()),
         }
     }
@@ -662,7 +642,19 @@ impl NativeSession {
             return Ok(true);
         }
         self.shm_epoch=self.state.shm_epoch;
-        self.atlas.fill(0);
+        // All pixels outside the union of old/new SHM clips are unchanged.
+        // Recompose current windows in original order over cleared union.
+        let full=Rect::new(0,0,self.width as u32,self.height as u32).expect("validated atlas");
+        let region=self.shm_cache.iter().chain(shm.iter())
+            .filter_map(|(_,r,_)|ultra_compositor_core::shm_blit::intersect(*r,full))
+            .reduce(ultra_compositor_core::shm_blit::union).unwrap_or(full);
+        let base=self.atlas_generation;
+        self.atlas_damage=Some((base,region));
+        let stride=self.width*4;
+        for y in region.y() as usize..(region.y()+region.height()) as usize{
+            let start=y*stride+region.x() as usize*4;
+            self.atlas[start..start+region.width() as usize*4].fill(0);
+        }
         self.atlas_generation=self.atlas_generation.saturating_add(1);
         self.atlas_rebuilds=self.atlas_rebuilds.saturating_add(1);
         self.cached_shm_surfaces=0;
