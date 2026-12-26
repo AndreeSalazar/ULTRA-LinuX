@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == 86f635b8d47210365b26974afb045eb5657c026bb311a93c27b2fad726bb51fd ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == a5eb16ebac71ee4cf89813c551563802980ad2c3f8ed23abaa58c0e79c453e0a ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -48,7 +48,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.36 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.37 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 cleanup() {
@@ -79,8 +79,9 @@ if [[ $profile == qemu ]]; then
     probe --seat-vm-present
     # SIGTERM must unwind the scanout and restore in the same process.
     probe --seat-vm-present 1s
+    probe --seat-vm-flip
     echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
 else
-    probe --seat-vulkan-prisma 30s
-    echo 'GRAFITO_METAL_PRISMA_PASS'
+    probe --seat-vulkan-live 75s
+    echo 'GRAFITO_METAL_LIVE_PASS'
 fi

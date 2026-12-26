@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Bounded evdev input for the active Grafito test seat only. No grabs or key logs.
+use crate::{
+    prisma_render,
+    shell_state::{self, Event, Shell},
+    Res,
+};
+use std::{fs::File, io, os::fd::AsRawFd, time::Instant};
+pub struct Live {
+    pub shell: Shell,
+    x: i32,
+    y: i32,
+    super_keys: u8,
+    shift_keys: u8,
+    dirty: bool,
+    exit: bool,
+    dropped: [bool; 32],
+    clock: Instant,
+}
+impl Live {
+    pub fn new() -> Self {
+        let mut shell = prisma_render::shell();
+        shell.pointer = Some((640, 360));
+        Self {
+            shell,
+            x: 640,
+            y: 360,
+            super_keys: 0,
+            shift_keys: 0,
+            dirty: true,
+            exit: false,
+            dropped: [false; 32],
+            clock: Instant::now(),
+        }
+    }
+    fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
+        if kind == 0 && code == 3 {
+            self.dropped[i] = true;
+            self.super_keys = 0;
+            self.shift_keys = 0;
+            return;
+        }
+        if self.dropped[i] {
+            if kind == 0 && code == 0 {
+                self.dropped[i] = false;
+            }
+            return;
+        }
+        match (kind, code) {
+            (2, 0) => {
+                self.x = self.x.saturating_add(value).clamp(0, 1279);
+            }
+            (2, 1) => {
+                self.y = self.y.saturating_add(value).clamp(0, 719);
+            }
+            (0, 0) => {
+                self.dirty |= self
+                    .shell
+                    .dispatch(Event::Move(self.x as u16, self.y as u16));
+            }
+            (1, 125 | 126) => {
+                let bit = 1 << (code - 125);
+                if value == 0 {
+                    self.super_keys &= !bit
+                } else if value == 1 {
+                    self.super_keys |= bit
+                }
+            }
+            (1, 42 | 54) => {
+                let bit = if code == 42 { 1 } else { 2 };
+                if value == 0 {
+                    self.shift_keys &= !bit
+                } else if value == 1 {
+                    self.shift_keys |= bit
+                }
+            }
+            (1, 1) if value == 1 => self.exit = true,
+            (1, 50) if value == 1 && self.super_keys != 0 && self.shift_keys != 0 => {
+                self.exit = true
+            }
+            (1, 2..=10) if value == 1 && self.super_keys != 0 => {
+                self.dirty |= self.shell.dispatch(Event::Workspace((code - 2) as u8))
+            }
+            (1, 57) if value == 1 && self.super_keys != 0 => {
+                self.dirty |= self.shell.dispatch(Event::TogglePanel)
+            }
+            (1, 272) if value == 1 => {
+                let (x, y) = (self.x as u16, self.y as u16);
+                // Only controls and workspaces are functional in this milestone.
+                // Do not open mock windows pretending to launch an application.
+                let allowed = shell_state::PANEL_BUTTON.contains(x, y)
+                    || (0..9).any(|n| shell_state::workspace_rect(n).contains(x, y))
+                    || shell_state::dock_rect(6).contains(x, y)
+                    || (self.shell.panel && shell_state::PANEL.contains(x, y));
+                if allowed {
+                    self.dirty |= self.shell.dispatch(Event::Click(x, y))
+                }
+            }
+            _ => {}
+        }
+    }
+    pub fn poll(&mut self, files: &[File]) -> Res<bool> {
+        if files.is_empty() || files.len() > self.dropped.len() {
+            return Err("input devices outside bounds".into());
+        }
+        for (i, f) in files.iter().enumerate() {
+            // Limit per-device work per iteration; no input key/text is logged.
+            for _ in 0..128 {
+                let mut ev: libc::input_event = unsafe { std::mem::zeroed() };
+                let size = std::mem::size_of_val(&ev);
+                let n = unsafe {
+                    libc::read(
+                        f.as_raw_fd(),
+                        (&mut ev as *mut libc::input_event).cast(),
+                        size,
+                    )
+                };
+                if n == size as isize {
+                    self.event(i, ev.type_, ev.code, ev.value);
+                    if self.exit {
+                        return Ok(false);
+                    }
+                } else if n < 0 {
+                    let e = io::Error::last_os_error();
+                    if e.kind() == io::ErrorKind::WouldBlock {
+                        break;
+                    }
+                    if e.kind() == io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    return Err(e.into());
+                } else {
+                    return Err("input device disconnected or short record".into());
+                }
+            }
+        }
+        if self.clock.elapsed().as_secs() >= 60 {
+            self.clock = Instant::now();
+            self.dirty = true;
+        }
+        Ok(!self.exit)
+    }
+    pub fn take_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.dirty)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn input_and_escape() {
+        let mut s = Live::new();
+        assert!(s.take_dirty());
+        assert!(!s.take_dirty());
+        s.event(0, 1, 125, 1);
+        s.event(0, 1, 5, 1);
+        assert_eq!(s.shell.active, 3);
+        assert!(s.take_dirty());
+        s.event(0, 1, 125, 0);
+        s.event(0, 1, 2, 1);
+        assert_eq!(s.shell.active, 3);
+        s.event(0, 2, 0, 99999);
+        s.event(0, 0, 0, 0);
+        assert_eq!(s.shell.pointer, Some((1279, 360)));
+        s.event(0, 1, 1, 1);
+        assert!(s.exit);
+    }
+    #[test]
+    fn lost_sync_resets_shortcuts() {
+        let mut s = Live::new();
+        s.event(0, 1, 125, 1);
+        s.event(0, 0, 3, 0);
+        s.event(0, 1, 2, 1);
+        s.event(0, 0, 0, 0);
+        s.event(0, 1, 2, 1);
+        assert_eq!(s.shell.active, 2);
+    }
+}

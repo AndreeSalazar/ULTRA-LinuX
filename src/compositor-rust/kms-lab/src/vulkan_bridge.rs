@@ -75,7 +75,14 @@ impl Drop for Instance {
         unsafe { self.instance.destroy_instance(None) }
     }
 }
+struct DeviceOwner(ash::Device);
+impl Drop for DeviceOwner {
+    fn drop(&mut self) {
+        unsafe { self.0.destroy_device(None) }
+    }
+}
 struct Gpu<'a> {
+    shared: bool,
     _instance: &'a Instance,
     dev: ash::Device,
     img: vk::Image,
@@ -116,7 +123,9 @@ impl Drop for Gpu<'_> {
             if self.mem != vk::DeviceMemory::null() {
                 self.dev.free_memory(self.mem, None);
             }
-            self.dev.destroy_device(None);
+            if !self.shared {
+                self.dev.destroy_device(None);
+            }
         }
     }
 }
@@ -271,7 +280,7 @@ unsafe fn pattern(
         .samples(vk::SampleCountFlags::TYPE_1)
         .load_op(vk::AttachmentLoadOp::CLEAR)
         .store_op(vk::AttachmentStoreOp::STORE)
-        .initial_layout(vk::ImageLayout::UNDEFINED)
+        .initial_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
         .final_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)];
     let color = [vk::AttachmentReference {
         attachment: 0,
@@ -301,6 +310,26 @@ unsafe fn pattern(
             &gpu.dev, memory, gpu.pass, w, h,
         )?);
     }
+    let first = [vk::ImageMemoryBarrier::default()
+        .image(gpu.img)
+        .subresource_range(range)
+        .old_layout(vk::ImageLayout::UNDEFINED)
+        .new_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
+    gpu.dev.cmd_pipeline_barrier(
+        cmd,
+        vk::PipelineStageFlags::TOP_OF_PIPE,
+        vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+        vk::DependencyFlags::empty(),
+        &[],
+        &[],
+        &first,
+    );
+    record_pattern(gpu, cmd, w, h)
+}
+unsafe fn record_pattern(gpu: &Gpu<'_>, cmd: vk::CommandBuffer, w: u32, h: u32) -> Res<()> {
     let clear = [vk::ClearValue {
         color: vk::ClearColorValue {
             float32: [0.026, 0.032, 0.050, 1.],
@@ -409,6 +438,7 @@ pub fn test(
     present: bool,
     prisma: bool,
     pump: &dyn Fn(i32) -> Res<()>,
+    live: Option<&[std::fs::File]>,
 ) -> Res<()> {
     let (w, h) = mode.size();
     let (w, h) = (u32::from(w), u32::from(h));
@@ -535,9 +565,119 @@ pub fn test(
             None,
         )
     }?;
+    let owner = DeviceOwner(dev);
+    let blob: u64 = card.create_property_blob(&mode)?.into();
+    let _mode = Import {
+        card,
+        handle: None,
+        fb: None,
+        blob: Some(blob),
+    };
+    let mut first = make_frame(
+        &ctx, &owner.0, physical, q, c, card, con, crtc, plane, mode, blob, present, prisma,
+    )?;
+    let fb = first.imported.fb.ok_or("framebuffer missing")?;
+    if let Some(inputs) = live {
+        let mut second = make_frame(
+            &ctx, &owner.0, physical, q, c, card, con, crtc, plane, mode, blob, true, true,
+        )?;
+        let fb2 = second.imported.fb.ok_or("second framebuffer missing")?;
+        if first.imported.handle == second.imported.handle {
+            return Err("duplicate GEM handle".into());
+        }
+        let mut input = crate::native_input::Live::new();
+        let mut frames = 0u64;
+        let mut tick = std::time::Instant::now();
+        crate::direct_present::loop_frames(
+            card,
+            con,
+            crtc,
+            plane,
+            mode,
+            &[fb, fb2],
+            blob,
+            60000,
+            pump,
+            &mut |front| {
+                use crate::direct_present::Step;
+                if !input.poll(inputs)? {
+                    return Ok(Step::Stop);
+                }
+                // Motion events are coalesced and rendered on demand (max 60 Hz).
+                if tick.elapsed() < std::time::Duration::from_millis(16) || !input.take_dirty() {
+                    return Ok(Step::Idle);
+                }
+                let back = if front == 0 { &mut second } else { &mut first };
+                redraw(back, q, w, h, &input.shell)?;
+                frames += 1;
+                tick = std::time::Instant::now();
+                Ok(Step::Flip)
+            },
+        )?;
+        println!(
+            "GRAFITO_NATIVE_LIVE_PASS frames={frames} readback=0 pipelines=2 actual_apps=false"
+        );
+        second.cleanup()?;
+    } else if present {
+        crate::direct_present::once(
+            card,
+            con,
+            crtc,
+            plane,
+            mode,
+            fb,
+            blob,
+            if prisma { 15000 } else { 8000 },
+            pump,
+        )?;
+    }
+    first.cleanup()?;
+    println!("GRAFITO_VULKAN_DMA_CLEANUP_PASS");
+    Ok(())
+}
+struct Frame<'a, 'b> {
+    // DRM framebuffer must be released before the Vulkan memory.
+    imported: Import<'a>,
+    gpu: Gpu<'b>,
+    cmd: vk::CommandBuffer,
+    range: vk::ImageSubresourceRange,
+}
+impl Frame<'_, '_> {
+    fn cleanup(mut self) -> Res<()> {
+        if let Some(fb) = self.imported.fb {
+            self.imported.card.destroy_framebuffer(fb)?;
+            self.imported.fb = None;
+        }
+        if let Some(h) = self.imported.handle {
+            self.imported.card.close_buffer(h)?;
+            self.imported.handle = None;
+        }
+        Ok(())
+    }
+}
+#[allow(clippy::too_many_arguments)]
+fn make_frame<'a, 'b>(
+    ctx: &'b Instance,
+    dev: &ash::Device,
+    physical: vk::PhysicalDevice,
+    q: u32,
+    c: Candidate,
+    card: &'a Card,
+    con: control::connector::Handle,
+    crtc: control::crtc::Handle,
+    plane: control::plane::Handle,
+    mode: control::Mode,
+    mode_blob: u64,
+    present: bool,
+    prisma: bool,
+) -> Res<Frame<'a, 'b>> {
+    let inst = &ctx.instance;
+    let (w, h) = mode.size();
+    let (w, h) = (u32::from(w), u32::from(h));
     let mut gpu = Gpu {
-        _instance: &ctx,
-        dev,
+        _instance: ctx,
+        shared: true,
+        dev: dev.clone(),
         img: vk::Image::null(),
         mem: vk::DeviceMemory::null(),
         pool: vk::CommandPool::null(),
@@ -751,8 +891,7 @@ pub fn test(
     };
     let fb = card.add_planar_framebuffer(&buffer, FbCmd2Flags::MODIFIERS)?;
     imported.fb = Some(fb);
-    let blob: u64 = card.create_property_blob(&mode)?.into();
-    imported.blob = Some(blob);
+    let blob = mode_blob;
     let (mut request, _, fb_prop) = gbm_path::build_request(card, con, crtc, plane, mode, blob)?;
     request.add_raw_property(plane.into(), fb_prop, u32::from(fb) as u64);
     card.atomic_commit(
@@ -760,30 +899,80 @@ pub fn test(
         request,
     )?;
     println!("GRAFITO_VULKAN_DMA_KMS_TEST_PASS {}x{} pitch={} offset={} modifier=0x{:016x} no_modeset=true",w,h,pitch,offset,c.modifier);
-    if present {
-        crate::direct_present::once(
-            card,
-            con,
-            crtc,
-            plane,
-            mode,
-            fb,
-            blob,
-            if prisma { 15000 } else { 8000 },
-            pump,
+    Ok(Frame {
+        imported,
+        gpu,
+        cmd,
+        range,
+    })
+}
+fn redraw(
+    frame: &mut Frame<'_, '_>,
+    q: u32,
+    w: u32,
+    h: u32,
+    shell: &crate::shell_state::Shell,
+) -> Res<()> {
+    let gpu = &mut frame.gpu;
+    let cmd = frame.cmd;
+    let range = frame.range;
+    unsafe {
+        gpu.ui
+            .as_mut()
+            .ok_or("live pipeline missing")?
+            .update(shell)?;
+        gpu.dev.reset_fences(&[gpu.fence])?;
+        gpu.dev
+            .reset_command_pool(gpu.pool, vk::CommandPoolResetFlags::empty())?;
+        gpu.dev.begin_command_buffer(
+            cmd,
+            &vk::CommandBufferBeginInfo::default()
+                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
         )?;
+        let acquire = [vk::ImageMemoryBarrier::default()
+            .image(gpu.img)
+            .subresource_range(range)
+            .old_layout(vk::ImageLayout::GENERAL)
+            .new_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+            .src_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT)
+            .dst_queue_family_index(q)
+            .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::TOP_OF_PIPE,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &acquire,
+        );
+        record_pattern(gpu, cmd, w, h)?;
+        let release = [vk::ImageMemoryBarrier::default()
+            .image(gpu.img)
+            .subresource_range(range)
+            .old_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+            .new_layout(vk::ImageLayout::GENERAL)
+            .src_queue_family_index(q)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT)
+            .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)];
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &release,
+        );
+        gpu.dev.end_command_buffer(cmd)?;
+        let cmds = [cmd];
+        let submit = [vk::SubmitInfo::default().command_buffers(&cmds)];
+        gpu.dev
+            .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
+        gpu.submitted = true;
+        gpu.dev.wait_for_fences(&[gpu.fence], true, 2_000_000_000)?;
+        gpu.submitted = false;
     }
-    // Explicit success-path cleanup, RAII handles all early errors.
-    card.destroy_framebuffer(fb)?;
-    imported.fb = None;
-    card.destroy_property_blob(blob)?;
-    imported.blob = None;
-    card.close_buffer(handle)?;
-    imported.handle = None;
-    drop(imported);
-    drop(owned);
-    drop(gpu);
-    println!("GRAFITO_VULKAN_DMA_CLEANUP_PASS");
     Ok(())
 }
 // GPU regression only: no DRM device and no modeset; explicit software ICD.
@@ -823,6 +1012,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
     }?;
     let mut gpu = Gpu {
         _instance: &ctx,
+        shared: false,
         dev,
         img: vk::Image::null(),
         mem: vk::DeviceMemory::null(),
@@ -990,6 +1180,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             .filter(|p| p[1] > 140 && p[0] > 100 && p[2] < 120)
             .count();
         let opaque = pixels.chunks_exact(4).filter(|p| p[3] == 255).count();
+        let first = pixels.to_vec();
         gpu.dev.unmap_memory(readback.memory);
         println!("PRISMA_OFFSCREEN_PASS {}x{} unique={} nonblack={nonblack} cyan={cyan} opaque={opaque} scope=software_test_only",w,h,unique.len());
         assert!(
@@ -998,6 +1189,71 @@ fn prisma_native_shader_offscreen() -> Res<()> {
                 && cyan > 1000
                 && opaque == w as usize * h as usize
         );
+        // Test repeated rendering with the same pipeline, vertex buffer, image and render pass.
+        // Software GPU has no KMS or foreign queue; only this test maps pixels.
+        let mut shell = crate::prisma_render::shell();
+        shell.active = 6;
+        shell.panel = false;
+        shell.pointer = Some((640, 360));
+        gpu.ui.as_mut().unwrap().update(&shell)?;
+        gpu.dev.reset_fences(&[gpu.fence])?;
+        gpu.dev
+            .reset_command_pool(gpu.pool, vk::CommandPoolResetFlags::empty())?;
+        gpu.dev
+            .begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default())?;
+        let acquire = [vk::ImageMemoryBarrier::default()
+            .image(gpu.img)
+            .subresource_range(range)
+            .old_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)
+            .new_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+            .src_access_mask(vk::AccessFlags::TRANSFER_READ)
+            .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)
+            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)];
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &acquire,
+        );
+        record_pattern(&gpu, cmd, w, h)?;
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &b,
+        );
+        gpu.dev.cmd_copy_image_to_buffer(
+            cmd,
+            gpu.img,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            readback.buffer,
+            &region,
+        );
+        gpu.dev.end_command_buffer(cmd)?;
+        gpu.dev
+            .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
+        gpu.submitted = true;
+        gpu.dev.wait_for_fences(&[gpu.fence], true, 5_000_000_000)?;
+        gpu.submitted = false;
+        let data = gpu
+            .dev
+            .map_memory(readback.memory, 0, bytes, vk::MemoryMapFlags::empty())?;
+        let pixels = std::slice::from_raw_parts(data.cast::<u8>(), bytes as usize);
+        let changed = first
+            .chunks_exact(4)
+            .zip(pixels.chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        gpu.dev.unmap_memory(readback.memory);
+        assert!(changed > 100_000);
+        println!("PRISMA_REUSE_PASS changed_pixels={changed} pipelines=1 scope=software_test_only");
     }
     Ok(())
 }

@@ -8,7 +8,13 @@ use std::{
     ffi::{c_char, c_int, c_void, CString},
     fs::{self, File},
     io,
-    os::{fd::FromRawFd, unix::ffi::OsStrExt},
+    os::{
+        fd::FromRawFd,
+        unix::{
+            ffi::OsStrExt,
+            fs::{FileTypeExt, MetadataExt},
+        },
+    },
     path::Path,
 };
 type SeatPtr = *mut c_void;
@@ -117,7 +123,8 @@ fn eligible(status: &str) -> bool {
 }
 pub(crate) fn with_card(
     path: &Path,
-    run: impl FnOnce(File, &dyn Fn(i32) -> Res<()>) -> Res<()>,
+    live: bool,
+    run: impl FnOnce(File, &dyn Fn(i32) -> Res<()>, &[File]) -> Res<()>,
 ) -> Res<()> {
     if !eligible(&fs::read_to_string("/proc/self/status")?) {
         return Err("seat probe requires UID/GID 1000, all capabilities zero, NoNewPrivs".into());
@@ -145,9 +152,22 @@ pub(crate) fn with_card(
     // The closure consumes File, closing the fd before the seat device is released.
     let file = unsafe { File::from_raw_fd(fd) };
     println!("GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session");
-    let result = seat
-        .pump(0)
-        .and_then(|_| run(file, &|timeout| seat.pump(timeout)));
+    let mut inputs = InputDevices {
+        seat: &seat,
+        devices: Vec::new(),
+    };
+    let result = seat.pump(0).and_then(|_| {
+        if live {
+            inputs.open()?;
+        }
+        let files: Vec<File> = inputs
+            .devices
+            .iter()
+            .map(|(_, f)| f.try_clone())
+            .collect::<Result<_, _>>()?;
+        run(file, &|timeout| seat.pump(timeout), &files)
+    });
+    drop(inputs);
     let close_result = unsafe { (seat.close_device)(seat.raw, id) };
     let pump_result = seat.pump(0);
     result?;
@@ -157,6 +177,82 @@ pub(crate) fn with_card(
     pump_result?;
     println!("GRAFITO_SEAT_RELEASE_PASS");
     Ok(())
+}
+struct InputDevices<'a> {
+    seat: &'a Seat,
+    devices: Vec<(c_int, File)>,
+}
+impl Drop for InputDevices<'_> {
+    fn drop(&mut self) {
+        for (id, f) in self.devices.drain(..) {
+            drop(f);
+            unsafe {
+                (self.seat.close_device)(self.seat.raw, id);
+            }
+        }
+    }
+}
+impl InputDevices<'_> {
+    fn open(&mut self) -> Res<()> {
+        let mut kinds = (0, 0);
+        for item in fs::read_dir("/dev/input")? {
+            let item = item?;
+            let path = item.path();
+            let name = item.file_name();
+            if !name
+                .to_str()
+                .and_then(|n| n.strip_prefix("event"))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            {
+                continue;
+            }
+            let m = fs::symlink_metadata(&path)?;
+            if !m.file_type().is_char_device() {
+                continue;
+            }
+            let property = fs::read_to_string(format!(
+                "/run/udev/data/c{}:{}",
+                libc::major(m.rdev()),
+                libc::minor(m.rdev())
+            ))
+            .unwrap_or_default();
+            let keyboard = property.lines().any(|l| l == "E:ID_INPUT_KEYBOARD=1");
+            let mouse = property.lines().any(|l| l == "E:ID_INPUT_MOUSE=1");
+            if (!mouse && !keyboard)
+                || property
+                    .lines()
+                    .any(|l| l.starts_with("E:ID_SEAT=") && l != "E:ID_SEAT=seat0")
+            {
+                continue;
+            }
+            if self.devices.len() >= 32 {
+                return Err("too many input devices".into());
+            }
+            let name = CString::new(path.as_os_str().as_bytes())?;
+            let mut fd = -1;
+            let id = unsafe { (self.seat.open_device)(self.seat.raw, name.as_ptr(), &mut fd) };
+            if id < 0 || fd < 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+            let f = unsafe { File::from_raw_fd(fd) };
+            self.devices.push((id, f));
+            let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+            if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0
+            {
+                return Err(io::Error::last_os_error().into());
+            }
+            kinds.0 += usize::from(keyboard);
+            kinds.1 += usize::from(mouse);
+        }
+        if kinds.0 == 0 || kinds.1 == 0 {
+            return Err("require seat keyboard and relative pointer".into());
+        }
+        println!(
+            "GRAFITO_INPUT_SEAT_PASS keyboards={} pointers={} key_logging=false",
+            kinds.0, kinds.1
+        );
+        Ok(())
+    }
 }
 #[cfg(test)]
 mod tests {

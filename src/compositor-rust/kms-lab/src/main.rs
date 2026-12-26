@@ -8,6 +8,8 @@ mod direct_present;
 mod gbm_path;
 mod modifier_blob;
 #[allow(unsafe_code)]
+mod native_input;
+#[allow(unsafe_code)]
 mod prisma_render;
 #[allow(unsafe_code)]
 mod seat;
@@ -157,7 +159,9 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-test"
                 | "--seat-vulkan-present"
                 | "--seat-vulkan-prisma"
+                | "--seat-vulkan-live"
                 | "--seat-vm-present"
+                | "--seat-vm-flip"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -172,13 +176,15 @@ fn run() -> Res<()> {
             | "--seat-vulkan-test"
             | "--seat-vulkan-present"
             | "--seat-vulkan-prisma"
+            | "--seat-vulkan-live"
             | "--seat-vm-present"
+            | "--seat-vm-flip"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(
         a[1].as_str(),
-        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present"
+        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip"
     );
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
@@ -195,13 +201,34 @@ fn run() -> Res<()> {
     let path = Path::new(&a[2]);
     safe_card(path)?;
     if mediated {
-        return seat::with_card(path, |file, pump| {
+        let live = a[1] == "--seat-vulkan-live";
+        return seat::with_card(path, live, |file, pump, inputs| {
             let card = Card(file);
-            run_card(&a, path, card, modifiers, inspect, vm, true, pump)
+            run_card(
+                &a,
+                path,
+                card,
+                modifiers,
+                inspect,
+                vm,
+                true,
+                pump,
+                live.then_some(inputs),
+            )
         });
     }
     let card = Card(OpenOptions::new().read(true).write(!inspect).open(path)?);
-    run_card(&a, path, card, modifiers, inspect, vm, false, &|_| Ok(()))
+    run_card(
+        &a,
+        path,
+        card,
+        modifiers,
+        inspect,
+        vm,
+        false,
+        &|_| Ok(()),
+        None,
+    )
 }
 fn choose_route(
     card: &Card,
@@ -246,6 +273,7 @@ fn run_card(
     vm: bool,
     mediated: bool,
     pump: &dyn Fn(i32) -> Res<()>,
+    live: Option<&[File]>,
 ) -> Res<()> {
     println!(
         "KMS_CARD {} DRIVER {:?} DUMB={:?}",
@@ -385,9 +413,12 @@ fn run_card(
     }
     if matches!(
         a[1].as_str(),
-        "--seat-vulkan-test" | "--seat-vulkan-present" | "--seat-vulkan-prisma"
+        "--seat-vulkan-test"
+            | "--seat-vulkan-present"
+            | "--seat-vulkan-prisma"
+            | "--seat-vulkan-live"
     ) {
-        let prisma = a[1] == "--seat-vulkan-prisma";
+        let prisma = matches!(a[1].as_str(), "--seat-vulkan-prisma" | "--seat-vulkan-live");
         let present = a[1] == "--seat-vulkan-present" || prisma;
         if present {
             let device = Path::new("/sys/class/drm")
@@ -418,7 +449,12 @@ fn run_card(
             present,
             prisma,
             pump,
+            live,
         );
+    }
+    if a[1] == "--seat-vm-flip" {
+        direct_present::install_signals()?;
+        return vm_flip(&card, con.handle(), crtc, plane, mode, pump);
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
@@ -552,6 +588,74 @@ fn run_card(
     old_cleanup?;
     unlock?;
     println!("KMS_CLEANUP_PASS");
+    Ok(())
+}
+fn vm_flip(
+    card: &Card,
+    con: control::connector::Handle,
+    crtc: control::crtc::Handle,
+    plane: control::plane::Handle,
+    mode: control::Mode,
+    pump: &dyn Fn(i32) -> Res<()>,
+) -> Res<()> {
+    struct Dumb<'a> {
+        card: &'a Card,
+        buf: Option<drm::control::dumbbuffer::DumbBuffer>,
+        fb: Option<control::framebuffer::Handle>,
+    }
+    impl Drop for Dumb<'_> {
+        fn drop(&mut self) {
+            if let Some(fb) = self.fb.take() {
+                let _ = self.card.destroy_framebuffer(fb);
+            }
+            if let Some(buf) = self.buf.take() {
+                let _ = self.card.destroy_dumb_buffer(buf);
+            }
+        }
+    }
+    let (w, h) = mode.size();
+    let mut buffers = Vec::new();
+    for col in [0x30, 0x90] {
+        let mut b = Dumb {
+            card,
+            buf: Some(card.create_dumb_buffer((w.into(), h.into()), DrmFourcc::Xrgb8888, 32)?),
+            fb: None,
+        };
+        card.map_dumb_buffer(b.buf.as_mut().unwrap())?
+            .as_mut()
+            .fill(col);
+        b.fb = Some(card.add_framebuffer(b.buf.as_ref().unwrap(), 24, 32)?);
+        buffers.push(b);
+    }
+    let blob: u64 = card.create_property_blob(&mode)?.into();
+    let fbs = [buffers[0].fb.unwrap(), buffers[1].fb.unwrap()];
+    let mut count = 0u32;
+    let result = direct_present::loop_frames(
+        card,
+        con,
+        crtc,
+        plane,
+        mode,
+        &fbs,
+        blob,
+        4000,
+        pump,
+        &mut |_| {
+            count += 1;
+            if count > 8 {
+                Ok(direct_present::Step::Stop)
+            } else {
+                Ok(direct_present::Step::Flip)
+            }
+        },
+    );
+    let clean = card.destroy_property_blob(blob);
+    result?;
+    clean?;
+    if count != 9 {
+        return Err("VM flip incomplete".into());
+    }
+    println!("GRAFITO_VM_FLIP_PASS frames=8");
     Ok(())
 }
 fn main() {

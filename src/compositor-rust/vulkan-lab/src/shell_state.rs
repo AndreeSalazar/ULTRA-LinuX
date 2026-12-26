@@ -166,6 +166,14 @@ impl Default for Shell {
     }
 }
 impl Shell {
+    pub fn empty() -> Self {
+        Self {
+            windows: [[None; 7]; 9],
+            focus: [None; 9],
+            sequence: 0,
+            ..Self::default()
+        }
+    }
     fn row(&self) -> &[Option<Window>; 7] {
         &self.windows[self.active as usize]
     }

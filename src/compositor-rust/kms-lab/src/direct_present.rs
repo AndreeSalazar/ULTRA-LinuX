@@ -80,6 +80,12 @@ impl Drop for Saved<'_> {
         }
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Idle,
+    Flip,
+    Stop,
+}
 pub fn once(
     card: &Card,
     con: control::connector::Handle,
@@ -91,7 +97,35 @@ pub fn once(
     hold_ms: u64,
     pump: &dyn Fn(i32) -> Res<()>,
 ) -> Res<()> {
-    if !(1000..=15000).contains(&hold_ms) {
+    loop_frames(
+        card,
+        con,
+        crtc,
+        plane,
+        mode,
+        &[fb],
+        new_blob,
+        hold_ms,
+        pump,
+        &mut |_| Ok(Step::Idle),
+    )
+}
+pub fn loop_frames(
+    card: &Card,
+    con: control::connector::Handle,
+    crtc: control::crtc::Handle,
+    plane: control::plane::Handle,
+    mode: control::Mode,
+    fbs: &[control::framebuffer::Handle],
+    new_blob: u64,
+    hold_ms: u64,
+    pump: &dyn Fn(i32) -> Res<()>,
+    step: &mut dyn FnMut(usize) -> Res<Step>,
+) -> Res<()> {
+    if !(1000..=60000).contains(&hold_ms)
+        || !(1..=2).contains(&fbs.len())
+        || (fbs.len() == 2 && fbs[0] == fbs[1])
+    {
         return Err("hold outside bounded interval".into());
     }
     let prior = card.get_crtc(crtc)?;
@@ -109,6 +143,7 @@ pub fn once(
     }
     let (mut req, mut restore, fbprop) =
         gbm_path::build_request(card, con, crtc, plane, mode, new_blob)?;
+    let fb = fbs[0];
     req.add_raw_property(plane.into(), fbprop, u32::from(fb) as u64);
     let blob = prior
         .mode()
@@ -127,6 +162,12 @@ pub fn once(
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, req.clone())?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;
+    for &other in fbs.iter().skip(1) {
+        // Test full geometry as well; CRTC may be inactive before initial commit.
+        let (mut initial, _, _) = gbm_path::build_request(card, con, crtc, plane, mode, new_blob)?;
+        initial.add_raw_property(plane.into(), fbprop, u32::from(other) as u64);
+        card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, initial)?;
+    }
     println!("GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true");
     if STOP.load(Ordering::Relaxed) {
         return Err("cancelled before modeset".into());
@@ -143,8 +184,36 @@ pub fn once(
         mode.size().1
     );
     let deadline = Instant::now() + Duration::from_millis(hold_ms);
+    let mut front = 0usize;
+    let mut flips = 0usize;
     while matches && !STOP.load(Ordering::Relaxed) && Instant::now() < deadline {
-        pump(20)?;
+        pump(8)?;
+        if STOP.load(Ordering::Relaxed) {
+            break;
+        }
+        match step(front)? {
+            Step::Idle => {}
+            Step::Stop => break,
+            Step::Flip if fbs.len() == 2 => {
+                let back = 1 - front;
+                pump(0)?;
+                // Blocking atomic commit retires the previous scanout before its buffer is reused.
+                let mut flip = AtomicModeReq::new();
+                flip.add_raw_property(plane.into(), fbprop, u32::from(fbs[back]) as u64);
+                card.atomic_commit(AtomicCommitFlags::empty(), flip)?;
+                if card.get_crtc(crtc)?.framebuffer() != Some(fbs[back])
+                    || card.get_plane(plane)?.framebuffer() != Some(fbs[back])
+                {
+                    return Err("page flip framebuffer mismatch".into());
+                }
+                front = back;
+                flips += 1;
+            }
+            Step::Flip => return Err("flip requires two framebuffers".into()),
+        }
+    }
+    if fbs.len() == 2 {
+        println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
     }
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;

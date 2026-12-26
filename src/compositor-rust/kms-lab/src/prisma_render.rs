@@ -15,6 +15,7 @@ pub struct Draw {
     pipeline: vk::Pipeline,
     layout: vk::PipelineLayout,
     count: u32,
+    scene: desktop_scene::Scene,
 }
 impl Drop for Draw {
     fn drop(&mut self) {
@@ -26,7 +27,7 @@ impl Drop for Draw {
         }
     }
 }
-fn clock() -> String {
+pub(crate) fn clock() -> String {
     unsafe {
         let t = libc::time(std::ptr::null_mut());
         let mut tm: libc::tm = std::mem::zeroed();
@@ -36,8 +37,8 @@ fn clock() -> String {
         format!("{:02}:{:02}", tm.tm_hour, tm.tm_min)
     }
 }
-fn shell() -> Shell {
-    let mut s = Shell::default();
+pub(crate) fn shell() -> Shell {
+    let mut s = Shell::empty();
     // Start in a real, empty logical workspace; the control centre is a
     // visual prototype and retains the original explicit LAB labels.
     s.active = 2;
@@ -76,10 +77,11 @@ impl Draw {
             pipeline: vk::Pipeline::null(),
             layout: vk::PipelineLayout::null(),
             count: n as u32,
+            scene: s,
         };
         me.vertices = dev.create_buffer(
             &vk::BufferCreateInfo::default()
-                .size(bytes)
+                .size(MAX_VERTICES as u64 * 28)
                 .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
                 .sharing_mode(vk::SharingMode::EXCLUSIVE),
             None,
@@ -103,7 +105,7 @@ impl Draw {
         dev.bind_buffer_memory(me.vertices, me.mem, 0)?;
         let ptr = dev.map_memory(me.mem, 0, bytes, vk::MemoryMapFlags::empty())?;
         std::ptr::copy_nonoverlapping(
-            s.vertices.as_ptr().cast::<u8>(),
+            me.scene.vertices.as_ptr().cast::<u8>(),
             ptr.cast::<u8>(),
             bytes as usize,
         );
@@ -230,6 +232,46 @@ impl Draw {
         me.pipeline = result?;
         println!("GRAFITO_PRISMA_NATIVE vertices={n} vertex_bytes={bytes} logical=1280x720 target={w}x{h} pipelines=1 scope=LAB");
         Ok(me)
+    }
+    pub unsafe fn update(&mut self, shell: &Shell) -> Res<()> {
+        desktop_scene::render_shell_into(&mut self.scene, shell, None, None, &clock());
+        if let Some((x, y)) = shell.pointer {
+            let (x, y) = (x as f32, y as f32);
+            for (points, color) in [
+                (
+                    [[x, y], [x + 5., y + 22.], [x + 16., y + 14.]],
+                    [0.02, 0.03, 0.05, 1.],
+                ),
+                (
+                    [[x + 1., y + 1.], [x + 6., y + 18.], [x + 13., y + 13.]],
+                    [0.95, 0.98, 1., 1.],
+                ),
+            ] {
+                for pos in points {
+                    self.scene.vertices.push(Vertex {
+                        pos: [pos[0] / 640. - 1., pos[1] / 360. - 1.],
+                        color,
+                        uv: [u16::MAX; 2],
+                    });
+                }
+            }
+        }
+        let n = self.scene.vertices.len();
+        if n == 0 || n > MAX_VERTICES {
+            return Err("live vertex limit".into());
+        }
+        let bytes = n as u64 * 28;
+        let ptr = self
+            .dev
+            .map_memory(self.mem, 0, bytes, vk::MemoryMapFlags::empty())?;
+        std::ptr::copy_nonoverlapping(
+            self.scene.vertices.as_ptr().cast::<u8>(),
+            ptr.cast::<u8>(),
+            bytes as usize,
+        );
+        self.dev.unmap_memory(self.mem);
+        self.count = n as u32;
+        Ok(())
     }
     pub unsafe fn record(&self, cmd: vk::CommandBuffer) {
         self.dev
