@@ -14,7 +14,7 @@ from gi.repository import Gtk, Gdk, Gio, Pango
 if os.environ.get("WAYLAND_DISPLAY")!="grafito-live" or os.environ.get("GDK_BACKEND")!="wayland":
     raise SystemExit("Grafito isolated session only")
 css=Gtk.CssProvider()
-css.load_from_data(b"window {background:#131821;color:#e9eef5;} textview text {background:#19212c;color:#e9eef5; font-size: 16px; font-family: \"JetBrains Mono\", \"Noto Color Emoji\", monospace;} label {color:#e9eef5;} button {background:#273743;color:#e9eef5;}")
+css.load_from_data(b"window {background:#10151d;color:#e9eef5;} textview text {background:#181f28;color:#e9eef5; font-size: 16px; font-family: \"JetBrains Mono\", \"Noto Color Emoji\", monospace;} label {color:#e9eef5;} button {background-image:none;background:#252d37;border:1px solid #38424f;border-radius:7px;color:#e9eef5;box-shadow:none;text-shadow:none;} button:hover {background:#30414c;border-color:#527e88;} button.grafito-window-close {background:#38242c;color:#ffbdc2;} button.grafito-window-close:hover {background:#58323b;border-color:#a35f6a;}")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 def toggle_full(win):
     state=win.get_window().get_state() if win.get_window() else 0
@@ -32,6 +32,7 @@ def real_window(title):
     header.pack_start(name,True,True,0)
     for label,tip,cb in [("−","Minimizar",lambda _:win.iconify()),("[ ]","Maximizar / restaurar",lambda _:toggle_full(win)),("×","Cerrar",lambda _:win.destroy())]:
         button=Gtk.Button(label=label);button.set_tooltip_text(tip);button.set_size_request(36,32);button.connect("clicked",cb);header.pack_start(button,False,False,0)
+        if tip=="Cerrar":button.get_style_context().add_class("grafito-window-close")
     box.pack_start(header,False,False,0)
     win.connect("destroy",Gtk.main_quit)
     return win,box
@@ -44,19 +45,21 @@ def settings():
     outer.get_children()[0].get_style_context().add_class("gs-titlebar")
     theme=Gtk.CssProvider()
     theme.load_from_data(b"""
-    window.grafito-settings {background:#11151b;color:#eef3fa;font-family:system-ui,sans-serif;font-size:14px;}
-    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#11151b;}
+    window.grafito-settings {background:#10151d;color:#eef3fa;font-family:system-ui,sans-serif;font-size:14px;}
+    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#10151d;}
     .grafito-settings label {color:#e9eef6;}
     .grafito-settings .gs-titlebar {padding:2px;}
     .grafito-settings .gs-titlebar label {font-weight:700;font-size:14px;}
     .grafito-settings .gs-heading {font-size:28px;font-weight:700;}
     .grafito-settings .gs-kicker {color:#68d4dc;font-size:11px;font-weight:700;}
     .grafito-settings .gs-muted {color:#a4b1c0;font-size:13px;}
-    .grafito-settings .gs-card {background:#1a2029;border:1px solid #2a3441;border-radius:14px;padding:17px;}
+    .grafito-settings .gs-card {background:#171e27;border:1px solid #303a46;border-radius:14px;padding:17px;}
     .grafito-settings .gs-section {font-weight:700;font-size:17px;}
     .grafito-settings button {background-image:none;background:#232c37;color:#edf5fa;border:1px solid #384758;border-radius:8px;padding:7px 12px;box-shadow:none;text-shadow:none;}
     .grafito-settings button:hover {background:#314555;border-color:#6599a7;}
-    .grafito-settings button.gs-selected,.grafito-settings button.gs-primary {background:#19515a;border-color:#5bcad2;color:#f5ffff;}
+    .grafito-settings button.gs-selected,.grafito-settings button.gs-primary {background:#243d45;border-color:#52858b;color:#f5ffff;}
+    .grafito-settings button.grafito-window-close {background:#38242c;color:#ffbdc2;border-color:#5b3943;}
+    .grafito-settings button.grafito-window-close:hover {background:#58323b;}
     .grafito-settings button.gs-selected label,.grafito-settings button.gs-primary label {color:#f5ffff;font-weight:700;}
     .grafito-settings button:disabled {opacity:.42;}
     .grafito-settings .gs-nav button {background:transparent;border-color:transparent;padding:13px;}

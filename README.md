@@ -218,3 +218,7 @@ Make bootstrap desde fuente sin un Make de Arch, zlib 1.4 (111/111 símbolos ant
 ### Familia de compresión completa en QEMU
 
 Seis UPKG, 788 entradas en una raíz nueva: Make, bzip2, zlib, LZ4, XZ y Zstd. **970 símbolos antiguos conservados**; zstd 25/25 rutas registradas, pzstd y CMake probados; XZ incluye español y sus 25 idiomas anteriores. Los cinco compresores y Python funcionaron juntos con las bibliotecas nuevas. Catálogo de laboratorio generación 3; [evidencia](evidencias/ultra-pkg-compression-2026-12-26/). La toolchain y glibc todavía son transicionales, el arranque actual no se modificó.
+
+### Grafito Obsidiana 0.48 (candidata visual)
+
+Material oscuro, reflejo contenido, dock y tipografía más sobrios. [Diseño, referencias y validación](docs/GRAFITO-OBSIDIANA-048.md). Render real Vulkan LAB en RTX 3060; sesión Linux pendiente.

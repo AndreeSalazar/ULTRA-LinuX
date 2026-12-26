@@ -302,11 +302,11 @@ impl Scene {
         let rect=|r:ultra_compositor_core::Rect|(r.x() as f32*sx,r.y() as f32*sy,r.width() as f32*sx,r.height() as f32*sy);
         let (x,y,ww,hh)=rect(frame.outer);let (tx,ty,tw,th)=rect(frame.titlebar);
         let b=frame.border as f32;
-        let edge=if focused{c(0x71c9d1)}else{c(0x3b434e)};
+        let edge=if focused{c(0x45787e)}else{c(0x30363f)};
         // Only paint frame edges, never the client body.
         self.rect(x,y,ww,b*sy,edge);self.rect(x,y+hh-b*sy,ww,b*sy,edge);
         self.rect(x,y,b*sx,hh,edge);self.rect(x+ww-b*sx,y,b*sx,hh,edge);
-        self.rect(tx,ty,tw,th,c(if focused{0x20262e}else{0x171c23}));
+        self.rect(tx,ty,tw,th,c(if focused{0x191f27}else{0x12161c}));
         self.rect(tx,ty+th-sy,tw,sy,c(0x11161d));
         let name_x=tx+12.*sx;let size=14.*sy;
         let available=frame.buttons[0].x() as f32*sx-name_x-8.*sx;
@@ -318,7 +318,7 @@ impl Scene {
         if !display.is_empty(){self.text(name_x,ty+23.*sy,&display,size,false,c(0xdce3ed));}
         for (i,r) in frame.buttons.into_iter().enumerate(){
             let (bx,by,bw,bh)=rect(r);
-            self.round(bx,by,bw,bh,5.*sy,c(if i==2{0x51282e}else{0x303943}));
+            self.round(bx,by,bw,bh,6.*sy,c(if i==2{0x38242c}else{0x252d37}));
             let mx=bx+bw/2.;let my=by+bh/2.;let fg=c(if i==2{0xffbdc2}else{0xe0e7ee});
             if i==0{self.line([mx-5.*sx,my+4.*sy],[mx+5.*sx,my+4.*sy],1.6*sy,fg);}
             else if i==1{
@@ -351,7 +351,7 @@ impl Scene {
             w,
             h,
             15.,
-            c(if self.glass { 0x52636f } else { 0x33373e }),
+            c(if self.glass { 0x35424e } else { 0x2a2f37 }),
         );
         self.glass_round(
             x + 1.,
@@ -359,7 +359,7 @@ impl Scene {
             w - 2.,
             h - 2.,
             14.,
-            c(if self.glass { 0x171c24 } else { 0x191b20 }),
+            c(if self.glass { 0x121820 } else { 0x14171c }),
         );
     }
     fn folder(&mut self, x: f32, y: f32, col: Col) {
@@ -452,8 +452,9 @@ impl Scene {
         }
     }
     fn icon(&mut self, x: f32, y: f32, kind: u8, base: u32) {
-        let fg = c(0xeef3f7);
-        self.glass_round(x, y, 43., 43., 11., c(base));
+        let fg = c([0x8cddd8,0xc3d4e6,0x93c5f2,0xddbde8,0xc1afe9,0x82d1ad,0xc3cedc][kind.min(6) as usize]);
+        self.round(x, y, 43., 43., 11., c(0x343c48));
+        self.round(x+1., y+1., 41., 41., 10., c(base));
         let cx = x + 21.5;
         let cy = y + 21.5;
         match kind {
@@ -483,7 +484,7 @@ impl Scene {
             2 => {
                 self.round(x + 8., y + 13., 13., 7., 3., fg);
                 self.round(x + 8., y + 17., 27., 17., 4., fg);
-                self.round(x + 10., y + 20., 23., 12., 3., c(0xafd8ff));
+                self.round(x + 10., y + 20., 23., 12., 3., c(0x517da3));
             }
             3 => {
                 self.circle(cx, cy, 13., fg);
@@ -963,6 +964,14 @@ mod tests {
         for bg in [0x14161a, 0x191b20, 0x202329, 0x252a31] {
             assert!(contrast(c(0x9aa2ad), c(bg)) >= 4.5);
             assert!(contrast(c(0xe9eaed), c(bg)) >= 4.5);
+        }
+    }
+    #[test]
+    fn obsidian_readable_foregrounds() {
+        for (fg,bg) in [(0xe0e7ee,0x252d37),(0xffbdc2,0x38242c),
+            (0xdce3ed,0x191f27),(0xaeb7c3,0x10151d),
+            (0x92a2b4,0x0d1118),(0x75ddce,0x24343e)] {
+            assert!(contrast(c(fg), c(bg)) >= 4.5, "{fg:06x} on {bg:06x}");
         }
     }
     #[test]

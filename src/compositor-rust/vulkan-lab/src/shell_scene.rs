@@ -691,8 +691,8 @@ pub fn render_shell_into(
     }
     if !state.full() {
         let start=s.vertices.len() as u32;
-        s.glass_round(0., 0., W, 40., 0., c(0x1a232c));
-        s.rect(0., 39., W, 1., c(0x384550));
+        s.round(0., 0., W, 40., 0., c(0x10151d));
+        s.rect(0., 39., W, 1., c(0x29333d));
         if state.prisma {
             super::prisma::brand(s, super::prisma::hue(state));
         } else {
@@ -712,11 +712,11 @@ pub fn render_shell_into(
             state.window_menu,
             if state.window_menu { accent } else { muted },
         );
-        s.round(427., 5., 340., 30., 9., c(0x192029));
+        s.round(427., 5., 340., 30., 9., c(0x171d26));
         for i in 0..9 {
             let (x, y, w, h) = xy(u::workspace_rect(i));
             if i == state.active as usize {
-                s.round(x, y, w, h, 7., c(0x3a4b53));
+                s.round(x, y, w, h, 7., c(0x24343e));
                 if state.prisma {
                     s.round(
                         x + 6.,
@@ -914,8 +914,8 @@ pub fn render_shell_into(
         let start=s.vertices.len() as u32;
         let (dx, dy, dw, dh) = xy(u::DOCK);
         let glass=s.glass;s.glass=false; // Dock has its own restrained matte material.
-        s.round(dx, dy, dw, dh, 20., c(0x343b45));
-        s.round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x151a20));
+        s.round(dx, dy, dw, dh, 20., c(0x303a46));
+        s.round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x10151c));
         let hover = state.hovered();
         let entries = state.window_entries();
         for i in 0..7 {
@@ -940,7 +940,7 @@ pub fn render_shell_into(
                     12.,
                     a(
                         super::prisma::hue(state),
-                        if focused { 0.45 } else { 0.10 },
+                        if focused { 0.52 } else { 0.06 },
                     ),
                 );
             }
@@ -949,7 +949,7 @@ pub fn render_shell_into(
                 y - lift,
                 i as u8,
                 if state.prisma {
-                    [0x294f50,0x2f3c4b,0x33495d,0x423e59,0x4a405e,0x294b46,0x3a414e][i]
+                    [0x182e33,0x1d2734,0x1b2c3c,0x2b2439,0x2a263c,0x1c302d,0x242c38][i]
                 } else {
                     [
                         0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
@@ -990,8 +990,8 @@ pub fn render_shell_into(
                     .text_width(label, 13., true)
                     .max(s.text_width(detail, 11., false))
                     + 30.;
-                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 10., c(0x4b5965));
-                s.glass_round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 9., c(0x252f38));
+                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 10., c(0x35414e));
+                s.round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 9., c(0x181f28));
                 s.center(x + 21.5, dy - 36., label, 13., true, white);
                 s.center(x + 21.5, dy - 19., detail, 11., false, indicator);
             }

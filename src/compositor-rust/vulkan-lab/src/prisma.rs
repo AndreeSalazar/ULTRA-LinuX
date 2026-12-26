@@ -52,13 +52,13 @@ pub fn wallpaper(
     let p = center(state);
     let q = previous.map_or(p, center);
     let pos = [q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t];
-    glow(s, [900., 350.], 550., 470., tint, 0.12);
-    glow(s, pos, 620., 425., tint, 0.14);
+    glow(s, [900., 350.], 550., 470., tint, 0.085);
+    glow(s, pos, 620., 425., tint, 0.09);
     glow(s, [1110., 565.], 420., 305., c(0x8c79d9), 0.075);
     // Broad architectural planes and a quiet horizon.
     s.quad(
         [[0., 0.], [500., 0.], [1030., 720.], [0., 720.]],
-        [c(0x121820), c(0x1a202b), c(0x0b1017), c(0x0c1016)],
+        [c(0x0d1118), c(0x161c26), c(0x080c12), c(0x090d13)],
     );
     s.quad(
         [[0., 505.], [770., 224.], [1280., 435.], [1280., 720.]],
@@ -72,8 +72,8 @@ pub fn wallpaper(
     s.line([0., 505.], [770., 224.], 0.85, a(tint, 0.15));
     s.line([770., 224.], [1280., 435.], 0.85, a(c(0xb7c4d4), 0.11));
     // Folded obsidian ribbon, not a flat icon; different per-face light.
-    let cx = 858.;
-    let cy = 352.;
+    let cx = 884.;
+    let cy = 350.;
     let outer = [
         [cx - 5., cy - 243.],
         [cx + 211., cy - 122.],
@@ -90,7 +90,7 @@ pub fn wallpaper(
         [cx - 126., cy + 71.],
         [cx - 133., cy - 72.],
     ];
-    let face = [0x24444a, 0x1e3037, 0x131b29, 0x1a222e, 0x0e151f, 0x242e39];
+    let face = [0x19333a, 0x182831, 0x171d30, 0x201e30, 0x101620, 0x233542];
     let shadow = [0x111820, 0x0d151c, 0x070c12, 0x0b1016, 0x10171f, 0x172029];
     for i in 0..6 {
         let j = (i + 1) % 6;
@@ -98,7 +98,7 @@ pub fn wallpaper(
         let light = mix(
             c(face[i]),
             tint,
-            if i == 0 || i == 5 { 0.22 } else { 0.085 },
+            if i == 0 || i == 5 { 0.18 } else { 0.06 },
         );
         // Offset rear layer suggests thickness and depth.
         let rear = |p: [f32; 2]| [p[0] + 16., p[1] + 20.];
@@ -148,11 +148,7 @@ pub fn wallpaper(
         1.6,
         a(tint, 0.7),
     );
-    // Technical but sparse: four alignment marks, not visual noise.
-    for [x, y] in [[610., 112.], [1107., 112.], [610., 592.], [1107., 592.]] {
-        s.line([x - 9., y], [x + 9., y], 0.75, a(tint, 0.24));
-        s.line([x, y - 9.], [x, y + 9.], 0.75, a(tint, 0.24));
-    }
+    // Leave negative space: the prism is the sole desktop ornament.
 }
 pub fn icon_color(i: usize) -> u32 {
     [
@@ -174,33 +170,13 @@ pub fn brand(s: &mut Scene, tint: Col) {
 }
 pub fn empty(s: &mut Scene, state: &Shell, accent: Col) {
     let tint = hue(state);
-    s.text(84., 190., "GRAFITO / PRISMA", 12., true, tint);
-    s.text(
-        80.,
-        309.,
-        &format!("{:02}", state.active + 1),
-        128.,
-        true,
-        c(0xe3e7ee),
-    );
-    s.rect(85., 330., 68., 2., accent);
-    s.text(84., 375., "Espacio abierto", 30., true, c(0xe6ebf1));
-    s.text(
-        86.,
-        405.,
-        "Tu escritorio, a tu manera.",
-        15.,
-        false,
-        c(0xa6b1be),
-    );
-    s.text(
-        86.,
-        439.,
-        "SUPER + NÚMERO  ·  CAMBIAR ESPACIO",
-        11.,
-        true,
-        c(0x8895a5),
-    );
+    // Editorial hierarchy instead of a giant debug-style workspace number.
+    s.text(84., 260., "GRAFITO   /   PRISMA", 12., true, tint);
+    s.text(82., 319., "Espacio de trabajo", 39., true, c(0xe6ebf1));
+    s.text(84., 351., "Todo en su lugar.", 16., false, c(0xa6b1be));
+    s.round(84., 380., 40., 26., 7., c(0x18242e));
+    s.center(104., 398., &format!("{:02}", state.active + 1), 12., true, accent);
+    s.text(136., 398., "Super + número  ·  Cambiar espacio", 12., false, c(0x92a2b4));
 }
 #[cfg(test)]
 mod tests {
