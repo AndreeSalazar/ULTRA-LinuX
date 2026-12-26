@@ -5,7 +5,7 @@ use crate::motion::MotionFrame;
 #[path = "shell_scene.rs"]
 mod shell_scene;
 use fontdue::{Font, FontSettings, Metrics};
-pub use shell_scene::build_shell_transition;
+pub use shell_scene::{build_shell_transition, render_shell_into};
 use std::f32::consts::PI;
 use std::{collections::BTreeMap, rc::Rc};
 #[repr(C)]
@@ -123,6 +123,12 @@ impl Scene {
             )
             .unwrap(),
         }
+    }
+    fn reset(&mut self, glass: bool) {
+        self.vertices.clear();
+        self.glass = glass;
+        self.material = None;
+        self.glyph_stats = GlyphStats::default();
     }
     fn v(&mut self, p: [f32; 2], color: Col) {
         // 4-byte material coordinate. 0xffff/0xffff is reserved for matte.

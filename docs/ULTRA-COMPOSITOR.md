@@ -1124,3 +1124,38 @@ historico conserva SHA 6f492f7c562dd1a24be704cd90dcee63feb626ab4c65ea3634642541e
 Binario Linux SHA256 d63fa243b58e6f623ccb06ed9d64942632dd3bc47b927ac935c1c17de036b800.
 Portable vivo.py actualizado, 0.27 respaldado. Sin modificar A:, EFI,
 Hyprland, KMS ni publicar cambios.
+
+### Grafito Vivo 0.29: Vulkan retenido y canal RGB
+
+--shell --stream: una instancia, dispositivo, pipeline, imagen,
+framebuffer, pool, fence y escena retenida. Reinicio de command pool
+solo tras fence; buffer vertex crece en potencia de dos hasta
+300000 vertices, nunca se achica por fotograma. Reutiliza fuentes,
+caches, vertices y buffer RGB. Stdin bloqueante: max 128 bytes/linea,
+4096 peticiones, entradas tipadas, no paths, sin render en reposo;
+evento redundante responde IDLE. --stream-pipe entrega RGB en memoria
+(2764800 bytes, cabecera con id y longitud), sin archivos por frame.
+Prioridad HOST_CACHED|HOST_COHERENT para lectura, fallback coherente,
+copia RGBA en bloque tras fence, conversion RGB en memoria CPU.
+
+RTX 3060 Windows: 9 cuadros iguales pixel a pixel a modo frio,
+1 pipeline, 1 reserva vertex, un evento redundante, reposo 500ms
+sin cuadros. 8 eventos calientes mediana envio-a-RGB 4.835ms,
+max 7.695ms; escena 0.438-1.664ms (segun corrida), GPU + espera
+aprox 0.84-4.1ms; no mide presentacion ni FPS. Antes de elegir memoria
+cached / copiar en bloque, mediana canal 188.022ms.
+47 cuadros con gestor saturado, dos reservas (131072 -> 262144),
+una tuberia, 40 alternancias mediana 7.072ms, max 11.775ms.
+Cero PPM en modo pipe. 26/26 pruebas Rust en Windows y Linux.
+Cliente Python verificado en ambos: Linux lavapipe 21.424ms evento,
+RGB exacto. Regresion escritorio SHA historico exacto 6f492f7c562dd1a24be704cd90dcee63feb626ab4c65ea3634642541ef26e839.
+
+Lanzador GTK versionado scripts/grafito_vivo_metal.py usa un proceso,
+lee paquetes en hilo, presenta GdkPixbuf desde bytes, sin disco.
+Reset R reinicia proceso. GUI GTK fisica Linux no verificada aun;
+--stream-test valida el mismo canal sin GUI. No es un swapchain
+Wayland directo, no es scanout ni mide latencia foton-a-foton.
+Linux ELF SHA256 c32a9ce4a6c4b8ba0fab4ed3fbe1b67b3d4cef2a98eb37746426b35c52a30601.
+Comando: python /windows/Users/Salazar/Grafito-METAL/vivo.py --stream-test
+Sin --stream-test abre visor. 0.28 respaldado, A:, EFI, KMS y
+Hyprland intactos. No push.

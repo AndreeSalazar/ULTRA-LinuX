@@ -655,8 +655,18 @@ pub fn build_shell_transition(
     motion: Option<MotionFrame>,
     clock: &str,
 ) -> Scene {
-    let glass = state.effective_glass();
-    let mut s = Scene::new(glass);
+    let mut scene = Scene::new(state.effective_glass());
+    render_shell_into(&mut scene, state, previous, motion, clock);
+    scene
+}
+pub fn render_shell_into(
+    s: &mut Scene,
+    state: &Shell,
+    previous: Option<&Shell>,
+    motion: Option<MotionFrame>,
+    clock: &str,
+) {
+    s.reset(state.effective_glass());
     let accent = c(u::ACCENTS[state.accent]);
     let white = c(0xecefF4);
     let muted = c(0xaeb7c3);
@@ -788,11 +798,11 @@ pub fn build_shell_transition(
                     })
                 })
                 .unwrap_or(current_focus);
-            window_frame(&mut s, r, win.app, accent, focus);
+            window_frame(s, r, win.app, accent, focus);
             if r.w >= 740 && r.h >= 500 {
-                app_preview(&mut s, r, win.app, state, accent);
+                app_preview(s, r, win.app, state, accent);
             } else {
-                compact(&mut s, r, win.app, accent);
+                compact(s, r, win.app, accent);
             }
             if let Some(f) = transition.filter(|_| previous.is_some()) {
                 let old = old_view
@@ -824,7 +834,7 @@ pub fn build_shell_transition(
     }
     if state.panel {
         center_panel(
-            &mut s,
+            s,
             state,
             accent,
             motion.filter(|_| previous.is_some_and(|p| !p.panel)),
@@ -896,7 +906,7 @@ pub fn build_shell_transition(
     }
     if state.window_menu && !state.full() {
         let start = s.vertices.len();
-        overview(&mut s, state, accent);
+        overview(s, state, accent);
         if let Some(f) = transition.filter(|_| previous.is_some_and(|p| !p.window_menu)) {
             for v in &mut s.vertices[start..] {
                 v.pos[1] -= f.panel_y * 2. / H;
@@ -904,7 +914,6 @@ pub fn build_shell_transition(
             }
         }
     }
-    s
 }
 #[cfg(test)]
 mod tests {
@@ -915,6 +924,22 @@ mod tests {
                 .iter()
                 .zip(&b.vertices)
                 .all(|(x, y)| x.pos == y.pos && x.color == y.color && x.uv == y.uv)
+    }
+    #[test]
+    fn retained_scene_reuses_glyphs_and_preserves_pixels() {
+        let mut state = Shell::default();
+        let mut retained = build_shell(&state, None, "19:31");
+        let capacity = retained.vertices.capacity();
+        let d = u::dock_rect(1);
+        state.dispatch(u::Event::Click(d.x + 2, d.y + 2));
+        render_shell_into(&mut retained, &state, None, None, "19:31");
+        let cold = build_shell(&state, None, "19:31");
+        assert!(same(&retained, &cold));
+        assert!(retained.vertices.capacity() >= capacity);
+        assert!(retained.glyph_stats.misses < cold.glyph_stats.misses);
+        render_shell_into(&mut retained, &state, None, None, "19:31");
+        assert_eq!(retained.glyph_stats.misses, 0);
+        assert!(same(&retained, &cold));
     }
     #[test]
     fn targeted_transition_final_exact_and_reduced() {

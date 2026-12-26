@@ -31,8 +31,10 @@ pub struct Options {
     pub reduced_motion: bool,
     pub events: Vec<Event>,
     pub clock: Option<String>,
+    pub stream: bool,
+    pub stream_pipe: bool,
 }
-pub const HELP:&str="Grafito Vulkan lab 0.28\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--key=super+w       Gestor de ventanas\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
+pub const HELP:&str="Grafito Vulkan lab 0.29\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--stream            Mantener Vulkan activo (con --shell; eventos stdin)\n--stream-pipe       Enviar RGB crudo por stdout, sin archivos (con --stream)\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--key=super+w       Gestor de ventanas\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
 pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut mode = None;
     let mut require = false;
@@ -40,6 +42,8 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut reduced = false;
     let mut events = Vec::new();
     let mut clock = None;
+    let mut stream = false;
+    let mut stream_pipe = false;
     for arg in args {
         let next = match arg.as_str() {
             "--desktop" | "--desktop-glass" => Some(Mode::Desktop(Theme::default())),
@@ -51,6 +55,20 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
             "--smoke" => Some(Mode::Smoke),
             "--help" | "-h" => Some(Mode::Help),
             "--version" => Some(Mode::Version),
+            "--stream-pipe" => {
+                if stream_pipe {
+                    return Err("duplicate --stream-pipe");
+                }
+                stream_pipe = true;
+                None
+            }
+            "--stream" => {
+                if stream {
+                    return Err("duplicate --stream");
+                }
+                stream = true;
+                None
+            }
             "--require-gpu" => {
                 if require {
                     return Err("duplicate --require-gpu");
@@ -128,6 +146,12 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     if (!events.is_empty() || clock.is_some()) && !matches!(mode, Mode::Shell(_)) {
         return Err("events and clock require --shell");
     }
+    if stream_pipe && !stream {
+        return Err("--stream-pipe requires --stream");
+    }
+    if stream && (!matches!(mode, Mode::Shell(_)) || motion_ms.is_some() || reduced) {
+        return Err("--stream requires shell without diagnostic motion options");
+    }
     if reduced && motion_ms.is_none() {
         return Err("--reduced-motion requires --motion-ms");
     }
@@ -141,6 +165,8 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
         reduced_motion: reduced,
         events,
         clock,
+        stream,
+        stream_pipe,
     })
 }
 #[cfg(test)]
@@ -189,6 +215,19 @@ mod tests {
             .chain(std::iter::repeat("--click=0,0").take(65))
             .collect::<Vec<_>>();
         assert!(p(&a).is_err());
+    }
+    #[test]
+    fn stream_only_shell() {
+        assert!(p(&["--shell", "--stream"]).unwrap().stream);
+        assert!(
+            p(&["--shell", "--stream", "--stream-pipe"])
+                .unwrap()
+                .stream_pipe
+        );
+        assert!(p(&["--shell", "--stream-pipe"]).is_err());
+        assert!(p(&["--shell", "--stream", "--motion-ms=80"]).is_err());
+        assert!(p(&["--desktop", "--stream"]).is_err());
+        assert!(p(&["--shell", "--stream", "--stream"]).is_err());
     }
     #[test]
     fn reject_invalid() {

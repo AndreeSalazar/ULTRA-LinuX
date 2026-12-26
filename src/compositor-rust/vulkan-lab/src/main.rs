@@ -8,6 +8,7 @@ mod interop;
 mod motion;
 mod options;
 mod shell_state;
+mod stream;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 1280;
 const H: u32 = 720;
@@ -90,6 +91,59 @@ fn mem_type(
         })
         .ok_or("no matching memory type".into())
 }
+const MAX_VERTICES: usize = 300_000;
+// Caller waits for the previous fence before reading/writing this allocation.
+// Capacity grows geometrically and is never recreated for a smaller frame.
+unsafe fn upload_vertices(
+    l: &mut Lab,
+    memory: &vk::PhysicalDeviceMemoryProperties,
+    scene: &desktop_scene::Scene,
+    capacity: &mut usize,
+) -> Res<bool> {
+    let n = scene.vertices.len();
+    if n == 0 || n > MAX_VERTICES {
+        return Err("scene exceeds vertex budget".into());
+    }
+    let stride = std::mem::size_of::<desktop_scene::Vertex>() as u64;
+    let bytes = n as u64 * stride;
+    let grew = n > *capacity;
+    if grew {
+        l.dev.destroy_buffer(l.vertices, None);
+        l.vertices = vk::Buffer::null();
+        l.dev.free_memory(l.vertices_mem, None);
+        l.vertices_mem = vk::DeviceMemory::null();
+        *capacity = n.next_power_of_two().min(MAX_VERTICES);
+        l.vertices = l.dev.create_buffer(
+            &vk::BufferCreateInfo::default()
+                .size(*capacity as u64 * stride)
+                .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let req = l.dev.get_buffer_memory_requirements(l.vertices);
+        l.vertices_mem = l.dev.allocate_memory(
+            &vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(mem_type(
+                    memory,
+                    req.memory_type_bits,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+                )?),
+            None,
+        )?;
+        l.dev.bind_buffer_memory(l.vertices, l.vertices_mem, 0)?;
+    }
+    let ptr = l
+        .dev
+        .map_memory(l.vertices_mem, 0, bytes, vk::MemoryMapFlags::empty())?;
+    std::ptr::copy_nonoverlapping(
+        scene.vertices.as_ptr().cast::<u8>(),
+        ptr.cast::<u8>(),
+        bytes as usize,
+    );
+    l.dev.unmap_memory(l.vertices_mem);
+    Ok(grew)
+}
 fn pixel_counts(p: &[u8]) -> Res<[usize; 3]> {
     if p.len() != BYTES as usize {
         return Err("invalid readback length".into());
@@ -143,11 +197,11 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.28");
+        println!("Grafito Vulkan lab 0.29");
         return Ok(());
     }
     let mut previous_shell = None;
-    let shell = if let options::Mode::Shell(theme) = opts.mode {
+    let mut shell = if let options::Mode::Shell(theme) = opts.mode {
         let mut state = shell_state::Shell::default();
         state.glass = theme == options::Theme::Cristal;
         for &event in &opts.events {
@@ -351,14 +405,24 @@ fn main() -> Res<()> {
             None,
         )?;
         let req = l.dev.get_buffer_memory_requirements(l.buffer);
+        let required =
+            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
+        let readback_type = mem_type(
+            &memory,
+            req.memory_type_bits,
+            required | vk::MemoryPropertyFlags::HOST_CACHED,
+        )
+        .or_else(|_| mem_type(&memory, req.memory_type_bits, required))?;
+        println!(
+            "GRAFITO_READBACK_MEMORY index={readback_type} cached={}",
+            memory.memory_types[readback_type as usize]
+                .property_flags
+                .contains(vk::MemoryPropertyFlags::HOST_CACHED)
+        );
         l.buffer_mem = l.dev.allocate_memory(
             &vk::MemoryAllocateInfo::default()
                 .allocation_size(req.size)
-                .memory_type_index(mem_type(
-                    &memory,
-                    req.memory_type_bits,
-                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
-                )?),
+                .memory_type_index(readback_type),
             None,
         )?;
         l.dev.bind_buffer_memory(l.buffer, l.buffer_mem, 0)?;
@@ -410,50 +474,7 @@ fn main() -> Res<()> {
             &vk::CommandPoolCreateInfo::default().queue_family_index(family),
             None,
         )?;
-        let vertex_count = if desktop {
-            let scene = if let Some(state) = shell.as_ref() {
-                desktop_scene::build_shell_transition(
-                    state,
-                    previous_shell.as_ref(),
-                    frame,
-                    opts.clock.as_deref().unwrap_or("--:--"),
-                )
-            } else {
-                desktop_scene::build_frame(glass, frame)
-            };
-            println!("GRAFITO_GLYPHS {:?}", scene.glyph_stats);
-            let count = scene.vertices.len() as u32;
-            let bytes =
-                (scene.vertices.len() * std::mem::size_of::<desktop_scene::Vertex>()) as u64;
-            l.vertices = l.dev.create_buffer(
-                &vk::BufferCreateInfo::default()
-                    .size(bytes)
-                    .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
-                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
-                None,
-            )?;
-            let req = l.dev.get_buffer_memory_requirements(l.vertices);
-            l.vertices_mem = l.dev.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(mem_type(
-                        &memory,
-                        req.memory_type_bits,
-                        vk::MemoryPropertyFlags::HOST_VISIBLE
-                            | vk::MemoryPropertyFlags::HOST_COHERENT,
-                    )?),
-                None,
-            )?;
-            l.dev.bind_buffer_memory(l.vertices, l.vertices_mem, 0)?;
-            let ptr = l
-                .dev
-                .map_memory(l.vertices_mem, 0, bytes, vk::MemoryMapFlags::empty())?;
-            std::ptr::copy_nonoverlapping(
-                scene.vertices.as_ptr().cast::<u8>(),
-                ptr.cast::<u8>(),
-                bytes as usize,
-            );
-            l.dev.unmap_memory(l.vertices_mem);
+        if desktop {
             // One vertex batch, no per-pixel CPU framebuffer. Shaders generated
             // from the checked-in WGSL by Naga at build time.
             let vs = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
@@ -578,11 +599,7 @@ fn main() -> Res<()> {
                     return Err(e.into());
                 }
             };
-            println!("VULKAN_DESKTOP_MESH vertices={count} bytes={bytes} glass={glass}");
-            count
-        } else {
-            0
-        };
+        }
         let cmd = l.dev.allocate_command_buffers(
             &vk::CommandBufferAllocateInfo::default()
                 .command_pool(l.pool)
@@ -590,125 +607,240 @@ fn main() -> Res<()> {
                 .command_buffer_count(1),
         )?[0];
         l.fence = l.dev.create_fence(&vk::FenceCreateInfo::default(), None)?;
-        l.dev.begin_command_buffer(
-            cmd,
-            &vk::CommandBufferBeginInfo::default()
-                .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
-        )?;
-        let clear = [color(0x16, 0x1b, 0x21)];
-        let begin = vk::RenderPassBeginInfo::default()
-            .render_pass(l.pass)
-            .framebuffer(l.fb)
-            .render_area(rect(0, 0, W, H))
-            .clear_values(&clear);
-        l.dev
-            .cmd_begin_render_pass(cmd, &begin, vk::SubpassContents::INLINE);
-        if desktop {
-            l.dev
-                .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, l.pipeline);
-            l.dev.cmd_bind_vertex_buffers(cmd, 0, &[l.vertices], &[0]);
-            let sheen = if shell.is_some() {
-                0.
-            } else {
-                frame.map_or(0., |f| f.sheen)
-            };
-            l.dev.cmd_push_constants(
-                cmd,
-                l.pipeline_layout,
-                vk::ShaderStageFlags::FRAGMENT,
-                0,
-                &sheen.to_le_bytes(),
-            );
-            l.dev.cmd_draw(cmd, vertex_count, 1, 0, 0);
-        } else {
-            for (x, c) in [
-                (60, color(0x33, 0xcc, 0xff)),
-                (700, color(0xc7, 0x7d, 0xff)),
-            ] {
-                l.dev.cmd_clear_attachments(
-                    cmd,
-                    &[vk::ClearAttachment::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .color_attachment(0)
-                        .clear_value(c)],
-                    &[vk::ClearRect::default()
-                        .rect(rect(x, 60, 200, 160))
-                        .base_array_layer(0)
-                        .layer_count(1)],
-                );
-            }
+        let mut capacity = 0usize;
+        let mut retained: Option<desktop_scene::Scene> = None;
+        let mut ppm_rgb = Vec::with_capacity(W as usize * H as usize * 3);
+        let mut readback = vec![0u8; BYTES as usize];
+        let mut frame_id = 0usize;
+        let mut reallocations = 0usize;
+        let mut skipped = 0usize;
+        let mut requests = 0usize;
+        let mut input = std::io::stdin().lock();
+        let setup_ms = t.elapsed().as_secs_f64() * 1000.;
+        if opts.stream {
+            println!("GRAFITO_STREAM_READY setup_ms={setup_ms:.3}");
+            std::io::stdout().flush()?;
         }
-        l.dev.cmd_end_render_pass(cmd);
-        let copy = vk::BufferImageCopy::default()
-            .image_subresource(
-                vk::ImageSubresourceLayers::default()
-                    .aspect_mask(vk::ImageAspectFlags::COLOR)
-                    .layer_count(1),
-            )
-            .image_extent(extent);
-        l.dev.cmd_copy_image_to_buffer(
-            cmd,
-            l.image,
-            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-            l.buffer,
-            &[copy],
-        );
-        let barrier = vk::BufferMemoryBarrier::default()
-            .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
-            .dst_access_mask(vk::AccessFlags::HOST_READ)
-            .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-            .buffer(l.buffer)
-            .size(BYTES);
-        l.dev.cmd_pipeline_barrier(
-            cmd,
-            vk::PipelineStageFlags::TRANSFER,
-            vk::PipelineStageFlags::HOST,
-            vk::DependencyFlags::empty(),
-            &[],
-            &[barrier],
-            &[],
-        );
-        l.dev.end_command_buffer(cmd)?;
-        l.dev.queue_submit(
-            queue,
-            &[vk::SubmitInfo::default().command_buffers(&[cmd])],
-            l.fence,
-        )?;
-        l.dev.wait_for_fences(&[l.fence], true, 5_000_000_000)?;
-        let ptr = l
-            .dev
-            .map_memory(l.buffer_mem, 0, BYTES, vk::MemoryMapFlags::empty())?;
-        let pixels = std::slice::from_raw_parts(ptr.cast::<u8>(), BYTES as usize);
-        let counts = if desktop {
-            (|| -> Res<[usize; 3]> {
-                let mut file = std::io::BufWriter::new(
-                    std::fs::OpenOptions::new()
-                        .write(true)
-                        .create_new(true)
-                        .open("grafito-desktop.ppm")?,
-                );
-                write!(file, "P6\n{W} {H}\n255\n")?;
-                for px in pixels.chunks_exact(4) {
-                    file.write_all(&px[..3])?;
+        loop {
+            let frame_start = Instant::now();
+            if frame_id > 0 {
+                l.dev.reset_fences(&[l.fence])?;
+                l.dev
+                    .reset_command_pool(l.pool, vk::CommandPoolResetFlags::empty())?;
+            }
+            let vertex_count = if desktop {
+                let clock = opts.clock.as_deref().unwrap_or("--:--");
+                let scene = if let Some(state) = shell.as_ref() {
+                    match retained.as_mut() {
+                        Some(scene) => desktop_scene::render_shell_into(
+                            scene,
+                            state,
+                            previous_shell.as_ref(),
+                            frame,
+                            clock,
+                        ),
+                        None => {
+                            retained = Some(desktop_scene::build_shell_transition(
+                                state,
+                                previous_shell.as_ref(),
+                                frame,
+                                clock,
+                            ))
+                        }
+                    }
+                    retained.as_ref().unwrap()
+                } else {
+                    retained = Some(desktop_scene::build_frame(glass, frame));
+                    retained.as_ref().unwrap()
+                };
+                println!("GRAFITO_GLYPHS {:?}", scene.glyph_stats);
+                let n = scene.vertices.len() as u32;
+                let bytes = n as usize * std::mem::size_of::<desktop_scene::Vertex>();
+                if upload_vertices(&mut l, &memory, scene, &mut capacity)? {
+                    reallocations += 1;
                 }
-                file.flush()?;
                 println!(
-                    "VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels={} draw_calls=1",
-                    W * H
+                    "VULKAN_DESKTOP_MESH vertices={n} bytes={bytes} glass={}",
+                    shell.as_ref().map_or(glass, |s| s.effective_glass())
                 );
-                Ok([0; 3])
-            })()
-        } else {
-            pixel_counts(pixels)
-        };
-        l.dev.unmap_memory(l.buffer_mem);
-        let counts = counts?;
-        if desktop {
-            println!("VULKAN_DESKTOP_PASS device={name} hardware={hardware} pixels={} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",W*H,t.elapsed().as_secs_f64()*1000.)
-        } else {
-            println!("VULKAN_SMOKE_PASS device={name} hardware={hardware} pixels={counts:?} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",t.elapsed().as_secs_f64()*1000.)
-        };
+                n
+            } else {
+                0
+            };
+            let scene_ms = frame_start.elapsed().as_secs_f64() * 1000.;
+            let gpu_start = Instant::now();
+            let filename = if opts.stream_pipe {
+                "pipe".to_string()
+            } else if opts.stream {
+                format!("grafito-frame-{frame_id:04}.ppm")
+            } else {
+                "grafito-desktop.ppm".to_string()
+            };
+            l.dev.begin_command_buffer(
+                cmd,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )?;
+            let clear = [color(0x16, 0x1b, 0x21)];
+            let begin = vk::RenderPassBeginInfo::default()
+                .render_pass(l.pass)
+                .framebuffer(l.fb)
+                .render_area(rect(0, 0, W, H))
+                .clear_values(&clear);
+            l.dev
+                .cmd_begin_render_pass(cmd, &begin, vk::SubpassContents::INLINE);
+            if desktop {
+                l.dev
+                    .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, l.pipeline);
+                l.dev.cmd_bind_vertex_buffers(cmd, 0, &[l.vertices], &[0]);
+                let sheen = if shell.is_some() {
+                    0.
+                } else {
+                    frame.map_or(0., |f| f.sheen)
+                };
+                l.dev.cmd_push_constants(
+                    cmd,
+                    l.pipeline_layout,
+                    vk::ShaderStageFlags::FRAGMENT,
+                    0,
+                    &sheen.to_le_bytes(),
+                );
+                l.dev.cmd_draw(cmd, vertex_count, 1, 0, 0);
+            } else {
+                for (x, c) in [
+                    (60, color(0x33, 0xcc, 0xff)),
+                    (700, color(0xc7, 0x7d, 0xff)),
+                ] {
+                    l.dev.cmd_clear_attachments(
+                        cmd,
+                        &[vk::ClearAttachment::default()
+                            .aspect_mask(vk::ImageAspectFlags::COLOR)
+                            .color_attachment(0)
+                            .clear_value(c)],
+                        &[vk::ClearRect::default()
+                            .rect(rect(x, 60, 200, 160))
+                            .base_array_layer(0)
+                            .layer_count(1)],
+                    );
+                }
+            }
+            l.dev.cmd_end_render_pass(cmd);
+            let copy = vk::BufferImageCopy::default()
+                .image_subresource(
+                    vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR)
+                        .layer_count(1),
+                )
+                .image_extent(extent);
+            l.dev.cmd_copy_image_to_buffer(
+                cmd,
+                l.image,
+                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                l.buffer,
+                &[copy],
+            );
+            let barrier = vk::BufferMemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+                .dst_access_mask(vk::AccessFlags::HOST_READ)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .buffer(l.buffer)
+                .size(BYTES);
+            l.dev.cmd_pipeline_barrier(
+                cmd,
+                vk::PipelineStageFlags::TRANSFER,
+                vk::PipelineStageFlags::HOST,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[barrier],
+                &[],
+            );
+            l.dev.end_command_buffer(cmd)?;
+            l.dev.queue_submit(
+                queue,
+                &[vk::SubmitInfo::default().command_buffers(&[cmd])],
+                l.fence,
+            )?;
+            l.dev.wait_for_fences(&[l.fence], true, 5_000_000_000)?;
+            let gpu_ms = gpu_start.elapsed().as_secs_f64() * 1000.;
+            let ptr = l
+                .dev
+                .map_memory(l.buffer_mem, 0, BYTES, vk::MemoryMapFlags::empty())?;
+            // Bulk-copy possibly uncached mapped memory once before per-pixel conversion.
+            std::ptr::copy_nonoverlapping(ptr.cast::<u8>(), readback.as_mut_ptr(), BYTES as usize);
+            l.dev.unmap_memory(l.buffer_mem);
+            let readback_ms = gpu_start.elapsed().as_secs_f64() * 1000. - gpu_ms;
+            let pixels = &readback;
+            let counts = if desktop {
+                (|| -> Res<[usize; 3]> {
+                    ppm_rgb.clear();
+                    for px in pixels.chunks_exact(4) {
+                        ppm_rgb.extend_from_slice(&px[..3]);
+                    }
+                    if !opts.stream_pipe {
+                        let mut file = std::io::BufWriter::new(
+                            std::fs::OpenOptions::new()
+                                .write(true)
+                                .create_new(true)
+                                .open(&filename)?,
+                        );
+                        write!(file, "P6\n{W} {H}\n255\n")?;
+                        file.write_all(&ppm_rgb)?;
+                        file.flush()?;
+                    }
+                    println!(
+                        "VULKAN_DESKTOP_CAPTURE {filename} pixels={} draw_calls=1",
+                        W * H
+                    );
+                    Ok([0; 3])
+                })()
+            } else {
+                pixel_counts(pixels)
+            };
+            let counts = counts?;
+            if desktop {
+                println!("VULKAN_DESKTOP_PASS device={name} hardware={hardware} pixels={} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",W*H,t.elapsed().as_secs_f64()*1000.)
+            } else {
+                println!("VULKAN_SMOKE_PASS device={name} hardware={hardware} pixels={counts:?} elapsed_ms={:.3} (setup+render+diagnostic readback, not FPS)",t.elapsed().as_secs_f64()*1000.)
+            };
+            if !opts.stream {
+                break;
+            }
+            if opts.stream_pipe {
+                let mut out = std::io::stdout().lock();
+                writeln!(out,"GRAFITO_FRAME id={frame_id} path=pipe bytes={} render_ms={:.3} scene_ms={scene_ms:.3} gpu_ms={gpu_ms:.3} readback_ms={readback_ms:.3} capacity={capacity} reallocations={reallocations}",ppm_rgb.len(),frame_start.elapsed().as_secs_f64()*1000.)?;
+                out.write_all(&ppm_rgb)?;
+                out.flush()?;
+            } else {
+                println!("GRAFITO_FRAME id={frame_id} path={filename} render_ms={:.3} scene_ms={scene_ms:.3} gpu_ms={gpu_ms:.3} readback_ms={readback_ms:.3} capacity={capacity} reallocations={reallocations}",frame_start.elapsed().as_secs_f64()*1000.);
+                std::io::stdout().flush()?;
+            }
+            let state = shell.as_mut().ok_or("stream requires shell")?;
+            let mut changed = false;
+            while requests < stream::MAX_EVENTS {
+                requests += 1;
+                match stream::read_request(&mut input)? {
+                    stream::Request::Quit => break,
+                    stream::Request::Invalid => println!("GRAFITO_STREAM_INVALID"),
+                    stream::Request::Event(ev) => {
+                        let old = state.clone();
+                        if state.dispatch(ev) {
+                            previous_shell = Some(old);
+                            changed = true;
+                            break;
+                        }
+                        skipped += 1;
+                        println!("GRAFITO_STREAM_IDLE");
+                    }
+                }
+                std::io::stdout().flush()?;
+            }
+            if !changed {
+                println!("GRAFITO_STREAM_DONE frames={} skipped={skipped} pipeline_creations=1 reallocations={reallocations}",frame_id+1);
+                break;
+            }
+            frame_id += 1;
+        }
     }
     Ok(())
 }
