@@ -203,6 +203,7 @@ pub fn loop_frames(
         mode.size().0,
         mode.size().1
     );
+    if matches{crate::telemetry::startup_mark("first_modeset");}
     let deadline = (hold_ms!=0).then(||Instant::now()+Duration::from_millis(hold_ms));
     if deadline.is_none(){println!("GRAFITO_SESSION_UNTIMED exit=super_shift_m");}
     let mut front = 0usize;
@@ -239,6 +240,7 @@ pub fn loop_frames(
                 }
                 front = back;
                 flips += 1;
+                if flips==1{crate::telemetry::startup_mark("first_flip");}
                 let now=Instant::now();
                 if let Some(previous)=last_flip {
                     let us=now.duration_since(previous).as_micros().min(u64::MAX as u128) as u64;

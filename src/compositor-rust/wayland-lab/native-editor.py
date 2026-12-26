@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """An actual GTK3 Wayland editor, bounded by the native Grafito test session."""
+import json
 import os, sys, gi, subprocess, socket
 from gi.repository import GLib
 if len(sys.argv)>1 and sys.argv[1] in ("settings","emoji","monitor","launcher","overview","games","terminal","browser-unavailable"):
@@ -287,6 +288,7 @@ def settings():
         except OSError as exc:status_gain.set_text("No se pudo guardar: "+str(exc))
     gain_scale.connect("value-changed",change_gain)
     output=card(pages["audio"],"Salida predeterminada","Nivel real del sistema")
+    selector=Gtk.ComboBoxText();add(output,selector);selector.set_sensitive(False)
     audio=add(output,text("Consultando…","gs-value"))
     scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);scale.set_draw_value(False);scale.set_hexpand(True)
     add(output,scale);scale.set_sensitive(False)
@@ -295,23 +297,77 @@ def settings():
     add(output,text("Más de 100 % puede distorsionar o producir un volumen peligroso. Actívalo solo si lo necesitas.","gs-warning"))
     mute=add(output,button("Silenciar / restaurar"));mute.set_halign(Gtk.Align.START);mute.set_sensitive(False)
     info=add(output,text("Los ajustes se aplican a la salida de audio real.","gs-muted"))
+    effects=card(pages["audio"],"Efectos PipeWire","Ecualizador real y espacio estereo; no HRTF simulado")
+    effect_status=add(effects,text("Consultando filtro.","gs-muted"))
+    profiles=Gtk.ComboBoxText();add(effects,profiles)
+    for name,title in [("plano","Plano"),("musica","Musica"),("juegos","Juegos"),("peliculas","Peliculas"),("voz","Voz"),("graves","Graves"),("auriculares","Auriculares / crossfeed"),("fuerte","Intensidad con limitador")]:
+        profiles.append(name,title)
+    profiles.set_sensitive(False)
+    controls={}
+    effect_dirty=set()
+    effect_toggle=Gtk.CheckButton(label="Activar efectos");add(effects,effect_toggle);effect_toggle.set_sensitive(False)
+    for key,title,lo,hi,unit in [
+        ("graves","Graves (90 Hz)",-6,12," dB"),("cuerpo","Cuerpo (250 Hz)",-12,12," dB"),
+        ("medios","Medios (1 kHz)",-12,12," dB"),("presencia","Presencia (3.5 kHz)",-12,12," dB"),
+        ("agudos","Agudos (9 kHz)",-12,12," dB"),("amplitud","Amplitud estereo",0,100," %"),
+        ("auriculares","Cruce de auriculares",0,100," %"),("intensidad","Intensidad (limitador requerido)",0,12," dB")]:
+        row=Gtk.Box(spacing=8)
+        name=text(title);name.set_size_request(178,-1);row.pack_start(name,False,False,0)
+        control=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,lo,hi,1)
+        control.set_draw_value(False);control.set_hexpand(True);control.set_sensitive(False)
+        value=text("0"+unit,"gs-value");value.set_size_request(64,-1)
+        row.pack_start(control,True,True,0);row.pack_end(value,False,False,0);add(effects,row)
+        controls[key]=(control,value,unit)
+    apply_eq=add(effects,button("Aplicar ecualizador"));apply_eq.set_sensitive(False)
+    add(effects,text("HRTF 3D: no verificado. El cruce de auriculares es un efecto estereo, no auralizacion 3D.","gs-muted"))
     jobs=queue.Queue()
-    sink="@DEFAULT_AUDIO_SINK@"
     def run_command(args):
-        return subprocess.run(["/usr/bin/wpctl",*args],capture_output=True,text=True,timeout=0.8,check=True).stdout
-    def complete(value,muted,error):
+        return subprocess.run([os.environ.get("GRAFITO_AUDIO_HELPER","/usr/local/bin/ultra-sonido"),*args],capture_output=True,text=True,timeout=25,check=True).stdout
+    def complete(data,error):
         if state["closed"]:return False
         state["busy"]=False
         if error:
             info.set_text(error)
-            if not state["available"]:scale.set_sensitive(False);mute.set_sensitive(False)
+            state["available"]=False
+            scale.set_sensitive(False);mute.set_sensitive(False);selector.set_sensitive(False);profiles.set_sensitive(False)
+            effect_toggle.set_sensitive(False);apply_eq.set_sensitive(False)
+            for control,_,_ in controls.values():control.set_sensitive(False)
+            return False
+        state["updating"]=True
+        selected=data["seleccionado"]
+        selector.remove_all()
+        for sink in data["salidas"]:
+            channels=" / ".join(sink["channels"])
+            selector.append(sink["name"],sink["description"]+(" ("+channels+")" if channels else ""))
+        if selected:selector.set_active_id(selected)
+        selector.set_sensitive(bool(data["salidas"]))
+        available=data["disponible"]
+        state["available"]=available
+        scale.set_sensitive(available);mute.set_sensitive(available)
+        if available:
+            value,muted=data["volumen"],data["silencio"]
+            state["actual"]=value
+            audio.set_text(f"{value:.0f} %"+(" / Silenciado" if muted else ""))
+            if not state["timer"]:scale.set_value(min(value,500 if boost.get_active() else 100))
+            info.set_text("Salida real; el limitador del filtro no protege la amplificacion del dispositivo." if value>100 else "Salida real PipeWire; WirePlumber conserva sus perfiles.")
         else:
-            state["available"]=True;state["actual"]=value
-            audio.set_text(f"{value:.0f} %"+("  ·  Silenciado" if muted else ""))
-            scale.set_sensitive(True);mute.set_sensitive(True)
-            if not state["timer"]:
-                state["updating"]=True;scale.set_value(min(value,500 if boost.get_active() else 100));state["updating"]=False
-            info.set_text("Salida PipeWire disponible.")
+            audio.set_text("Nivel no disponible");info.set_text("Selecciona una salida disponible.")
+        effect=data["efectos"]
+        profiles.set_sensitive(effect["motor"])
+        effect_toggle.set_sensitive(effect["motor"])
+        effect_toggle.set_active(effect["activo"])
+        for key,(control,value,unit) in controls.items():
+            supported=effect["motor"] and (key!="intensidad" or effect["limitador"])
+            control.set_sensitive(supported)
+            if key not in effect_dirty or not supported:
+                effect_dirty.discard(key)
+                control.set_value(effect[key])
+            value.set_text(f"{control.get_value():.0f}"+unit)
+        apply_eq.set_sensitive(bool(effect_dirty) and effect["motor"])
+        if effect["perfil"]!="personal":profiles.set_active_id(effect["perfil"])
+        else:profiles.set_active(-1)
+        effect_status.set_text(effect["mensaje"]+" / Limitador: "+("presente" if effect["limitador"] else "no disponible"))
+        state["updating"]=False
         return False
     def worker():
         while True:
@@ -319,26 +375,24 @@ def settings():
             if job is None:return
             try:
                 if job:run_command(job)
-                response=run_command(["get-volume",sink])
-                m=re.search(r"Volume:\s*([0-9.]+)",response)
-                if not m:raise ValueError("nivel no disponible")
-                GLib.idle_add(complete,100*float(m.group(1)),"MUTED" in response,None)
+                data=json.loads(run_command(["audio-estado"]))
+                GLib.idle_add(complete,data,None)
             except (OSError,ValueError,subprocess.SubprocessError):
-                GLib.idle_add(complete,0,False,"Audio: servicio o salida no disponible.")
+                GLib.idle_add(complete,None,"Audio: cambio no confirmado o servicio no disponible.")
     threading.Thread(target=worker,daemon=True).start()
     def request(args=None):
         if state["closed"]:return False
         state["busy"]=True;jobs.put(args)
         return True
     def poll():
-        if not state["busy"] and not state["timer"]:request()
+        if stack.get_visible_child_name()=="audio" and not state["busy"] and not state["timer"]:request()
         return not state["closed"]
     def set_volume():
         if state["busy"]:return True
         state["timer"]=0
         cap=500 if boost.get_active() else 100
         value=max(0,min(cap,scale.get_value()))
-        request(["set-volume","-l",str(cap/100),sink,f"{value/100:.2f}"])
+        request(["maestro","valor",str(round(value))]+(["amplificar"] if boost.get_active() else []))
         return False
     def changed(_):
         if state["updating"] or not state["available"]:return
@@ -350,7 +404,31 @@ def settings():
         cap=500 if boost.get_active() else 100
         scale.set_range(0,cap);scale.set_value(min(cap,state["actual"]));state["updating"]=False
     scale.connect("value-changed",changed);boost.connect("toggled",boost_changed)
-    mute.connect("clicked",lambda _:request(["set-mute",sink,"toggle"]) if not state["busy"] else None)
+    mute.connect("clicked",lambda _:request(["maestro","silencio"]) if not state["busy"] else None)
+    def select_output(_):
+        selected=selector.get_active_id()
+        if selected and not state["updating"] and not state["busy"]:
+            if state["timer"]:GLib.source_remove(state["timer"]);state["timer"]=0
+            request(["salida",selected])
+    def profile_selected(_):
+        chosen=profiles.get_active_id()
+        if chosen and not state["updating"] and not state["busy"]:
+            effect_dirty.clear();request(["perfil",chosen])
+    def effect_toggle_changed(_):
+        if not state["updating"] and not state["busy"]:request(["activar" if effect_toggle.get_active() else "desactivar"])
+    def eq_changed(control,key):
+        _,value,unit=controls[key];value.set_text(f"{control.get_value():.0f}"+unit)
+        if not state["updating"]:
+            effect_dirty.add(key);apply_eq.set_sensitive(True)
+    def eq_apply(_):
+        if state["busy"] or not effect_dirty:return
+        args=[key+"="+str(controls[key][0].get_value()) for key in sorted(effect_dirty) if controls[key][0].get_sensitive()]
+        if args:
+            effect_dirty.clear();apply_eq.set_sensitive(False);request(["mezcla",*args])
+    effect_toggle.connect("toggled",effect_toggle_changed)
+    for key,(control,_,_) in controls.items():control.connect("value-changed",eq_changed,key)
+    apply_eq.connect("clicked",eq_apply)
+    selector.connect("changed",select_output);profiles.connect("changed",profile_selected)
     def close(_):
         state["closed"]=True;jobs.put(None)
     win.connect("destroy",close);poll();GLib.timeout_add_seconds(2,poll)

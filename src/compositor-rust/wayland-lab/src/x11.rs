@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Optional, isolated XWayland laboratory. No host DISPLAY changes,
-//! no abstract X11 socket, clipboard bridge or production login.
+//! no abstract X11 socket or production login. Explicit focused text clipboard bridge.
 use super::close_worker::{probe_dri3, CloseQueue, Outcome, Report, SocketIdentity, Submit};
 use super::xauth::{AuthSession, DISPLAY};
 use super::{Result, State, Surface, MAX_WINDOWS};
@@ -11,7 +11,9 @@ use smithay::{
         wayland_server::{protocol::wl_surface::WlSurface, DisplayHandle},
     },
     utils::{Logical, Rectangle},
-    wayland::xwayland_shell::{XWaylandShellHandler, XWaylandShellState},
+    wayland::{xwayland_shell::{XWaylandShellHandler, XWaylandShellState},
+        selection::{SelectionTarget,SelectionSource,data_device::{clear_data_device_selection,
+            current_data_device_selection_userdata,request_data_device_client_selection,set_data_device_selection}}},
     xwayland::{
         xwm::{Reorder, ResizeEdge, WmWindowProperty, WmWindowType, XwmId},
         X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler,
@@ -19,9 +21,29 @@ use smithay::{
 };
 use std::{os::unix::fs::PermissionsExt, path::Path, process::Stdio};
 
+/// No clipboard bytes in Grafito state; only bounded text MIME metadata and
+/// generation. Native data control remains denied to XWayland itself.
+#[derive(Default)]
+pub(super) struct ClipboardBridge {
+    generation:u64,
+    imported:Option<(XwmId,u64)>,
+    native_mimes:Option<Vec<String>>,
+}
+fn text_mimes(mimes:Vec<String>)->Vec<String>{
+    ["text/plain;charset=utf-8","text/plain"].iter().filter(|mime|mimes.iter().any(|s|s==**mime)).map(|s|s.to_string()).collect()
+}
+impl ClipboardBridge {
+    fn advance(&mut self)->Option<u64>{
+        self.imported=None;
+        self.generation=self.generation.checked_add(1)?;
+        Some(self.generation)
+    }
+}
+
 pub struct X11State {
     shell: Option<XWaylandShellState>,
     wm: Option<X11Wm>,
+    clipboard_loop:Option<smithay::reexports::calloop::LoopHandle<'static,State>>,
     // A duplicate of our private XWM Unix endpoint, solely for shutdown.
     wm_socket: Option<std::os::unix::net::UnixStream>,
     pub start_error: Option<String>,
@@ -40,6 +62,7 @@ impl X11State {
         Self {
             shell: enabled.then(|| XWaylandShellState::new::<State>(dh)),
             wm: None,
+            clipboard_loop:None,
             wm_socket:None,
             start_error: None,
             close: None,
@@ -172,6 +195,8 @@ pub(super) fn start_at_profile(dh: &DisplayHandle, state: &mut X11State, runtime
             })() {
                 Ok((wm,shutdown)) => {
                     state.x11.wm = Some(wm);
+                    state.x11.clipboard_loop=inner.upgrade();
+                    state.publish_native_clipboard();
                     state.x11.wm_socket=Some(shutdown);
                     match SocketIdentity::capture(display_number)
                         .and_then(|socket| CloseQueue::spawn(socket, cookie))
@@ -197,6 +222,47 @@ pub(super) fn start_at_profile(dh: &DisplayHandle, state: &mut X11State, runtime
     Ok(X11Loop{loop_,server:Some(token)})
 }
 impl State {
+    // Smithay 0.7 does not expose the requesting XID in the selection callback.
+    // This is a server-level boundary (ordinary legacy X11 trust model), not
+    // isolation between clients of the same authenticated X server.
+    fn clipboard_x_focus(&self,xwm:XwmId)->bool{
+        if !self.x11.ready||self.x11.disconnected||self.x11.wm.as_ref().is_none_or(|w|w.id()!=xwm){return false;}
+        let Some(super::KeyboardFocus::X11(x))=self.seat.get_keyboard().and_then(|k|k.current_focus()) else{return false;};
+        x.xwm_id()==Some(xwm)&&x.is_mapped()&&self.x11_id(x.window_id()).is_some_and(|id|
+            self.policy.focused()==Some(id)&&self.layout.iter().any(|p|p.id==id))
+    }
+    fn publish_native_clipboard(&mut self){
+        if let Some(wm)=self.x11.wm.as_mut(){
+            if wm.new_selection(SelectionTarget::Clipboard,self.clipboard_bridge.native_mimes.clone()).is_err(){
+                eprintln!("GRAFITO_X11_CLIPBOARD_PUBLISH_FAIL");
+            }
+        }
+    }
+    pub(super) fn native_clipboard_changed(&mut self,target:SelectionTarget,source:Option<SelectionSource>){
+        if target!=SelectionTarget::Clipboard{return;}
+        self.clipboard_bridge.advance();
+        self.clipboard_bridge.native_mimes=source.map(|s|text_mimes(s.mime_types())).filter(|m|!m.is_empty());
+        self.publish_native_clipboard();
+    }
+    pub(super) fn drop_x11_clipboard(&mut self){
+        let old=self.clipboard_bridge.imported.take();
+        if let Some((_,generation))=old {
+            if current_data_device_selection_userdata(&self.seat).is_some_and(|u|*u==generation){
+                clear_data_device_selection(&self.display_handle,&self.seat);
+            }
+        }
+        self.clipboard_bridge.advance();
+    }
+    pub(super) fn x11_clipboard_send(&mut self,target:SelectionTarget,mime:String,fd:std::os::fd::OwnedFd,generation:u64){
+        if target!=SelectionTarget::Clipboard||text_mimes(vec![mime.clone()]).is_empty(){return;}
+        let Some((xwm,active_generation))=self.clipboard_bridge.imported else{return;};
+        if active_generation!=generation||self.x11.disconnected||!self.x11.ready{return;}
+        // This is an already-authorized X selection offered to Wayland. Its
+        // origin need not retain keyboard focus when the user pastes elsewhere.
+        if let (Some(wm),Some(handle))=(self.x11.wm.as_mut(),self.x11.clipboard_loop.clone()){
+            if wm.id()==xwm&&wm.send_selection(target,mime,fd,handle).is_err(){eprintln!("GRAFITO_X11_CLIPBOARD_READ_FAIL");}
+        }
+    }
     fn x11_id(&self, xid: u32) -> Option<u64> {
         self.windows.iter().find(|w| w.window.x11_surface().is_some_and(|x|
             x.window_id()==xid || x.mapped_window_id()==Some(xid))).map(|w|w.id)
@@ -488,7 +554,35 @@ impl XwmHandler for State {
     }
     fn resize_request(&mut self, _: XwmId, _: X11Surface, _: u32, _: ResizeEdge) {}
     fn move_request(&mut self, _: XwmId, _: X11Surface, _: u32) {}
+    fn allow_selection_access(&mut self,xwm:XwmId,target:SelectionTarget)->bool{
+        target==SelectionTarget::Clipboard&&self.clipboard_bridge.native_mimes.is_some()&&self.clipboard_x_focus(xwm)
+    }
+    fn send_selection(&mut self,xwm:XwmId,target:SelectionTarget,mime:String,fd:std::os::fd::OwnedFd){
+        if !self.allow_selection_access(xwm,target)||!self.clipboard_bridge.native_mimes.as_ref().is_some_and(|m|m.contains(&mime)){return;}
+        if request_data_device_client_selection(&self.seat,mime,fd).is_err(){eprintln!("GRAFITO_WL_CLIPBOARD_READ_FAIL");}
+    }
+    fn new_selection(&mut self,xwm:XwmId,target:SelectionTarget,mimes:Vec<String>){
+        if target!=SelectionTarget::Clipboard{return;}
+        // Any new X owner makes our earlier X proxy invalid. Never retain an
+        // old offer pointing to a new unauthorized owner.
+        self.drop_x11_clipboard();
+        if !self.clipboard_x_focus(xwm){self.publish_native_clipboard();return;}
+        let mimes=text_mimes(mimes);
+        if mimes.is_empty(){return;}
+        let Some(generation)=self.clipboard_bridge.advance()else{return;};
+        self.clipboard_bridge.native_mimes=None;
+        self.clipboard_bridge.imported=Some((xwm,generation));
+        set_data_device_selection(&self.display_handle,&self.seat,mimes,generation);
+        eprintln!("GRAFITO_X11_CLIPBOARD_IMPORTED");
+    }
+    fn cleared_selection(&mut self,xwm:XwmId,target:SelectionTarget){
+        if target==SelectionTarget::Clipboard&&self.clipboard_bridge.imported.is_some_and(|(id,_)|id==xwm){
+            self.drop_x11_clipboard();
+        }
+    }
     fn disconnected(&mut self, _: XwmId) {
+        self.drop_x11_clipboard();
+        self.x11.clipboard_loop=None;
         let ids: Vec<_> = self
             .windows
             .iter()
@@ -514,6 +608,7 @@ impl X11State {
         self.auth.as_ref().map(|a| (format!(":{DISPLAY}"), a.file()))
     }
     pub fn finish_disconnect(&mut self, dh: &DisplayHandle) {
+        self.clipboard_loop=None;
         self.deferred_focus=None;
         self.close = None;
         self.accel_probe=None;

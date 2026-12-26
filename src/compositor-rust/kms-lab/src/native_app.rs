@@ -48,8 +48,41 @@ fn launch_kind(kind:&str, mode:&str, modes:&str) -> Res<App> {
     Ok(child)
 }
 
+/// The history supervisor owns two separate watcher groups. Signal it normally
+/// and give it time to reap both groups; App's immediate SIGKILL is inappropriate.
+struct HistoryWatcher(Child);
+impl HistoryWatcher {
+    fn start()->Option<Self>{
+        let bin=Path::new("/usr/local/bin/ultra-portapapeles-vigilar");
+        if !bin.is_file(){eprintln!("GRAFITO_HISTORY_UNAVAILABLE");return None;}
+        match Command::new(bin).env("WAYLAND_DISPLAY","grafito-live")
+            .env_remove("DISPLAY").env_remove("HYPRLAND_INSTANCE_SIGNATURE")
+            .stdin(Stdio::null()).process_group(0).spawn(){
+            Ok(child)=>{println!("GRAFITO_HISTORY_STARTED");Some(Self(child))},
+            Err(e)=>{eprintln!("GRAFITO_HISTORY_START_FAIL {e}");None},
+        }
+    }
+    fn finished(&mut self)->bool{self.0.try_wait().ok().flatten().is_some()}
+}
+impl Drop for HistoryWatcher {
+    fn drop(&mut self){
+        if self.finished(){return;}
+        // Only the direct child, whose PID cannot be reused while unreaped.
+        let pid=self.0.id() as i32;
+        if pid>1{unsafe{libc::kill(pid,libc::SIGTERM);}}
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(4);
+        while std::time::Instant::now()<deadline{
+            if self.finished(){println!("GRAFITO_HISTORY_STOPPED");return;}
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        // The normal supervisor shutdown uses two seconds. Report abnormal
+        // exit; never signal other processes or unrelated clipboard sessions.
+        eprintln!("GRAFITO_HISTORY_STOP_TIMEOUT");let _=self.0.kill();let _=self.0.wait();
+    }
+}
+
 /// Only the explicitly allowed applications, no shell interpolation or execution of arbitrary paths.
-pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
+pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
     #[cfg(feature="xwayland")] steam:Option<App>,
 }
 fn audio_start()->Vec<App>{
@@ -104,6 +137,9 @@ fn native_command(bin:&str,args:&[&str])->Res<App>{
 fn native_terminal(args:&[&str])->Res<App>{
     native_command("/usr/local/bin/ultra-terminal",args)
 }
+fn audio_helper()->String{
+    std::env::var("GRAFITO_AUDIO_HELPER").unwrap_or_else(|_|"/usr/local/bin/ultra-sonido".to_string())
+}
 fn extended_command(code:u8)->Option<(&'static str,&'static [&'static str])>{
     Some(match code {
         0x50=>("/usr/local/bin/ultra-discord",&[]),
@@ -131,11 +167,12 @@ fn extended_command(code:u8)->Option<(&'static str,&'static [&'static str])>{
 impl AppSet{
     pub fn new(mode:String,modes:String,accelerated:bool,persistent:bool)->Res<Self>{
         let audio=if persistent{audio_start()}else{vec![]};
+        let history=if persistent{HistoryWatcher::start()}else{None};
         let actions=if persistent{
             let root=PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("runtime missing")?);
             match UnixDatagram::bind(root.join("grafito-actions")).and_then(|s|{s.set_nonblocking(true)?;Ok(s)}){Ok(s)=>Some(s),Err(e)=>{eprintln!("GRAFITO_LAUNCHER_IPC_UNAVAILABLE {e}");None}}
         }else{None};
-        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
+        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,history,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
             #[cfg(feature="xwayland")] steam:None,
         })
     }
@@ -181,7 +218,7 @@ impl AppSet{
                 0x64=>native_terminal(&["--title=ULTRA / Warframe diagnostico","ultra-diagnostico-juego","panel"]),
                 0x65=>launch_kind("games",&self.mode,&self.modes),
                 0x67=>native_terminal(&["--fullscreen","--title=ULTRA / Aplicaciones","ultra-aplicaciones"]),
-                _=>match extended_command(code){Some((bin,args))=>native_command(bin,args),None=>continue},
+                _=>match extended_command(code){Some((bin,args))=>if code==0x5d{native_command(&audio_helper(),args)}else{native_command(bin,args)},None=>continue},
             };
             match result{Ok(child)=>{self.children.push(child);println!("GRAFITO_GLOBAL_APP_STARTED code={code:#x}");},
                 Err(e)=>eprintln!("GRAFITO_GLOBAL_APP_FAIL code={code:#x}: {e}")}
@@ -192,6 +229,9 @@ impl AppSet{
         if self.steam.as_mut().is_some_and(|a|a.finished()){self.steam=None;}
         self.children.retain_mut(|c|!c.finished());
         self.audio.retain_mut(|c|!c.finished());
+        if self.history.as_mut().is_some_and(|h|h.finished()){
+            self.history=None;eprintln!("GRAFITO_HISTORY_EXITED");
+        }
         if self.settings.as_mut().is_some_and(|a|a.finished()){self.settings=None;}
         if flags&8!=0{
             // While settings is still starting, ignore repeated keyboard/dock launches.
@@ -216,9 +256,9 @@ impl AppSet{
                 match result{Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_APP_LAUNCH_FAIL {kind}: {e}")}
             }
         }
-        for (bit,args) in [(512,&["set-volume","-l","5","@DEFAULT_AUDIO_SINK@","5%+"][..]),(1024,&["set-volume","@DEFAULT_AUDIO_SINK@","5%-"][..]),(2048,&["set-mute","@DEFAULT_AUDIO_SINK@","toggle"][..])]{
+        for (bit,args) in [(512,&["maestro","subir"][..]),(1024,&["maestro","bajar"][..]),(2048,&["maestro","silencio"][..])]{
             if flags&bit!=0&&self.audio.len()<8{
-                if let Ok(a)=owned_spawn(Command::new("/usr/bin/timeout").arg("1s").arg("/usr/bin/wpctl").args(args).stdin(Stdio::null())){self.audio.push(a);}
+                if let Ok(a)=owned_spawn(Command::new("/usr/bin/timeout").arg("8s").arg(audio_helper()).args(args).stdin(Stdio::null())){self.audio.push(a);}
             }
         }
         if flags&2!=0&&self.children.len()+usize::from(self.settings.is_some())<8{
@@ -244,4 +284,75 @@ mod shortcut_tests{
             if let Some((bin,args))=extended_command(code){assert!(bin.starts_with("/usr/"));assert!(!args.contains(&"hyprctl"));}
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore="requires disposable QEMU guest, UID 1000 and installed clipboard supervisor; --test-threads=1"]
+fn native_history_watcher_roundtrip()->Res<()>{
+    if std::env::var_os("GRAFITO_TEST_HISTORY").as_deref()!=Some(std::ffi::OsStr::new("1")){return Ok(());}
+
+    use std::os::unix::fs::{DirBuilderExt,MetadataExt};
+    use std::time::{Duration,Instant};
+    assert_eq!(std::fs::read_to_string("/sys/class/dmi/id/sys_vendor")?.trim(),"QEMU","must never run on user's real desktop");
+    assert_eq!(unsafe{libc::geteuid()},1000);
+    struct Temp(PathBuf);
+    impl Drop for Temp{fn drop(&mut self){let _=std::fs::remove_dir_all(&self.0);}}
+    let dir=Temp(std::env::temp_dir().join(format!("grafito-history-test-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos())));
+    std::fs::DirBuilder::new().mode(0o700).create(&dir.0)?;
+    let home=dir.0.join("home");std::fs::DirBuilder::new().mode(0o700).create(&home)?;
+    assert_eq!(std::fs::metadata(&home)?.uid(),1000);
+    // The ignored guest tests run serially. Restore environment even on panic.
+    struct SavedEnv(Vec<(&'static str,Option<std::ffi::OsString>)>);
+    impl Drop for SavedEnv{fn drop(&mut self){for (key,value) in self.0.drain(..){if let Some(value)=value{std::env::set_var(key,value);}else{std::env::remove_var(key);}}}}
+    let _env=SavedEnv(["HOME","XDG_RUNTIME_DIR","WAYLAND_DISPLAY","DISPLAY","HYPRLAND_INSTANCE_SIGNATURE","PATH"].iter().map(|k|(*k,std::env::var_os(k))).collect());
+    std::env::set_var("HOME",&home);std::env::set_var("XDG_RUNTIME_DIR",&dir.0);std::env::set_var("WAYLAND_DISPLAY","grafito-live");std::env::remove_var("DISPLAY");
+    std::env::remove_var("HYPRLAND_INSTANCE_SIGNATURE");std::env::set_var("PATH","/usr/local/bin:/usr/bin");
+    let mut server=grafito_wayland_lab::native::NativeSession::new(&dir.0)?;
+    let mut watcher=HistoryWatcher::start().ok_or("installed native history supervisor unavailable")?;
+    let supervisor=watcher.0.id();
+    // ULTRA deliberately has CONFIG_PROC_CHILDREN disabled. The optional
+    // /proc/<pid>/task/<tid>/children entry is absent on this kernel. Use
+    // ordinary status PPid + executable name instead of hiding that ENOENT.
+    let children_of=||->std::io::Result<Vec<u32>>{
+        let mut children=Vec::new();
+        for entry in std::fs::read_dir("/proc")? {
+            let entry=entry?;
+            let Some(pid)=entry.file_name().to_str().and_then(|n|n.parse::<u32>().ok())else{continue;};
+            let Ok(status)=std::fs::read_to_string(entry.path().join("status"))else{continue;};
+            let parent=status.lines().find_map(|line|line.strip_prefix("PPid:").and_then(|n|n.trim().parse::<u32>().ok()));
+            let name=status.lines().find_map(|line|line.strip_prefix("Name:").map(str::trim));
+            if parent==Some(supervisor)&&name==Some("wl-paste"){children.push(pid);}
+        }
+        Ok(children)
+    };
+    let deadline=Instant::now()+Duration::from_secs(5);
+    let children=loop{
+        if server.pump()?{server.presented()?;}
+        assert!(!watcher.finished(),"history supervisor exited before watchers ready");
+        let pids=children_of()?;
+        if pids.len()==2{break pids;}
+        assert!(Instant::now()<deadline,"two actual wl-paste watchers not ready");std::thread::sleep(Duration::from_millis(10));
+    };
+    let root=PathBuf::from(std::env::var_os("GRAFITO_TEST_CLIENT_DIR").ok_or("fixture dir missing")?);
+    let output=std::fs::File::create(dir.0.join("history.log"))?;
+    let mut test=Command::new("/usr/bin/python3").arg(root.join("probar_portapapeles_instalado.py"))
+        .current_dir(&dir.0).stdin(Stdio::null()).stdout(output.try_clone()?).stderr(output).spawn()?;
+    let deadline=Instant::now()+Duration::from_secs(45);
+    let status=loop{
+        if server.pump()?{server.presented()?;}
+        if let Some(status)=test.try_wait()?{break status;}
+        if Instant::now()>=deadline{let _=test.kill();let _=test.wait();return Err("history real fixture timeout".into());}
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let evidence=std::fs::read_to_string(dir.0.join("history.log"))?;
+    assert!(status.success()&&evidence.contains("PORTAPAPELES-REAL-OK"),"{evidence}");
+    assert!(!watcher.finished(),"history supervisor unexpectedly exited");
+    // Normal Grafito shutdown must reap the watcher, while display remains live.
+    drop(watcher);
+    assert!(!Path::new(&format!("/proc/{supervisor}")).exists(),"supervisor leaked");
+    for pid in children {assert!(!Path::new(&format!("/proc/{pid}")).exists(),"wl-paste watcher leaked");}
+    assert!(server.pump().is_ok(),"history shutdown damaged Wayland session");
+    println!("GRAFITO_HISTORY_REAL_PASS text_png=true pins=true pause=true permissions=true two_watchers_reaped=true scope=private_qemu_home");
+    Ok(())
 }

@@ -593,6 +593,22 @@ pub fn test(
         .iter()
         .position(|p| p.queue_count > 0 && p.queue_flags.contains(vk::QueueFlags::GRAPHICS))
         .ok_or("no graphics queue")? as u32;
+    if persistent{
+        // Read-only profile for the uniquely matched physical Vulkan/DRM device.
+        println!("GRAFITO_GPU_CAPS vendor=0x{:04x} device=0x{:04x} driver_raw=0x{:08x} api={}.{}.{} timestamp_ns={} graphics_family={q} scope=linux_drm_match",
+            props.vendor_id,props.device_id,props.driver_version,
+            vk::api_version_major(props.api_version),vk::api_version_minor(props.api_version),
+            vk::api_version_patch(props.api_version),props.limits.timestamp_period);
+        for (i,f) in queues.iter().enumerate(){
+            println!("GRAFITO_GPU_QUEUE family={i} count={} flags=0x{:x} timestamp_bits={}",f.queue_count,f.queue_flags.as_raw(),f.timestamp_valid_bits);
+        }
+        let mem=unsafe{inst.get_physical_device_memory_properties(physical)};
+        for (i,h) in mem.memory_heaps[..(mem.memory_heap_count as usize).min(mem.memory_heaps.len())].iter().enumerate(){
+            println!("GRAFITO_GPU_HEAP heap={i} bytes={} flags=0x{:x}",h.size,h.flags.as_raw());
+        }
+        println!("GRAFITO_GPU_POLICY selected_graphics_family={q} queues_requested=1 experimental_profile=false");
+    }
+    if live.is_some(){crate::telemetry::startup_mark("vulkan_device_selected");}
     let priorities = [1f32];
     let qinfo = [vk::DeviceQueueCreateInfo::default()
         .queue_family_index(q)
@@ -728,6 +744,7 @@ pub fn test(
         let mut redraw_wall=crate::direct_present::Timing::default();
         let mut fence_wall=crate::direct_present::Timing::default();
         let mut last_report=std::time::Instant::now();
+        crate::telemetry::startup_mark("apps_and_buffers_ready");
         let mut waiting_for_flip = false;
         let mut pending_surface = false;
         let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
@@ -1327,6 +1344,24 @@ fn redraw(
     }
     Ok(fence_wait)
 }
+#[cfg(test)]
+fn dump_visual_test_frame(name:&str,w:u32,h:u32,pixels:&[u8])->Res<()>{
+    use std::io::Write;
+    let Some(directory)=std::env::var_os("GRAFITO_VISUAL_CAPTURE_DIR") else{return Ok(())};
+    if pixels.len()!=w as usize*h as usize*4||w>3840||h>2160{return Err("visual capture dimensions".into())}
+    let path=std::path::PathBuf::from(directory).join(name);
+    let mut out=std::io::BufWriter::new(std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?);
+    write!(out,"P6\n{} {}\n255\n",w,h)?;
+    let mut row=vec![0u8;w as usize*3];
+    for source in pixels.chunks_exact(w as usize*4){
+        for (rgba,rgb) in source.chunks_exact(4).zip(row.chunks_exact_mut(3)){
+            rgb.copy_from_slice(&[rgba[2],rgba[1],rgba[0]]);
+        }
+        out.write_all(&row)?;
+    }
+    out.flush()?;println!("GRAFITO_VISUAL_CAPTURE_PASS {} scope=actual_vulkan_offscreen",path.display());
+    Ok(())
+}
 // GPU regression only: no DRM device and no modeset; explicit software ICD.
 #[cfg(test)]
 #[test]
@@ -1533,6 +1568,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             .count();
         let opaque = pixels.chunks_exact(4).filter(|p| p[3] == 255).count();
         let first = pixels.to_vec();
+        dump_visual_test_frame("panel.ppm",w,h,pixels)?;
         gpu.dev.unmap_memory(readback.memory);
         println!("PRISMA_OFFSCREEN_PASS {}x{} unique={} nonblack={nonblack} cyan={cyan} opaque={opaque} scope=software_test_only",w,h,unique.len());
         assert!(
@@ -1598,6 +1634,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             .dev
             .map_memory(readback.memory, 0, bytes, vk::MemoryMapFlags::empty())?;
         let pixels = std::slice::from_raw_parts(data.cast::<u8>(), bytes as usize);
+        dump_visual_test_frame("desktop.ppm",w,h,pixels)?;
         let changed = first
             .chunks_exact(4)
             .zip(pixels.chunks_exact(4))
@@ -2179,9 +2216,59 @@ fn native_xwayland_demand()->Res<()>{
         assert!(std::time::Instant::now()<deadline,"game not presented alone: surfaces={} windows={} blue={blue}",server.surfaces,server.windows);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    // Real installed file manager on a private synthetic directory while
+    // the X11 game fixture has fullscreen/focus. No real user HOME or files.
+    struct ExplorerChild(std::process::Child);
+    impl Drop for ExplorerChild{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
+    let explorer_home=fixture.path.join("explorer-home");
+    std::fs::create_dir(&explorer_home)?;
+    std::fs::write(explorer_home.join("synthetic.txt"),b"fixture only")?;
+    let elog=std::fs::File::create(fixture.path.join("explorer.log"))?;
+    let mut explorer=ExplorerChild(std::process::Command::new("/usr/local/bin/ultra-archivos")
+        .arg(&explorer_home).current_dir(&explorer_home).env("HOME",&explorer_home)
+        .env("XDG_CONFIG_HOME",explorer_home.join(".config"))
+        .env("XDG_CACHE_HOME",explorer_home.join(".cache"))
+        .env("XDG_RUNTIME_DIR",&fixture.path).env("WAYLAND_DISPLAY","grafito-live")
+        .env("GDK_BACKEND","wayland").env_remove("DISPLAY").env_remove("XAUTHORITY")
+        .stdout(elog.try_clone()?).stderr(elog).spawn()?);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    while server.windows<3{
+        if server.pump()?{server.presented()?;}
+        assert!(explorer.0.try_wait()?.is_none()&&std::time::Instant::now()<deadline,
+            "Explorer failed to map with game fullscreen: {}",std::fs::read_to_string(fixture.path.join("explorer.log")).unwrap_or_default());
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(server.fullscreen()&&server.surfaces==1&&server.xwayland_running(),"opening Explorer disrupted fullscreen game");
     std::fs::write(fixture.path.join("fullscreen-off"),b"ok")?;
     wait_stage(&mut server,"fullscreen-off.ok")?;
     assert!(!server.fullscreen());
+    // At 1280x720 the adaptive layout can group the third window;
+    // activate the real Explorer dock target instead of requiring 3 tiles.
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(6);
+    while server.dock_status()[2].count!=1{
+        if server.pump()?{server.presented()?;}
+        assert!(explorer.0.try_wait()?.is_none()&&std::time::Instant::now()<deadline,
+            "Explorer not identified in dock: {}",std::fs::read_to_string(fixture.path.join("explorer.log")).unwrap_or_default());
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(server.activate_dock_app(2));
+    while !(server.dock_status()[2].focused&&server.focused_rect().is_some()&&server.workspace_status().1==3&&server.surfaces>=2&&server.surfaces==server.workspace_status().2){
+        if server.pump()?{server.presented()?;}
+        assert!(explorer.0.try_wait()?.is_none()&&std::time::Instant::now()<deadline,
+            "Explorer not presented after activation: windows={} surfaces={} workspace={:?} dock={:?} log={}",server.windows,server.surfaces,server.workspace_status(),server.dock_status()[2],
+            std::fs::read_to_string(fixture.path.join("explorer.log")).unwrap_or_default());
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    drop(explorer);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    while server.windows>2{
+        if server.pump()?{server.presented()?;}
+        assert!(std::time::Instant::now()<deadline,"Explorer did not unmap");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(server.windows,2);
+    assert!(server.xwayland_running());
+    println!("GRAFITO_EXPLORER_GAME_PASS fullscreen_preserved=true visible_after_release=true cleanup=true scope=isolated_real_explorer_x11_fixture");
     let home=server.workspace();
     let away=(home+1)%9;
     server.switch(away);
@@ -2273,5 +2360,100 @@ fn native_relative_pointer_roundtrip()->Res<()>{
         wait(&mut server,"absolute.ok")?;
         println!("GRAFITO_RELATIVE_POINTER_PASS mode={mode} raw_before_clamp=true focus_release=true");
     }
+    Ok(())
+}
+
+#[cfg(all(test,feature="xwayland"))]
+#[test]
+#[ignore="requires actual rootless XWayland, Xlib and installed wl-clipboard on private guest socket"]
+fn native_xwayland_clipboard_roundtrip()->Res<()>{
+    use std::io::{Read,Write};
+    use std::process::{Child,Command,Stdio};
+    use std::time::{Duration,Instant};
+    use ultra_compositor_core::input::InputEvent as I;
+    struct Owned(Child);
+    impl Drop for Owned{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
+    let mut fixture=NativeFixture::new()?;
+    let dir=fixture.path.clone();
+    let mut server=grafito_wayland_lab::native::NativeSession::new_with_mode(&dir,1280,720,75000)?;
+    server.switch(0);
+    let cycle=|s:&mut grafito_wayland_lab::native::NativeSession|->Res<()>{
+        if s.pump()?{s.presented()?;}std::thread::sleep(Duration::from_millis(10));Ok(())
+    };
+    let wait_marker=|s:&mut grafito_wayland_lab::native::NativeSession,name:&str|->Res<()>{
+        let deadline=Instant::now()+Duration::from_secs(6);
+        while !dir.join(name).exists(){
+            cycle(s)?;assert!(Instant::now()<deadline,"clipboard marker {name}: {}",std::fs::read_to_string(dir.join("xclip.log")).unwrap_or_default());
+        } Ok(())
+    };
+    let copy=|s:&mut grafito_wayland_lab::native::NativeSession,payload:&[u8]|->Res<Owned>{
+        let mut child=Owned(Command::new("/usr/bin/wl-copy").args(["--foreground","--type","text/plain;charset=utf-8"])
+            .env("XDG_RUNTIME_DIR",&dir).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+            .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?);
+        child.0.stdin.take().ok_or("copy stdin")?.write_all(payload)?;
+        for _ in 0..30{cycle(s)?;}
+        assert!(child.0.try_wait()?.is_none(),"clipboard owner exited before transfer");
+        Ok(child)
+    };
+    let paste=|s:&mut grafito_wayland_lab::native::NativeSession,expected:Option<&[u8]>|->Res<()>{
+        let mut child=Owned(Command::new("/usr/bin/wl-paste").args(["--no-newline","--type","text/plain;charset=utf-8"])
+            .env("XDG_RUNTIME_DIR",&dir).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
+        let deadline=Instant::now()+Duration::from_secs(6);
+        let status=loop{cycle(s)?;if let Some(code)=child.0.try_wait()?{break code;}assert!(Instant::now()<deadline,"clipboard paste timeout");};
+        let mut bytes=Vec::new();child.0.stdout.take().ok_or("paste stdout")?.take(4096).read_to_end(&mut bytes)?;
+        if let Some(expected)=expected{assert!(status.success(),"paste failed");assert_eq!(bytes,expected,"synthetic clipboard mismatch");}
+        else{assert!(!status.success()&&bytes.is_empty(),"stale X selection survived its owner");}
+        Ok(())
+    };
+    let first="Grafito Wayland caf\u{e9} \u{1f642}\n".as_bytes();
+    let xtext="Grafito X11 pi\u{f1}a \u{1f31f}\n".as_bytes();
+    let last=b"Grafito native selection survives XWayland teardown";
+    let _native=copy(&mut server,first)?;
+    paste(&mut server,Some(first))?;
+    let wrapper=std::path::PathBuf::from(std::env::var_os("GRAFITO_X11_WRAPPER").ok_or("private X11 wrapper missing")?);
+    assert!(server.start_xwayland(Some(&wrapper))?);
+    let deadline=Instant::now()+Duration::from_secs(8);
+    let (display,auth)=loop{cycle(&mut server)?;if let Some(connection)=server.xwayland_connection(){break connection;}assert!(Instant::now()<deadline,"X clipboard XWM timeout");};
+    let root=std::path::PathBuf::from(std::env::var_os("GRAFITO_TEST_CLIENT_DIR").ok_or("fixture dir missing")?);
+    let log=std::fs::File::create(dir.join("xclip.log"))?;
+    fixture.child=Some(Command::new("/usr/bin/python3").arg(root.join("x11_clipboard_probe.py")).current_dir(&dir)
+        .env("DISPLAY",display).env("XAUTHORITY",auth).env("XDG_RUNTIME_DIR",&dir).env_remove("WAYLAND_DISPLAY")
+        .stdout(log.try_clone()?).stderr(log).spawn()?);
+    wait_marker(&mut server,"xclip-started.ok")?;
+    let deadline=Instant::now()+Duration::from_secs(6);
+    while server.surfaces!=1||server.focused_rect().is_none(){cycle(&mut server)?;assert!(Instant::now()<deadline,"X clipboard surface not mapped");}
+    let focus=|s:&mut grafito_wayland_lab::native::NativeSession|->Res<()>{
+        let r=s.focused_rect().ok_or("no visible X clipboard surface")?;
+        assert!(s.route(I::Move{x:(r.x()+r.width()/2) as i32,y:(r.y()+r.height()/2) as i32}));
+        assert!(s.route(I::Button{code:272,pressed:true}));assert!(s.route(I::Button{code:272,pressed:false}));
+        for _ in 0..10{cycle(s)?;}Ok(())
+    };
+    focus(&mut server)?;
+    std::fs::write(dir.join("xclip-read"),b"")?;wait_marker(&mut server,"xclip-read.ok")?;
+    server.switch(1);for _ in 0..10{cycle(&mut server)?;}assert_eq!(server.surfaces,0);
+    std::fs::write(dir.join("xclip-deny"),b"")?;wait_marker(&mut server,"xclip-deny.ok")?;
+    paste(&mut server,Some(first))?;
+    server.switch(0);for _ in 0..10{cycle(&mut server)?;}focus(&mut server)?;
+    std::fs::write(dir.join("xclip-read2"),b"")?;wait_marker(&mut server,"xclip-read2.ok")?;
+    std::fs::write(dir.join("xclip-own"),b"")?;wait_marker(&mut server,"xclip-own.ok")?;
+    // Give XFixes + TARGETS reply a complete dispatch cycle before leaving focus.
+    for _ in 0..40{cycle(&mut server)?;}
+    server.switch(1);for _ in 0..10{cycle(&mut server)?;}
+    paste(&mut server,Some(xtext))?;paste(&mut server,Some(xtext))?;
+    std::fs::write(dir.join("xclip-exit"),b"")?;
+    let deadline=Instant::now()+Duration::from_secs(6);
+    loop{cycle(&mut server)?;if let Some(status)=fixture.child.as_mut().unwrap().try_wait()?{assert!(status.success());break;}assert!(Instant::now()<deadline,"X clipboard client exit timeout");}
+    fixture.child=None;
+    for _ in 0..30{cycle(&mut server)?;}
+    paste(&mut server,None)?;
+    let _survivor=copy(&mut server,last)?;
+    paste(&mut server,Some(last))?;
+    server.stop_xwayland();paste(&mut server,Some(last))?;
+    assert!(server.start_xwayland(Some(&wrapper))?);
+    let deadline=Instant::now()+Duration::from_secs(8);
+    while server.xwayland_connection().is_none(){cycle(&mut server)?;assert!(Instant::now()<deadline,"X clipboard restart timeout");}
+    paste(&mut server,Some(last))?;server.stop_xwayland();paste(&mut server,Some(last))?;
+    println!("GRAFITO_X11_CLIPBOARD_PASS two_way_utf8=true background_denied=true owner_clear=true native_survives_restart=true scope=synthetic");
     Ok(())
 }

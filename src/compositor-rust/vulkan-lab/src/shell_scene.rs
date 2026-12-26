@@ -6,6 +6,44 @@ use crate::shell_state::{self as u, App, Rect, Shell};
 fn xy(r: Rect) -> (f32, f32, f32, f32) {
     (r.x.into(), r.y.into(), r.w.into(), r.h.into())
 }
+/// Matte graphite capsule with a single restrained rim. Its geometry is
+/// presentation only; the caller continues using the shared Shell hitboxes.
+fn chrome_capsule(s:&mut Scene, r:Rect, fill:Col, rim:Col, radius:f32){
+    let (x,y,w,h)=xy(r);
+    s.round(x,y,w,h,radius,rim);
+    s.round(x+1.,y+1.,w-2.,h-2.,(radius-1.).max(1.),fill);
+}
+fn chrome_hover(state:&Shell,r:Rect)->bool{
+    state.pointer.is_some_and(|(x,y)|r.contains(x,y))
+}
+/// Original monochrome glyphs drawn over a quiet, compact matte dock.
+/// All seven icons retain the 43x43 shared action rectangle; no fake apps.
+fn dock_symbol(s:&mut Scene,x:f32,y:f32,kind:usize,fg:Col){
+    let cx=x+21.5;let cy=y+21.5;
+    match kind{
+        0=>{for i in 0..2{for j in 0..2{s.round(cx-10.+i as f32*12.,cy-10.+j as f32*12.,8.,8.,2.,fg);}}}
+        1=>{
+            s.path(&[[cx-12.,cy-10.],[cx+12.,cy-10.],[cx+12.,cy+10.],[cx-12.,cy+10.],[cx-12.,cy-10.]],1.65,fg);
+            s.path(&[[cx-7.,cy-4.],[cx-2.,cy],[cx-7.,cy+4.]],1.8,fg);
+            s.line([cx+2.,cy+4.],[cx+7.,cy+4.],1.7,fg);
+        }
+        2=>s.path(&[[cx-12.,cy+10.],[cx-12.,cy-9.],[cx-3.,cy-9.],[cx,cy-5.],[cx+12.,cy-5.],[cx+12.,cy+10.],[cx-12.,cy+10.]],1.8,fg),
+        3=>{
+            s.circle(cx,cy,11.5,fg);s.circle(cx,cy,9.5,c(0x151921));
+            s.tri([[cx+6.,cy-7.],[cx+2.,cy+2.],[cx-7.,cy+6.]],[fg,c(0xd7ceef),fg]);
+        }
+        4=>{
+            s.path(&[[cx-9.,cy-13.],[cx+4.,cy-13.],[cx+9.,cy-8.],[cx+9.,cy+13.],[cx-9.,cy+13.],[cx-9.,cy-13.]],1.6,fg);
+            s.path(&[[cx+4.,cy-13.],[cx+4.,cy-8.],[cx+9.,cy-8.]],1.2,fg);
+            for yy in [-3.,2.,7.]{s.line([cx-5.,cy+yy],[cx+5.,cy+yy],1.4,fg);}
+        }
+        5=>s.path(&[[cx-13.,cy],[cx-7.,cy],[cx-4.,cy-9.],[cx+2.,cy+10.],[cx+6.,cy],[cx+13.,cy]],1.9,fg),
+        _=>{
+            for i in 0..8{let t=i as f32*PI/4.;s.line([cx+t.cos()*8.5,cy+t.sin()*8.5],[cx+t.cos()*12.,cy+t.sin()*12.],3.2,fg);}
+            s.circle(cx,cy,9.0,fg);s.circle(cx,cy,5.0,c(0x151921));
+        }
+    }
+}
 fn panel_tile(s: &mut Scene, r: Rect, title: &str, status: &str, enabled: bool, accent: Col) {
     let (x, y, w, h) = xy(r);
     s.glass_round(
@@ -14,7 +52,7 @@ fn panel_tile(s: &mut Scene, r: Rect, title: &str, status: &str, enabled: bool, 
         w,
         h,
         12.,
-        c(if enabled { 0x293d42 } else { 0x20262d }),
+        c(if enabled { 0x202f35 } else { 0x171b23 }),
     );
     s.round(
         x + 13.,
@@ -692,111 +730,72 @@ pub fn render_shell_into(
     s.background_end=s.vertices.len() as u32;
     if !state.full() {
         let start=s.vertices.len() as u32;
-        s.round(0., 0., W, 40., 0., c(0x10151d));
-        s.rect(0., 39., W, 1., c(0x29333d));
-        if state.prisma {
-            super::prisma::brand(s, super::prisma::hue(state));
-        } else {
-            s.round(17., 8., 24., 24., 7., c(0x35464a));
-            s.center(29., 25., "G", 15., true, accent);
+        // Full strip remains opaque, preserving maximized edge behavior.
+        // Compact groups are inset rather than moving any existing hit region.
+        s.rect(0.,0.,W,40.,c(0x10151d));
+        s.rect(0.,39.,W,1.,c(0x28303b));
+        chrome_capsule(s,Rect::new(12,5,119,30),c(0x171d27),c(0x292f3a),9.);
+        if state.prisma {super::prisma::brand(s,super::prisma::hue(state));}
+        else{
+            s.round(17.,8.,24.,24.,7.,c(0x27363d));s.center(29.,25.,"G",15.,true,accent);
         }
-        s.text(51., 26., "Grafito", 16., true, white);
-        s.text(144., 26., "Escritorio", 13., false, muted);
-        if state.window_menu {
-            s.round(213., 5., 100., 30., 8., c(0x3a4b53));
+        s.text(51.,25.,"Grafito",15.,true,white);
+        s.text(144.,25.,"Escritorio",12.,false,muted);
+        let menu_hot=chrome_hover(state,u::WINDOWS_MENU);
+        if state.window_menu||menu_hot{
+            chrome_capsule(s,u::WINDOWS_MENU,c(0x242b37),if state.window_menu{a(accent,0.48)}else{c(0x3b4653)},8.);
         }
-        s.text(
-            226.,
-            26.,
-            &state.real_status.map(|r|format!("Ventanas {}",r.windows)).unwrap_or_else(||"Ventanas".into()),
-            13.,
-            state.window_menu,
-            if state.window_menu { accent } else { muted },
-        );
-        s.round(427., 5., 340., 30., 9., c(0x171d26));
-        for i in 0..9 {
-            let (x, y, w, h) = xy(u::workspace_rect(i));
-            if i == state.active as usize {
-                s.round(x, y, w, h, 7., c(0x24343e));
-                if state.prisma {
-                    s.round(
-                        x + 6.,
-                        y + h - 3.,
-                        w - 12.,
-                        2.,
-                        1.,
-                        super::prisma::hue(state),
-                    );
-                }
+        s.text(226.,25.,&state.real_status.map(|r|format!("Ventanas {}",r.windows)).unwrap_or_else(||"Ventanas".into()),
+            12.,state.window_menu,if state.window_menu{accent}else{muted});
+
+        chrome_capsule(s,Rect::new(325,5,88,30),c(0x151a22),c(0x2b3441),9.);
+        s.center(369.,25.,clock,14.,true,white);
+        chrome_capsule(s,Rect::new(427,5,340,30),c(0x121720),c(0x2c3440),10.);
+        for i in 0..9{
+            let rr=u::workspace_rect(i);let (x,y,w,h)=xy(rr);
+            let active=i==state.active as usize;
+            let occupied=state.occupied(i);
+            let hot=chrome_hover(state,rr);
+            if active||hot{
+                s.round(x,y,w,h,7.,c(if active{0x24333c}else{0x212835}));
             }
-            s.center(
-                x + w / 2.,
-                y + 16.,
-                &format!("{:02}", i + 1),
-                11.,
-                true,
-                if i == state.active as usize {
-                    accent
-                } else {
-                    muted
-                },
-            );
-            if state.occupied(i) {
-                s.circle(x + w / 2., y + h - 3., 1.8, accent);
+            s.center(x+w/2.,y+15.,&format!("{:02}",i+1),11.,active,
+                if active{accent}else if occupied{white}else{c(0x8793a2)});
+            if active{
+                s.round(x+8.,y+h-4.,w-16.,2.,1.,accent);
+            }else if occupied{
+                s.circle(x+w/2.,y+h-3.,1.6,c(0xa49ac6));
             }
         }
-        s.text(335., 26., clock, 14., true, white);
+        // Only actual system readings are shown here; unknowns stay explicit.
         if let Some(r)=state.real_status{
+            chrome_capsule(s,Rect::new(780,6,106,28),c(0x171d27),c(0x2b3441),8.);
             let text=match(r.cpu,r.ram_mib){
                 (Some(cpu),Some(ram))=>format!("{}% · {}M",cpu,ram),
                 (None,Some(ram))=>format!("CPU -- · {}M",ram),
                 _=>"CPU/RAM --".into(),
             };
             s.center(833.,24.,&text,10.,true,muted);
-        } else if state.stacked_count() > 0 {
-            s.round(780., 7., 106., 26., 7., c(0x483a26));
-            s.center(
-                833.,
-                24.,
-                &format!("+{} agrupadas", state.stacked_count()),
-                11.,
-                true,
-                c(0xf5d39a),
-            );
+        }else if state.stacked_count()>0{
+            chrome_capsule(s,u::STACK_BADGE,c(0x312a21),c(0x584431),8.);
+            s.center(833.,24.,&format!("+{} agrupadas",state.stacked_count()),11.,true,c(0xf5d39a));
         }
-        s.round(900., 9., 83., 22., 6., c(0x26343d));
-        s.center(941., 24., &state.physical_mode.map(|(w,h,_)|format!("{w}x{h}")).unwrap_or_else(||"VULKAN".into()), 10., true, accent);
-        s.text(
-            1000.,
-            26.,
-            &state.physical_mode.map(|(_,_,hz)|format!("{hz} Hz")).unwrap_or_else(||if state.gaming{"JUEGO".into()}else{"LAB".into()}),
-            12.,
-            true,
-            muted,
-        );
-        s.circle(1085., 20., 3., accent);
-        s.text(1096., 26., "ULTRA", 12., true, white);
-        let (px, py, pw, ph) = xy(u::PANEL_BUTTON);
-        s.round(
-            px,
-            py,
-            pw,
-            ph,
-            9.,
-            if state.panel {
-                c(0x3d4e56)
-            } else {
-                c(0x252f38)
-            },
-        );
-        s.center(
-            px + pw / 2.,
-            py + 20.,
-            "Controles",
-            12.,
-            true,
-            if state.panel { accent } else { white },
-        );
+        chrome_capsule(s,Rect::new(898,6,166,28),c(0x171d27),c(0x2b3441),8.);
+        s.center(941.,24.,&state.physical_mode.map(|(w,h,_)|format!("{w}x{h}")).unwrap_or_else(||"VULKAN".into()),10.,true,accent);
+        s.rect(990.,13.,1.,14.,c(0x3b4554));
+        s.center(1027.,25.,&state.physical_mode.map(|(_,_,hz)|format!("{hz} Hz")).unwrap_or_else(||if state.gaming{"JUEGO".into()}else{"LAB".into()}),11.,true,muted);
+        s.circle(1085.,20.,3.,accent);s.text(1096.,25.,"ULTRA",11.,true,white);
+        let (px,py,pw,_)=xy(u::PANEL_BUTTON);
+        let controls_hot=chrome_hover(state,u::PANEL_BUTTON);
+        chrome_capsule(s,u::PANEL_BUTTON,c(if state.panel{0x23343b}else if controls_hot{0x242b37}else{0x171d27}),
+            if state.panel{a(accent,0.5)}else{c(0x35404d)},9.);
+        // Two tiny sliders are an explicit controls glyph, not another action.
+        let fg=if state.panel{accent}else{muted};
+        s.line([px+11.,py+11.],[px+24.,py+11.],1.2,fg);
+        s.circle(px+15.,py+11.,2.0,fg);
+        s.line([px+11.,py+18.],[px+24.,py+18.],1.2,fg);
+        s.circle(px+20.,py+18.,2.0,fg);
+        s.center(px+pw/2.+10.,py+20.,"Controles",11.,true,if state.panel{accent}else{white});
         s.top_range=(start,s.vertices.len() as u32-start);
     }
     let visible = state.layout_view();
@@ -919,8 +918,12 @@ pub fn render_shell_into(
         let start=s.vertices.len() as u32;
         let (dx, dy, dw, dh) = xy(u::DOCK);
         let glass=s.glass;s.glass=false; // Dock has its own restrained matte material.
-        s.round(dx, dy, dw, dh, 20., c(0x303a46));
-        s.round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x10151c));
+        // The visual tray is 59px high within the unchanged 65px action band.
+        // A shallow black shadow and one fine rim are cheap geometry, not blur.
+        s.round(dx+2.,dy+5.,dw-4.,dh-4.,18.,a(c(0x000000),0.34));
+        s.round(dx,dy+3.,dw,dh-6.,18.,c(0x353d49));
+        s.round(dx+1.,dy+4.,dw-2.,dh-8.,17.,c(0x10141c));
+        s.rect(dx+24.,dy+4.,dw-48.,1.,a(c(0x8a96ad),0.18));
         let hover = state.hovered();
         let entries = state.window_entries();
         for i in 0..7 {
@@ -936,31 +939,14 @@ pub fn render_shell_into(
             } else {
                 0.
             };
-            if state.prisma {
-                s.round(
-                    x - 1.,
-                    y - lift - 1.,
-                    45.,
-                    45.,
-                    12.,
-                    a(
-                        super::prisma::hue(state),
-                        if focused { 0.52 } else { 0.06 },
-                    ),
-                );
+            let hot=hover==Some(i);
+            let present=real.map_or_else(||entries.iter().any(|(w,_)|w.app==u::APPS[i]),|r|r.count>0);
+            let tint=c([0x8dd4cc,0xc6d4e5,0xa4b8e4,0xc5b3e7,0xbcb3df,0x9ec9b9,0xc2cbd8][i]);
+            if focused||hot||present{
+                s.round(x+2.,y-lift+2.,39.,39.,11.,if focused{a(accent,0.65)}else{c(0x333e4e)});
+                s.round(x+3.,y-lift+3.,37.,37.,10.,c(if hot{0x252c38}else{0x151921}));
             }
-            s.icon(
-                x,
-                y - lift,
-                i as u8,
-                if state.prisma {
-                    [0x182e33,0x1d2734,0x1b2c3c,0x2b2439,0x2a263c,0x1c302d,0x242c38][i]
-                } else {
-                    [
-                        0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
-                    ][i]
-                },
-            );
+            dock_symbol(s,x,y-lift,i,if focused{accent}else{tint});
             let status = if let Some(r)=real{
                 if r.focused{Some(u::WindowStatus::Focused)}
                 else if r.count==0{None}
@@ -978,31 +964,35 @@ pub fn render_shell_into(
             };
             match status {
                 Some(u::WindowStatus::Focused) => {
-                    s.round(x + 13.5, dy + 55., 16., 5., 2.5, indicator)
+                    s.round(x+13.5,dy+55.,16.,3.,1.5,indicator)
                 }
                 Some(u::WindowStatus::Minimized) => {
-                    s.circle(x + 21.5, dy + 58., 3.5, indicator);
-                    s.circle(x + 21.5, dy + 58., 1.9, c(0x26343e));
+                    s.circle(x+21.5,dy+56.5,3.,indicator);
+                    s.circle(x+21.5,dy+56.5,1.5,c(0x10141c));
                 }
-                Some(_) => s.circle(x + 21.5, dy + 58., 3., indicator),
-                None if i == 6 && state.panel => s.circle(x + 21.5, dy + 58., 3., indicator),
+                Some(_) => s.circle(x+21.5,dy+56.5,2.2,indicator),
+                None if i == 6 && state.panel => s.circle(x+21.5,dy+56.5,2.2,indicator),
                 _ => {}
             }
-            if let Some(r)=real.filter(|r|r.count>1){s.text(x+34.,y-lift-1.,&r.count.to_string(),10.,true,white);}
+            if let Some(r)=real.filter(|r|r.count>1){
+                let count=if r.count>9{"9+".into()}else{r.count.to_string()};
+                s.round(x+29.,y-lift-3.,16.,14.,5.,c(0x3b324c));
+                s.center(x+37.,y-lift+7.,&count,9.,true,c(0xe0d2f7));
+            }
             if hover == Some(i) {
                 let label = u::APPS[i].label();
                 let tw = s
                     .text_width(label, 13., true)
                     .max(s.text_width(detail, 11., false))
                     + 30.;
-                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 10., c(0x35414e));
-                s.round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 9., c(0x181f28));
+                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 10., c(0x3a4657));
+                s.round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 9., c(0x10151e));
                 s.center(x + 21.5, dy - 36., label, 13., true, white);
                 s.center(x + 21.5, dy - 19., detail, 11., false, indicator);
             }
         }
-        s.rect(dx + 69., dy + 15., 1., 33., c(0x52606b));
-        s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
+        s.rect(dx+69.,dy+19.,1.,24.,c(0x394454));
+        s.rect(dx+287.,dy+19.,1.,24.,c(0x394454));
         s.glass=glass;
         s.dock_range=(start,s.vertices.len() as u32-start);
     }
@@ -1036,6 +1026,26 @@ mod tests {
                 .iter()
                 .zip(&b.vertices)
                 .all(|(x, y)| x.pos == y.pos && x.color == y.color && x.uv == y.uv)
+    }
+    #[test]
+    fn graphite_chrome_keeps_shared_hitboxes_and_mesh_budget(){
+        let mut state=Shell::empty();state.prisma=true;state.panel=false;
+        let mut scene=build_shell(&state,None,"19:31");
+        assert!(scene.top_range.1>0&&scene.dock_range.1>0);
+        assert!(scene.top_range.1<40_000&&scene.dock_range.1<20_000);
+        assert!(scene.vertices.len()<300_000);
+        for scale in [1.,1.5,2.]{
+            scene.set_raster_scale(scale);render_shell_into(&mut scene,&state,None,None,"19:31");
+            assert!(scene.vertices.len()<300_000);
+            assert!(scene.vertices.iter().all(|v|v.pos.iter().all(|x|x.is_finite())&&v.color.iter().all(|x|x.is_finite())));
+        }
+        for i in 0..9{let r=u::workspace_rect(i);state.dispatch(u::Event::Click(r.x+r.w/2,r.y+r.h/2));assert_eq!(state.active as usize,i);}
+        for i in 0..7{
+            let r=u::dock_rect(i);state.dispatch(u::Event::Move(r.x+r.w/2,r.y+r.h/2));
+            assert_eq!(state.hovered(),Some(i));
+            let hovered=build_shell(&state,None,"19:31");assert!(hovered.dock_range.1>0&&hovered.dock_range.1<20_000);
+        }
+        let p=u::PANEL_BUTTON;state.dispatch(u::Event::Click(p.x+p.w/2,p.y+p.h/2));assert!(state.panel);
     }
     #[test]
     fn retained_scene_reuses_glyphs_and_preserves_pixels() {

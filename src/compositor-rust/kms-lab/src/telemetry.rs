@@ -1,6 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Point-in-time kernel metrics. No helper daemon, GPU polling or process scans.
 use std::{fs,time::{Instant,Duration}};
+/// /proc/uptime is monotonic boot time, shared with the supervisor.
+fn uptime_ms(text:&str)->Option<u64>{
+    let (whole,frac)=text.split_whitespace().next()?.split_once('.')?;
+    if frac.len()!=2{return None;}
+    whole.parse::<u64>().ok()?.checked_mul(1000)?.checked_add(frac.parse::<u64>().ok()?.checked_mul(10)?)
+}
+pub fn startup_mark(stage:&str) {
+    if let Some(start)=std::env::var("GRAFITO_BOOT_START_MS").ok().and_then(|v|v.parse::<u64>().ok()).filter(|n|*n>0){
+        if let Some(elapsed)=fs::read_to_string("/proc/uptime").ok().and_then(|s|uptime_ms(&s)).and_then(|now|now.checked_sub(start)){
+            println!("GRAFITO_STARTUP_STAGE stage={stage} elapsed_ms={elapsed} clock=boottime");
+        }
+    }
+}
 pub struct Sampler{
     next:Instant,
     next_pss:Instant,
@@ -66,6 +79,7 @@ impl Sampler{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn uptime_precision(){assert_eq!(uptime_ms("12.34 56.78"),Some(12340));assert_eq!(uptime_ms("bad"),None);assert_eq!(uptime_ms("1.2"),None);}
     #[test]fn parse_kernel_metrics(){
         assert_eq!(cpu("cpu 10 0 5 50 2 1 1 0 99 9\ncpu0 0"),Some((69,52)));
         assert_eq!(kb("MemTotal: 10240 kB\nMemAvailable: 5120 kB","MemAvailable"),Some(5120));

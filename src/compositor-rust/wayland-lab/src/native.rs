@@ -106,6 +106,8 @@ impl NativeSession {
             native_chrome: true,
             #[cfg(feature = "xwayland")]
             x11: x11::X11State::new(&dh, false),
+            #[cfg(feature="xwayland")]
+            clipboard_bridge:x11::ClipboardBridge::default(),
             policy: Desktop::default(),
             windows: vec![],
             next_id: 1,
@@ -210,6 +212,7 @@ impl NativeSession {
     #[cfg(feature = "xwayland")]
     pub fn stop_xwayland(&mut self){
         if self.xloop.is_none(){return;}
+        self.state.drop_x11_clipboard();
         self.state.clear_x11_windows();
         if let Some(mut loop_)=self.xloop.take(){loop_.shutdown(&mut self.state,&mut self.display);}
         self.xstarted=None;

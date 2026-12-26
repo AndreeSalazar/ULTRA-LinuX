@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""ULTRA Sonido: graves, ecualizador y 3D para todo el escritorio (UID 1000).
+"""ULTRA Sonido: graves, ecualizador y espacio estereo para todo el escritorio (UID 1000).
 
     ultra-sonido preparar          escribe el filtro de PipeWire con lo guardado (antes de pipewire)
     ultra-sonido panel             abre o cierra el panel (Super+A o Super+Ctrl+A)
@@ -18,6 +18,7 @@ import fcntl
 import json
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -26,6 +27,7 @@ import time
 
 HOME = Path(os.environ.get('HOME', '/home/ultra'))
 STATE = HOME/'.config/ultra/sonido.json'
+MASTER_STATE = HOME/'.config/ultra/audio-salida.json'
 PW_CONF = HOME/'.config/pipewire/pipewire.conf.d/ultra-sonido.conf'
 EWW_DIR = HOME/'.cache/ultra/sonido-eww'
 EWW_SRC = Path('/etc/ultra')
@@ -297,7 +299,116 @@ def status(state=None):
         message = 'Ajustes aplicados · esperando audio en la salida principal'
     else:
         message = 'Audio pasando por ULTRA Sonido'
-    return dict(state, motor=bool(node), mensaje=message, dispositivo=device_name, volumen=vol, silencio=muted)
+    return dict(state, motor=bool(node), mensaje=message, dispositivo=device_name, volumen=vol, silencio=muted, aplicado=matches(expected,actual), enlace_activo=linked, limitador=("limite:Input gain (dB)" in actual and "limite:Limit (dB)" in actual))
+
+
+
+# ---------- real output and bounded gain ----------
+def wp(*args):
+    return subprocess.run(['wpctl', *args], capture_output=True, text=True,
+                          timeout=3, check=True).stdout
+
+
+def sinks(objects):
+    found = []
+    for obj in objects:
+        if obj.get('type') != 'PipeWire:Interface:Node': continue
+        info = obj.get('info') or {}
+        props = info.get('props') or {}
+        name = props.get('node.name')
+        ident = obj.get('id')
+        if (props.get('media.class') != 'Audio/Sink' or not isinstance(name, str)
+                or name in (NODE, NODE+'.salida') or not isinstance(ident, int)): continue
+        position = props.get('audio.position', [])
+        if isinstance(position, str):
+            position = re.findall(r'[A-Z][A-Z0-9]*', position)
+        if not isinstance(position, list): position = []
+        found.append(dict(id=ident, name=name, description=str(props.get('node.description', name))[:100],
+                          channels=position))
+    return found
+
+
+def default_sink(available):
+    match = re.search(r'^\s*id\s+(\d+),', wp('inspect','@DEFAULT_AUDIO_SINK@'), re.M)
+    if not match: raise ValueError('No se identifico la salida predeterminada')
+    node = next((x for x in available if x['id'] == int(match[1])), None)
+    if not node: raise ValueError('Salida predeterminada no identificada entre los dispositivos')
+    return node
+
+
+def node_volume(node):
+    raw = wp('get-volume', str(node['id']))
+    match = re.search(r'Volume:\s*([0-9.]+)', raw)
+    if not match: raise ValueError('Nivel real no disponible')
+    value = float(match[1])*100
+    if not math.isfinite(value): raise ValueError('Nivel no valido')
+    return round(value,1), 'MUTED' in raw
+
+
+def remembered():
+    try:
+        if MASTER_STATE.is_file() and not MASTER_STATE.is_symlink() and MASTER_STATE.stat().st_size <= 4096:
+            data = json.loads(MASTER_STATE.read_text())
+            if isinstance(data,dict): return data
+    except (ValueError,OSError): pass
+    return {}
+
+
+def persist_master(node):
+    value, mute = node_volume(node)
+    atomic(MASTER_STATE, json.dumps(dict(name=node['name'],volume=value,muted=mute),sort_keys=True)+'\n')
+
+
+def master_state():
+    available = sinks(dump())
+    result = dict(salidas=available, seleccionado=None, disponible=False,
+                  volumen=None, silencio=False, guardado=remembered().get('name'), hrtf_verificado=False)
+    try:
+        node = default_sink(available)
+        value,mute = node_volume(node)
+        result.update(seleccionado=node['name'], disponible=True, volumen=value, silencio=mute)
+    except (ValueError,OSError,subprocess.SubprocessError): pass
+    result['efectos'] = status()
+    return result
+
+
+def select_sink(name):
+    available = sinks(dump())
+    node = next((x for x in available if x['name']==name),None)
+    if not node: raise ValueError('Salida no disponible')
+    wp('set-default',str(node['id']))
+    for _ in range(4):
+        try:
+            current = default_sink(sinks(dump()))
+            if current['name']==name:
+                persist_master(current)
+                return
+        except (ValueError,OSError,subprocess.SubprocessError): pass
+        time.sleep(.05)
+    raise ValueError('WirePlumber no confirmo la salida')
+
+
+def master(args):
+    if args not in (['subir'],['bajar'],['silencio']) and not (
+            len(args) in (2,3) and args[0]=='valor' and (len(args)==2 or args[2]=='amplificar')):
+        raise ValueError('maestro subir|bajar|silencio|valor N [amplificar]')
+    node = default_sink(sinks(dump()))
+    ident = str(node['id'])
+    if args == ['silencio']:
+        wp('set-mute',ident,'toggle')
+    elif args == ['subir']:
+        value,_ = node_volume(node)
+        if value >= 100: return  # Do not amplify or clamp down a manually boosted sink.
+        wp('set-volume','-l','1.0',ident,'5%+')
+    elif args == ['bajar']:
+        wp('set-volume',ident,'5%-')
+    else:
+        cap = 500 if len(args)==3 else 100
+        value = float(args[1])
+        if not math.isfinite(value) or not 0 <= value <= cap:
+            raise ValueError('Fuera de rango: amplificacion requiere permiso explicito')
+        wp('set-volume','-l',str(cap/100),ident,f'{value/100:.4f}')
+    persist_master(node)
 
 
 # ---------- panel eww ----------
@@ -338,6 +449,22 @@ def notify(text):
     except (OSError, subprocess.SubprocessError): pass
 
 
+def parse_eq(args):
+    """Validate all named controls before touching saved state or PipeWire."""
+    pairs = {}
+    for argument in args:
+        key, separator, value = argument.partition('=')
+        if not separator or key not in RANGES or key in pairs:
+            raise ValueError('Control de audio desconocido o duplicado')
+        number = float(value)
+        low, high, _ = RANGES[key]
+        if not math.isfinite(number) or not low <= number <= high:
+            raise ValueError('Control fuera de rango: '+key)
+        pairs[key] = clamp(key, number)
+    if not pairs: raise ValueError('Sin controles')
+    return pairs
+
+
 def change(action, args):
     STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with STATE.with_suffix('.lock').open('a') as lock:
@@ -348,6 +475,8 @@ def change(action, args):
             state['perfil'] = 'personal'
         elif action == 'perfil':
             state.update(PROFILES[args[1]], perfil=args[1], activo=True)
+        elif action == 'mezcla':
+            state.update(parse_eq(args[1:]), perfil='personal')
         else:
             state['activo'] = {'alternar': not state['activo'], 'activar': True, 'desactivar': False}[action]
         save(state)
@@ -362,9 +491,13 @@ def main():
         atomic(PW_CONF, graph(load(), LIMITER.is_file()), 0o644)
     elif action == 'panel': panel()
     elif action == 'estado': print(json.dumps(status()))
+    elif action == 'audio-estado' and len(args)==1: print(json.dumps(master_state()))
+    elif action == 'salida' and len(args)==2: select_sink(args[1])
+    elif action == 'maestro': master(args[1:])
     elif action == 'escuchar': listen()
     elif (action == 'poner' and len(args) == 3 and args[1] in RANGES
           or action == 'perfil' and len(args) == 2 and args[1] in PROFILES
+          or action == 'mezcla' and len(args) > 1
           or action in ('alternar', 'activar', 'desactivar') and len(args) == 1):
         if not change(action, args) and action != 'poner':
             notify('Ajustes guardados. El panel indica si el filtro está disponible.')

@@ -123,6 +123,8 @@ struct State {
     seat: Seat<State>,
     cursor_image: CursorImageStatus,
     _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState,
+    #[cfg(feature="xwayland")]
+    clipboard_bridge: x11::ClipboardBridge,
     _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState,
     data_device: DataDeviceState,
     primary:PrimarySelectionState,
@@ -718,7 +720,18 @@ impl SeatHandler for State {
     }
 }
 impl SelectionHandler for State {
-    type SelectionUserData = ();
+    // Unique generation per X selection; stale offers never read newer data.
+    type SelectionUserData = u64;
+    #[cfg(feature="xwayland")]
+    fn new_selection(&mut self, target:smithay::wayland::selection::SelectionTarget,
+                     source:Option<smithay::wayland::selection::SelectionSource>,_seat:Seat<Self>){
+        self.native_clipboard_changed(target,source);
+    }
+    #[cfg(feature="xwayland")]
+    fn send_selection(&mut self,target:smithay::wayland::selection::SelectionTarget,
+                      mime:String,fd:std::os::fd::OwnedFd,_seat:Seat<Self>,generation:&u64){
+        self.x11_clipboard_send(target,mime,fd,*generation);
+    }
 }
 impl DataDeviceHandler for State {
     fn data_device_state(&self) -> &DataDeviceState {
@@ -1155,6 +1168,8 @@ pub fn run() -> Result<()> {
         status_path: shell_status.then(|| capture.with_file_name("grafito-status.json")),
         #[cfg(feature = "xwayland")]
         x11: x11::X11State::new(&dh, use_x11),
+        #[cfg(feature="xwayland")]
+        clipboard_bridge:x11::ClipboardBridge::default(),
         policy: Desktop::default(),
         windows: vec![],
         next_id: 1,

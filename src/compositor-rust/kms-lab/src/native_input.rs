@@ -27,6 +27,9 @@ pub struct Live {
     dirty: bool,
     exit: bool,
     dropped: [bool; 32],
+    held:[[u8;96];32],
+    blocked:[[u8;96];32],
+    forwarded:[bool;768],
     clock: Instant,
     capture: bool,
     persistent:bool,
@@ -60,7 +63,7 @@ impl Live {
             shift_keys: 0,
             dirty: true,
             exit: false,
-            dropped: [false; 32],
+            dropped: [false; 32],held:[[0;96];32],blocked:[[0;96];32],forwarded:[false;768],
             clock: Instant::now(),
             capture: false,
             screenshot_requested:false,
@@ -141,21 +144,52 @@ impl Live {
         u8::from(self.super_keys!=0)*shortcut_map::SUPER|u8::from(self.shift_keys!=0)*shortcut_map::SHIFT|
         u8::from(self.alt_keys!=0)*shortcut_map::ALT|u8::from(self.ctrl_keys!=0)*shortcut_map::CTRL
     }
+    // evdev queue overrun: discard unreliable relative packets, cancel queued
+    // global actions, release only keys/buttons previously forwarded, and
+    // suppress held keys until their real release. Never invent a press on
+    // resync (it could launch an app, close a window or type into a client).
+    fn reset_after_drop(&mut self,i:usize){
+        use ultra_compositor_core::input::InputEvent as I;
+        self.dropped[i]=true;
+        self.blocked=self.held;
+        self.events.retain(|e|matches!(e,PhysicalEvent::Logical(_)));
+        let mut released=0u32;
+        for code in 1..768{
+            if self.forwarded[code]{
+                self.forwarded[code]=false;released+=1;
+                let event=if (272..=279).contains(&code){I::Button{code:code as u16,pressed:false}}
+                    else{I::Key{code:code as u16,pressed:false}};
+                self.events.push(PhysicalEvent::Logical(event));
+            }
+        }
+        self.super_keys=0;self.shift_keys=0;self.alt_keys=0;self.ctrl_keys=0;
+        self.launch_keys.fill(false);self.edge_buttons=0;self.launches=0;self.extra=0;
+        self.dock_clicked=0;self.screenshot_requested=false;self.scroll=(0,0);
+        self.raw_motion.fill((0,0));self.adjusted_motion.fill((0,0));
+        self.remainder=(0,0);
+        // Report counts only, never actual keycodes or text.
+        eprintln!("GRAFITO_INPUT_OVERRUN recovered_immediately=false release_count={released} session_preserved=true");
+    }
+    fn resync_keys(&mut self,i:usize,bits:[u8;96]){
+        self.held[i]=bits;self.blocked[i]=bits;
+        eprintln!("GRAFITO_INPUT_RESYNC_PASS scope=key_state suppressed_held=true");
+    }
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
-        if kind == 0 && code == 3 {
-            if self.persistent {self.exit=true;return;}
-            self.dropped[i] = true;
-            self.super_keys = 0;
-            self.shift_keys = 0;
-            self.alt_keys=0;self.ctrl_keys=0;self.launch_keys.fill(false);
-            self.raw_motion[i]=(0,0);self.adjusted_motion[i]=(0,0);
+        if kind==0&&code==3{
+            self.reset_after_drop(i);
             return;
         }
         if self.dropped[i] {
-            if kind == 0 && code == 0 {
-                self.dropped[i] = false;
-            }
+            if kind == 0 && code == 0 {self.dropped[i]=false;}
             return;
+        }
+        if kind==1&&code<768 {
+            let byte=code as usize/8;let bit=1u8<<(code%8);
+            if value==0{self.held[i][byte]&=!bit;}else if value==1{self.held[i][byte]|=bit;}
+            if self.blocked[i][byte]&bit!=0{
+                if value==0{self.blocked[i][byte]&=!bit;}
+                return;
+            }
         }
         if self.persistent&&kind==1&&code<768{
             let idx=code as usize;
@@ -174,7 +208,7 @@ impl Live {
                         shortcut_map::Action::Launch(flags)=>self.launches|=flags,
                         shortcut_map::Action::Extra(code)=>self.extra|=shortcut_map::extra_bit(code),
                         shortcut_map::Action::Screenshot=>self.screenshot_requested=true,
-                        shortcut_map::Action::Exit=>self.exit=true,
+                        shortcut_map::Action::Exit=>{println!("GRAFITO_SESSION_INPUT_EXIT reason=shortcut");self.exit=true;},
                     }
                     return;
                 }
@@ -208,6 +242,7 @@ impl Live {
                 _ => None,
             };
             if let Some(event) = event {
+                if kind==1&&code<768&&(value==0||value==1){self.forwarded[code as usize]=value==1;}
                 self.events.push(PhysicalEvent::Logical(event));
             }
         }
@@ -297,7 +332,18 @@ impl Live {
                     )
                 };
                 if n == size as isize {
+                    let resync=self.dropped[i]&&ev.type_==0&&ev.code==0;
                     self.event(i, ev.type_, ev.code, ev.value);
+                    if resync{
+                        // EVIOCGKEY(96), Linux x86_64: all 768 supported key codes.
+                        let mut bits=[0u8;96];
+                        if unsafe{libc::ioctl(f.as_raw_fd(),0x80604518u64,bits.as_mut_ptr())}>=0{
+                            self.resync_keys(i,bits);
+                        }else{
+                            // Keep conservative release quarantine; no synthetic presses.
+                            eprintln!("GRAFITO_INPUT_RESYNC_QUERY_FAIL session_preserved=true");
+                        }
+                    }
                     if self.exit {
                         return Ok(false);
                     }
@@ -407,6 +453,30 @@ mod tests {
         assert_eq!(s.shell.pointer, Some((1279, 360)));
         s.event(0, 1, 1, 1);
         assert!(s.exit);
+    }
+    #[test]
+    fn dropped_input_recovers_without_exit_or_phantom_shortcuts(){
+        use ultra_compositor_core::input::InputEvent as I;
+        let mut l=Live::new();l.persistent();l.capture_events();
+        l.event(0,1,125,1);l.event(0,1,18,1); // Super+E queued, not yet dispatched
+        l.event(1,1,272,1);
+        assert_eq!(l.launches,2);let _=l.drain_events().count();
+        l.event(1,2,0,500);
+        l.event(0,0,3,0); // evdev SYN_DROPPED
+        assert!(!l.exit);assert_eq!(l.launches,0);
+        let releases=l.drain_events().collect::<Vec<_>>();
+        assert!(releases.contains(&I::Key{code:125,pressed:false}));
+        assert!(releases.contains(&I::Button{code:272,pressed:false}));
+        assert!(releases.iter().all(|e|matches!(e,I::Key{pressed:false,..}|I::Button{pressed:false,..})));
+        l.event(0,1,50,1); // ignored until SYN_REPORT
+        l.event(0,0,0,0);
+        let mut actual=[0u8;96];actual[125/8]|=1<<(125%8);actual[42/8]|=1<<(42%8);
+        l.resync_keys(0,actual); // physical modifiers still held
+        l.event(0,1,125,2);l.event(0,1,50,1);assert!(!l.exit);
+        l.event(0,1,50,0);l.event(0,1,125,0);l.event(0,1,42,0);
+        l.event(1,1,272,0); // quarantined old pressed button, no new action
+        l.event(0,1,125,1);l.event(0,1,18,1);
+        assert_eq!(l.launches,2);assert!(!l.exit);
     }
     #[test]
     fn persistent_exit_and_real_launch(){

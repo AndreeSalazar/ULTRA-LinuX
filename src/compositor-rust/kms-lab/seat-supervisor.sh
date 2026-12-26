@@ -5,8 +5,25 @@ set -euo pipefail
 [[ $(id -u) == 0 && $(id -u ultra) == 1000 && $(id -g ultra) == 1000 ]] || exit 2
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
+# Monotonic host boot time (10 ms resolution), no extra resident processes.
+mono_ms() {
+    local up whole frac
+    read -r up _ < /proc/uptime || return 1
+    [[ $up =~ ^[0-9]+\.[0-9][0-9]$ ]] || return 1
+    IFS=. read -r whole frac <<< "$up"
+    printf '%s' "$((10#$whole * 1000 + 10#$frac * 10))"
+}
+GRAFITO_BOOT_START_MS=$(mono_ms || printf 0)
+last_startup=$GRAFITO_BOOT_START_MS
+mark_startup() {
+    local now; now=$(mono_ms) || return 0
+    (( GRAFITO_BOOT_START_MS > 0 && now >= last_startup )) || return 0
+    printf 'GRAFITO_STARTUP_STAGE stage=%s elapsed_ms=%s delta_ms=%s clock=boottime\n' "$1" "$((now-GRAFITO_BOOT_START_MS))" "$((now-last_startup))"
+    last_startup=$now
+}
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == ab1090187cf51323aa4a9856e3ce17e1209b30ce89093cf31c2374ac710d1345 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 8441004ded0027621ce6a8390ff991dbbd5fd42995ac66f3ed6cd3d2d00e8361 ]] || { echo 'SHA incorrecto'; exit 2; }
+mark_startup binary_verified
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -40,17 +57,21 @@ case "$profile" in
         udevadm trigger --action=add --type=subsystems
         udevadm trigger --action=add --type=devices
         udevadm settle --timeout=15
+        mark_startup udev_ready
         /usr/bin/bash /usr/local/libexec/ultra-preparar-nvidia 9>&-
         echo 'GRAFITO_NVIDIA_PREP_PASS'
+        mark_startup nvidia_ready
         /usr/bin/bash /usr/local/libexec/ultra-preparar-limites 9>&- || echo 'AMARILLO [LIMITES]: cgroup no disponible'
         # Reuse existing ULTRA device/network/storage preparation inside the private root.
         /usr/bin/bash /usr/local/libexec/ultra-preparar-red 9>&- || echo 'AMARILLO [RED]: red no disponible'
+        mark_startup networking
         /usr/bin/bash /usr/local/libexec/ultra-preparar-hora 9>&- >/run/ultra-escritorio/grafito-hora.log 2>&1 &
         for driver in snd_usb_audio snd_hda_codec_realtek snd_hda_codec_hdmi snd_hda_generic; do
             modprobe "$driver" 9>&- || echo "AMARILLO [AUDIO]: no se pudo cargar $driver"
         done
         /usr/bin/bash /usr/local/libexec/ultra-preparar-juegos 9>&- || echo 'AMARILLO [JUEGOS]: home temporal'
         /usr/bin/bash /usr/local/libexec/ultra-preparar-bibliotecas 9>&- || echo 'AMARILLO [BIBLIOTECAS]: revisar carpetas'
+        mark_startup storage_audio_modules
         ;;
     qemu)
         grep -qi QEMU /sys/class/dmi/id/sys_vendor || exit 2
@@ -58,7 +79,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.51 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.52 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -78,12 +99,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 for i in $(seq 1 50); do [[ -S /run/seatd.sock ]] && break; kill -0 "$pid" || exit 1; sleep .1; done
 [[ -S /run/seatd.sock ]] || exit 1
+mark_startup seat_ready
 probe() {
     /usr/bin/timeout --preserve-status -k 3s "${2:-20s}" /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" "$1" "$card" 9>&-
 }
 if ! probe --seat-modifiers; then echo 'GRAFITO_MODIFIERS_UNVERIFIED'; fi
+mark_startup modifiers_diagnostic
 probe --seat-test-only
 echo 'GRAFITO_KMS_TEST_ONLY_PASS'
+mark_startup atomic_diagnostic
 if probe --seat-vulkan-test; then
     echo 'GRAFITO_DMA_BRIDGE_PASS'
 else
@@ -91,6 +115,7 @@ else
     [[ $profile == qemu ]] || exit 1
 fi
 
+mark_startup vulkan_dma_diagnostic
 if [[ $profile == qemu ]]; then
     probe --seat-vm-present
     # SIGTERM must unwind the scanout and restore in the same process.
@@ -98,7 +123,8 @@ if [[ $profile == qemu ]]; then
     # D-Bus activation sees the *future* Wayland display; the compositor
     # itself must never inherit an existing graphics display. Exercise the
     # same env split with the real guarded compositor entry point.
-    /usr/bin/timeout --preserve-status -k 3s 20s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock WAYLAND_DISPLAY=grafito-live DISPLAY=:99 /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin" --seat-vm-flip "$card" 9>&-
+    mark_startup launch_qemu
+    /usr/bin/timeout --preserve-status -k 3s 20s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock GRAFITO_BOOT_START_MS="$GRAFITO_BOOT_START_MS" WAYLAND_DISPLAY=grafito-live DISPLAY=:99 /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin" --seat-vm-flip "$card" 9>&-
     echo 'GRAFITO_DBUS_ENV_SPLIT_PASS'
     echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
 else
@@ -131,9 +157,14 @@ else
     else
         echo 'GRAFITO_USERNS_SANDBOX_UNAVAILABLE: usar perfil ultra-raiz no chroot'
     fi
-    if [[ -x /usr/local/bin/ultra-sonido ]]; then
-        /usr/bin/timeout 5s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" LANG=C.UTF-8 /usr/local/bin/ultra-sonido preparar 9>&- || echo 'AMARILLO [SONIDO]: se conserva configuracion existente'
+    # Use the versioned session helper; never overwrite ultra-sonido in the stable root.
+    audio_helper=$(dirname "$bin")/ultra-sonido
+    [[ -f "$audio_helper" && ! -L "$audio_helper" && -x "$audio_helper" ]] || { echo 'ROJO [SONIDO]: falta helper experimental'; exit 2; }
+    [[ $(sha256sum "$audio_helper" | cut -d' ' -f1) == 077758fcce53b5ab9e73c5e4443113ea619e9fea93d4f9ba2b00ca277c8ec528 ]] || { echo 'ROJO [SONIDO]: SHA helper experimental'; exit 2; }
+    if [[ -x "$audio_helper" ]]; then
+        /usr/bin/timeout 5s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" LANG=C.UTF-8 "$audio_helper" preparar 9>&- || echo 'AMARILLO [SONIDO]: se conserva configuracion existente'
     fi
+    mark_startup audio_prepared
     if [[ ! -e /tmp/.X11-unix && ! -L /tmp/.X11-unix ]]; then
         install -d -m 1777 -o 0 -g 0 /tmp/.X11-unix
     fi
@@ -161,7 +192,9 @@ else
         esac
         if [[ $(sha256sum "$asset" | cut -d' ' -f1) == "$hash" ]]; then wall_env+=("$key=$asset"); else echo "GRAFITO_WALLPAPER_ASSET_INVALID $name"; fi
     done
-    command=(/usr/bin/bash -c 'if [[ -w /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs ]]; then printf "%s\n" "$$" > /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs || exit 1; fi; exec "$@"' grafito-limites /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito XCURSOR_THEME=ULTRA-Nucleo XCURSOR_SIZE=28 GTK_THEME=Adwaita:dark "${font_env[@]}" "${wall_env[@]}" WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_XWAYLAND_ACCEL=1 GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
+    mark_startup assets_prepared
+    command=(/usr/bin/bash -c 'if [[ -w /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs ]]; then printf "%s\n" "$$" > /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs || exit 1; fi; exec "$@"' grafito-limites /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito XCURSOR_THEME=ULTRA-Nucleo XCURSOR_SIZE=28 GTK_THEME=Adwaita:dark "${font_env[@]}" "${wall_env[@]}" WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_BOOT_START_MS="$GRAFITO_BOOT_START_MS" GRAFITO_XWAYLAND_ACCEL=1 GRAFITO_CLIENT="$client" GRAFITO_AUDIO_HELPER="$audio_helper" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
+    mark_startup launch_live
     if [[ $profile == metal-session ]]; then
         "${command[@]}" --seat-vulkan-session "$card" 9>&-
     else

@@ -11,6 +11,7 @@ p.add_argument('--font-test',help='Noto Color Emoji TTF verified in build; real 
 p.add_argument('--xwayland-test',action='store_true',help='Native on-demand XWayland real Xlib, auth and cleanup')
 p.add_argument('--wallpaper-test',action='store_true',help='Verify static Vulkan texture, client composition and one-time upload')
 p.add_argument('--relative-test',action='store_true',help='Real relative pointer, lock and confine protocol test')
+p.add_argument('--history-test',action='store_true',help='Actual Grafito clipboard history with disposable QEMU HOME')
 p.add_argument('--transient-test',action='store_true',help='Prueba estricta de diálogos GTK encima de ventana fullscreen y maximizada')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
@@ -20,6 +21,7 @@ a=p.parse_args()
 if a.font_test and not (a.native_tests and a.seat):p.error('--font-test requires --native-tests and --seat')
 if a.wallpaper_test and not (a.native_tests and a.seat):p.error('--wallpaper-test requires --native-tests and --seat')
 if a.relative_test and not a.native_tests:p.error('--relative-test requires --native-tests')
+if a.history_test and not (a.native_tests and a.seat):p.error('--history-test requires --native-tests --seat')
 if a.transient_test and not a.native_tests:p.error('--transient-test requires --native-tests')
 if a.xwayland_test and not (a.native_tests and a.seat and a.transient_test):p.error('--xwayland-test requires --seat --native-tests --transient-test')
 def verify(x,name):
@@ -109,9 +111,13 @@ with tarfile.open(out/'probe.tar','x') as tf:
             i=tf.gettarinfo(str(src),name);i.mode=0o644;i.uid=i.gid=0
             with src.open('rb') as f:tf.addfile(i,f)
     if a.xwayland_test:
-        for name in ('x11_probe.py','xauth_probe.py','x11_fullscreen_probe.py'):
+        for name in ('x11_probe.py','xauth_probe.py','x11_fullscreen_probe.py','x11_clipboard_probe.py'):
             src=ROOT/'src/compositor-rust/wayland-lab'/name
             i=tf.gettarinfo(str(src),'tmp/'+name);i.mode=0o644;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
+    if a.history_test:
+        for src,name in [(ROOT/'scripts/probar_portapapeles_instalado.py','tmp/probar_portapapeles_instalado.py'),(ROOT/'scripts/probar_portapapeles.py','tmp/grafito-history-tests/scripts/probar_portapapeles.py'),(ROOT/'scripts/probar_portapapeles_vigilar.py','tmp/grafito-history-tests/scripts/probar_portapapeles_vigilar.py'),(ROOT/'src/rootfs/bin/ultra-portapapeles','tmp/grafito-history-tests/src/rootfs/bin/ultra-portapapeles')]:
+            i=tf.gettarinfo(str(src),name);i.mode=0o644;i.uid=i.gid=0
             with src.open('rb') as f:tf.addfile(i,f)
     if a.relative_test:
         source=ROOT/'src/compositor-rust/wayland-lab/relative_probe.py'
@@ -223,7 +229,7 @@ test "$ok" = 1
         import shlex
         guest='/usr/bin/bash /tmp/seat-supervisor.sh /tmp/grafito-kms-lab qemu'
         t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),45)
-        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t and 'KMS_ROUTE connector=' in t and 'GRAFITO_DMA_BRIDGE_UNVERIFIED' in t and t.count('GRAFITO_DIRECT_SCANOUT fb_match=true')==3 and 'GRAFITO_VM_FLIP_PASS frames=8' in t and 'GRAFITO_SESSION_UNTIMED' in t and 'GRAFITO_LIVE_FLIPS count=8' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=false' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=true' in t and 'GRAFITO_VM_DIRECT_RECOVERY_PASS' in t and 'GRAFITO_DBUS_ENV_SPLIT_PASS' in t
+        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t and 'KMS_ROUTE connector=' in t and 'GRAFITO_DMA_BRIDGE_UNVERIFIED' in t and t.count('GRAFITO_DIRECT_SCANOUT fb_match=true')==3 and 'GRAFITO_VM_FLIP_PASS frames=8' in t and 'GRAFITO_SESSION_UNTIMED' in t and 'GRAFITO_LIVE_FLIPS count=8' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=false' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=true' in t and 'GRAFITO_VM_DIRECT_RECOVERY_PASS' in t and 'GRAFITO_DBUS_ENV_SPLIT_PASS' in t and 'GRAFITO_STARTUP_STAGE stage=first_modeset' in t and 'GRAFITO_STARTUP_STAGE stage=first_flip' in t
         cmd('ultra-entrar /usr/bin/bash -c "test ! -S /run/seatd.sock"')
         if font:
             guest="set -eu; sed 's|@GRAFITO_ASSET_DIR@|/tmp/grafito-font-assets|g' /tmp/grafito-fonts.conf.in > /tmp/grafito-fonts.conf; chmod 644 /tmp/grafito-fonts.conf; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp FONTCONFIG_FILE=/tmp/grafito-fonts.conf /usr/bin/python /tmp/font_probe.py"
@@ -235,14 +241,21 @@ test "$ok" = 1
             guest='''set -e; icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name "lvp*json" | head -1); lib=""; if [ -z "$icd" ]; then r=$(mktemp -d /tmp/grafito-lvp.XXXXXX); chmod 755 "$r"; bsdtar -xf /tmp/grafito-swrast.pkg.tar.zst -C "$r"; lib="$r/usr/lib"; test -f "$lib/libvulkan_lvp.so"; icd="$r/lvp.json"; printf '{"file_format_version":"1.0.0","ICD":{"library_path":"%s/libvulkan_lvp.so","api_version":"1.3.0"}}' "$lib" > "$icd"; chmod 644 "$icd"; ldd "$lib/libvulkan_lvp.so"; fi; test -n "$icd"; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=/tmp GRAFITO_REAL_CLIENT_TEST=1 LD_LIBRARY_PATH="$lib" VK_DRIVER_FILES="$icd" /tmp/grafito-native-tests --ignored --nocapture --test-threads=1'''
             if a.xwayland_test:guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_X11_WRAPPER=/tmp/grafito-kms-lab GRAFITO_TEST_CLIENT_DIR=/tmp')
             if font:guest=guest.replace('PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=', 'PATH=/usr/bin HOME=/tmp FONTCONFIG_FILE=/tmp/grafito-fonts.conf GRAFITO_TEST_CLIENT_DIR=')
-            t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),120)
+            if a.history_test:
+                history='set -eu; test -x /usr/local/bin/ultra-portapapeles-vigilar; test -x /usr/local/bin/ultra-portapapeles; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME=/tmp /usr/bin/python3 /tmp/grafito-history-tests/scripts/probar_portapapeles.py; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME=/tmp /usr/bin/python3 /tmp/grafito-history-tests/scripts/probar_portapapeles_vigilar.py'
+                unit=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(history),70)
+                assert 'Ran 9 tests' in unit and 'Ran 3 tests' in unit and not 'skipped=' in unit
+                guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_TEST_HISTORY=1 GRAFITO_TEST_CLIENT_DIR=/tmp')
+            t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),150 if a.history_test else 120)
+            if a.history_test:assert 'GRAFITO_HISTORY_REAL_PASS text_png=true pins=true pause=true permissions=true two_watchers_reaped=true scope=private_qemu_home' in t
             m=re.search(r'GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=(\d+)(?: vertices=(\d+))?\s*$',t,re.M)
             # Legacy procedural cursor had six vertices. The theme path reports its actual
             # vertex count; the Rust test already asserts cursor-only update and exact delta.
             assert m and ((m[2] is None and int(m[1])==168) or (m[2] is not None and 0<int(m[2])<=64*64*6 and int(m[1])==28*int(m[2]))),m
             if a.wallpaper_test:
                 assert t.count('GRAFITO_WALLPAPER_UPLOAD_PASS uploads=1 staging_released=true cpu_pixels_released=true')==1 and 'GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true' in t
-            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{(5 if a.xwayland_test else 4 if a.transient_test else 3)+int(a.relative_test)} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
+            if a.xwayland_test:assert 'GRAFITO_EXPLORER_GAME_PASS fullscreen_preserved=true visible_after_release=true cleanup=true' in t
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{(7 if a.xwayland_test else 5 if a.transient_test else 4)+int(a.relative_test)} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
             if a.relative_test:
                 assert 'GRAFITO_RELATIVE_POINTER_PASS mode=lock raw_before_clamp=true focus_release=true' in t
                 assert 'GRAFITO_RELATIVE_POINTER_PASS mode=confine raw_before_clamp=true focus_release=true' in t
@@ -250,6 +263,7 @@ test "$ok" = 1
             if a.xwayland_test:
                 assert 'GRAFITO_X11_CHANNEL_DRAIN_TIMEOUT' not in t
                 assert 'GRAFITO_NATIVE_X11_FULLSCREEN_PASS game_visible=true steam_hidden=true inactive_workspace=true focus_restored=true' in t
+                assert 'GRAFITO_X11_CLIPBOARD_PASS two_way_utf8=true background_denied=true owner_clear=true native_survives_restart=true scope=synthetic' in t
                 assert re.search(r'GRAFITO_NATIVE_X11_DEMAND_PASS pixels=\d+ authenticated=true wrong_cookie_denied=true tcp_absent=true x_unmap=true cleanup=true restart=true wayland_survives=true scope=software',t)
                 cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote("for i in $(seq 1 50); do if [ ! -e /tmp/.X11-unix/X90 ] && [ ! -e /tmp/.X90-lock ] && ! pgrep -x Xwayland >/dev/null; then echo GRAFITO_NATIVE_X11_SOCKET_GONE; exit 0; fi; sleep .1; done; ls -l /tmp/.X11-unix/X90 /tmp/.X90-lock; cat /tmp/.X90-lock 2>/dev/null; ps -eo pid,comm | grep -i Xwayland; exit 1"),15)
 

@@ -66,6 +66,11 @@ mod tests{
     #[test]
     fn global_chords_are_exact_and_do_not_capture_window_actions(){
         assert_eq!(lookup(47,SUPER),Some(Action::Extra(0x59)));
+        assert_eq!(lookup(47,SUPER|SHIFT),Some(Action::Extra(0x59)));
+        for key in [46,47] { // C, V: ordinary application clipboard stays local
+            assert_eq!(lookup(key,CTRL),None);
+            assert_eq!(lookup(key,CTRL|SHIFT),None);
+        }
         assert_eq!(lookup(49,SUPER),Some(Action::Launch(1)));
         assert_eq!(lookup(47,SUPER|CTRL),None); // float/tile
         assert_eq!(lookup(79,SUPER),None); // numpad snap
