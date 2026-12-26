@@ -72,3 +72,7 @@ Comandos propuestos: ultra pkg inventario, buscar, plan, construir, instalar, ac
 - Mantener fuentes, hashes, licencias y avisos upstream; claves privadas fuera del repositorio. No hacer push ni tocar A:, EFI, datos o EROFS instalada hasta validar y autorizar despliegue.
 
 Referencias: [LFS](https://www.linuxfromscratch.org/lfs/), [pacman](https://man.archlinux.org/man/pacman.8), [Reproducible Builds](https://reproducible-builds.org/docs/definition/), [TUF](https://theupdateframework.io/docs/security/).
+
+## Avance 0.1.0 (26 de diciembre UTC)
+
+El [motor Rust](../src/paquetes-rust/README.md) permite auditar el manifiesto real y calcular planes sintéticos de dependencias exactas sin ejecutar pacman. 13 pruebas unitarias + 3 de CLI, Clippy sin advertencias. Comparación histórica: 86 coincidencias, 14 nombres no presentes en octubre y 476 adicionales; no se interpretan como candidatos a borrado. Los hashes del catálogo son declaraciones aún no verificadas contra artefactos. Pendientes: inventario actual con dependencias, formato de paquete y constructor. A: intacto.

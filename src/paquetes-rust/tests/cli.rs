@@ -1,0 +1,49 @@
+use std::{path::PathBuf, process::Command};
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+fn run(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_ultra-pkg"))
+        .current_dir(repo())
+        .args(args)
+        .output()
+        .unwrap()
+}
+#[test]
+fn actual_historical_manifest_comparison() {
+    let result = run(&[
+        "auditar",
+        "evidencias/main-integrado/2026-10-25/sistema-paquetes.txt",
+        "src/paquetes-rust/direct-pc.txt",
+    ]);
+    assert!(result.status.success());
+    let out = String::from_utf8(result.stdout).unwrap();
+    assert!(out.starts_with("ULTRA_PKG_AUDIT total=562 direct=100 matched=86 missing=14 other=476"));
+    assert_eq!(out.lines().count(), 577);
+}
+#[test]
+fn actual_manifest_search() {
+    let result = run(&[
+        "buscar",
+        "evidencias/main-integrado/2026-10-25/sistema-paquetes.txt",
+        "vulkan",
+    ]);
+    assert!(result.status.success());
+    assert!(String::from_utf8(result.stdout).unwrap().contains("vulkan"));
+}
+#[test]
+fn plan_cli_is_deterministic_and_refuses_arch() {
+    let p = "src/paquetes-rust/tests/fixtures/dry-run.tsv";
+    let result = run(&["plan", p, "demo"]);
+    assert!(result.status.success());
+    let out = String::from_utf8(result.stdout).unwrap();
+    assert!(out.starts_with("PLAN\tbase\t1\tUpstream"));
+    assert!(out.contains("ULTRA_PKG_PLAN packages=2 mode=read_only hashes_not_verified"));
+    let bad = run(&["plan", p, "legacy"]);
+    assert_eq!(bad.status.code(), Some(2));
+    assert!(bad.stdout.is_empty());
+    assert!(String::from_utf8(bad.stderr)
+        .unwrap()
+        .contains("unqualified source legacy"));
+}

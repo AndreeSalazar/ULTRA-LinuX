@@ -85,6 +85,10 @@ ULTRA-LinuX no es BMO-X2-Remastered: comparte ideas de diseño, pero se apoya en
 
 No es un porcentaje de código propio ni el inventario actual del EROFS de diciembre.
 
+### ULTRA PKG 0.1.0: primer motor probado
+
+[Motor Rust](src/paquetes-rust/README.md) de inventario, búsqueda, auditoría y planificación de dependencias, sin crates externos ni unsafe. Lee el manifiesto histórico real: 562 entradas, 86 de los 100 nombres directos coinciden. 16 pruebas aprobadas y Clippy limpio en Windows. Solo lectura: todavía no construye, descarga ni instala paquetes.
+
 ### Retirada por etapas (pendiente)
 
 - [ ] Motor ULTRA PKG en Rust: catálogo, dependencias, firmas, staging y transacciones, sin alias a pacman.

@@ -1,0 +1,4 @@
+# Synthetic fixture only; no downloads, real package claims or verified hashes.
+base	1	upstream	https://example.invalid/base	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	MIT	-	-
+demo	1	ultra	https://example.invalid/demo	bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb	GPL-2.0-only	base=1	-
+legacy	1	arch	-	-	-	-	-
