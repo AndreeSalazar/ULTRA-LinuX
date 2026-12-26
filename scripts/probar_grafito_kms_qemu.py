@@ -6,6 +6,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
+p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
@@ -24,6 +25,9 @@ out=BUILD/('grafito-kms-qemu-'+time.strftime('%Y%m%d-%H%M%S'));out.mkdir()
 with tarfile.open(out/'probe.tar','x') as tf:
     i=tf.gettarinfo(str(binary),'tmp/grafito-kms-lab');i.mode=0o755;i.uid=i.gid=0
     with binary.open('rb') as f:tf.addfile(i,f)
+    if a.seat:
+        i=tf.gettarinfo(str(ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh'),'tmp/seat-supervisor.sh');i.mode=0o755;i.uid=i.gid=0
+        with (ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh').open('rb') as f:tf.addfile(i,f)
     if wayland:
         for src,name in [(wayland,'tmp/grafito-wayland-lab'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py')]:
             i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
@@ -70,6 +74,15 @@ try:
     cmd('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
     cmd('ultra-entrar /usr/bin/bash -c "modprobe virtio_gpu || modprobe bochs || true; ls -l /dev/dri; cat /sys/class/dmi/id/product_name; cat /sys/class/dmi/id/sys_vendor"')
     cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --inspect /dev/dri/card0"')
+    if a.seat:
+        import shlex
+        guest='/usr/bin/bash /tmp/seat-supervisor.sh /tmp/grafito-kms-lab qemu'
+        t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),45)
+        assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t
+        cmd('ultra-entrar /usr/bin/bash -c "test ! -S /run/seatd.sock"')
+        report.append('GRAFITO_SEAT_VM_PASS (no modeset)\n')
+        print(report[-1],flush=True)
+        raise SystemExit(0)
     if a.modifiers:
         t=cmd('ultra-entrar /usr/bin/bash -c "/tmp/grafito-kms-lab --format-modifiers /dev/dri/card0"',check=False)
         if 'KMS_MODIFIERS count=' in t:

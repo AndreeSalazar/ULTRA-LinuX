@@ -5,6 +5,8 @@
 #[allow(unsafe_code)]
 mod gbm_path;
 mod modifier_blob;
+#[allow(unsafe_code)]
+mod seat;
 use drm::buffer::{Buffer, DrmFourcc};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use drm::{ClientCapability, Device as _, DriverCapability};
@@ -134,6 +136,8 @@ fn run() -> Res<()> {
                 | "--vm-present"
                 | "--vm-gbm"
                 | "--gbm-test-only"
+                | "--seat-modifiers"
+                | "--seat-test-only"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -141,7 +145,8 @@ fn run() -> Res<()> {
             "usage: grafito-kms-lab --inspect|--test-only|--vm-present /dev/dri/cardN".into(),
         );
     }
-    let modifiers = a[1] == "--format-modifiers";
+    let mediated = matches!(a[1].as_str(), "--seat-modifiers" | "--seat-test-only");
+    let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(a[1].as_str(), "--vm-present" | "--vm-frame" | "--vm-gbm");
     if vm {
@@ -151,14 +156,31 @@ fn run() -> Res<()> {
             return Err("presentation is restricted to the QEMU lab".into());
         }
     }
-    if !inspect
+    if (!inspect || mediated)
         && (std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some())
     {
         return Err("use an isolated console, not an existing graphics session".into());
     }
     let path = Path::new(&a[2]);
     safe_card(path)?;
+    if mediated {
+        return seat::with_card(path, |file| {
+            let card = Card(file);
+            run_card(&a, path, card, modifiers, inspect, vm, true)
+        });
+    }
     let card = Card(OpenOptions::new().read(true).write(!inspect).open(path)?);
+    run_card(&a, path, card, modifiers, inspect, vm, false)
+}
+fn run_card(
+    a: &[String],
+    path: &Path,
+    card: Card,
+    modifiers: bool,
+    inspect: bool,
+    vm: bool,
+    mediated: bool,
+) -> Res<()> {
     println!(
         "KMS_CARD {} DRIVER {:?} DUMB={:?}",
         path.display(),
@@ -266,7 +288,9 @@ fn run() -> Res<()> {
     card.set_client_capability(ClientCapability::UniversalPlanes, true)?;
     card.set_client_capability(ClientCapability::Atomic, true)?;
     // Kernel arbitrates master. Never take it from another graphics session.
-    card.acquire_master_lock()?;
+    if !mediated {
+        card.acquire_master_lock()?;
+    }
     let con = &connected[0];
     let mode = *con
         .modes()
@@ -317,7 +341,11 @@ fn run() -> Res<()> {
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
-        let unlock = card.release_master_lock();
+        let unlock = if mediated {
+            Ok(())
+        } else {
+            card.release_master_lock()
+        };
         result?;
         unlock?;
         println!("KMS_CLEANUP_PASS");
@@ -429,7 +457,11 @@ fn run() -> Res<()> {
     let old_cleanup = saved_mode
         .map(|b| card.destroy_property_blob(b))
         .transpose();
-    let unlock = card.release_master_lock();
+    let unlock = if mediated {
+        Ok(())
+    } else {
+        card.release_master_lock()
+    };
     result?;
     cleanup?;
     blob_cleanup?;

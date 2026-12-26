@@ -1,0 +1,56 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Isolated one-shot seatd supervision. Never change the scanout.
+set -euo pipefail
+[[ $(id -u) == 0 && $(id -u ultra) == 1000 && $(id -g ultra) == 1000 ]] || exit 2
+[[ $# == 2 ]] || exit 2
+bin=$1; profile=$2
+[[ -x $bin ]] || exit 2
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == dbb539327d20ac582e1290f6823768991e12bbbda4fbaec7794d8a22c1e6c36a ]] || { echo 'SHA incorrecto'; exit 2; }
+for f in /proc/[0-9]*/comm; do
+    read -r name < "$f" 2>/dev/null || continue
+    case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
+done
+install -d -m 0700 -o 0 -g 0 /run/ultra-escritorio
+exec 9>/run/ultra-escritorio/lock
+flock -n 9 || { echo 'Sesion ULTRA ocupada'; exit 2; }
+[[ ! -e /run/seatd.sock && ! -L /run/seatd.sock ]] || { echo 'Socket seatd ocupado'; exit 2; }
+case "$profile" in
+    metal)
+        [[ -t 0 ]] || { echo 'Se requiere consola fisica'; exit 2; }
+        unset SEATD_VTBOUND
+        cards=()
+        for entry in /sys/class/drm/card*; do
+            n=${entry##*/}
+            [[ $n =~ ^card[0-9]+$ && -c /dev/dri/$n ]] || continue
+            [[ $(readlink -f "$entry/device") == */0000:29:00.0 && $(cat "$entry/device/vendor") == 0x10de && $(cat "$entry/device/device") == 0x2504 ]] || continue
+            cards+=("/dev/dri/$n")
+        done
+        (( ${#cards[@]} == 1 )) || { echo 'No se encontro una RTX 3060 exacta'; exit 2; }
+        card=${cards[0]};;
+    qemu)
+        grep -qi QEMU /sys/class/dmi/id/sys_vendor || exit 2
+        export SEATD_VTBOUND=0
+        card=/dev/dri/card0;;
+    *) exit 2;;
+esac
+echo "GRAFITO KMS 0.33 | $profile | $card | TEST_ONLY"
+seatd -u ultra -g ultra -l info 9>&- &
+pid=$!
+cleanup() {
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    if [[ -S /run/seatd.sock ]]; then echo 'AMARILLO: socket sigue presente'; return 1; fi
+    echo 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS'
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+for i in $(seq 1 50); do [[ -S /run/seatd.sock ]] && break; kill -0 "$pid" || exit 1; sleep .1; done
+[[ -S /run/seatd.sock ]] || exit 1
+probe() {
+    /usr/bin/timeout -k 2s 15s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" "$1" "$card" 9>&-
+}
+if ! probe --seat-modifiers; then echo 'GRAFITO_MODIFIERS_UNVERIFIED'; fi
+probe --seat-test-only
+echo 'GRAFITO_KMS_TEST_ONLY_PASS'

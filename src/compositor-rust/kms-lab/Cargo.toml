@@ -8,6 +8,7 @@ drm = "=0.14.1"
 gbm = { version = "=0.18.0", default-features = false, features = ["drm-support"] }
 khronos-egl = { version = "=6.0.0", features = ["dynamic"] }
 glow = "=0.16.0"
+libloading = "=0.8.9"
 [profile.release]
 strip = true
 opt-level = 2
