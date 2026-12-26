@@ -119,7 +119,12 @@ def main():
         (root / 'experimental-fallo').touch()
         exercise([(b'9', b'Al cerrar'), (b'\r', b'codigo 17'), (b'x', b'Al cerrar'),
                   (b'\r', b'codigo 0'), (b'x', b'Al cerrar')], [b'BACKEND:experimental:metal-session', b'BACKEND:grafito'])
+        report=(root / 'informe-gpu-fallo.txt').read_text()
+        assert 'canal=experimental' in report and 'salida=17' in report
+        assert 'fallo_preservado=1' in report
         (root / 'experimental-fallo').unlink()
+        exercise([(b'9', b'Al cerrar'), (b'\r', b'codigo 0'),(b'x',b'Al cerrar')],[b'BACKEND:experimental'])
+        assert (root / 'informe-gpu-fallo.txt').read_text()==report, "A successful session overwrote the failure report"
         # No bundle/version means the option is visible but unavailable; no backend can be invoked.
         experimental_version.unlink()
         exercise([(b'9', b'Al cerrar'), (b'\r', b'no instalado. Usa la opcion 1'),

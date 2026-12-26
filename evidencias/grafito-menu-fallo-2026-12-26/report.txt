@@ -1,0 +1,13 @@
+ stty -echo; printf '\nBUSYBOX_WELCOME_1:%s\n' "$?"
+
+BUSYBOX_WELCOME_1:0
+
+ultra:~#
+BUSYBOX_WELCOME_2:0
+
+ultra:~# VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos. GRAFITO_DUAL_CHANNEL_PTY_PASS
+VERDE: estable=0.50 experimental=0.51; 1-8 intactos, 9 nuevo; launcher real con stdout redirigido; ausencia, argumento extra y enlace simbolico rechazados.
+
+BUSYBOX_WELCOME_3:0
+
+DUAL_MENU_QEMU_PASS (real PTY, source menu and fixed launcher; no compositor launch)

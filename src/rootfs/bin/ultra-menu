@@ -58,6 +58,26 @@ pause() {
     printf '\nPulsa una tecla para volver al menu...'
     IFS= read -rsn1 _ || return 1
 }
+# The outer BusyBox launcher already exports informe-gpu-fallo.txt to BMO.
+# Keep it across subsequent successful sessions; include bounded startup+tail.
+guardar_fallo_grafito() {
+    local canal=$1 codigo=$2 log=$3 tmp inesperado=0
+    [[ -f "$log" && ! -L "$log" ]] || return 0
+    if (( codigo != 0 )); then inesperado=1
+    elif [[ $canal == experimental ]] && grep -q '^GRAFITO_STARTUP_STAGE ' "$log" &&
+        grep -q '^GRAFITO_DIRECT_RESTORE_PASS interrupted=false' "$log" &&
+        ! grep -q '^GRAFITO_SESSION_INPUT_EXIT reason=shortcut' "$log"; then
+        inesperado=1
+    fi
+    (( inesperado )) || return 0
+    tmp=$(mktemp /run/ultra-escritorio/grafito-fallo.XXXXXX) || return 1
+    { printf 'modo=nvidia\ncompositor=grafito\ncanal=%s\nsalida=%d\nfallo_preservado=1\n' "$canal" "$codigo"
+      printf '\n--- inicio (max 8192 bytes) ---\n'; head -c 8192 "$log"
+      printf '\n--- final (max 65536 bytes) ---\n'; tail -c 65536 "$log"
+    } > "$tmp" || { /usr/bin/rm -f -- "$tmp"; return 1; }
+    mv -fT -- "$tmp" /run/ultra-escritorio/informe-gpu-fallo.txt &&
+        printf 'GRAFITO_REPORT_PRESERVED canal=%s\n' "$canal"
+}
 while :; do
     printf '\033[H\033[2J%sULTRA  //  CENTRO DE ESCRITORIO%s\n' "$cyan" "$reset"
     printf '%sEstable %s   |   Kernel %s%s\n' "$dim" "$version" "$kernel" "$reset"
@@ -103,6 +123,7 @@ while :; do
             /usr/bin/bash /usr/local/libexec/ultra-grafito-sesion > /run/ultra-escritorio/grafito.log 2>&1
             result=$?
             { printf 'modo=nvidia\ncompositor=grafito\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito.log; } > /run/ultra-escritorio/informe-gpu.txt
+            guardar_fallo_grafito estable "$result" /run/ultra-escritorio/grafito.log || echo "AMARILLO: informe no preservado"
             printf '\nSesion Grafito terminada (codigo %d).\n' "$result"
             (( result == 0 )) || /usr/bin/tail -n 14 /run/ultra-escritorio/grafito.log
             ;;
@@ -115,6 +136,7 @@ while :; do
                 /usr/bin/bash "$experimental_launcher" > /run/ultra-escritorio/grafito-experimental.log 2>&1
                 result=$?
                 { printf 'modo=nvidia\ncompositor=grafito\ncanal=experimental\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito-experimental.log; } > /run/ultra-escritorio/informe-gpu.txt
+                guardar_fallo_grafito experimental "$result" /run/ultra-escritorio/grafito-experimental.log || echo "AMARILLO: informe no preservado"
                 printf '\nSesion Grafito Experimental terminada (codigo %d).\n' "$result"
                 if (( result != 0 )); then
                     /usr/bin/tail -n 14 /run/ultra-escritorio/grafito-experimental.log
