@@ -374,6 +374,7 @@ unsafe fn record_pattern(
             overlay.record(cmd);
             overlay.record_clients(cmd,clients);
         }
+        ui.record_decorations(cmd);
         ui.record_edges(cmd);
         ui.record_cursor(cmd);
         gpu.dev.cmd_end_render_pass(cmd);
@@ -631,6 +632,7 @@ pub fn test(
             return Err("duplicate GEM handle".into());
         }
         let mut input = crate::native_input::Live::new();
+        let mut dock_pending=[None::<std::time::Instant>;7];
         if persistent{input.persistent(); input.shell.physical_mode=Some((w as u16,h as u16,mode.vrefresh()));}
         let mut frames = 0u64;
         input.set_display_size(w,h);
@@ -733,19 +735,37 @@ pub fn test(
                         // Physical workspace short-cut and chrome agree; input has priority for this event.
                         s.switch(input.shell.active);
                     }
+                    if persistent {
+                        let now=std::time::Instant::now();
+                        let clicks=std::mem::take(&mut input.dock_clicked);
+                        for i in 0..7{
+                            if clicks&(1<<i)==0{continue;}
+                            if s.activate_dock_app(i){
+                                dock_pending[i]=None;input.shell.active=s.workspace();scene_dirty=true;
+                            }else if dock_pending[i].is_none_or(|t|now.duration_since(t).as_secs()>=2){
+                                dock_pending[i]=Some(now);input.launches|=ultra_compositor_core::dock::launch_flag(i);
+                            }
+                        }
+                    }
                     if s.surfaces > 0 {input.shell.panel = false;}
                     if persistent{
-                        telemetry.poll();
+                        telemetry.poll();input.set_sensitivity(telemetry.sensitivity);
                         if let Some((glass,accent))=telemetry.appearance{if input.shell.glass!=glass||input.shell.accent!=accent{input.shell.glass=glass;input.shell.accent=accent;scene_dirty=true;}}
                         let (occupied,total,visible,minimized)=s.workspace_status();
-                        let real=crate::shell_state::RealStatus{occupied,windows:total as u8,visible:visible as u8,minimized:minimized as u8,cpu:telemetry.cpu_percent,ram_mib:telemetry.used_mib};
+                        let real=crate::shell_state::RealStatus{occupied,windows:total as u8,visible:visible as u8,minimized:minimized as u8,cpu:telemetry.cpu_percent,ram_mib:telemetry.used_mib,dock:s.dock_status()};
                         if input.shell.real_status!=Some(real){input.shell.real_status=Some(real);scene_dirty=true;}
                     }
                 }
                 if let Some(apps)=apps.as_mut(){
                     let (flags,workspace)=apps.requests();
                     if let Some(n)=workspace{input.shell.active=n;if let Some(s)=server.as_mut(){s.switch(n);}scene_dirty=true;}
-                    apps.update(std::mem::take(&mut input.launches)|flags);
+                    let mut flags=std::mem::take(&mut input.launches)|flags;
+                    if persistent&&flags&8!=0{
+                        if let Some(s)=server.as_mut(){if s.activate_dock_app(6){
+                            input.shell.active=s.workspace();scene_dirty=true;flags&=!8;
+                        }}
+                    }
+                    apps.update(flags);
                 }
                 if input.take_screenshot_request(){
                     if c.capture{screenshot_pending=true;scene_dirty=true;}
@@ -773,6 +793,7 @@ pub fn test(
                 }
                 if let Some(ui)=back.gpu.ui.as_mut(){
                     ui.set_edges(input.edges());
+                    ui.set_decorations(server.as_ref().map(|s|s.decorations()).unwrap_or(&[]));
                     ui.set_cursor(if input.cursor_shell_owned(){Default::default()}else{server.as_ref().map(|s|s.cursor_frame()).unwrap_or_default()},input.position_pixels());
                 }
                 let mut capture=if std::mem::take(&mut screenshot_pending){
@@ -1648,6 +1669,8 @@ impl NativeFixture {
                 .env("WAYLAND_DISPLAY", "grafito-live")
                 .env("GDK_BACKEND", "wayland")
                 .env("GRAFITO_TEST_INPUT", "1")
+                .env("GRAFITO_ACTUAL_MODE","1920x1080@75")
+                .env("GRAFITO_AVAILABLE_MODES","1920x1080@60,1920x1080@75,1280x720@60")
                 .env_remove("DISPLAY")
                 .stdout(log.try_clone()?)
                 .stderr(log)
@@ -1752,6 +1775,66 @@ fn native_gtk_editor_input() -> Res<()> {
     while server.windows>0&&std::time::Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
     assert_eq!(server.windows,0,"Super+Q should close real GTK client");
     println!("GRAFITO_REAL_GESTURES_PASS resize={}x{} move={},{} close=true",resized.width(),resized.height(),moved.x(),moved.y());
+    // A separate real protocol client negotiates server decoration, not a mock UI.
+    let mut deco_test=NativeFixture::new()?;
+    let mut s=grafito_wayland_lab::native::NativeSession::new_with_mode(&deco_test.path,1920,1080,75000)?;
+    deco_test.spawn("probe.py",&["23b96f","callback.ok","decorate"])?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    while (s.decorations().is_empty()||s.surfaces==0)&&std::time::Instant::now()<deadline{if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert_eq!(s.decorations().len(),1,"actual negotiated server decoration: {}",std::fs::read_to_string(deco_test.path.join("client.log")).unwrap_or_default());
+    let click=|s:&mut grafito_wayland_lab::native::NativeSession,idx:usize|{
+        let r=s.decorations()[0].frame.buttons[idx];
+        assert!(s.route(I::Move{x:(r.x()+r.width()/2) as i32,y:(r.y()+r.height()/2) as i32}));
+        assert!(s.route(I::Button{code:272,pressed:true}));
+        assert!(s.route(I::Button{code:272,pressed:false}));
+    };
+    click(&mut s,1);assert!(s.maximized());assert!(!s.fullscreen());
+    s.pump()?;s.presented()?;
+    click(&mut s,1);assert!(!s.maximized());
+    s.pump()?;s.presented()?;
+    click(&mut s,0);s.pump()?;s.presented()?;assert!(s.decorations().is_empty());
+    for (code,pressed) in [(56,true),(15,true),(15,false),(56,false)]{assert!(s.route(I::Key{code,pressed}));}
+    s.pump()?;s.presented()?;assert_eq!(s.decorations().len(),1);
+    click(&mut s,2);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(4);
+    while !deco_test.path.join("closed.ok").exists()&&std::time::Instant::now()<deadline{if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert!(deco_test.path.join("closed.ok").exists(),"actual xdg close event");
+    println!("GRAFITO_REAL_DECORATION_PASS maximize_restore=true minimize_restore=true close=true protocol=zxdg_decoration_v1");
+    // Actual installed command-line helpers: no clipboard bytes from the user's session.
+    use std::io::Write;
+    use std::process::{Command,Stdio};
+    let mut copy=Command::new("/usr/bin/wl-copy").args(["--foreground","--type","text/plain;charset=utf-8"])
+        .env("XDG_RUNTIME_DIR",&deco_test.path).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+        .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    struct OwnChild(std::process::Child);
+    impl Drop for OwnChild{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
+    let payload=b"Grafito clipboard 044";
+    copy.stdin.take().ok_or("wl-copy stdin")?.write_all(payload)?;
+    let mut copy=OwnChild(copy);
+    for _ in 0..30{if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert!(copy.0.try_wait()?.is_none(),"wl-copy should serve selection");
+    let mut paste=OwnChild(Command::new("/usr/bin/wl-paste").args(["--no-newline","--type","text/plain;charset=utf-8"])
+        .env("XDG_RUNTIME_DIR",&deco_test.path).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(4);
+    while paste.0.try_wait()?.is_none()&&std::time::Instant::now()<deadline{if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert!(paste.0.try_wait()?.is_some_and(|e|e.success()),"wl-paste failed");
+    use std::io::Read;
+    let mut read=Vec::new();
+    paste.0.stdout.take().ok_or("wl-paste stdout")?.take(256).read_to_end(&mut read)?;
+    assert_eq!(read,payload,"clipboard round-trip exact");
+    println!("GRAFITO_REAL_CLIPBOARD_PASS bytes={} scope=synthetic_text",payload.len());
+    let mut settings=NativeFixture::new()?;
+    let mut server=grafito_wayland_lab::native::NativeSession::new_with_mode(&settings.path,1920,1080,75000)?;
+    settings.spawn("native-editor.py",&["settings"])?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    while server.surfaces==0&&std::time::Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert_eq!(server.surfaces,1,"settings GTK failed: {}",std::fs::read_to_string(settings.path.join("client.log")).unwrap_or_default());
+    let r=server.focused_rect().ok_or("settings placement missing")?;
+    assert!(r.width()<=1030&&r.height()<=760&&r.x()>0&&r.y()>0,"settings must start centered, {r:?}");
+    assert_eq!(server.dock_status()[6].count,1);
+    server.switch(1);assert!(server.activate_dock_app(6));assert_eq!(server.dock_status()[6].count,1);
+    println!("GRAFITO_REAL_SETTINGS_PASS centered={}x{} at={},{} singleton_focus=true",r.width(),r.height(),r.x(),r.y());
     Ok(())
 }
 #[cfg(test)]
@@ -1814,4 +1897,32 @@ mod tests {
         assert!(checked_layout(1920, 1080, 7680, u64::MAX, 1, u64::MAX).is_err());
         assert!(checked_layout(1920, 1080, 7680, 0, 8294400, 1000).is_err());
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires actual GTK3 Wayland process"]
+fn native_dock_real_task_lifecycle()->Res<()>{
+    let mut test=NativeFixture::new()?;
+    let mut s=grafito_wayland_lab::native::NativeSession::new(&test.path)?;
+    assert!(!s.activate_dock_app(4));
+    s.switch(0); // Explicit initial workspace; the live session defaults to workspace 3.
+    test.spawn("dock_probe.py",&[])?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(6);
+    while (s.surfaces==0||s.dock_status()[4].count==0)&&std::time::Instant::now()<deadline{
+        if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(s.dock_status()[4].count,1,"actual GTK app identity");
+    s.switch(2);assert_eq!(s.workspace(),2);assert!(!s.dock_status()[4].focused);
+    assert!(s.activate_dock_app(4));assert_eq!(s.workspace(),0);assert!(s.dock_status()[4].focused);
+    std::fs::write(test.path.join("minimize.ok"),b"")?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    while s.dock_status()[4].minimized==0&&std::time::Instant::now()<deadline{
+        if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(s.dock_status()[4].minimized,1,"real xdg_toplevel minimize");
+    assert!(s.activate_dock_app(4));assert_eq!(s.dock_status()[4].minimized,0);
+    assert!(s.dock_status()[4].focused);assert_eq!(s.dock_status()[4].count,1);
+    println!("GRAFITO_REAL_DOCK_PASS workspace=true minimize_restore=true duplicate=false");
+    Ok(())
 }

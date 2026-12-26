@@ -15,6 +15,10 @@ pub struct Draw {
     pipeline: vk::Pipeline,
     layout: vk::PipelineLayout,
     count: u32,
+    base_count:u32,
+    decorations:Vec<grafito_wayland_lab::native::Decoration>,
+    decor_ranges:Vec<((u32,u32),Vec<ultra_compositor_core::Rect>)>,
+    decor_changed:bool,
     cursor_count: u32,
     cursor_theme:crate::cursor::Theme,
     cursor_frame:grafito_wayland_lab::native::CursorFrame,
@@ -86,7 +90,7 @@ impl Draw {
             mem: vk::DeviceMemory::null(),
             pipeline: vk::Pipeline::null(),
             layout: vk::PipelineLayout::null(),
-            count: n as u32,
+            count: n as u32,base_count:n as u32,decorations:Vec::new(),decor_ranges:Vec::new(),decor_changed:false,
             cursor_count: 0,
             cursor_theme:crate::cursor::Theme::new(),
             cursor_frame:Default::default(),cursor_pixels:None,output:(w,h),
@@ -222,7 +226,10 @@ impl Draw {
                 &vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&push),
                 None,
             )?;
+            let dynamic=[vk::DynamicState::SCISSOR];
+            let dynamic_state=vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic);
             let info = vk::GraphicsPipelineCreateInfo::default()
+                .dynamic_state(&dynamic_state)
                 .stages(&stages)
                 .vertex_input_state(&vertex)
                 .input_assembly_state(&assembly)
@@ -254,12 +261,24 @@ impl Draw {
     pub fn set_cursor(&mut self,frame:grafito_wayland_lab::native::CursorFrame,pixels:(i32,i32)){
         self.cursor_frame=frame;self.cursor_pixels=Some(pixels);
     }
+    pub fn set_decorations(&mut self,decorations:&[grafito_wayland_lab::native::Decoration]){
+        if self.decorations!=decorations{self.decorations=decorations.to_vec();self.decor_changed=true;}
+    }
     pub unsafe fn update(&mut self, shell: &Shell) -> Res<()> {
         let wall_clock=clock();
         let key=mesh_key(shell);
-        let rebuild=self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
+        let rebuild=self.decor_changed||self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
         if rebuild {
             desktop_scene::render_shell_into(&mut self.scene,shell,None,None,&wall_clock);
+            self.base_count=self.scene.vertices.len() as u32;
+            self.decor_ranges.clear();
+            for d in &self.decorations{
+                let before=self.scene.vertices.len();
+                let range=self.scene.append_window_frame(d.frame,d.focused,d.maximized,&d.title,self.output.0,self.output.1);
+                if self.scene.vertices.len()>MAX_VERTICES{self.scene.vertices.truncate(before);break;}
+                self.decor_ranges.push((range,d.visible.clone()));
+            }
+            self.decor_changed=false;
             self.key=Some((key,wall_clock));self.rebuilds+=1;
         }else{
             self.scene.vertices.truncate((self.count-self.cursor_count) as usize);
@@ -294,6 +313,7 @@ impl Draw {
             .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
         self.dev
             .cmd_bind_vertex_buffers(cmd, 0, &[self.vertices], &[0]);
+        self.dev.cmd_set_scissor(cmd,0,&[vk::Rect2D{offset:vk::Offset2D{x:0,y:0},extent:vk::Extent2D{width:self.output.0,height:self.output.1}}]);
         self.dev.cmd_push_constants(
             cmd,
             self.layout,
@@ -305,7 +325,18 @@ impl Draw {
     pub unsafe fn record_base(&self, cmd: vk::CommandBuffer) {
         self.bind(cmd);
         self.dev
-            .cmd_draw(cmd, self.count - self.cursor_count, 1, 0, 0);
+            .cmd_draw(cmd, self.base_count, 1, 0, 0);
+    }
+    pub unsafe fn record_decorations(&self,cmd:vk::CommandBuffer){
+        if self.decor_ranges.is_empty(){return;}
+        self.bind(cmd);
+        for ((start,count),visible) in &self.decor_ranges{
+            if *count==0{continue;}
+            for r in visible{
+                self.dev.cmd_set_scissor(cmd,0,&[vk::Rect2D{offset:vk::Offset2D{x:r.x() as i32,y:r.y() as i32},extent:vk::Extent2D{width:r.width(),height:r.height()}}]);
+                self.dev.cmd_draw(cmd,*count,1,*start,0);
+            }
+        }
     }
     pub fn set_edges(&mut self,edges:(bool,bool)){self.edges=edges;}
     pub unsafe fn record_edges(&self,cmd:vk::CommandBuffer){

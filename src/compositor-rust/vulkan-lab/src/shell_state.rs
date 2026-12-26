@@ -7,7 +7,7 @@ pub enum App {
     Terminal,
     Library,
     Browser,
-    Games,
+    Editor,
     Monitor,
     Settings,
 }
@@ -16,7 +16,7 @@ pub const APPS: [App; 7] = [
     App::Terminal,
     App::Library,
     App::Browser,
-    App::Games,
+    App::Editor,
     App::Monitor,
     App::Settings,
 ];
@@ -27,7 +27,7 @@ impl App {
             Self::Terminal => "Terminal",
             Self::Library => "Biblioteca",
             Self::Browser => "Navegador",
-            Self::Games => "Juegos",
+            Self::Editor => "Editor",
             Self::Monitor => "Equipo",
             Self::Settings => "Ajustes",
         }
@@ -112,7 +112,7 @@ pub enum Event {
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub struct RealStatus{
     pub occupied:u16,pub windows:u8,pub visible:u8,pub minimized:u8,
-    pub cpu:Option<u8>,pub ram_mib:Option<u32>
+    pub cpu:Option<u8>,pub ram_mib:Option<u32>,pub dock:[ultra_compositor_core::dock::DockStatus;7]
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shell {

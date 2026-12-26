@@ -7,6 +7,11 @@ use smithay::{
 };
 use std::{os::unix::fs::MetadataExt, path::Path};
 pub use smithay::backend::allocator::{Buffer as AllocatorBuffer,Format as DmaFormat,Fourcc as DmaFourcc,Modifier as DmaModifier,dmabuf::{Dmabuf,WeakDmabuf,DmabufFlags as DmaFlags}};
+#[derive(Clone,Debug,Eq,PartialEq)]
+pub struct Decoration {
+    pub frame:DecorationFrame,pub focused:bool,pub maximized:bool,pub title:String,
+    pub visible:Vec<Rect>,
+}
 pub struct DmaWindow {
     pub buffer:Dmabuf,
     pub origin:(i32,i32),
@@ -45,6 +50,7 @@ pub struct NativeSession {
     pub surfaces: usize,
     dirty: bool,
     dma_windows:Vec<DmaWindow>,
+    decorations:Vec<Decoration>,
 }
 impl NativeSession {
     pub fn new(runtime: &Path) -> Result<Self> { Self::new_with_refresh(runtime,60_000) }
@@ -65,16 +71,19 @@ impl NativeSession {
         let mut mods=kbd.modifier_state();mods.num_lock=true;kbd.set_modifier_state(mods);
         seat.add_pointer();
         let _cursor_shape=smithay::wayland::cursor_shape::CursorShapeManagerState::new::<State>(&dh);
+        let primary=PrimarySelectionState::new::<State>(&dh);
+        let data_control=DataControlState::new::<State,_>(&dh,Some(&primary),clipboard_helper);
         let mut state = State {
             seats,
             seat,
             cursor_image:CursorImageStatus::default_named(),
             data_device: DataDeviceState::new::<State>(&dh),
+            primary,data_control,client_drag:false,
             display_handle: dh.clone(),
             input: InputRouter::default(),
             layout: LayoutBuffer::default(),
             shortcuts: Shortcuts::default(),
-            drag:None,shm_epoch:0,suppressed_buttons:0,output_size:(width as i32,height as i32),
+            drag:None,shm_epoch:0,suppressed_buttons:0,decoration_press:None,_decoration:Some(XdgDecorationState::new::<State>(&dh)),output_size:(width as i32,height as i32),
             audio: None,
             compositor: CompositorState::new::<State>(&dh),
             shm: ShmState::new::<State>(&dh, vec![]),
@@ -137,7 +146,7 @@ impl NativeSession {
             windows: 0,
             surfaces: 0,
             dirty: true,
-            dma_windows:Vec::new(),
+            dma_windows:Vec::new(),decorations:Vec::new(),
         })
     }
     /// Advertise only formats queried from and actually importable by the GPU.
@@ -149,9 +158,29 @@ impl NativeSession {
         Ok(())
     }
     pub fn dma_windows(&self)->&[DmaWindow]{&self.dma_windows}
+    pub fn decorations(&self)->&[Decoration]{&self.decorations}
+    fn update_decorations(&mut self){
+        self.decorations.clear();
+        let order:Vec<_>=self.state.space.elements().filter_map(|w|self.state.windows.iter().find(|s|&s.window==w))
+            .filter_map(|s|self.state.layout.iter().find(|p|p.id==s.id).map(|p|(s,p))).collect();
+        for (i,(s,p)) in order.iter().enumerate(){
+            let Some(frame)=self.state.decoration_frame(s.id)else{continue};
+            let mut visible=vec![frame.outer];
+            for (_,higher) in order.iter().skip(i+1){
+                visible=visible.iter().flat_map(|r|ultra_compositor_core::decoration::subtract(*r,higher.rect).into_iter().flatten()).take(65).collect();
+                if visible.len()>64{visible.clear();break;}
+            }
+            if visible.is_empty(){continue;}
+            let title=s.window.toplevel().and_then(|top|with_states(top.wl_surface(),|st|st.data_map.get::<XdgToplevelSurfaceData>()
+                .and_then(|a|a.lock().ok().and_then(|a|a.title.as_ref().map(|t|t.chars().filter(|c|!c.is_control()).take(60).collect::<String>())))))
+                .filter(|s|!s.is_empty()).unwrap_or_else(||"Aplicación".into());
+            self.decorations.push(Decoration{frame,focused:p.focused,maximized:self.state.policy.is_maximized(s.id)&&p.focused,title,visible});
+        }
+    }
     /// Honor client cursor visibility, named shapes and valid wl_shm cursor
     /// images. Compositor drag uses a named resize/move cursor.
     pub fn cursor_frame(&self)->CursorFrame {
+        if self.state.client_drag{return CursorFrame::Named(CursorIcon::Grabbing);}
         use smithay::input::pointer::CursorImageSurfaceData;
         if let Some((drag,_))=self.state.drag {
             return CursorFrame::Named(if drag.button==273{CursorIcon::NwseResize}else{CursorIcon::Move});
@@ -221,6 +250,47 @@ impl NativeSession {
             }
         }
     }
+    fn dock_identity(window:&Window)->Option<usize>{
+        if let Some(top)=window.toplevel(){
+            return with_states(top.wl_surface(),|st|{
+                let data=st.data_map.get::<XdgToplevelSurfaceData>()?;
+                let attrs=data.lock().ok()?;
+                ultra_compositor_core::dock::identify(attrs.app_id.as_deref().unwrap_or(""),attrs.title.as_deref().unwrap_or(""))
+            });
+        }
+        None
+    }
+    pub fn dock_status(&self)->[ultra_compositor_core::dock::DockStatus;7]{
+        let mut statuses=[ultra_compositor_core::dock::DockStatus::default();7];
+        for w in &self.state.windows{
+            let Some(index)=Self::dock_identity(&w.window)else{continue;};
+            let Some((_,minimized,_))=self.state.policy.dock_window(w.id)else{continue;};
+            statuses[index].include(minimized,self.state.policy.focused()==Some(w.id)&&!minimized);
+        }
+        statuses
+    }
+    /// Activate the most recently focused real client across all workspaces.
+    /// True means a matching client exists: never launch a duplicate on failure.
+    pub fn activate_dock_app(&mut self,index:usize)->bool{
+        let active=self.state.policy.active();
+        let focused=self.state.policy.focused();
+        let target=self.state.windows.iter().filter_map(|w|{
+            if Self::dock_identity(&w.window)!=Some(index){return None;}
+            let (ws,minimized,epoch)=self.state.policy.dock_window(w.id)?;
+            Some(((focused==Some(w.id),ws==active&&!minimized,epoch),w.id,ws))
+        }).max_by_key(|(rank,_,_)|*rank);
+        let Some((_,id,ws))=target else{return false;};
+        self.state.policy.switch(ws);
+        if self.state.policy.is_fullscreen(){
+            if let Some(old)=self.state.policy.focused(){if old!=id{let _=self.state.policy.set_fullscreen(old,false);}}
+        }
+        if self.state.policy.focus(id).is_ok(){
+            self.state.reflow();
+            let focus=self.state.windows.iter().find(|w|w.id==id).and_then(|w|KeyboardFocus::for_window(&w.window));
+            if let Some(kbd)=self.state.seat.get_keyboard(){kbd.set_focus(&mut self.state,focus,SERIAL_COUNTER.next_serial());}
+        }
+        true
+    }
     pub fn focused_rect(&self)->Option<Rect>{
         let id=self.state.policy.focused()?;
         self.state.layout.iter().find(|p|p.id==id).map(|p|p.rect)
@@ -257,9 +327,8 @@ impl NativeSession {
             let Some(stream) = self.listener.accept()? else {
                 break;
             };
-            self.display
-                .handle()
-                .insert_client(stream, Arc::new(ClientState::default()))?;
+            let data = Arc::new(ClientState::from_stream(&stream));
+            self.display.handle().insert_client(stream, data)?;
         }
         self.display.dispatch_clients(&mut self.state)?;
         self.display.flush_clients()?;
@@ -272,6 +341,7 @@ impl NativeSession {
         self.dirty = false;
         self.generation = self.generation.saturating_add(1);
         self.dma_windows.clear();
+        self.update_decorations();
         let mut shm=Vec::new();
         self.windows = self.state.windows.len();
         self.surfaces = 0;
@@ -292,7 +362,7 @@ impl NativeSession {
             else {
                 continue;
             };
-            let clip = placement.rect;
+            let clip = self.state.client_rect(placement.id,placement.rect);
             let offset = (loc.x - geometry.loc.x, loc.y - geometry.loc.y);
             let dma=with_renderer_surface_state(&root,|state|{
                 let b=state.buffer()?;

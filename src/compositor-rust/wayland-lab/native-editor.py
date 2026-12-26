@@ -3,6 +3,10 @@
 """An actual GTK3 Wayland editor, bounded by the native Grafito test session."""
 import os, sys, gi, subprocess, socket
 from gi.repository import GLib
+if len(sys.argv)>1 and sys.argv[1] in ("settings","emoji","monitor","launcher","overview","terminal","browser-unavailable"):
+    GLib.set_prgname("grafito-"+sys.argv[1])
+else:
+    GLib.set_prgname("grafito-editor")
 from pathlib import Path
 import tempfile
 gi.require_version("Gtk", "3.0")
@@ -33,69 +37,266 @@ def real_window(title):
     return win,box
 
 def settings():
+    import re, threading, queue
     win,outer=real_window("Grafito / Configuración")
-    scroll=Gtk.ScrolledWindow();outer.pack_start(scroll,True,True,0)
-    box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=9);scroll.add(box)
+    win.set_default_size(980,650)
+    win.get_style_context().add_class("grafito-settings")
+    outer.get_children()[0].get_style_context().add_class("gs-titlebar")
+    theme=Gtk.CssProvider()
+    theme.load_from_data(b"""
+    window.grafito-settings {background:#11151b;color:#eef3fa;font-family:system-ui,sans-serif;font-size:14px;}
+    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#11151b;}
+    .grafito-settings label {color:#e9eef6;}
+    .grafito-settings .gs-titlebar {padding:2px;}
+    .grafito-settings .gs-titlebar label {font-weight:700;font-size:14px;}
+    .grafito-settings .gs-heading {font-size:28px;font-weight:700;}
+    .grafito-settings .gs-kicker {color:#68d4dc;font-size:11px;font-weight:700;}
+    .grafito-settings .gs-muted {color:#a4b1c0;font-size:13px;}
+    .grafito-settings .gs-card {background:#1a2029;border:1px solid #2a3441;border-radius:14px;padding:17px;}
+    .grafito-settings .gs-section {font-weight:700;font-size:17px;}
+    .grafito-settings button {background-image:none;background:#232c37;color:#edf5fa;border:1px solid #384758;border-radius:8px;padding:7px 12px;box-shadow:none;text-shadow:none;}
+    .grafito-settings button:hover {background:#314555;border-color:#6599a7;}
+    .grafito-settings button.gs-selected,.grafito-settings button.gs-primary {background:#19515a;border-color:#5bcad2;color:#f5ffff;}
+    .grafito-settings button.gs-selected label,.grafito-settings button.gs-primary label {color:#f5ffff;font-weight:700;}
+    .grafito-settings button:disabled {opacity:.42;}
+    .grafito-settings .gs-nav button {background:transparent;border-color:transparent;padding:13px;}
+    .grafito-settings .gs-nav button.gs-selected {background:#20343d;border-color:#427983;}
+    .grafito-settings .gs-nav button label {color:#c8d4e3;}
+    .grafito-settings .gs-nav button.gs-selected label {color:#c7fbff;}
+    .grafito-settings scale trough {background:#0f141b;border:1px solid #394657;min-height:6px;border-radius:5px;}
+    .grafito-settings scale highlight {background:#5bd2d9;border:0;border-radius:5px;}
+    .grafito-settings scale slider {background:#e0f9ff;border:1px solid #7adbe2;box-shadow:none;}
+    .grafito-settings .gs-warning {color:#ffd398;font-size:13px;}
+    .grafito-settings .gs-value {font-size:26px;font-weight:700;color:#b5f4fb;}
+    """)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),theme,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
+    def styled(widget,*classes):
+        for klass in classes:widget.get_style_context().add_class(klass)
+        return widget
+    def text(value,klass=None):
+        w=Gtk.Label(label=value);w.set_xalign(0);w.set_line_wrap(True)
+        w.set_max_width_chars(60)
+        if klass:styled(w,klass)
+        return w
+    def add(box,w):
+        box.pack_start(w,False,False,0);return w
+    def col(spacing=10):
+        return Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=spacing)
+    def button(title,cb=None,klass=None):
+        b=Gtk.Button(label=title)
+        if cb:b.connect("clicked",cb)
+        if klass:styled(b,klass)
+        return b
+    def mark(b,on):
+        c=b.get_style_context()
+        if on:c.add_class("gs-selected")
+        else:c.remove_class("gs-selected")
+    def card(page,title,subtitle=None):
+        b=styled(col(12),"gs-card");add(page,b);add(b,text(title,"gs-section"))
+        if subtitle:add(b,text(subtitle,"gs-muted"))
+        return b
+    def grid_buttons(box,items,callback,columns=3):
+        g=Gtk.Grid(column_spacing=8,row_spacing=8,column_homogeneous=True)
+        found={}
+        for i,(label,key) in enumerate(items):
+            b=button(label,lambda _,k=key:callback(k));g.attach(b,i%columns,i//columns,1,1);found[key]=b
+        add(box,g);return found
+    scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.AUTOMATIC)
+    outer.pack_start(scroll,True,True,0)
+    shell=Gtk.Box(spacing=24);shell.set_halign(Gtk.Align.CENTER);shell.set_valign(Gtk.Align.START)
+    shell.set_border_width(20);scroll.add(shell)
+    nav=styled(col(8),"gs-nav");nav.set_size_request(166,-1);shell.pack_start(nav,False,False,0)
+    add(nav,text("ULTRA / GRAFITO","gs-kicker"));add(nav,text("Control","gs-section"))
+    stack=Gtk.Stack();stack.set_transition_type(Gtk.StackTransitionType.NONE);stack.set_hhomogeneous(False);stack.set_vhomogeneous(False)
+    stack.set_size_request(535,-1);shell.pack_start(stack,False,False,0)
+    tabs={}
+    def select(name):
+        stack.set_visible_child_name(name)
+        for k,b in tabs.items():mark(b,k==name)
+    pages={}
+    for name,title,sub in [
+        ("display","Pantalla","Resolucion, frecuencia y presentación"),
+        ("look","Apariencia","Personaliza el material y el acento"),
+        ("audio","Audio","Control de salida real de PipeWire"),
+        ("pointer","Ratón","Sensibilidad del puntero y precisión física"),
+        ("help","Atajos","Acciones de escritorio y ventanas")]:
+        page=col(16);add(page,text(title,"gs-heading"));add(page,text(sub,"gs-muted"))
+        stack.add_named(page,name);pages[name]=page
+        tabs[name]=add(nav,button(title,lambda _,k=name:select(k)))
+    add(nav,text("VULKAN  /  DRM-KMS","gs-kicker"))
+    def responsive(_,allocation):
+        # Vertically stack navigation when a tiled window is narrow.
+        narrow=allocation.width<790
+        orientation=Gtk.Orientation.VERTICAL if narrow else Gtk.Orientation.HORIZONTAL
+        if shell.get_orientation()!=orientation:shell.set_orientation(orientation)
+        width=420 if narrow else 535
+        if stack.get_size_request()[0]!=width:stack.set_size_request(width,-1)
+    scroll.connect("size-allocate",responsive)
+    config=Path.home()/".config"
+    def atomic(path,value,prefix):
+        path.parent.mkdir(mode=0o700,exist_ok=True)
+        name=None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w",dir=path.parent,prefix=prefix,delete=False) as f:
+                name=f.name;f.write(value);f.flush();os.fsync(f.fileno())
+            os.replace(name,path);name=None
+        finally:
+            if name:
+                try:os.unlink(name)
+                except OSError:pass
+    def read_small(path,limit=128):
+        try:
+            if path.is_file() and not path.is_symlink() and path.stat().st_size<=limit:return path.read_text()
+        except (OSError,UnicodeError):pass
+        return ""
     actual=os.environ.get("GRAFITO_ACTUAL_MODE","No disponible")
-    modes=list(dict.fromkeys(os.environ.get("GRAFITO_AVAILABLE_MODES","").split(",")))
-    label=Gtk.Label(label="Pantalla física: "+actual+" Hz  ·  Vulkan / DRM-KMS");label.set_xalign(0);box.pack_start(label,False,False,0)
-    label=Gtk.Label(label="Las aplicaciones renderizan a resolución física. Selecciona un modo para la próxima sesión. En maximizado, acerca el puntero al borde para recuperar panel y dock.");label.set_line_wrap(True);label.set_xalign(0);box.pack_start(label,False,False,0)
-    status=Gtk.Label(label="La resolución no cambia hasta volver al menú y entrar en Grafito.");status.set_line_wrap(True)
-    def save(_,mode):
-        if mode not in modes or not mode: return
+    modes=[x for x in dict.fromkeys(os.environ.get("GRAFITO_AVAILABLE_MODES","").split(",")) if re.fullmatch(r"\d+x\d+@\d+(?:\.\d+)?",x)]
+    saved=read_small(config/"grafito-display-mode").strip()
+    selected=[saved if saved in modes else actual if actual in modes else modes[0] if modes else ""]
+    display=pages["display"]
+    physical=card(display,"Señal activa","Modo físico del conector. Las aplicaciones usan la resolución física.")
+    add(physical,text(actual+" Hz","gs-value"))
+    choices=card(display,"Modo de video","Elige una resolución y su frecuencia. El cambio se aplica en la próxima sesión.")
+    add(choices,text("RESOLUCIÓN","gs-kicker"))
+    rates=col(8);rate_buttons={};res_buttons={}
+    def rate_selected(mode):
+        selected[0]=mode
+        for k,b in rate_buttons.items():mark(b,k==mode)
+    def resolution_selected(res):
+        for k,b in res_buttons.items():mark(b,k==res)
+        for child in rates.get_children():rates.remove(child)
+        available=[m for m in modes if m.split("@",1)[0]==res]
+        if selected[0] not in available:
+            same=[m for m in available if selected[0].split("@")[-1]==m.split("@")[-1]]
+            selected[0]=(same or available or [""])[0]
+        rate_buttons.clear()
+        rate_buttons.update(grid_buttons(rates,[(m.split("@")[1]+" Hz",m) for m in available],rate_selected))
+        rate_selected(selected[0]);rates.show_all()
+    resolutions=list(dict.fromkeys(m.split("@")[0] for m in modes))
+    res_buttons.update(grid_buttons(choices,[(r.replace("x"," × "),r) for r in resolutions],resolution_selected,2))
+    add(choices,text("FRECUENCIA","gs-kicker"));add(choices,rates)
+    status=add(choices,text("Modo guardado: "+saved+" Hz" if saved in modes else "No hay otro modo guardado.","gs-muted"))
+    def save_mode(_):
+        if selected[0] not in modes:return
         try:
-            config=Path.home()/".config";config.mkdir(mode=0o700,exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w",dir=config,prefix=".grafito-mode-",delete=False) as f:
-                f.write(mode+"\n");f.flush();os.fsync(f.fileno());name=f.name
-            os.replace(name,config/"grafito-display-mode")
-            status.set_text("Guardado: "+mode+" Hz. Sal con Super+Shift+M y vuelve a entrar.")
-        except OSError as exc: status.set_text("No se pudo guardar: "+str(exc))
-    for mode in modes:
-        if not mode:continue
-        bt=Gtk.Button(label=mode+" Hz"+("  ·  ACTUAL" if mode==actual else ""));bt.connect("clicked",save,mode);box.pack_start(bt,False,False,0)
-    box.pack_start(status,False,False,0)
-    cfg=Path.home()/".config"/"grafito-appearance"
-    appearance={"glass":"1","accent":"0"}
-    try:
-        if cfg.is_file() and not cfg.is_symlink() and cfg.stat().st_size<=128:
-            for line in cfg.read_text().splitlines():
-                k,_,v=line.partition("=")
-                if k=="glass" and v in ("0","1"):appearance[k]=v
-                if k=="accent" and v in tuple(map(str,range(5))):appearance[k]=v
-    except OSError:pass
-    result=Gtk.Label(label="Apariencia: guardado automático")
-    def save_appearance(_,key,val):
-        appearance[key]=val
+            atomic(config/"grafito-display-mode",selected[0]+"\n",".grafito-mode-")
+            status.set_text("Guardado: "+selected[0]+" Hz. Sal con Super+Shift+M y vuelve a Grafito.")
+        except OSError as exc:status.set_text("No se pudo guardar: "+str(exc))
+    save_button=add(choices,button("Guardar modo",save_mode,"gs-primary"));save_button.set_halign(Gtk.Align.START)
+    if modes:resolution_selected(selected[0].split("@")[0])
+    else:save_button.set_sensitive(False);status.set_text("No se encontraron modos para este conector.")
+    cfg=config/"grafito-appearance";appearance={"glass":"1","accent":"0"}
+    for line in read_small(cfg).splitlines():
+        k,_,v=line.partition("=")
+        if k=="glass" and v in ("0","1"):appearance[k]=v
+        if k=="accent" and v in tuple(map(str,range(5))):appearance[k]=v
+    material=card(pages["look"],"Superficies","Cristal para profundidad y reflejos; mate para un escritorio sobrio.")
+    accent=card(pages["look"],"Color de acento","El color identifica elementos activos y controles.")
+    result=add(pages["look"],text("Cambios guardados automáticamente.","gs-muted"))
+    look_buttons={}
+    def save_appearance(key,val):
+        candidate=dict(appearance);candidate[key]=val
         try:
-            cfg.parent.mkdir(mode=0o700,exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w",dir=cfg.parent,prefix=".grafito-look-",delete=False) as f:
-                f.write("glass="+appearance["glass"]+"\naccent="+appearance["accent"]+"\n");f.flush();os.fsync(f.fileno());name=f.name
-            os.replace(name,cfg);result.set_text("Apariencia guardada")
+            atomic(cfg,"glass="+candidate["glass"]+"\naccent="+candidate["accent"]+"\n",".grafito-look-")
+            appearance.update(candidate)
+            for k,b in look_buttons[key].items():mark(b,k==val)
+            result.set_text("Apariencia guardada.")
         except OSError as exc:result.set_text("No se pudo guardar: "+str(exc))
-    row=Gtk.Box(spacing=6)
-    for title,v in [("Cristal","1"),("Mate","0")]:
-        bt=Gtk.Button(label=title);bt.connect("clicked",save_appearance,"glass",v);row.pack_start(bt,True,True,0)
-    box.pack_start(row,False,False,0)
-    row=Gtk.Box(spacing=6)
-    for i,title in enumerate(["Cian","Azul","Violeta","Ámbar","Coral"]):
-        bt=Gtk.Button(label=title);bt.connect("clicked",save_appearance,"accent",str(i));row.pack_start(bt,True,True,0)
-    box.pack_start(row,False,False,0);box.pack_start(result,False,False,0)
-    audio=Gtk.Label(label="Audio: consultando PipeWire");audio.set_xalign(0);box.pack_start(audio,False,False,0)
-    def audio_update():
+    look_buttons["glass"]=grid_buttons(material,[("Cristal","1"),("Mate","0")],lambda v:save_appearance("glass",v),2)
+    look_buttons["accent"]=grid_buttons(accent,[(name,str(i)) for i,name in enumerate(["Cian","Azul","Violeta","Ámbar","Coral"])],lambda v:save_appearance("accent",v))
+    for key,bs in look_buttons.items():
+        for k,b in bs.items():mark(b,k==appearance[key])
+    pointer=card(pages["pointer"],"Sensibilidad","Ajuste lineal del desplazamiento; conserva la precisión del movimiento.")
+    try:gain=max(100,min(200,int(read_small(config/"grafito-pointer-sensitivity",16).strip())))
+    except ValueError:gain=150
+    gain_value=add(pointer,text(f"×{gain/100:.1f}","gs-value"))
+    gain_scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,100,200,10)
+    gain_scale.set_draw_value(False);gain_scale.set_value(gain);gain_scale.set_hexpand(True)
+    add(pointer,gain_scale)
+    status_gain=add(pointer,text("El cambio se aplica sin reiniciar en aproximadamente dos segundos.","gs-muted"))
+    def change_gain(_):
+        gain_value.set_text(f"×{gain_scale.get_value()/100:.1f}")
         try:
-            r=subprocess.run(["/usr/bin/wpctl","get-volume","@DEFAULT_AUDIO_SINK@"],capture_output=True,text=True,timeout=0.8)
-            audio.set_text("Audio real: "+r.stdout.strip() if r.returncode==0 else "Audio: sin salida disponible")
-        except (OSError,subprocess.TimeoutExpired):audio.set_text("Audio: servicio no disponible")
+            atomic(config/"grafito-pointer-sensitivity",str(round(gain_scale.get_value()))+"\n",".grafito-pointer-")
+            status_gain.set_text("Sensibilidad guardada · se aplica en la sesión actual.")
+        except OSError as exc:status_gain.set_text("No se pudo guardar: "+str(exc))
+    gain_scale.connect("value-changed",change_gain)
+    output=card(pages["audio"],"Salida predeterminada","Nivel real del sistema")
+    audio=add(output,text("Consultando…","gs-value"))
+    scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);scale.set_draw_value(False);scale.set_hexpand(True)
+    add(output,scale);scale.set_sensitive(False)
+    state={"closed":False,"updating":False,"busy":False,"timer":0,"available":False,"actual":0.0}
+    boost=Gtk.CheckButton(label="Permitir amplificación hasta 500 %");add(output,boost)
+    add(output,text("Más de 100 % puede distorsionar o producir un volumen peligroso. Actívalo solo si lo necesitas.","gs-warning"))
+    mute=add(output,button("Silenciar / restaurar"));mute.set_halign(Gtk.Align.START);mute.set_sensitive(False)
+    info=add(output,text("Los ajustes se aplican a la salida de audio real.","gs-muted"))
+    jobs=queue.Queue()
+    sink="@DEFAULT_AUDIO_SINK@"
+    def run_command(args):
+        return subprocess.run(["/usr/bin/wpctl",*args],capture_output=True,text=True,timeout=0.8,check=True).stdout
+    def complete(value,muted,error):
+        if state["closed"]:return False
+        state["busy"]=False
+        if error:
+            info.set_text(error)
+            if not state["available"]:scale.set_sensitive(False);mute.set_sensitive(False)
+        else:
+            state["available"]=True;state["actual"]=value
+            audio.set_text(f"{value:.0f} %"+("  ·  Silenciado" if muted else ""))
+            scale.set_sensitive(True);mute.set_sensitive(True)
+            if not state["timer"]:
+                state["updating"]=True;scale.set_value(min(value,500 if boost.get_active() else 100));state["updating"]=False
+            info.set_text("Salida PipeWire disponible.")
+        return False
+    def worker():
+        while True:
+            job=jobs.get()
+            if job is None:return
+            try:
+                if job:run_command(job)
+                response=run_command(["get-volume",sink])
+                m=re.search(r"Volume:\s*([0-9.]+)",response)
+                if not m:raise ValueError("nivel no disponible")
+                GLib.idle_add(complete,100*float(m.group(1)),"MUTED" in response,None)
+            except (OSError,ValueError,subprocess.SubprocessError):
+                GLib.idle_add(complete,0,False,"Audio: servicio o salida no disponible.")
+    threading.Thread(target=worker,daemon=True).start()
+    def request(args=None):
+        if state["closed"]:return False
+        state["busy"]=True;jobs.put(args)
         return True
-    def audio_change(_,args):
-        try:subprocess.run(["/usr/bin/wpctl",*args],timeout=0.8,check=True)
-        except (OSError,subprocess.SubprocessError):pass
-        audio_update()
-    row=Gtk.Box(spacing=8)
-    for title,args in [("−5%",["set-volume","@DEFAULT_AUDIO_SINK@","5%-"]),("+5%",["set-volume","-l","1.5","@DEFAULT_AUDIO_SINK@","5%+"]),("Silencio",["set-mute","@DEFAULT_AUDIO_SINK@","toggle"])]:
-        bt=Gtk.Button(label=title);bt.connect("clicked",audio_change,args);row.pack_start(bt,True,True,0)
-    box.pack_start(row,False,False,0);audio_update();GLib.timeout_add_seconds(2,audio_update)
-    win.show_all();Gtk.main()
+    def poll():
+        if not state["busy"] and not state["timer"]:request()
+        return not state["closed"]
+    def set_volume():
+        if state["busy"]:return True
+        state["timer"]=0
+        cap=500 if boost.get_active() else 100
+        value=max(0,min(cap,scale.get_value()))
+        request(["set-volume","-l",str(cap/100),sink,f"{value/100:.2f}"])
+        return False
+    def changed(_):
+        if state["updating"] or not state["available"]:return
+        if state["timer"]:GLib.source_remove(state["timer"])
+        state["timer"]=GLib.timeout_add(120,set_volume)
+    def boost_changed(_):
+        if state["timer"]:GLib.source_remove(state["timer"]);state["timer"]=0
+        state["updating"]=True
+        cap=500 if boost.get_active() else 100
+        scale.set_range(0,cap);scale.set_value(min(cap,state["actual"]));state["updating"]=False
+    scale.connect("value-changed",changed);boost.connect("toggled",boost_changed)
+    mute.connect("clicked",lambda _:request(["set-mute",sink,"toggle"]) if not state["busy"] else None)
+    def close(_):
+        state["closed"]=True;jobs.put(None)
+    win.connect("destroy",close);poll();GLib.timeout_add_seconds(2,poll)
+    for title,keys in [
+        ("Ventanas",[("Super + Q","Cerrar aplicación"),("Alt + Tab","Cambiar ventana"),("Super + Numpad","Acomodar por posición"),("Super + número","Cambiar espacio")]),
+        ("Escritorio",[("Super + Enter","Terminal"),("Super + E","Archivos"),("Super + B","Brave"),("Super + I","Configuración"),("Super + S / Impr Pant","Captura de pantalla"),("Super + .","Emoji y símbolos"),("Super + Shift + M","Volver al menú")])]:
+        c=card(pages["help"],title)
+        for key,desc in keys:
+            row=Gtk.Box(spacing=12);k=text(key,"gs-kicker");k.set_size_request(171,-1);row.pack_start(k,False,False,0);row.pack_start(text(desc),True,True,0);add(c,row)
+    add(pages["help"],text("Al maximizar, acerca el puntero al borde para mostrar panel y dock.","gs-muted"))
+    select("display");win.show_all();Gtk.main()
 
 def terminal():
     win,box=real_window("Grafito / Terminal")

@@ -184,6 +184,7 @@ impl XwmHandler for State {
         self.windows.push(Surface {
             id,
             window: Window::new_x11_window(window.clone()),
+            server_decoration:false,initial_window_positioned:false,
         });
         self.reflow();
         if let Err(e) = window.set_mapped(true) {

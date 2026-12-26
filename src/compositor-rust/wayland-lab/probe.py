@@ -46,6 +46,9 @@ def req(sock, obj, op, args=b"", fd=None):
 def main():
     color = int(sys.argv[1], 16)
     out = sys.argv[2]
+    decorate=len(sys.argv)>3 and sys.argv[3]=="decorate"
+    manager_id,deco_id=10,11
+    pool_id,buffer_id,frame_id=(12,13,14) if decorate else (10,11,12)
     socket_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("WAYLAND_DISPLAY","grafito-lab"))
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(8)
@@ -71,27 +74,37 @@ def main():
         req(sock,6,2,u(8,7)) # xdg_surface
         req(sock,8,1,u(9)) # xdg_toplevel
         req(sock,9,2,string("Grafito real wl_shm probe"))
+        if decorate:
+            name,ver=globals_["zxdg_decoration_manager_v1"]
+            req(sock,2,0,u(name)+string("zxdg_decoration_manager_v1")+u(1,manager_id))
+            req(sock,manager_id,1,u(deco_id,9))
+            req(sock,deco_id,1,u(2))
         req(sock,7,6)
+        decorated=False
         while True:
             obj, op, b = event(sock)
             if obj == 1 and op == 0:
                 raise RuntimeError("Wayland protocol error: " + repr(b))
             if obj == 6 and op == 0:
                 req(sock,6,3,b)
+            if decorate and obj==deco_id and op==0:
+                decorated=struct.unpack("=I",b)[0]==2
             if obj == 8 and op == 0:
                 req(sock,8,4,b)
                 break
+        if decorate:
+            assert decorated,"expected server-side decoration configure"
         w,h=200,160
         fd=os.memfd_create("grafito-probe",os.MFD_CLOEXEC)
         try:
             os.ftruncate(fd,w*h*4)
             with mmap.mmap(fd,w*h*4) as m:
                 m[:]=u(0xff000000|color)*(w*h)
-            req(sock,5,0,u(10,w*h*4),fd=fd) # fd occupies no wire bytes
-            req(sock,10,0,u(11,0,w,h,w*4,1)) # XRGB8888
-            req(sock,7,1,u(11,0,0))
+            req(sock,5,0,u(pool_id,w*h*4),fd=fd) # fd occupies no wire bytes
+            req(sock,pool_id,0,u(buffer_id,0,w,h,w*4,1)) # XRGB8888
+            req(sock,7,1,u(buffer_id,0,0))
             req(sock,7,9,u(0,0,w,h)) # damage_buffer
-            req(sock,7,3,u(12))
+            req(sock,7,3,u(frame_id))
             req(sock,7,6)
             while True:
                 obj,op,b=event(sock)
@@ -99,13 +112,25 @@ def main():
                     raise RuntimeError("Wayland protocol error: "+repr(b))
                 if obj == 6 and op == 0:
                     req(sock,6,3,b)
-                if obj == 12 and op == 0:
+                if obj == frame_id and op == 0:
                     break
             with open(out,"x") as f:
                 f.write("FRAME_CALLBACK_OK\n")
-            time.sleep(3)
+            if decorate:
+                # Honor compositor close, acknowledge configure messages while
+                # exercising maximize/minimize and restoration.
+                while True:
+                    obj,op,b=event(sock)
+                    if obj==1 and op==0: raise RuntimeError("Wayland protocol error: "+repr(b))
+                    if obj==6 and op==0:req(sock,6,3,b)
+                    if obj==8 and op==0:req(sock,8,4,b)
+                    if obj==9 and op==1:
+                        with open("closed.ok","x") as f:f.write("SERVER_CLOSE_OK\n")
+                        break
+            else:time.sleep(3)
         finally:
             os.close(fd)
-        req(sock,9,0);req(sock,8,0);req(sock,7,0);req(sock,11,0);req(sock,10,1)
+        if decorate:req(sock,deco_id,0);req(sock,manager_id,0)
+        req(sock,9,0);req(sock,8,0);req(sock,7,0);req(sock,buffer_id,0);req(sock,pool_id,1)
 if __name__=="__main__":
     main()

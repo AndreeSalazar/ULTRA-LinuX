@@ -9,6 +9,7 @@ pub struct Sampler{
     pub used_mib:Option<u32>,
     pub pss_kib:Option<u64>,
     pub appearance:Option<(bool,usize)>,
+    pub sensitivity:u16,
 }
 fn cpu(text:&str)->Option<(u64,u64)>{
     let mut it=text.lines().next()?.split_whitespace();
@@ -23,7 +24,7 @@ fn kb(text:&str,key:&str)->Option<u64>{
     })
 }
 impl Sampler{
-    pub fn new()->Self{Self{next:Instant::now(),next_pss:Instant::now(),cpu:None,cpu_percent:None,used_mib:None,pss_kib:None,appearance:None}}
+    pub fn new()->Self{Self{next:Instant::now(),next_pss:Instant::now(),cpu:None,cpu_percent:None,used_mib:None,pss_kib:None,appearance:None,sensitivity:150}}
     pub fn poll(&mut self)->bool{
         if Instant::now()<self.next{return false;}
         self.next=Instant::now()+Duration::from_secs(2);
@@ -41,7 +42,14 @@ impl Sampler{
         // sample compositor only, never pretend this includes other clients.
         if Instant::now()>=self.next_pss{self.next_pss=Instant::now()+Duration::from_secs(10);self.pss_kib=fs::read_to_string("/proc/self/smaps_rollup").ok().and_then(|s|kb(&s,"Pss"));}
         if let Some(home)=std::env::var_os("HOME"){
-            let path=std::path::Path::new(&home).join(".config/grafito-appearance");
+            let config=std::path::Path::new(&home).join(".config");
+            let gain=config.join("grafito-pointer-sensitivity");
+            if fs::symlink_metadata(&gain).is_ok_and(|m|m.is_file()&&m.len()<=16){
+                if let Ok(s)=fs::read_to_string(gain){
+                    if let Ok(v)=s.trim().parse::<u16>(){if (100..=200).contains(&v){self.sensitivity=v;}}
+                }
+            }
+            let path=config.join("grafito-appearance");
             if fs::symlink_metadata(&path).is_ok_and(|m|m.is_file()&&m.len()<=128){
                 if let Ok(text)=fs::read_to_string(path){
                     let mut glass=None;let mut accent=None;

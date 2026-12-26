@@ -294,6 +294,45 @@ impl Scene {
         let w = self.text_width(text, size, bold);
         self.text(x - w / 2., base, text, size, bold, col)
     }
+    /// Render a server-negotiated frame in native pixel geometry. No preview widgets.
+    pub fn append_window_frame(&mut self,frame:ultra_compositor_core::decoration::Frame,focused:bool,maximized:bool,title:&str,w:u32,h:u32)->(u32,u32){
+        if w==0||h==0{return (0,0);}
+        let beginning=self.vertices.len() as u32;
+        let sx=W/w as f32;let sy=H/h as f32;
+        let rect=|r:ultra_compositor_core::Rect|(r.x() as f32*sx,r.y() as f32*sy,r.width() as f32*sx,r.height() as f32*sy);
+        let (x,y,ww,hh)=rect(frame.outer);let (tx,ty,tw,th)=rect(frame.titlebar);
+        let b=frame.border as f32;
+        let edge=if focused{c(0x71c9d1)}else{c(0x3b434e)};
+        // Only paint frame edges, never the client body.
+        self.rect(x,y,ww,b*sy,edge);self.rect(x,y+hh-b*sy,ww,b*sy,edge);
+        self.rect(x,y,b*sx,hh,edge);self.rect(x+ww-b*sx,y,b*sx,hh,edge);
+        self.rect(tx,ty,tw,th,c(if focused{0x20262e}else{0x171c23}));
+        self.rect(tx,ty+th-sy,tw,sy,c(0x11161d));
+        let name_x=tx+12.*sx;let size=14.*sy;
+        let available=frame.buttons[0].x() as f32*sx-name_x-8.*sx;
+        let mut display=String::new();
+        for ch in title.chars().take(60){
+            display.push(ch);
+            if self.text_width(&display,size,false)>available{display.pop();break;}
+        }
+        if !display.is_empty(){self.text(name_x,ty+23.*sy,&display,size,false,c(0xdce3ed));}
+        for (i,r) in frame.buttons.into_iter().enumerate(){
+            let (bx,by,bw,bh)=rect(r);
+            self.round(bx,by,bw,bh,5.*sy,c(if i==2{0x51282e}else{0x303943}));
+            let mx=bx+bw/2.;let my=by+bh/2.;let fg=c(if i==2{0xffbdc2}else{0xe0e7ee});
+            if i==0{self.line([mx-5.*sx,my+4.*sy],[mx+5.*sx,my+4.*sy],1.6*sy,fg);}
+            else if i==1{
+                let off=if maximized{2.*sx}else{0.};
+                let (a,b)=(mx-5.*sx,my-4.*sy);
+                self.path(&[[a+off,b],[a+10.*sx+off,b],[a+10.*sx+off,b+9.*sy],[a+off,b+9.*sy],[a+off,b]],1.35*sy,fg);
+                if maximized{self.path(&[[a,b+2.*sy],[a,b+11.*sy],[a+8.*sx,b+11.*sy]],1.35*sy,fg);}
+            }else{
+                self.line([mx-4.*sx,my-4.*sy],[mx+4.*sx,my+4.*sy],1.6*sy,fg);
+                self.line([mx+4.*sx,my-4.*sy],[mx-4.*sx,my+4.*sy],1.6*sy,fg);
+            }
+        }
+        (beginning,self.vertices.len() as u32-beginning)
+    }
     fn card(&mut self, x: f32, y: f32, w: f32, h: f32) {
         for i in (1..=8).rev() {
             let d = i as f32 * 2.;
@@ -455,11 +494,10 @@ impl Scene {
                 );
             }
             4 => {
-                self.round(x + 8., y + 15., 27., 17., 7., fg);
-                self.line([x + 12., y + 23.], [x + 21., y + 23.], 2., c(base));
-                self.line([x + 16.5, y + 18.5], [x + 16.5, y + 27.5], 2., c(base));
-                self.circle(x + 28., y + 21., 2., c(base));
-                self.circle(x + 31., y + 25., 2., c(base));
+                self.round(x + 12., y + 8., 20., 27., 3., fg);
+                for yy in [16.,21.,26.] {
+                    self.line([x + 16., y + yy], [x + 28., y + yy], 1.5, c(base));
+                }
             }
             5 => {
                 self.path(

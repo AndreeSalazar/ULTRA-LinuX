@@ -11,6 +11,8 @@ pub struct Live {
     x: i32,
     y: i32,
     width:i32,height:i32,
+    sensitivity:u16,
+    remainder:(i32,i32),
     super_keys: u8,
     shift_keys: u8,
     dirty: bool,
@@ -21,6 +23,7 @@ pub struct Live {
     persistent:bool,
     screenshot_requested:bool,
     pub launches:u16,
+    pub dock_clicked:u8,
     scroll:(i32,i32),
     launch_keys:[bool;768],
     alt_keys:u8,ctrl_keys:u8,
@@ -39,7 +42,7 @@ impl Live {
             shell,
             x: 640,
             y: 360,
-            width:1280,height:720,
+            width:1280,height:720,sensitivity:100,remainder:(0,0),
             super_keys: 0,
             shift_keys: 0,
             dirty: true,
@@ -48,7 +51,7 @@ impl Live {
             clock: Instant::now(),
             capture: false,
             screenshot_requested:false,
-            persistent:false,launches:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
+            persistent:false,launches:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
             events: Vec::with_capacity(1024),
         }
     }
@@ -56,6 +59,19 @@ impl Live {
         self.width=w as i32;self.height=h as i32;self.x=self.width/2;self.y=self.height/2;self.dirty=true;
     }
     pub fn position_pixels(&self)->(i32,i32){(self.x,self.y)}
+    pub fn set_sensitivity(&mut self,percent:u16){
+        if (100..=200).contains(&percent)&&percent!=self.sensitivity{
+            self.sensitivity=percent;self.remainder=(0,0);
+            println!("GRAFITO_POINTER_SENSITIVITY percent={percent}");
+        }
+    }
+    fn relative(&mut self,axis:u16,value:i32){
+        let (pos,rest,limit)=if axis==0{(&mut self.x,&mut self.remainder.0,self.width)}else{(&mut self.y,&mut self.remainder.1,self.height)};
+        let scaled=i64::from(value)*i64::from(self.sensitivity)+i64::from(*rest);
+        let exact=i64::from(*pos)+scaled/100;
+        *pos=exact.clamp(0,i64::from(limit-1)) as i32;
+        *rest=if exact<0||exact>=i64::from(limit){0}else{(scaled%100) as i32};
+    }
     pub fn cursor_shell_owned(&self)->bool{self.edge_hit()}
     fn chrome_pos(&self)->(u16,u16){
         ((i64::from(self.x)*1280/i64::from(self.width)) as u16,(i64::from(self.y)*720/i64::from(self.height)) as u16)
@@ -79,7 +95,7 @@ impl Live {
         let(x,y)=self.chrome_pos();
         (self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y))
     }
-    pub fn persistent(&mut self){self.persistent=true;self.shell.active=0;self.shell.panel=false;self.dirty=true;}
+    pub fn persistent(&mut self){self.persistent=true;self.set_sensitivity(150);self.shell.active=0;self.shell.panel=false;self.dirty=true;}
     pub fn capture_events(&mut self) {
         self.capture = true;
     }
@@ -128,7 +144,9 @@ impl Live {
         let mut suppress=false;
         if kind==1&&(272..=279).contains(&code){
             let mask=1u8<<(code-272);
-            if value==1&&self.edge_hit(){self.edge_buttons|=mask;}
+            if value==1&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
+                let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)
+            })){self.edge_buttons|=mask;}
             if self.edge_buttons&mask!=0{suppress=true;if value==0{self.edge_buttons&=!mask;}}
         }
         if self.capture&&!suppress {
@@ -156,10 +174,10 @@ impl Live {
             (2, 6) => {self.scroll.0=self.scroll.0.saturating_add(value).clamp(-120,120);}
             (2, 8) => {self.scroll.1=self.scroll.1.saturating_sub(value).clamp(-120,120);}
             (2, 0) => {
-                let old=self.x;self.x = self.x.saturating_add(value).clamp(0, self.width-1);self.dirty|=old!=self.x;
+                let old=self.x;self.relative(0,value);self.dirty|=old!=self.x;
             }
             (2, 1) => {
-                let old=self.y;self.y = self.y.saturating_add(value).clamp(0, self.height-1);self.dirty|=old!=self.y;
+                let old=self.y;self.relative(1,value);self.dirty|=old!=self.y;
             }
             (0, 0) => {
                 let(x,y)=self.chrome_pos(); self.dirty|=self.shell.dispatch(Event::Move(x,y));self.refresh_edges();
@@ -196,13 +214,9 @@ impl Live {
                 let (x,y)=self.chrome_pos();
                 if self.persistent {
                     if self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}
-                    if shell_state::dock_rect(0).contains(x,y){self.launches|=64;}
+                    if let Some(i)=(0..7).find(|&i|shell_state::dock_rect(i).contains(x,y)){self.dock_clicked|=1<<i;return;}
                     if shell_state::WINDOWS_MENU.contains(x,y){self.launches|=256;return;}
-                    if shell_state::dock_rect(2).contains(x,y){self.launches|=2;}
-                    if shell_state::dock_rect(1).contains(x,y){self.launches|=4;}
-                    if shell_state::dock_rect(3).contains(x,y){self.launches|=16;}
-                    if shell_state::dock_rect(5).contains(x,y){self.launches|=32;}
-                    if shell_state::dock_rect(6).contains(x,y)||shell_state::PANEL_BUTTON.contains(x,y){self.launches|=8;return;}
+                    if shell_state::PANEL_BUTTON.contains(x,y){self.dock_clicked|=1<<6;return;}
                 }
                 // Only controls and workspaces are functional in this milestone.
                 // Do not open mock windows pretending to launch an application.
@@ -293,6 +307,15 @@ impl Live {
 mod tests {
     use super::*;
     #[test]
+    fn pointer_gain_has_fractional_precision_and_bounded_motion(){
+        let mut l=Live::new();l.set_sensitivity(150);let (x,y)=l.position_pixels();
+        l.relative(0,1);l.relative(0,1);assert_eq!(l.position_pixels(),(x+3,y));
+        l.relative(0,-1);l.relative(0,-1);assert_eq!(l.position_pixels(),(x,y));
+        l.set_sensitivity(200);l.relative(1,2);assert_eq!(l.position_pixels(),(x,y+4));
+        l.set_sensitivity(999);l.relative(0,i32::MAX);assert_eq!(l.position_pixels().0,1279);
+        l.relative(0,-1);assert_eq!(l.position_pixels().0,1277);
+    }
+    #[test]
     fn maximized_edge_reveal_is_hysteretic_and_clicks_are_consumed(){
         let mut l=Live::new();l.persistent();l.capture_events();
         l.set_window_state(false,true); assert_eq!(l.edges(),(false,false));
@@ -326,16 +349,24 @@ mod tests {
     fn persistent_exit_and_real_launch(){
         let mut s=Live::new();s.persistent();s.capture_events();
         s.event(0,1,1,1);assert!(!s.exit);assert_eq!(s.shell.active,0);
-        s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.launches,64);
+        s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.dock_clicked,1);assert_eq!(s.launches,0);
         s.event(0,1,125,1);s.event(0,1,42,1);s.event(0,1,50,1);assert!(s.exit);
+    }
+    #[test]
+    fn dock_click_not_forwarded_to_live_client(){
+        let mut l=Live::new();l.persistent();l.capture_events();
+        let r=shell_state::dock_rect(3);l.x=(r.x+10) as i32;l.y=(r.y+10) as i32;
+        l.event(0,1,272,1);l.x=100;l.y=100;l.event(0,1,272,0);
+        assert_eq!(l.dock_clicked,1<<3);assert_eq!(l.drain_events().count(),0);
     }
     #[test]
     fn daily_controls_launch_real_apps() {
         let mut l=Live::new();l.persistent();
-        for (i,expected) in [(1,4),(2,2),(3,16),(5,32),(6,8)] {
+        for i in 1..7 {
             let r=shell_state::dock_rect(i);l.x=(r.x+r.w/2) as i32;l.y=(r.y+r.h/2) as i32;
             l.event(0,1,272,1);
-            assert_eq!(std::mem::take(&mut l.launches),expected);
+            assert_eq!(std::mem::take(&mut l.dock_clicked),1<<i);
+            assert_eq!(std::mem::take(&mut l.launches),0);
         }
         assert!(!l.shell.panel);
         l.event(0,1,125,1);l.event(0,1,28,1);l.event(0,1,28,0);

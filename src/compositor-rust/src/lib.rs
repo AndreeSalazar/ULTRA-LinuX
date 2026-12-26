@@ -12,6 +12,8 @@ use alloc::vec::Vec;
 
 pub mod adaptive;
 pub mod controls;
+pub mod decoration;
+pub mod dock;
 pub mod input;
 
 pub const WORKSPACES: usize = 9;
@@ -379,6 +381,11 @@ impl Desktop {
             .iter()
             .filter(|w| w.workspace == self.active)
             .count()
+    }
+    /// State exposed to a taskbar without exposing other client data.
+    pub fn dock_window(&self,id:WindowId)->Option<(Workspace,bool,u32)> {
+        let i=self.lookup(id).ok()?; let w=&self.windows[i];
+        Some((w.workspace,w.minimized,w.focus_epoch))
     }
     pub fn pending_frame(&self) -> bool {
         self.gate.pending()

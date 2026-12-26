@@ -12,7 +12,7 @@ xwayland = ["smithay/xwayland", "dep:x11rb", "rustix/net", "rustix/process", "de
 [dependencies]
 ultra-compositor-core = { path = "..", default-features = false }
 smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "desktop", "renderer_pixman"] }
-rustix = { version = "1", features = ["event","time"] }
+rustix = { version = "1", features = ["event","time","net","process"] }
 pixman = "=0.2.1"
 libc = "=0.2.192"
 x11rb = { version = "=0.13.2", optional = true }

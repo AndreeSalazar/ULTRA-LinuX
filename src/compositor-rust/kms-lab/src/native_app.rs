@@ -48,7 +48,7 @@ fn launch_kind(kind:&str, mode:&str, modes:&str) -> Res<App> {
 }
 
 /// Only the explicitly allowed applications, no shell interpolation or execution of arbitrary paths.
-pub struct AppSet{children:Vec<App>,audio:Vec<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>}
+pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>}
 fn audio_start()->Vec<App>{
     let mut children=Vec::new();
     let Some(runtime)=std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else{return children;};
@@ -93,7 +93,7 @@ impl AppSet{
             let root=PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("runtime missing")?);
             match UnixDatagram::bind(root.join("grafito-actions")).and_then(|s|{s.set_nonblocking(true)?;Ok(s)}){Ok(s)=>Some(s),Err(e)=>{eprintln!("GRAFITO_LAUNCHER_IPC_UNAVAILABLE {e}");None}}
         }else{None};
-        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},audio,mode,modes,accelerated,actions})
+        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,mode,modes,accelerated,actions})
     }
     pub fn requests(&self)->(u16,Option<u8>){
         let mut flags=0;let mut workspace=None;
@@ -108,9 +108,20 @@ impl AppSet{
     pub fn update(&mut self,flags:u16){
         self.children.retain_mut(|c|!c.finished());
         self.audio.retain_mut(|c|!c.finished());
-        if flags&1!=0&&self.children.len()<8{match launch(){Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_EDITOR_LAUNCH_FAIL {e}")}}
-        for (bit,kind) in [(4,"terminal"),(8,"settings"),(16,"browser"),(32,"monitor"),(64,"launcher"),(128,"help"),(256,"overview"),(4096,"emoji")] {
-            if flags&bit!=0&&self.children.len()<8 {
+        if self.settings.as_mut().is_some_and(|a|a.finished()){self.settings=None;}
+        if flags&8!=0{
+            // While settings is still starting, ignore repeated keyboard/dock launches.
+            // Mapped settings is focused by NativeSession, rather than spawning again.
+            if self.settings.is_none()&&self.children.len()+usize::from(self.settings.is_some())<8{
+                match launch_kind("settings",&self.mode,&self.modes){
+                    Ok(a)=>{self.settings=Some(a);println!("GRAFITO_SETTINGS_SINGLETON_STARTED");}
+                    Err(e)=>eprintln!("GRAFITO_SETTINGS_LAUNCH_FAIL {e}")
+                }
+            }
+        }
+        if flags&1!=0&&self.children.len()+usize::from(self.settings.is_some())<8{match launch(){Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_EDITOR_LAUNCH_FAIL {e}")}}
+        for (bit,kind) in [(4,"terminal"),(16,"browser"),(32,"monitor"),(64,"launcher"),(128,"help"),(256,"overview"),(4096,"emoji")] {
+            if flags&bit!=0&&self.children.len()+usize::from(self.settings.is_some())<8 {
                 let result=if kind=="terminal"&&self.accelerated {
                     owned_spawn(Command::new("/usr/local/bin/ultra-terminal").env("WAYLAND_DISPLAY","grafito-live").env("WINIT_UNIX_BACKEND","wayland").env_remove("DISPLAY").stdin(Stdio::null())).map_err(Into::into)
                 }else if kind=="help"&&self.accelerated {
@@ -126,7 +137,7 @@ impl AppSet{
                 if let Ok(a)=owned_spawn(Command::new("/usr/bin/timeout").arg("1s").arg("/usr/bin/wpctl").args(args).stdin(Stdio::null())){self.audio.push(a);}
             }
         }
-        if flags&2!=0&&self.children.len()<8{
+        if flags&2!=0&&self.children.len()+usize::from(self.settings.is_some())<8{
             match owned_spawn(Command::new("/usr/local/bin/ultra-archivos").env("WAYLAND_DISPLAY","grafito-live").env("GDK_BACKEND","wayland").env("GSK_RENDERER","cairo").env_remove("DISPLAY").stdin(Stdio::null())){
                 Ok(c)=>{println!("GRAFITO_FILES_STARTED");self.children.push(c);}
                 Err(e)=>eprintln!("GRAFITO_FILES_LAUNCH_FAIL {e}")

@@ -504,14 +504,14 @@ fn app_preview(s: &mut Scene, r: Rect, app: App, state: &Shell, accent: Col) {
             s.icon(
                 x + 53.,
                 y + 190.,
-                if app == App::Games { 4 } else { 3 },
+                if app == App::Editor { 4 } else { 3 },
                 0x665cb5,
             );
             s.text(
                 x + 116.,
                 y + 210.,
-                if app == App::Games {
-                    "Biblioteca gaming"
+                if app == App::Editor {
+                    "Editor de texto"
                 } else {
                     "Sesión del navegador"
                 },
@@ -913,11 +913,14 @@ pub fn render_shell_into(
     if !state.full() {
         let start=s.vertices.len() as u32;
         let (dx, dy, dw, dh) = xy(u::DOCK);
-        s.glass_round(dx, dy, dw, dh, 20., c(0x586875));
-        s.glass_round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x26343e));
+        let glass=s.glass;s.glass=false; // Dock has its own restrained matte material.
+        s.round(dx, dy, dw, dh, 20., c(0x343b45));
+        s.round(dx + 1., dy + 1., dw - 2., dh - 2., 19., c(0x151a20));
         let hover = state.hovered();
         let entries = state.window_entries();
         for i in 0..7 {
+            let real=state.real_status.map(|r|r.dock[i]);
+            let focused=real.map_or_else(||state.focused(u::APPS[i]),|r|r.focused);
             let (x, y, _, _) = xy(u::dock_rect(i));
             let lift = if hover == Some(i) {
                 if state.reduced || state.gaming {
@@ -937,7 +940,7 @@ pub fn render_shell_into(
                     12.,
                     a(
                         super::prisma::hue(state),
-                        if state.focused(u::APPS[i]) { 0.8 } else { 0.22 },
+                        if focused { 0.45 } else { 0.10 },
                     ),
                 );
             }
@@ -946,20 +949,23 @@ pub fn render_shell_into(
                 y - lift,
                 i as u8,
                 if state.prisma {
-                    super::prisma::icon_color(i)
+                    [0x294f50,0x2f3c4b,0x33495d,0x423e59,0x4a405e,0x294b46,0x3a414e][i]
                 } else {
                     [
                         0x268d84, 0x31566c, 0x3b8ad3, 0x665cb5, 0x9366c7, 0x248d7a, 0x68788d,
                     ][i]
                 },
             );
-            let status = entries
-                .iter()
-                .find(|(w, _)| w.app == u::APPS[i])
-                .map(|(_, status)| *status);
+            let status = if let Some(r)=real{
+                if r.focused{Some(u::WindowStatus::Focused)}
+                else if r.count==0{None}
+                else if r.minimized==r.count{Some(u::WindowStatus::Minimized)}
+                else{Some(u::WindowStatus::Visible)}
+            }else{entries.iter().find(|(w,_)|w.app==u::APPS[i]).map(|(_,status)|*status)};
+
             let (detail, indicator) = match status {
                 Some(u::WindowStatus::Focused) => ("En foco", accent),
-                Some(u::WindowStatus::Visible) => ("Visible", muted),
+                Some(u::WindowStatus::Visible) => ("En ejecución", muted),
                 Some(u::WindowStatus::Grouped) => ("Agrupada", c(0xf5d39a)),
                 Some(u::WindowStatus::Minimized) => ("Minimizada", c(0xb7a0e8)),
                 None if i == 6 && state.panel => ("Abierto", accent),
@@ -977,6 +983,7 @@ pub fn render_shell_into(
                 None if i == 6 && state.panel => s.circle(x + 21.5, dy + 58., 3., indicator),
                 _ => {}
             }
+            if let Some(r)=real.filter(|r|r.count>1){s.text(x+34.,y-lift-1.,&r.count.to_string(),10.,true,white);}
             if hover == Some(i) {
                 let label = u::APPS[i].label();
                 let tw = s
@@ -991,6 +998,7 @@ pub fn render_shell_into(
         }
         s.rect(dx + 69., dy + 15., 1., 33., c(0x52606b));
         s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
+        s.glass=glass;
         s.dock_range=(start,s.vertices.len() as u32-start);
     }
     if let Some((f, old)) = transition.zip(previous.filter(|p| p.active == state.active)) {

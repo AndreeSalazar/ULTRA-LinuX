@@ -15,6 +15,13 @@ mod x11;
 mod xauth;
 use focus::KeyboardFocus;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
+use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode;
+use smithay::wayland::shell::xdg::decoration::{XdgDecorationHandler,XdgDecorationState};
+use ultra_compositor_core::decoration::{Frame as DecorationFrame,Hit as DecorationHit};
+use smithay::wayland::selection::{
+    primary_selection::{PrimarySelectionState,PrimarySelectionHandler,set_primary_focus},
+    wlr_data_control::{DataControlState,DataControlHandler}
+};
 use smithay::{
     backend::{
         allocator::Fourcc,
@@ -88,6 +95,17 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 #[derive(Default)]
 struct ClientState {
     compositor: CompositorClientState,
+    clipboard_helper: bool,
+}
+impl ClientState {
+    fn from_stream(stream: &std::os::unix::net::UnixStream) -> Self {
+        // Registry callbacks run under the Wayland backend lock. Cache peer
+        // identity before insertion; never query DisplayHandle there.
+        let clipboard_helper = rustix::net::sockopt::socket_peercred(stream).ok()
+            .and_then(|c| std::fs::read_link(format!("/proc/{}/exe", rustix::process::Pid::as_raw(Some(c.pid)))).ok())
+            .is_some_and(|p| p == std::path::Path::new("/usr/bin/wl-copy") || p == std::path::Path::new("/usr/bin/wl-paste"));
+        Self { clipboard_helper, ..Self::default() }
+    }
 }
 impl ClientData for ClientState {
     fn initialized(&self, _: ClientId) {}
@@ -96,12 +114,17 @@ impl ClientData for ClientState {
 struct Surface {
     id: u64,
     window: Window,
+    server_decoration:bool,
+    initial_window_positioned:bool,
 }
 struct State {
     seats: SeatState<State>,
     seat: Seat<State>,
     cursor_image: CursorImageStatus,
     data_device: DataDeviceState,
+    primary:PrimarySelectionState,
+    data_control:DataControlState,
+    client_drag:bool,
     display_handle: DisplayHandle,
     input: InputRouter,
     layout: LayoutBuffer,
@@ -110,6 +133,8 @@ struct State {
     shm_epoch:u64,
     output_size:(i32,i32),
     suppressed_buttons:u8,
+    decoration_press:Option<(u64,DecorationHit)>,
+    _decoration:Option<XdgDecorationState>,
     audio: Option<std::sync::mpsc::SyncSender<AudioAction>>,
     compositor: CompositorState,
     shm: ShmState,
@@ -130,6 +155,38 @@ struct State {
     frames: u64,
 }
 impl State {
+    fn decoration_frame(&self,id:u64)->Option<DecorationFrame>{
+        let w=self.windows.iter().find(|w|w.id==id)?;
+        let p=self.layout.iter().find(|p|p.id==id)?;
+        if !self.native_chrome||!w.server_decoration||p.fullscreen{return None;}
+        DecorationFrame::new(p.rect)
+    }
+    fn client_rect(&self,id:u64,r:Rect)->Rect{
+        self.decoration_frame(id).map_or(r,|f|f.body)
+    }
+    fn decoration_at(&self,pos:(i32,i32))->Option<(u64,DecorationHit)>{
+        let point=Rect::new(u32::try_from(pos.0).ok()?,u32::try_from(pos.1).ok()?,1,1).ok()?;
+        for w in self.space.elements().rev(){
+            let Some(s)=self.windows.iter().find(|s|&s.window==w)else{continue};
+            let Some(p)=self.layout.iter().find(|p|p.id==s.id)else{continue};
+            if p.rect.contains(point){return self.decoration_frame(s.id)?.hit(pos.0,pos.1).map(|hit|(s.id,hit));}
+        }
+        None
+    }
+    fn decoration_action(&mut self,id:u64,hit:DecorationHit,serial:Serial)->bool{
+        let Some(w)=self.windows.iter().find(|w|w.id==id).map(|w|w.window.clone())else{return false;};
+        match hit{
+            DecorationHit::Close=>{if let Some(top)=w.toplevel(){top.send_close();}},
+            DecorationHit::Minimize=>{let _=self.policy.minimize(id);self.reflow();},
+            DecorationHit::Maximize=>{let enabled=!self.policy.is_maximized(id);let _=self.policy.set_maximized(id,enabled);self.reflow();},
+            _=>{}
+        }
+        let focus=self.policy.focused().and_then(|id|self.windows.iter().find(|w|w.id==id)).and_then(|w|KeyboardFocus::for_window(&w.window));
+        if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,focus,serial);}
+        self.policy.invalidate_output();
+        eprintln!("GRAFITO_DECORATION_ACTION id={id} action={hit:?}");
+        true
+    }
     fn surface_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
         if let Some(output) = self.space.outputs().next() {
             let map = layer_map_for_output(output);
@@ -145,6 +202,7 @@ impl State {
                 }
             }
         }
+        if self.decoration_at((pos.x as i32,pos.y as i32)).is_some(){return None;}
         self.space
             .element_under(pos)
             .and_then(|(window, location)| {
@@ -203,8 +261,40 @@ impl State {
                     return true;
                 }
                 let mask=1u8<<(code-272);
+                if code==272&&!pressed{
+                    if let Some((id,hit))=self.decoration_press.take(){
+                        self.suppressed_buttons&=!mask;
+                        if self.decoration_at(routed.pointer)==Some((id,hit)){self.decoration_action(id,hit,serial);}
+                        return true;
+                    }
+                }
                 if !pressed&&self.suppressed_buttons&mask!=0{self.suppressed_buttons&=!mask;return true;}
                 if self.drag.is_some(){if pressed{self.suppressed_buttons|=mask;}return true;}
+                if pressed&&code==272&&!pointer.is_grabbed(){
+                    if let Some((id,hit))=self.decoration_at(routed.pointer){
+                        let _=self.policy.focus(id);
+                        let window=self.windows.iter().find(|w|w.id==id).map(|w|w.window.clone());
+                        if let Some(w)=window{
+                            self.space.raise_element(&w,true);
+                            if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,KeyboardFocus::for_window(&w),serial);}
+                        }
+                        if hit==DecorationHit::Move{
+                            if let Some(p)=self.layout.iter().find(|p|p.id==id&&!p.fullscreen).copied(){
+                                if !self.policy.is_maximized(id){
+                                    if let Some(drag)=ultra_compositor_core::input::WindowDrag::new(id,272,routed.pointer,p.rect){
+                                        if self.policy.set_mode(id,ultra_compositor_core::Mode::Floating(p.rect)).is_ok(){
+                                            self.drag=Some((drag,self.policy.active()));self.reflow();return true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        self.suppressed_buttons|=mask;
+                        if matches!(hit,DecorationHit::Minimize|DecorationHit::Maximize|DecorationHit::Close){self.decoration_press=Some((id,hit));}
+                        self.policy.invalidate_output();
+                        return true;
+                    }
+                }
                 if pressed&&!pointer.is_grabbed()&&self.shortcuts.super_only()&&matches!(code,272|273){
                     let actual=self.space.element_under(pos).map(|(w,_)|w.clone());
                     if let Some(w)=actual{
@@ -439,7 +529,7 @@ impl State {
             let Some(w) = self.windows.iter().find(|w| w.id == p.id) else {
                 continue;
             };
-            let r = p.rect;
+            let r = self.client_rect(p.id,p.rect);
             self.space
                 .map_element(w.window.clone(), (r.x() as i32, r.y() as i32), p.focused);
             #[cfg(feature = "xwayland")]
@@ -457,7 +547,7 @@ impl State {
             if let Some(top) = w.window.toplevel() {
                 top.with_pending_state(|s| {
                     s.size = Some((r.width() as i32, r.height() as i32).into());
-                    if self.policy.is_maximized(p.id)&&!p.fullscreen {
+                    if self.policy.is_maximized(p.id)&&p.focused&&!p.fullscreen {
                         s.states.set(xdg_toplevel::State::Maximized);
                     } else { s.states.unset(xdg_toplevel::State::Maximized); }
                     if p.fullscreen {
@@ -599,6 +689,7 @@ impl SeatHandler for State {
         let client = focus
             .and_then(KeyboardFocus::native_surface)
             .and_then(|surface| self.display_handle.get_client(surface.id()).ok());
+        set_primary_focus(&self.display_handle,seat,client.clone());
         set_data_device_focus(&self.display_handle, seat, client);
     }
 }
@@ -610,12 +701,45 @@ impl DataDeviceHandler for State {
         &self.data_device
     }
 }
-impl ClientDndGrabHandler for State {}
+impl ClientDndGrabHandler for State{
+    fn started(&mut self,_:Option<smithay::reexports::wayland_server::protocol::wl_data_source::WlDataSource>,_:Option<WlSurface>,_:Seat<Self>){
+        self.client_drag=true;self.policy.invalidate_output();eprintln!("GRAFITO_CLIENT_DND_START");
+    }
+    fn dropped(&mut self,_:Option<WlSurface>,validated:bool,_:Seat<Self>){
+        self.client_drag=false;self.policy.invalidate_output();eprintln!("GRAFITO_CLIENT_DND_END validated={validated}");
+    }
+}
+impl PrimarySelectionHandler for State{fn primary_selection_state(&self)->&PrimarySelectionState{&self.primary}}
+impl DataControlHandler for State{fn data_control_state(&self)->&DataControlState{&self.data_control}}
+smithay::delegate_primary_selection!(State);
+smithay::delegate_data_control!(State);
+/// Limit unfocused clipboard tooling to the installed wl-clipboard helpers.
+/// This is session routing, not a privilege/security boundary against same-UID code.
+fn clipboard_helper(client:&Client)->bool{
+    client.get_data::<ClientState>().is_some_and(|data| data.clipboard_helper)
+}
 impl ServerDndGrabHandler for State {}
 smithay::delegate_data_device!(State);
 smithay::delegate_seat!(State);
 impl smithay::wayland::tablet_manager::TabletSeatHandler for State {}
 smithay::delegate_cursor_shape!(State);
+impl State {
+    fn configure_decoration(&mut self,top:ToplevelSurface,mode:DecorationMode){
+        let mode=if self.native_chrome{mode}else{DecorationMode::ClientSide};
+        if let Some(w)=self.windows.iter_mut().find(|w|window_surface(&w.window).as_ref()==Some(top.wl_surface())){
+            w.server_decoration=mode==DecorationMode::ServerSide;
+        }
+        top.with_pending_state(|s|s.decoration_mode=Some(mode));
+        self.reflow();self.policy.invalidate_output();
+        if initial(top.wl_surface()){top.send_pending_configure();}
+    }
+}
+impl XdgDecorationHandler for State{
+    fn new_decoration(&mut self,top:ToplevelSurface){self.configure_decoration(top,DecorationMode::ServerSide);}
+    fn request_mode(&mut self,top:ToplevelSurface,mode:DecorationMode){self.configure_decoration(top,mode);}
+    fn unset_mode(&mut self,top:ToplevelSurface){self.configure_decoration(top,DecorationMode::ServerSide);}
+}
+smithay::delegate_xdg_decoration!(State);
 impl XdgShellHandler for State {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.shell
@@ -639,9 +763,25 @@ impl XdgShellHandler for State {
         self.windows.push(Surface {
             id,
             window: Window::new_wayland_window(top),
+            server_decoration:false,initial_window_positioned:false,
         });
         self.reflow();
         eprintln!("GRAFITO_MAP id={id}");
+    }
+    fn title_changed(&mut self,top:ToplevelSurface){
+        let compact=with_states(top.wl_surface(),|st|st.data_map.get::<XdgToplevelSurfaceData>()
+            .and_then(|a|a.lock().ok().map(|a|a.title.as_deref()==Some("Grafito / Configuración"))).unwrap_or(false));
+        if compact&&self.native_chrome{
+            if let Some(id)=self.windows.iter_mut().find(|w|!w.initial_window_positioned&&window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|{w.initial_window_positioned=true;w.id}){
+                if let Some(area)=self.area(){
+                    let width=area.width().min(1030);let height=area.height().min(760);
+                    if let Ok(r)=Rect::new(area.x()+(area.width()-width)/2,area.y()+(area.height()-height)/2,width,height){
+                        let _=self.policy.set_mode(id,ultra_compositor_core::Mode::Floating(r));self.reflow();
+                    }
+                }
+            }
+        }
+        self.policy.invalidate_output();
     }
     fn toplevel_destroyed(&mut self, top: ToplevelSurface) {
         if let Some(i) = self.windows.iter().position(|w| {
@@ -938,16 +1078,19 @@ pub fn run() -> Result<()> {
     } else {
         None
     };
+    let primary=PrimarySelectionState::new::<State>(&dh);
+    let data_control=DataControlState::new::<State,_>(&dh,Some(&primary),clipboard_helper);
     let mut state = State {
         seats,
         seat,
         cursor_image:CursorImageStatus::default_named(),
         data_device: DataDeviceState::new::<State>(&dh),
+        primary,data_control,client_drag:false,
         display_handle: dh.clone(),
         input: InputRouter::default(),
         layout: LayoutBuffer::default(),
         shortcuts: Shortcuts::default(),
-        drag:None,shm_epoch:0,suppressed_buttons:0,output_size:(W,H),
+        drag:None,shm_epoch:0,suppressed_buttons:0,decoration_press:None,_decoration:None,output_size:(W,H),
         audio,
         compositor: CompositorState::new::<State>(&dh),
         shm: ShmState::new::<State>(&dh, vec![]),
@@ -1100,9 +1243,8 @@ pub fn run() -> Result<()> {
             }
         }
         while let Some(stream) = listener.accept()? {
-            let _ = display
-                .handle()
-                .insert_client(stream, Arc::new(ClientState::default()))?;
+            let data = Arc::new(ClientState::from_stream(&stream));
+            let _ = display.handle().insert_client(stream, data)?;
         }
         display.dispatch_clients(&mut state)?;
         #[cfg(feature = "xwayland")]

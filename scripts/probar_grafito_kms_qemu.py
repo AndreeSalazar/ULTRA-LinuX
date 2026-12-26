@@ -89,7 +89,7 @@ with tarfile.open(out/'probe.tar','x') as tf:
         i=tf.gettarinfo(str(ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh'),'tmp/seat-supervisor.sh');i.mode=0o755;i.uid=i.gid=0
         with (ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh').open('rb') as f:tf.addfile(i,f)
     if native:
-        for src,name in [(native,'tmp/grafito-native-tests'),(driver,'tmp/grafito-swrast.pkg.tar.zst'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py'),(ROOT/'src/compositor-rust/wayland-lab/native-editor.py','tmp/native-editor.py')]:
+        for src,name in [(native,'tmp/grafito-native-tests'),(driver,'tmp/grafito-swrast.pkg.tar.zst'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py'),(ROOT/'src/compositor-rust/wayland-lab/dock_probe.py','tmp/dock_probe.py'),(ROOT/'src/compositor-rust/wayland-lab/native-editor.py','tmp/native-editor.py')]:
             i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
             with src.open('rb') as f:tf.addfile(i,f)
     if a.package_menu:
@@ -203,7 +203,7 @@ test "$ok" = 1
             # Legacy procedural cursor had six vertices. The theme path reports its actual
             # vertex count; the Rust test already asserts cursor-only update and exact delta.
             assert m and ((m[2] is None and int(m[1])==168) or (m[2] is not None and 0<int(m[2])<=64*64*6 and int(m[1])==28*int(m[2]))),m
-            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and '2 passed; 0 failed' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and '3 passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
         if a.package_menu:
             print('PREPARANDO IMAGEN EROFS AISLADA',flush=True)
             def arch(guest,seconds=90):return cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),seconds)
