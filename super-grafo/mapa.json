@@ -16,9 +16,9 @@
       "usa": []
     },
     {
-      "archivos": 15,
+      "archivos": 16,
       "capa": 2,
-      "lineas": 5911,
+      "lineas": 6170,
       "lo_usan": [],
       "marcados": 0,
       "nombre": "grafito-kms-lab",
@@ -43,7 +43,7 @@
     {
       "archivos": 12,
       "capa": 1,
-      "lineas": 5593,
+      "lineas": 5585,
       "lo_usan": [],
       "marcados": 0,
       "nombre": "grafito-vulkan-lab",
@@ -55,7 +55,7 @@
     {
       "archivos": 8,
       "capa": 1,
-      "lineas": 3536,
+      "lineas": 3671,
       "lo_usan": [
         "grafito-kms-lab"
       ],
@@ -80,18 +80,18 @@
   "historia": {
     "archivos": [
       7,
-      2990
+      3017
     ],
-    "commits": 312,
+    "commits": 316,
     "desde": "2026-10-18",
     "grandes": [
       [
         "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
-        1966
+        2080
       ],
       [
         "src/compositor-rust/wayland-lab/src/lib.rs",
-        1495
+        1497
       ],
       [
         "src/compositor-rust/src/lib.rs",
@@ -103,7 +103,7 @@
       ],
       [
         "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
-        989
+        998
       ],
       [
         "src/compositor-rust/vulkan-lab/src/main.rs",
@@ -115,11 +115,11 @@
       ],
       [
         "src/compositor-rust/kms-lab/src/main.rs",
-        749
+        754
       ],
       [
         "src/compositor-rust/wayland-lab/src/native.rs",
-        517
+        578
       ],
       [
         "src/compositor-rust/wayland-lab/src/close_worker.rs",
@@ -129,12 +129,12 @@
     "hasta": "2026-12-26",
     "lineas": [
       466,
-      808164
+      814283
     ],
     "tocados": [
       [
         "src/compositor-rust/kms-lab/src/main.rs",
-        15
+        16
       ],
       [
         "src/compositor-rust/vulkan-lab/src/main.rs",
@@ -146,10 +146,14 @@
       ],
       [
         "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
-        12
+        13
       ],
       [
         "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
+        12
+      ],
+      [
+        "src/compositor-rust/vulkan-lab/src/shell_scene.rs",
         11
       ],
       [
@@ -161,33 +165,29 @@
         10
       ],
       [
-        "src/compositor-rust/vulkan-lab/src/shell_scene.rs",
-        10
-      ],
-      [
-        "src/compositor-rust/kms-lab/src/native_input.rs",
-        8
-      ],
-      [
         "src/compositor-rust/wayland-lab/src/native.rs",
+        9
+      ],
+      [
+        "src/compositor-rust/kms-lab/src/native_app.rs",
         8
       ]
     ]
   },
   "resumen": {
-    "analisis_ms": 347,
+    "analisis_ms": 34,
     "analisis_recortado": false,
-    "archivos_indexados": 2991,
-    "archivos_leidos": 352,
+    "archivos_indexados": 3019,
+    "archivos_leidos": 359,
     "cabeceras_exportadas": null,
-    "carpeta": ".",
+    "carpeta": "\\\\?\\C:\\Users\\Salazar\\Documents\\ULTRA-Linux\\ULTRA-LinuX",
     "ciclos": {
       "archivos": 0,
       "dependen_de_un_if": 0,
       "total": 0
     },
     "compile_commands": null,
-    "dependencias": 155,
+    "dependencias": 157,
     "diagnosticos_gcc": 0,
     "diagnosticos_marcados": {
       "archivos": 0,
@@ -195,7 +195,7 @@
       "total": 0
     },
     "enlaces_ambiguos_por_sufijo": 0,
-    "entradas_indexadas": 3324,
+    "entradas_indexadas": 3355,
     "fallo_conectado": {
       "archivos_que_fallan": 5,
       "causas": 5,
@@ -207,17 +207,17 @@
     },
     "indice_recortado": false,
     "limite_entradas": 2000000,
-    "megabytes": 2.3,
+    "megabytes": 2.4,
     "recortado": false,
-    "referencias_sin_destino_local": 2449,
-    "reutilizados_de_la_cache": 0,
+    "referencias_sin_destino_local": 2506,
+    "reutilizados_de_la_cache": 359,
     "revisiones_gcc": {
       "archivos": 0,
       "pendientes": 0
     },
     "siguiente": "fallos, ciclos o senales para ver lo peor; camino/peso/archivo para bajar a un archivo",
     "sospechas": {
-      "Elegancia": 162,
+      "Elegancia": 163,
       "Rendimiento": 0,
       "Seguridad": 10,
       "a_proposito": 22

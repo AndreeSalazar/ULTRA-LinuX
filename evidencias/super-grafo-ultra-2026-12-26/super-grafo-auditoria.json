@@ -1,0 +1,720 @@
+{
+  "resumen": {
+    "analisis_ms": 34,
+    "analisis_recortado": false,
+    "archivos_indexados": 3019,
+    "archivos_leidos": 359,
+    "cabeceras_exportadas": null,
+    "ciclos": {
+      "archivos": 0,
+      "dependen_de_un_if": 0,
+      "total": 0
+    },
+    "compile_commands": null,
+    "dependencias": 157,
+    "diagnosticos_gcc": 0,
+    "diagnosticos_marcados": {
+      "archivos": 0,
+      "sarif_del_proyecto": [],
+      "total": 0
+    },
+    "enlaces_ambiguos_por_sufijo": 0,
+    "entradas_indexadas": 3355,
+    "fallo_conectado": {
+      "archivos_que_fallan": 5,
+      "causas": 5,
+      "se_pueden_romper": 1
+    },
+    "guardianes": {
+      "banderas": 16,
+      "perfil": "src/guardian/produccion/perfil-gcc.sh"
+    },
+    "indice_recortado": false,
+    "limite_entradas": 2000000,
+    "megabytes": 2.4,
+    "recortado": false,
+    "referencias_sin_destino_local": 2506,
+    "reutilizados_de_la_cache": 359,
+    "revisiones_gcc": {
+      "archivos": 0,
+      "pendientes": 0
+    },
+    "siguiente": "fallos, ciclos o senales para ver lo peor; camino/peso/archivo para bajar a un archivo",
+    "sospechas": {
+      "Elegancia": 163,
+      "Rendimiento": 0,
+      "Seguridad": 10,
+      "a_proposito": 22
+    },
+    "version": 1
+  },
+  "arquitectura": {
+    "modulos": [
+      {
+        "archivos": 2101,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "evidencias"
+      },
+      {
+        "archivos": 395,
+        "enlaces_entrantes": 3,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 4,
+        "ruta": "src"
+      },
+      {
+        "archivos": 257,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "docs"
+      },
+      {
+        "archivos": 223,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 3,
+        "pruebas_estimadas": 1,
+        "ruta": "scripts"
+      },
+      {
+        "archivos": 15,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "C++"
+      },
+      {
+        "archivos": 14,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "."
+      },
+      {
+        "archivos": 6,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "super-grafo"
+      },
+      {
+        "archivos": 4,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "ASM"
+      },
+      {
+        "archivos": 3,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "Museo"
+      },
+      {
+        "archivos": 1,
+        "enlaces_entrantes": 0,
+        "enlaces_salientes": 0,
+        "pruebas_estimadas": 0,
+        "ruta": "config"
+      }
+    ],
+    "recortado": false,
+    "total": 10
+  },
+  "deuda_tecnica": {
+    "lista": [
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+        "senales": 49
+      },
+      {
+        "dependientes_directos": 7,
+        "prueba": false,
+        "ruta": "src/compositor-rust/vulkan-lab/src/shell_state.rs",
+        "senales": 14
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/dma_client.rs",
+        "senales": 11
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/seat.rs",
+        "senales": 10
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/native_input.rs",
+        "senales": 9
+      },
+      {
+        "dependientes_directos": 2,
+        "prueba": false,
+        "ruta": "src/compositor-rust/render-lab/src/scene.rs",
+        "senales": 5
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/capture.rs",
+        "senales": 5
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/build.rs",
+        "senales": 5
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/compositor-rust/vulkan-lab/build.rs",
+        "senales": 5
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/compositor-rust/vulkan-lab/src/main.rs",
+        "senales": 5
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/rootfs/usb-rust/main.rs",
+        "senales": 5
+      },
+      {
+        "dependientes_directos": 2,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/prisma_render.rs",
+        "senales": 4
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/wayland-lab/src/native.rs",
+        "senales": 4
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/main.rs",
+        "senales": 4
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/compositor-rust/src/main.rs",
+        "senales": 4
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "src/rootfs/portapapeles-rust/main.rs",
+        "senales": 4
+      },
+      {
+        "dependientes_directos": 3,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/gbm_path.rs",
+        "senales": 3
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/wayland-lab/src/egl_backend.rs",
+        "senales": 3
+      },
+      {
+        "dependientes_directos": 2,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/client_overlay.rs",
+        "senales": 2
+      },
+      {
+        "dependientes_directos": 2,
+        "prueba": false,
+        "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs",
+        "senales": 2
+      },
+      {
+        "dependientes_directos": 2,
+        "prueba": false,
+        "ruta": "src/compositor-rust/vulkan-lab/src/desktop_scene.rs",
+        "senales": 2
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/vulkan-lab/src/presentation.rs",
+        "senales": 2
+      },
+      {
+        "dependientes_directos": 1,
+        "prueba": false,
+        "ruta": "src/compositor-rust/wayland-lab/src/x11.rs",
+        "senales": 2
+      },
+      {
+        "dependientes_directos": 0,
+        "prueba": false,
+        "ruta": "C++/laboratorio/grafica/sonda-vulkan.cpp",
+        "senales": 2
+      },
+      {
+        "dependientes_directos": 2,
+        "prueba": false,
+        "ruta": "src/modopciones.h",
+        "senales": 1
+      }
+    ],
+    "recortado": false,
+    "total": 36
+  },
+  "guardianes": {
+    "guardia": null,
+    "nota": "Una revision se repite sola (servidor MCP) cuando cambia su archivo o cualquiera de las cabeceras del proyecto que GCC leyo al revisarlo.",
+    "perfil": {
+      "banderas": [
+        "-std=c17",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wconversion",
+        "-Wsign-conversion",
+        "-Wshadow",
+        "-Wformat=2",
+        "-Wvla",
+        "-Wnull-dereference",
+        "-Wimplicit-fallthrough",
+        "-Wstrict-prototypes",
+        "-Walloca",
+        "-Wcast-qual",
+        "-Wcast-align=strict",
+        "-Wtrampolines"
+      ],
+      "origen": "src/guardian/produccion/perfil-gcc.sh",
+      "pasadas": [
+        "-O0 -fanalyzer",
+        "-O2"
+      ]
+    },
+    "revisiones": {
+      "lista": [],
+      "pendientes": 0,
+      "total": 0
+    }
+  },
+  "cobertura_ub": {
+    "estado": "sin_evidencia",
+    "informe": "build/llvm-ub/current.json",
+    "nota": "Ejecutar el banco LLVM en QEMU; no se ejecuta desde esta consulta.",
+    "production_certified": false
+  },
+  "revision_estado": {
+    "counts": {
+      "caducado": 0,
+      "diagnostico": 0,
+      "pendiente": 0,
+      "revisado": 0
+    },
+    "production_certified": false,
+    "reason": "Falta el motor instalado de ULTRA; no se ejecuta codigo del proyecto",
+    "schema": 1,
+    "state": "pendiente",
+    "units": []
+  },
+  "src/init.c": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/init.c",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": [
+      {
+        "linea": 22,
+        "relacion": "usa",
+        "ruta": "src/init.h"
+      },
+      {
+        "linea": 24,
+        "relacion": "usa",
+        "ruta": "src/guardian/ultra_guard.h"
+      }
+    ]
+  },
+  "src/raiz.c": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/raiz.c",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": [
+      {
+        "linea": 12,
+        "relacion": "usa",
+        "ruta": "src/guardian/ultra_guard.h"
+      }
+    ]
+  },
+  "src/particiones.c": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/particiones.c",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": [
+      {
+        "linea": 28,
+        "relacion": "usa",
+        "ruta": "src/init.h"
+      },
+      {
+        "linea": 30,
+        "relacion": "usa",
+        "ruta": "src/guardian/ultra_guard.h"
+      }
+    ]
+  },
+  "src/rootfs/bin/e": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/rootfs/bin/e",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": []
+  },
+  "src/rootfs/bin/ultra-escritorio": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/rootfs/bin/ultra-escritorio",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": []
+  },
+  "src/rootfs/bin/ultra-menu": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/rootfs/bin/ultra-menu",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": []
+  },
+  "src/rootfs/bin/ultra-grafito-sesion": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/rootfs/bin/ultra-grafito-sesion",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": []
+  },
+  "src/compositor-rust/kms-lab/src/vulkan_bridge.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 75,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 81,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 100,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 193,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 210,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 240,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 254,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 500,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 502,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 520,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 521,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        },
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-001",
+          "linea": 524,
+          "motivo": "bloque unsafe sin un comentario // SAFETY: que diga que invariante lo hace correcto",
+          "titulo": "Bloque unsafe sin su porque",
+          "visto": "unsafe {"
+        }
+      ],
+      "total": 49
+    },
+    "vecinos": [
+      {
+        "linea": 716,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs"
+      },
+      {
+        "linea": 27,
+        "relacion": "lo_usa",
+        "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+      },
+      {
+        "linea": 4,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/kms-lab/src/gbm_path.rs"
+      },
+      {
+        "linea": 4,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/kms-lab/src/modifier_blob.rs"
+      }
+    ]
+  },
+  "src/compositor-rust/kms-lab/src/wallpaper.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/kms-lab/src/wallpaper.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": [
+      {
+        "linea": 3,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/kms-lab/src/client_overlay.rs"
+      },
+      {
+        "linea": 29,
+        "relacion": "lo_usa",
+        "ruta": "src/compositor-rust/kms-lab/src/main.rs"
+      }
+    ]
+  },
+  "src/compositor-rust/wayland-lab/src/lib.rs": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/compositor-rust/wayland-lab/src/lib.rs",
+    "sospechas": {
+      "lista": [
+        {
+          "eje": "Elegancia",
+          "exacta": false,
+          "ficha": "RS-006",
+          "linea": 601,
+          "motivo": "expect convierte un error en panic: devolver el error con ? si el dato viene de fuera",
+          "titulo": "unwrap o expect fuera de las pruebas",
+          "visto": "expect("
+        }
+      ],
+      "total": 1
+    },
+    "vecinos": [
+      {
+        "linea": 5,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/wayland-lab/src/close_worker.rs"
+      },
+      {
+        "linea": 8,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/wayland-lab/src/egl_backend.rs"
+      },
+      {
+        "linea": 9,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/wayland-lab/src/focus.rs"
+      },
+      {
+        "linea": 11,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/wayland-lab/src/native.rs"
+      },
+      {
+        "linea": 13,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/wayland-lab/src/x11.rs"
+      },
+      {
+        "linea": 15,
+        "relacion": "usa",
+        "ruta": "src/compositor-rust/wayland-lab/src/xauth.rs"
+      }
+    ]
+  },
+  "scripts/build-baseline.sh": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "scripts/build-baseline.sh",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": []
+  },
+  "impacto": {
+    "afectados": [
+      {
+        "ruta": "src/compositor-rust/kms-lab/src/main.rs",
+        "saltos": 1
+      }
+    ],
+    "directos": 1,
+    "indirectos": 0,
+    "nota": "Impacto potencial segun el grafo lexico. Excluye los archivos de origen.",
+    "quedan": 0,
+    "recortado": false,
+    "sin_enlaces_conocidos": [
+      "src/rootfs/bin/ultra-grafito-sesion",
+      "src/rootfs/bin/ultra-menu"
+    ],
+    "total": 1
+  },
+  "pruebas_afectadas": {
+    "afectados": [],
+    "directos": 0,
+    "indirectos": 0,
+    "nota": "Candidatos por ruta y dependencias. No ejecuta pruebas ni identifica pruebas internas al archivo.",
+    "quedan": 0,
+    "recortado": false,
+    "sin_enlaces_conocidos": [
+      "src/rootfs/bin/ultra-grafito-sesion",
+      "src/rootfs/bin/ultra-menu"
+    ],
+    "total": 0
+  },
+  "guardar": {
+    "archivos": [
+      "orden.json",
+      "MAPA.md",
+      "mapa.json"
+    ],
+    "capas": 3,
+    "crates": 6,
+    "nodos_organizados": 30,
+    "siguiente": "abrir la carpeta en SUPER GRAFO (vista Grafo) o leer super-grafo/MAPA.md"
+  }
+}

@@ -25,10 +25,11 @@ def main():
         grafito = root / 'grafito'
         grafito.write_text('#!/bin/bash\necho BACKEND:grafito >> ' + str(root / 'calls') + '\n')
         grafito.chmod(0o755)
+        version = root / 'version'; version.write_text('0.49\n')
         menu = root / 'menu'
         menu.write_text(source.replace('/usr/local/libexec/ultra-sesion', str(backend)).replace('/usr/local/libexec/ultra-grafito-sesion',str(grafito))
                        .replace('/run/ultra-escritorio', tmp)
-                       .replace('/usr/bin/nvidia-smi', str(smi)))
+                       .replace('/usr/bin/nvidia-smi', str(smi)).replace('/usr/local/libexec/grafito/version',str(version)))
         subprocess.run(['bash', '-n', str(menu)], check=True)
         direct = subprocess.run(['bash', str(menu)], capture_output=True)
         assert direct.returncode == 2 and b'consola' in direct.stdout
@@ -65,7 +66,7 @@ def main():
                     process.wait()
                 os.close(master)
 
-        exercise([(b'\r', b'codigo 0'), (b'x', b'Al cerrar')], [b'BACKEND:grafito'])
+        exercise([(b'\r', b'codigo 0'), (b'x', b'Al cerrar')], [b'BACKEND:grafito',b'Grafito Vulkan / Wayland [0.49]',b'CENTRO DE ESCRITORIO'])
         exercise([(b'\x1b[B', b'Al cerrar'), (b'\r', b'codigo 13'),
                   (b'x', b'Al cerrar'), (b'\x1b[B', b'Al cerrar'),
                   (b'\r', b'codigo 0'), (b'x', b'Al cerrar'),

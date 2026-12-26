@@ -1,0 +1,49 @@
+ stty -echo; printf '\nULTRA_E_1:%s\n' "$?"
+
+ULTRA_E_1:0
+
+ultra:~# 
+ULTRA_E_2:0
+
+ultra:~# 140bce5c629cc208109a703fe49329e7d4fd2452a76fb5b94fb223f6ec1332bf  /dev/vda1
+echo "GRAFITO KMS 0.39 | $profile | $card | BOUNDED"
+
+ULTRA_E_3:0
+
+ultra:~# usr/local/libexec/ultra-menu: OK
+usr/local/libexec/ultra-grafito-sesion: OK
+usr/local/libexec/grafito/grafito-kms-lab: OK
+usr/local/libexec/grafito/seat-supervisor.sh: OK
+usr/local/libexec/grafito/native-editor.py: OK
+usr/local/libexec/grafito/lumen.rgba: OK
+usr/local/libexec/grafito/marea.rgba: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji.ttf: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji-LICENSE.txt: OK
+usr/local/libexec/grafito/version: OK
+usr/local/libexec/grafito/grafito-fonts.conf: OK
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos.
+
+ULTRA_E_4:0
+
+ultra:~# Paquetes de archivo requeridos: erofs-utils
+Disponible: erofs-utils-1.9.4-1-x86_64.pkg.tar.zst
+/usr/bin/mkfs.erofs
+/usr/bin/fsck.erofs
+
+ULTRA_E_5:0
+
+ultra:~# > > > > > > > > > > > > > > > > > > > > > usr/local/libexec/ultra-menu: OK
+usr/local/libexec/ultra-grafito-sesion: OK
+usr/local/libexec/grafito/grafito-kms-lab: OK
+usr/local/libexec/grafito/seat-supervisor.sh: OK
+usr/local/libexec/grafito/native-editor.py: OK
+usr/local/libexec/grafito/lumen.rgba: OK
+usr/local/libexec/grafito/marea.rgba: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji.ttf: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji-LICENSE.txt: OK
+usr/local/libexec/grafito/version: OK
+usr/local/libexec/grafito/grafito-fonts.conf: OK
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos.
+IMAGEN-PC 2940616704 10be7d771c1b7f940cbbf425889deb192b14534575837e97ca7ab7e413b964cd
+
+ULTRA_E_6:0

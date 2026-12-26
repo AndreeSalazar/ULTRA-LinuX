@@ -6,26 +6,53 @@ if [[ ! -t 0 || ! -t 1 ]]; then
     echo 'El menu necesita una consola. Usa ultra-escritorio --auto para ejecucion directa.'
     exit 2
 fi
-options=('Grafito Vulkan / Wayland (experimental)' 'Hyprland NVIDIA (rescate y juegos)' 'Cage software (recuperacion)'
+# Stable numbers are a compatibility contract. Do not reorder these actions.
+version_file=/usr/local/libexec/grafito/version
+version=desconocida
+if [[ -f $version_file && ! -L $version_file ]]; then
+    IFS= read -r candidate < "$version_file" || :
+    [[ ${candidate:-} =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && version=$candidate
+fi
+options=("Grafito Vulkan / Wayland [$version]" 'Hyprland NVIDIA (rescate y juegos)' 'Cage software (recuperacion)'
          'Ver ultimo diagnostico' 'Ver estado NVIDIA' 'Volver a la consola'
          'Revisar y reparar /juegos (Steam y GOG)' 'Hyprland automatico (rescate)')
+descriptions=('Escritorio principal · Vulkan nativo, apps Wayland/X11'
+              'Alternativa de rescate con NVIDIA'
+              'Terminal grafica de emergencia'
+              'Ultimo informe de la sesion y de la GPU'
+              'Tarjeta, driver, temperatura y memoria'
+              'Regresar a BusyBox sin apagar'
+              'Revision sin escritura primero; reparacion requiere confirmacion'
+              'Detectar GPU y abrir Hyprland de rescate')
 selected=0
+kernel=$(uname -r)
+if [[ -n ${NO_COLOR:-} || ${TERM:-linux} == dumb ]]; then
+    cyan='' violet='' dim='' reset='' active=''
+else
+    cyan=$'\033[1;36m' violet=$'\033[1;35m' dim=$'\033[2;37m' reset=$'\033[0m' active=$'\033[1;30;46m'
+fi
 /usr/bin/install -d -m 0700 /run/ultra-escritorio || exit 1
 pause() {
     printf '\nPulsa una tecla para volver al menu...'
     IFS= read -rsn1 _ || return 1
 }
 while :; do
-    printf '\033[H\033[2JULTRA LinuX - Escritorio\n\n'
-    printf 'Flechas arriba/abajo y Enter. 1-8 para seleccionar. Esc o Q para salir.\n\n'
+    printf '\033[H\033[2J%sULTRA  //  CENTRO DE ESCRITORIO%s\n' "$cyan" "$reset"
+    printf '%sGrafito %s   |   Kernel %s%s\n\n' "$dim" "$version" "$kernel" "$reset"
+    printf '%s SESIONES%s\n' "$violet" "$reset"
     for i in "${!options[@]}"; do
+        case "$i" in
+            3) printf '\n%s SISTEMA Y RECUPERACION%s\n' "$violet" "$reset";;
+        esac
         if (( i == selected )); then
-            printf '\033[7m > %d. %s \033[0m\n' "$((i + 1))" "${options[i]}"
+            printf '%s > %d. %-52s %s\n' "$active" "$((i + 1))" "${options[i]}" "$reset"
         else
             printf '   %d. %s\n' "$((i + 1))" "${options[i]}"
         fi
     done
-    printf '\nAl cerrar Grafito o Hyprland con Super+Shift+M vuelves al menu. Cage: exit.\n'
+    printf '\n%s%s%s\n' "$cyan" "${descriptions[selected]}" "$reset"
+    printf 'Flechas arriba/abajo y Enter. 1-8 selecciona; Q/Esc vuelve a consola.\n'
+    printf '%sAl cerrar Grafito o Hyprland con Super+Shift+M vuelves al menu. Cage: exit.%s\n' "$dim" "$reset"
     key=''
     IFS= read -rsn1 key || exit 0
     case "$key" in
@@ -46,7 +73,7 @@ while :; do
     printf '\033[H\033[2J'
     case "$selected" in
         0)
-            printf 'Abriendo Grafito Vulkan...\n'
+            printf 'Abriendo Grafito Vulkan %s...\n' "$version"
             /usr/bin/bash /usr/local/libexec/ultra-grafito-sesion > /run/ultra-escritorio/grafito.log 2>&1
             result=$?
             { printf 'modo=nvidia\ncompositor=grafito\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito.log; } > /run/ultra-escritorio/informe-gpu.txt

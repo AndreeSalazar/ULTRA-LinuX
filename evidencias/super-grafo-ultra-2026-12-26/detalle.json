@@ -1,0 +1,173 @@
+{
+  "fallos": {
+    "archivos_que_fallan": 5,
+    "causas": {
+      "lista": [
+        {
+          "explica": 1,
+          "lo_usan": 2,
+          "primera_senal": {
+            "ficha": "RS-004",
+            "linea": 16,
+            "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero"
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/direct_present.rs"
+        },
+        {
+          "explica": 1,
+          "lo_usan": 2,
+          "primera_senal": {
+            "ficha": "RS-004",
+            "linea": 45,
+            "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero"
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/prisma_render.rs"
+        },
+        {
+          "explica": 0,
+          "lo_usan": 1,
+          "primera_senal": {
+            "ficha": "RS-005",
+            "linea": 193,
+            "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados"
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/capture.rs"
+        },
+        {
+          "explica": 0,
+          "lo_usan": 1,
+          "primera_senal": {
+            "ficha": "RS-004",
+            "linea": 241,
+            "motivo": "mem::zeroed es UB si el tipo tiene referencias, Box, NonNull, fn o un enum sin variante cero"
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/native_input.rs"
+        },
+        {
+          "explica": 0,
+          "lo_usan": 1,
+          "primera_senal": {
+            "ficha": "RS-005",
+            "linea": 1447,
+            "motivo": "el slice confia en que el puntero sea valido y alineado y en que len elementos esten inicializados"
+          },
+          "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs"
+        }
+      ],
+      "total": 5
+    },
+    "recortado": false,
+    "regla": "Solo la Seguridad (y los errores del compilador) es fallo. Causa probable: falla y nada de lo que usa falla."
+  },
+  "senales": "falta \"archivos\" (lista de rutas)",
+  "contexto": {
+    "diagnosticos": {
+      "lista": [],
+      "total": 0
+    },
+    "ruta": "src/paquetes-rust/src/main.rs",
+    "sospechas": {
+      "lista": [],
+      "total": 0
+    },
+    "vecinos": []
+  },
+  "tiempo": {
+    "aviso": null,
+    "calientes": [
+      {
+        "cambios": 11,
+        "lineas": 224,
+        "ruta": "README.md"
+      },
+      {
+        "cambios": 7,
+        "lineas": 161,
+        "ruta": "src/compositor-rust/kms-lab/seat-supervisor.sh"
+      },
+      {
+        "cambios": 6,
+        "lineas": 351,
+        "ruta": "scripts/probar_grafito_kms_qemu.py"
+      },
+      {
+        "cambios": 6,
+        "lineas": 476,
+        "ruta": "src/compositor-rust/wayland-lab/native-editor.py"
+      },
+      {
+        "cambios": 6,
+        "lineas": 141,
+        "ruta": "docs/ULTRA-INDEPENDENCIA-ARCH.md"
+      },
+      {
+        "cambios": 5,
+        "lineas": 2080,
+        "ruta": "src/compositor-rust/kms-lab/src/vulkan_bridge.rs"
+      },
+      {
+        "cambios": 5,
+        "lineas": 1497,
+        "ruta": "src/compositor-rust/wayland-lab/src/lib.rs"
+      },
+      {
+        "cambios": 5,
+        "lineas": 578,
+        "ruta": "src/compositor-rust/wayland-lab/src/native.rs"
+      },
+      {
+        "cambios": 4,
+        "lineas": 1228,
+        "ruta": "src/compositor-rust/src/lib.rs"
+      },
+      {
+        "cambios": 4,
+        "lineas": 1160,
+        "ruta": "src/compositor-rust/vulkan-lab/src/shell_scene.rs"
+      },
+      {
+        "cambios": 4,
+        "lineas": 168,
+        "ruta": "src/compositor-rust/kms-lab/src/native_app.rs"
+      },
+      {
+        "cambios": 4,
+        "lineas": 93,
+        "ruta": "src/paquetes-rust/Cargo.lock"
+      }
+    ],
+    "de_commits": 316,
+    "en": {
+      "asunto": "Grafito 0.48: regresión Linux y perfil Obsidiana reversible",
+      "commit": "e0618f6",
+      "fecha": "2026-12-26",
+      "indice": 315
+    },
+    "fantasmas": 366,
+    "lineas": 814283,
+    "murieron": {
+      "lista": [],
+      "total": 0
+    },
+    "nacieron": {
+      "lista": [
+        "docs/GRAFITO-DIARIO-042.md",
+        "evidencias/compositor-rust-2026-12-25/grafito-0412-metal-brave.txt",
+        "evidencias/compositor-rust-2026-12-25/grafito-042-core.txt",
+        "evidencias/compositor-rust-2026-12-25/grafito-042-qemu.txt",
+        "evidencias/compositor-rust-2026-12-25/grafito-042-rust.txt",
+        "src/compositor-rust/kms-lab/src/telemetry.rs",
+        "docs/GRAFITO-DIARIO-043.md",
+        "evidencias/compositor-rust-2026-12-25/grafito-043-core.txt",
+        "evidencias/compositor-rust-2026-12-25/grafito-043-qemu.txt",
+        "evidencias/compositor-rust-2026-12-25/grafito-043-rust.txt",
+        "src/compositor-rust/kms-lab/src/capture.rs",
+        "src/compositor-rust/kms-lab/src/cursor.rs"
+      ],
+      "total": 112
+    },
+    "siguiente": "desde + en para comparar dos momentos; en acepta indice, commit o AAAA-MM-DD",
+    "ventana_commits": 15,
+    "vivos": 3017
+  }
+}

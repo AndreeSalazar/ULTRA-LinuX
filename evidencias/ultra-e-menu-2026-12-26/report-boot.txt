@@ -1,0 +1,34 @@
+ stty -echo; printf '\nE_BOOT_1:%s\n' "$?"
+
+E_BOOT_1:0
+
+ultra:~# [H[2J[1;36mULTRA  //  CENTRO DE ESCRITORIO[0m
+[2;37mGrafito 0.49   |   Kernel 7.3.0-rc7-pc-g32c52ec87d62[0m
+
+[1;35m SESIONES[0m
+[1;30;46m > 1. Grafito Vulkan / Wayland [0.49]                      [0m
+   2. Hyprland NVIDIA (rescate y juegos)
+   3. Cage software (recuperacion)
+
+[1;35m SISTEMA Y RECUPERACION[0m
+   4. Ver ultimo diagnostico
+   5. Ver estado NVIDIA
+   6. Volver a la consola
+   7. Revisar y reparar /juegos (Steam y GOG)
+   8. Hyprland automatico (rescate)
+
+[1;36mEscritorio principal · Vulkan nativo, apps Wayland/X11[0m
+Flechas arriba/abajo y Enter. 1-8 selecciona; Q/Esc vuelve a consola.
+[2;37mAl cerrar Grafito o Hyprland
+ 
+E_BOOT_2:0
+
+ultra:~# 42748ee09cf3500bddfd5a0e8f354f631c74e1ec00ceb9592fa35484549b0cef  /usr/local/libexec/grafito/grafito-kms-lab
+echo "GRAFITO KMS 0.49 | $profile | $card | BOUNDED"
+
+E_BOOT_3:0
+
+ULTRA_E_BOOT_049_PASS
+ultra:~# ULTRA_E_FULL_COMPARE_PASS unchanged_entries=168870 regular_bytes=5444217710 allowed=12
+
+E_BOOT_4:0

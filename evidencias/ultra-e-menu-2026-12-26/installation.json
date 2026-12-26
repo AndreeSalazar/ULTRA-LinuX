@@ -1,0 +1,8 @@
+{
+  "active": "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs",
+  "sha256": "10be7d771c1b7f940cbbf425889deb192b14534575837e97ca7ab7e413b964cd",
+  "backup": "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-E-20261226-075650",
+  "backup_sha256": "140bce5c629cc208109a703fe49329e7d4fd2452a76fb5b94fb223f6ec1332bf",
+  "efi_datos_daily_unchanged": true,
+  "entries_unchanged": 168870
+}

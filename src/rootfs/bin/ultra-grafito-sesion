@@ -1,6 +1,8 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Independent experimental session, started only by the root console menu.
+# Verified bundled desktop session, started only by the root console menu.
 set -eu
 [[ $(id -u) == 0 && -t 0 ]] || exit 2
-exec /usr/bin/bash /usr/local/libexec/grafito/seat-supervisor.sh /usr/local/libexec/grafito/grafito-kms-lab metal-session
+root=/usr/local/libexec/grafito
+[[ -x "$root/grafito-kms-lab" && -f "$root/seat-supervisor.sh" && -f "$root/version" ]] || { echo "Grafito no disponible. Usa una opcion de rescate."; exit 2; }
+exec /usr/bin/bash "$root/seat-supervisor.sh" "$root/grafito-kms-lab" metal-session
