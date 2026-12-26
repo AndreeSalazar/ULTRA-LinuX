@@ -338,6 +338,23 @@ fn connect(
         cookie.to_vec(),
     )?)
 }
+/// Probe the authenticated X socket off the compositor thread. DRI3+Present
+/// are necessary, not sufficient, for accelerated game presentation.
+pub fn probe_dri3(socket: SocketIdentity, cookie: [u8;16]) -> io::Result<Receiver<Result<bool,String>>> {
+    let (tx,rx)=mpsc::sync_channel(1);
+    std::thread::Builder::new().name("grafito-x11-dri3-probe".into()).spawn(move|| {
+        let queued=Instant::now();
+        let job=Job{id:0,xid:0,queued,expires:queued+DEADLINE,cancel:Arc::new(AtomicBool::new(false))};
+        let result=(|| -> Result<bool,Box<dyn std::error::Error>> {
+            let conn=connect(&socket,&job,Arc::new(AtomicBool::new(false)),&cookie)?;
+            let dri3=conn.query_extension(b"DRI3")?.reply()?.present;
+            let present=conn.query_extension(b"Present")?.reply()?.present;
+            Ok(dri3&&present)
+        })().map_err(|e|e.to_string());
+        let _=tx.send(result);
+    })?;
+    Ok(rx)
+}
 fn execute(socket: &SocketIdentity, job: &Job, cookie: &[u8; 16]) -> Outcome {
     let committed = Arc::new(AtomicBool::new(false));
     let work = (|| -> Result<bool, Box<dyn std::error::Error>> {

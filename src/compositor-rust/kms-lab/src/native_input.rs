@@ -8,6 +8,13 @@ use crate::{
 use std::{fs::File, io, os::fd::AsRawFd, time::Instant};
 #[path="shortcut_map.rs"]
 pub(crate) mod shortcut_map;
+/// Keep the raw evdev deltas independent of the clipped screen coordinates.
+#[derive(Clone,Copy,Debug)]
+pub enum PhysicalEvent{
+    Logical(ultra_compositor_core::input::InputEvent),
+    Relative{raw:(i32,i32),delta:(i32,i32),gain:u16},
+}
+
 pub struct Live {
     pub shell: Shell,
     x: i32,
@@ -35,7 +42,10 @@ pub struct Live {
     edges:(bool,bool),
     edge_buttons:u8,
     leds:Option<[Option<bool>;3]>,
-    events: Vec<ultra_compositor_core::input::InputEvent>,
+    events:Vec<PhysicalEvent>,
+    raw_motion:[(i32,i32);32],
+    adjusted_motion:[(i32,i32);32],
+    constrained:bool,
 }
 impl Live {
     pub fn new() -> Self {
@@ -55,7 +65,7 @@ impl Live {
             capture: false,
             screenshot_requested:false,
             persistent:false,launches:0,extra:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
-            events: Vec::with_capacity(1024),
+            events: Vec::with_capacity(1024),raw_motion:[(0,0);32],adjusted_motion:[(0,0);32],constrained:false,
         }
     }
     pub fn set_display_size(&mut self,w:u32,h:u32){
@@ -68,12 +78,27 @@ impl Live {
             println!("GRAFITO_POINTER_SENSITIVITY percent={percent}");
         }
     }
-    fn relative(&mut self,axis:u16,value:i32){
+    fn relative(&mut self,axis:u16,value:i32)->i32{
+        let constrained=self.constrained;
         let (pos,rest,limit)=if axis==0{(&mut self.x,&mut self.remainder.0,self.width)}else{(&mut self.y,&mut self.remainder.1,self.height)};
         let scaled=i64::from(value)*i64::from(self.sensitivity)+i64::from(*rest);
-        let exact=i64::from(*pos)+scaled/100;
-        *pos=exact.clamp(0,i64::from(limit-1)) as i32;
-        *rest=if exact<0||exact>=i64::from(limit){0}else{(scaled%100) as i32};
+        let adjusted=(scaled/100).clamp(i64::from(i32::MIN),i64::from(i32::MAX)) as i32;
+        let exact=i64::from(*pos)+i64::from(adjusted);
+        // A locked/confined pointer is positioned only by the compositor.
+        if !constrained {*pos=exact.clamp(0,i64::from(limit-1)) as i32;}
+        *rest=if !constrained&&(exact<0||exact>=i64::from(limit)){0}else{(scaled%100) as i32};
+        adjusted
+    }
+    /// Reconcile shell cursor and hit testing with the Wayland-accepted
+    /// coordinate. Captured surfaces must not trigger a dock or edge reveal.
+    pub fn pointer_state(&mut self,pos:(i32,i32),constrained:bool){
+        let x=pos.0.clamp(0,self.width-1);let y=pos.1.clamp(0,self.height-1);
+        let changed=self.position_pixels()!=(x,y)||self.constrained!=constrained;
+        self.x=x;self.y=y;self.constrained=constrained;
+        if changed {
+            let(x,y)=self.chrome_pos();self.dirty|=self.shell.dispatch(Event::Move(x,y));
+            self.dirty=true;self.refresh_edges();
+        }
     }
     pub fn cursor_shell_owned(&self)->bool{self.edge_hit()}
     fn chrome_pos(&self)->(u16,u16){
@@ -88,7 +113,7 @@ impl Live {
     fn refresh_edges(&mut self){
         let(x,y)=self.chrome_pos();
         let old=self.edges;
-        self.edges=if self.maximized&&!self.fullscreen{
+        self.edges=if !self.constrained&&self.maximized&&!self.fullscreen{
             (y<=2||(old.0&&y<40),
              (y>=717&&(436..=844).contains(&x))||(old.1&&y>=630&&(415..=866).contains(&x)))
         }else{(false,false)};
@@ -96,16 +121,18 @@ impl Live {
     }
     fn edge_hit(&self)->bool{
         let(x,y)=self.chrome_pos();
-        (self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y))
+        !self.constrained&&((self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y)))
     }
     pub fn persistent(&mut self){self.persistent=true;self.set_sensitivity(150);self.shell.active=0;self.shell.panel=false;self.dirty=true;}
     pub fn capture_events(&mut self) {
         self.capture = true;
     }
-    pub fn drain_events(
-        &mut self,
-    ) -> impl Iterator<Item = ultra_compositor_core::input::InputEvent> + '_ {
+    pub fn drain_packets(&mut self)->impl Iterator<Item=PhysicalEvent>+'_{
         self.events.drain(..)
+    }
+    #[cfg(test)]
+    fn drain_events(&mut self)->impl Iterator<Item=ultra_compositor_core::input::InputEvent>+'_{
+        self.events.drain(..).filter_map(|e|match e{PhysicalEvent::Logical(e)=>Some(e),_=>None})
     }
     pub fn take_screenshot_request(&mut self)->bool{std::mem::take(&mut self.screenshot_requested)}
     pub fn take_scroll(&mut self)->(i32,i32){std::mem::take(&mut self.scroll)}
@@ -121,6 +148,7 @@ impl Live {
             self.super_keys = 0;
             self.shift_keys = 0;
             self.alt_keys=0;self.ctrl_keys=0;self.launch_keys.fill(false);
+            self.raw_motion[i]=(0,0);self.adjusted_motion[i]=(0,0);
             return;
         }
         if self.dropped[i] {
@@ -155,7 +183,7 @@ impl Live {
         let mut suppress=false;
         if kind==1&&(272..=279).contains(&code){
             let mask=1u8<<(code-272);
-            if value==1&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
+            if value==1&&!self.constrained&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
                 let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)
             })){self.edge_buttons|=mask;}
             if self.edge_buttons&mask!=0{suppress=true;if value==0{self.edge_buttons&=!mask;}}
@@ -163,10 +191,12 @@ impl Live {
         if self.capture&&!suppress {
             use ultra_compositor_core::input::InputEvent as I;
             let event = match (kind, code, value) {
-                (0, 0, _) => Some(I::Move {
-                    x: self.x,
-                    y: self.y,
-                }),
+                (0, 0, _) => {
+                    let raw=std::mem::take(&mut self.raw_motion[i]);
+                    let delta=std::mem::take(&mut self.adjusted_motion[i]);
+                    if raw!=(0,0){self.events.push(PhysicalEvent::Relative{raw,delta,gain:self.sensitivity});}
+                    None
+                },
                 (1, 272..=279, 0 | 1) => Some(I::Button {
                     code,
                     pressed: value == 1,
@@ -178,17 +208,25 @@ impl Live {
                 _ => None,
             };
             if let Some(event) = event {
-                self.events.push(event);
+                self.events.push(PhysicalEvent::Logical(event));
             }
         }
         match (kind, code) {
             (2, 6) => {self.scroll.0=self.scroll.0.saturating_add(value).clamp(-120,120);}
             (2, 8) => {self.scroll.1=self.scroll.1.saturating_sub(value).clamp(-120,120);}
             (2, 0) => {
-                let old=self.x;self.relative(0,value);self.dirty|=old!=self.x;
+                let old=self.x;let adjusted=self.relative(0,value);self.dirty|=old!=self.x;
+                if self.capture{
+                    self.raw_motion[i].0=self.raw_motion[i].0.saturating_add(value);
+                    self.adjusted_motion[i].0=self.adjusted_motion[i].0.saturating_add(adjusted);
+                }
             }
             (2, 1) => {
-                let old=self.y;self.relative(1,value);self.dirty|=old!=self.y;
+                let old=self.y;let adjusted=self.relative(1,value);self.dirty|=old!=self.y;
+                if self.capture{
+                    self.raw_motion[i].1=self.raw_motion[i].1.saturating_add(value);
+                    self.adjusted_motion[i].1=self.adjusted_motion[i].1.saturating_add(adjusted);
+                }
             }
             (0, 0) => {
                 let(x,y)=self.chrome_pos(); self.dirty|=self.shell.dispatch(Event::Move(x,y));self.refresh_edges();
@@ -224,7 +262,7 @@ impl Live {
             (1, 272) if value == 1 => {
                 let (x,y)=self.chrome_pos();
                 if self.persistent {
-                    if self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}
+                    if self.constrained||self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}
                     if let Some(i)=(0..7).find(|&i|shell_state::dock_rect(i).contains(x,y)){self.dock_clicked|=1<<i;return;}
                     if shell_state::WINDOWS_MENU.contains(x,y){self.launches|=256;return;}
                     if shell_state::PANEL_BUTTON.contains(x,y){self.dock_clicked|=1<<6;return;}
@@ -317,6 +355,20 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn relative_packets_keep_unclamped_raw_motion_and_hide_shell_edges(){
+        let mut l=Live::new();l.persistent();l.capture_events();l.set_sensitivity(150);
+        l.pointer_state((1279,360),true);
+        l.event(0,2,0,20);l.event(0,2,1,-7);l.event(0,0,0,0);
+        assert_eq!(l.position_pixels(),(1279,360));
+        let v:Vec<_>=l.drain_packets().collect();
+        assert!(matches!(v.as_slice(),[PhysicalEvent::Relative{raw:(20,-7),delta:(30,-10),gain:150}]));
+        l.pointer_state((1279,360),false);
+        l.event(0,2,0,100);l.event(0,0,0,0);
+        assert_eq!(l.position_pixels().0,1279);
+        assert!(matches!(l.drain_packets().next(),Some(PhysicalEvent::Relative{raw:(100,0),delta:(150,0),gain:150})));
+        l.pointer_state((640,719),true);l.set_window_state(false,true);assert_eq!(l.edges(),(false,false));
+    }
     #[test]
     fn pointer_gain_has_fractional_precision_and_bounded_motion(){
         let mut l=Live::new();l.set_sensitivity(150);let (x,y)=l.position_pixels();

@@ -36,6 +36,8 @@ pub struct NativeSession {
     #[cfg(feature = "xwayland")]
     xstarted: Option<Instant>,
     #[cfg(feature = "xwayland")]
+    xaccel: bool,
+    #[cfg(feature = "xwayland")]
     runtime: std::path::PathBuf,
     display: Display<State>,
     state: State,
@@ -84,6 +86,8 @@ impl NativeSession {
             seats,
             seat,
             cursor_image:CursorImageStatus::default_named(),
+            _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState::new::<State>(&dh),
+            _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState::new::<State>(&dh),
             data_device: DataDeviceState::new::<State>(&dh),
             primary,data_control,client_drag:false,
             display_handle: dh.clone(),
@@ -135,6 +139,7 @@ impl NativeSession {
             .policy
             .switch(ultra_compositor_core::Workspace::new(3).unwrap());
         state.reflow();
+        state.route_input(InputEvent::Move{x:width as i32/2,y:height as i32/2},0);
         let listener = ListeningSocket::bind_absolute(runtime.join("grafito-live"))?;
         println!("GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm");
         Ok(Self {
@@ -142,6 +147,8 @@ impl NativeSession {
             xloop:None,
             #[cfg(feature = "xwayland")]
             xstarted:None,
+            #[cfg(feature = "xwayland")]
+            xaccel:false,
             #[cfg(feature = "xwayland")]
             runtime:runtime.to_path_buf(),
             display,
@@ -162,16 +169,33 @@ impl NativeSession {
             dma_windows:Vec::new(),decorations:Vec::new(),
         })
     }
-    /// Explicit demand only. The normal native Wayland session has no X server.
-    /// The first milestone uses the authenticated software XWayland path; GPU
-    /// DRI3/glamor are separate and must not be claimed by this test.
+    /// Explicit demand only. Try hardware only in physical mode with the
+    /// verified DMA-BUF import global. Software remains the pre-ready recovery.
     #[cfg(feature = "xwayland")]
     pub fn start_xwayland(&mut self, launcher: Option<&Path>) -> Result<bool> {
         if self.xloop.is_some(){return Ok(false);}
+        let requested=std::env::var("GRAFITO_XWAYLAND_ACCEL").as_deref()==Ok("1");
+        let software_preference=std::env::var_os("HOME").map(std::path::PathBuf::from)
+            .map(|p|p.join(".config/grafito-xwayland-mode"))
+            .filter(|p|std::fs::symlink_metadata(p).is_ok_and(|m|m.is_file()&&!m.file_type().is_symlink()&&m.len()<=32))
+            .and_then(|p|std::fs::read_to_string(p).ok()).is_some_and(|s|s.trim()=="software");
+        let candidate=requested&&!software_preference&&launcher.is_none()&&self.state.dma_import.is_some();
+        if requested&&!candidate{eprintln!("GRAFITO_X11_ROUTE_SOFTWARE reason=preference_or_dma_unavailable");}
+        if candidate {
+            match self.start_xwayland_mode(launcher,true){
+                Ok(())=>return Ok(true),
+                Err(e)=>eprintln!("GRAFITO_X11_ACCEL_FALLBACK before_ready=true reason={e}"),
+            }
+        }
+        self.start_xwayland_mode(launcher,false)?;
+        Ok(true)
+    }
+    #[cfg(feature = "xwayland")]
+    fn start_xwayland_mode(&mut self,launcher:Option<&Path>,accelerated:bool)->Result<()> {
         let dh=self.display.handle();
         self.state.x11=x11::X11State::new(&dh,true);
-        match x11::start_at(&dh,&mut self.state.x11,&self.runtime,launcher) {
-            Ok(loop_)=>{self.xloop=Some(loop_);self.xstarted=Some(Instant::now());Ok(true)}
+        match x11::start_at_profile(&dh,&mut self.state.x11,&self.runtime,launcher,accelerated) {
+            Ok(loop_)=>{self.xloop=Some(loop_);self.xstarted=Some(Instant::now());self.xaccel=accelerated;Ok(())}
             Err(e)=>{self.state.x11.finish_disconnect(&dh);Err(e)}
         }
     }
@@ -189,6 +213,7 @@ impl NativeSession {
         self.state.clear_x11_windows();
         if let Some(mut loop_)=self.xloop.take(){loop_.shutdown(&mut self.state,&mut self.display);}
         self.xstarted=None;
+        self.xaccel=false;
         self.state.x11.finish_disconnect(&self.display.handle());
         self.state.policy.invalidate_output();
     }
@@ -197,10 +222,18 @@ impl NativeSession {
         if let Some(loop_)=self.xloop.as_mut(){
             let result=loop_.dispatch(std::time::Duration::ZERO,&mut self.state);
             self.state.x11.poll_close();
-            let timeout=self.state.x11.connection().is_none()&&self.xstarted.is_some_and(|t|t.elapsed()>=std::time::Duration::from_secs(8));
+            // Leave time for the Steam wrapper's bounded handoff (hardware 4s + software 5s).
+            let budget=if self.xaccel{4}else{5};
+            let timeout=self.state.x11.connection().is_none()&&self.xstarted.is_some_and(|t|t.elapsed()>=std::time::Duration::from_secs(budget));
             if result.is_err()||self.state.x11.start_error.is_some()||self.state.x11.disconnected||timeout {
+                // Never tear down a successfully launched hardware game to silently retry.
+                let fallback=self.xaccel&&!self.state.x11.ready_sent();
                 eprintln!("GRAFITO_NATIVE_X11_STOP dispatch={:?} startup={:?} timeout={timeout}",result.err(),self.state.x11.start_error);
                 self.stop_xwayland();
+                if fallback {
+                    eprintln!("GRAFITO_X11_ACCEL_FALLBACK before_ready=true");
+                    if let Err(e)=self.start_xwayland_mode(None,false){eprintln!("GRAFITO_NATIVE_X11_FALLBACK_FAIL {e}");}
+                }
             }
         }
     }
@@ -235,6 +268,7 @@ impl NativeSession {
     /// Honor client cursor visibility, named shapes and valid wl_shm cursor
     /// images. Compositor drag uses a named resize/move cursor.
     pub fn cursor_frame(&self)->CursorFrame {
+        if self.state.pointer_capture().1{return CursorFrame::Hidden;}
         if self.state.client_drag{return CursorFrame::Named(CursorIcon::Grabbing);}
         use smithay::input::pointer::CursorImageSurfaceData;
         if let Some((drag,_))=self.state.drag {
@@ -282,6 +316,11 @@ impl NativeSession {
             pointer.axis(&mut self.state,frame);pointer.frame(&mut self.state);
         }
     }
+    pub fn pointer_position(&self)->(i32,i32){self.state.input.position()}
+    pub fn pointer_constrained(&self)->bool{self.state.pointer_capture().0}
+    pub fn route_relative(&mut self,raw:(i32,i32),delta:(i32,i32),gain:u16)->bool{
+        self.state.route_relative(raw,delta,gain,self.started.elapsed().as_millis() as u32)
+    }
     pub fn route(&mut self, event: InputEvent) -> bool {
         let accepted = self
             .state
@@ -291,6 +330,8 @@ impl NativeSession {
     pub fn switch(&mut self, n: u8) {
         if let Ok(ws) = ultra_compositor_core::Workspace::new(n + 1) {
             if self.state.policy.active() != ws {
+                // Release the old workspace's capture before hiding its surface.
+                self.state.release_unfocused_constraint(None);
                 self.state.policy.switch(ws);
                 self.state.reflow();
                 let focus = self

@@ -45,6 +45,7 @@ impl Default for InputRouter {
 }
 
 impl InputRouter {
+    pub fn position(&self)->(i32,i32){self.pointer}
     /// Plan input routing using current visible geometry. The OS adapter additionally
     /// verifies client surface hit-testing and implements the protocol's implicit grab.
     pub fn route(

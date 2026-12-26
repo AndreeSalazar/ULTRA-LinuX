@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Optional, isolated XWayland laboratory. No host DISPLAY changes,
 //! no abstract X11 socket, clipboard bridge or production login.
-use super::close_worker::{CloseQueue, Outcome, Report, SocketIdentity, Submit};
+use super::close_worker::{probe_dri3, CloseQueue, Outcome, Report, SocketIdentity, Submit};
 use super::xauth::{AuthSession, DISPLAY};
 use super::{Result, State, Surface, MAX_WINDOWS};
 use smithay::{
@@ -13,7 +13,7 @@ use smithay::{
     utils::{Logical, Rectangle},
     wayland::xwayland_shell::{XWaylandShellHandler, XWaylandShellState},
     xwayland::{
-        xwm::{Reorder, ResizeEdge, XwmId},
+        xwm::{Reorder, ResizeEdge, WmWindowProperty, WmWindowType, XwmId},
         X11Surface, X11Wm, XWayland, XWaylandEvent, XwmHandler,
     },
 };
@@ -28,7 +28,12 @@ pub struct X11State {
     close: Option<CloseQueue>,
     last_close: Option<Report>,
     auth: Option<AuthSession>,
+    ready: bool,
+    accel_probe: Option<std::sync::mpsc::Receiver<std::result::Result<bool,String>>>,
     pub disconnected: bool,
+    // Restore only the compositor-selected replacement after XWayland has
+    // consumed withdrawal/leave; never a repeating focus-grab loop.
+    deferred_focus: Option<(u64,std::time::Instant)>,
 }
 impl X11State {
     pub fn new(dh: &DisplayHandle, enabled: bool) -> Self {
@@ -40,7 +45,10 @@ impl X11State {
             close: None,
             last_close: None,
             auth: None,
+            ready:false,
+            accel_probe:None,
             disconnected: false,
+            deferred_focus:None,
         }
     }
 }
@@ -73,7 +81,9 @@ impl std::os::fd::AsFd for X11Loop {
 }
 impl X11Loop {
     pub fn dispatch(&mut self,timeout:std::time::Duration,state:&mut State)->smithay::reexports::calloop::Result<()>{
-        self.loop_.dispatch(timeout,state)
+        let result=self.loop_.dispatch(timeout,state);
+        if result.is_ok(){state.x11_restore_pending_focus();}
+        result
     }
     fn remove_server(&mut self){
         if let Some(token)=self.server.take(){self.loop_.handle().remove(token);}
@@ -112,26 +122,36 @@ pub(super) fn start(dh: &DisplayHandle, state: &mut X11State) -> Result<X11Loop>
 }
 /// Use the same authenticated rootless transport in a private native runtime.
 pub(super) fn start_at(dh: &DisplayHandle, state: &mut X11State, runtime: &Path, launcher: Option<&Path>) -> Result<X11Loop> {
+    start_at_profile(dh,state,runtime,launcher,false)
+}
+/// Keep software forcing strictly in the known-safe recovery path.
+fn render_env(accelerated:bool)->Vec<(std::ffi::OsString,std::ffi::OsString)>{
+    if accelerated {vec![]} else {
+        vec![
+            ("LIBGL_ALWAYS_SOFTWARE".into(),"1".into()),
+            ("MESA_SHADER_CACHE_DISABLE".into(),"true".into()),
+            ("XWAYLAND_NO_GLAMOR".into(),"1".into()),
+            ("__EGL_VENDOR_LIBRARY_FILENAMES".into(),"/usr/share/glvnd/egl_vendor.d/50_mesa.json".into()),
+        ]
+    }
+}
+pub(super) fn start_at_profile(dh: &DisplayHandle, state: &mut X11State, runtime: &Path, launcher: Option<&Path>, accelerated:bool) -> Result<X11Loop> {
     let auth = AuthSession::prepare(runtime, launcher)?;
     let path = auth.path_env()?;
     let cookie = auth.cookie();
     let loop_ = EventLoop::<State>::try_new()?;
     let handle = loop_.handle();
+    let mut env=render_env(accelerated);
+    env.extend([
+        (std::ffi::OsString::from("PATH"),path),
+        ("GRAFITO_X11_LAUNCH".into(),"1".into()),
+        ("XDG_RUNTIME_DIR".into(),runtime.as_os_str().to_owned()),
+    ]);
+    eprintln!("GRAFITO_X11_ROUTE_REQUEST mode={} sync=implicit",if accelerated{"dri3_candidate"}else{"software"});
     let (server, client) = XWayland::spawn(
         dh,
         Some(DISPLAY),
-        [
-            ("LIBGL_ALWAYS_SOFTWARE".into(), "1".into()),
-            ("MESA_SHADER_CACHE_DISABLE".into(), "true".into()),
-            ("XWAYLAND_NO_GLAMOR".into(), "1".into()),
-            (
-                "__EGL_VENDOR_LIBRARY_FILENAMES".into(),
-                "/usr/share/glvnd/egl_vendor.d/50_mesa.json".into(),
-            ),
-            (std::ffi::OsString::from("PATH"), path),
-            ("GRAFITO_X11_LAUNCH".into(), "1".into()),
-            ("XDG_RUNTIME_DIR".into(), runtime.as_os_str().to_owned()),
-        ],
+        env,
         false,
         Stdio::null(),
         Stdio::inherit(),
@@ -162,12 +182,12 @@ pub(super) fn start_at(dh: &DisplayHandle, state: &mut X11State, runtime: &Path,
                             return;
                         }
                     }
-                    if let Err(e) = state.x11.auth.as_mut().ok_or("X11 auth missing").and_then(|a| a.publish_ready().map_err(|_| "X11 ready marker failed")) {
-                        state.x11.start_error = Some(e.into());
-                        return;
-                    }
-                    eprintln!("GRAFITO_X11_READY DISPLAY=:{display_number}");
-                    eprintln!("GRAFITO_X11_AUTH_PRIVATE");
+                    if accelerated {
+                        match SocketIdentity::capture(display_number).and_then(|socket|probe_dri3(socket,cookie)) {
+                            Ok(rx)=>state.x11.accel_probe=Some(rx),
+                            Err(e)=>state.x11.start_error=Some(format!("DRI3 probe startup: {e}")),
+                        }
+                    } else { state.x11.publish_ready(false); }
                 }
                 Err(e) => state.x11.start_error = Some(format!("XWM startup failed: {e}")),
             },
@@ -177,9 +197,99 @@ pub(super) fn start_at(dh: &DisplayHandle, state: &mut X11State, runtime: &Path,
     Ok(X11Loop{loop_,server:Some(token)})
 }
 impl State {
+    fn x11_id(&self, xid: u32) -> Option<u64> {
+        self.windows.iter().find(|w| w.window.x11_surface().is_some_and(|x|
+            x.window_id()==xid || x.mapped_window_id()==Some(xid))).map(|w|w.id)
+    }
+    /// Only synchronize the actual selected, visible window. A late association
+    /// or request from another workspace must never steal the active keyboard.
+    fn x11_focus_current(&mut self, raise_xwm: bool) {
+        let selected = self.policy.focused().and_then(|id| self.windows.iter()
+            .find(|w| w.id==id && self.layout.iter().any(|p|p.id==id)))
+            .map(|w|w.window.clone());
+        if selected.as_ref().and_then(Window::x11_surface).is_some_and(|x|!x.is_mapped()) {
+            // XWaylandShell surface_associated will retry after the surface exists.
+            return;
+        }
+        let focus = selected.as_ref().and_then(super::KeyboardFocus::for_window);
+        if let Some(window)=selected {
+            self.space.raise_element(&window,true);
+            if raise_xwm {
+                if let Some(x)=window.x11_surface() {
+                    if let Some(wm)=self.x11.wm.as_mut() {
+                        if let Err(e)=wm.raise_window(x) {eprintln!("GRAFITO_X11_RAISE_ERROR {e}");}
+                    }
+                }
+            }
+        }
+        if let Some(kbd)=self.seat.get_keyboard(){
+            if kbd.current_focus()!=focus {
+                kbd.set_focus(self,focus,smithay::utils::SERIAL_COUNTER.next_serial());
+            }
+        }
+        self.policy.invalidate_output();
+    }
+    /// XWayland's UnmapNotify handler calls us before discarding the
+    /// withdrawn wl_surface. Its subsequent keyboard leave/revert must finish
+    /// before selecting the replacement X client, or the X server can reset
+    /// input focus even though the Wayland seat already names that client.
+    fn x11_restore_pending_focus(&mut self) {
+        if self.x11.disconnected {self.x11.deferred_focus=None;return;}
+        let Some((id,when))=self.x11.deferred_focus else{return;};
+        if std::time::Instant::now()<when{return;}
+        self.x11.deferred_focus=None;
+        if self.policy.focused()!=Some(id)||!self.layout.iter().any(|p|p.id==id){return;}
+        let target=self.windows.iter().find(|w|w.id==id).and_then(|w|super::KeyboardFocus::for_window(&w.window));
+        let Some(target@super::KeyboardFocus::X11(_))=target else{return;};
+        if let Some(kbd)=self.seat.get_keyboard(){
+            let current=kbd.current_focus();
+            // Do not override a different explicit keyboard target (for
+            // example a layer surface). Re-enter only this same selected X11.
+            if current.as_ref().is_some_and(|v|v!=&target){return;}
+            if current.is_some(){kbd.set_focus(self,None,smithay::utils::SERIAL_COUNTER.next_serial());}
+        }
+        self.x11_focus_current(true);
+        eprintln!("GRAFITO_X11_RESTORED_FOCUS id={id}");
+    }
+    /// Keep EWMH state aligned with the actual compositor policy (including its
+    /// shortcuts); an inactive workspace keeps its own fullscreen state.
+    pub(super) fn x11_sync_properties(&self) {
+        for w in &self.windows {
+            let Some(x)=w.window.x11_surface() else {continue};
+            let Some((ws,minimized,_))=self.policy.dock_window(w.id) else {continue};
+            if !x.alive() {continue;}
+            let active=ws==self.policy.active();
+            let focused=active && self.policy.focused()==Some(w.id) && self.layout.iter().any(|p|p.id==w.id);
+            let maximized=self.policy.is_maximized(w.id);
+            if active {
+                let fullscreen=self.policy.fullscreen_root()==Some(w.id);
+                if x.is_fullscreen()!=fullscreen {
+                    if let Err(e)=x.set_fullscreen(fullscreen){eprintln!("GRAFITO_X11_FULLSCREEN_STATE_ERROR {e}");}
+                }
+            }
+            if x.is_maximized()!=maximized {
+                if let Err(e)=x.set_maximized(maximized){eprintln!("GRAFITO_X11_MAXIMIZE_STATE_ERROR {e}");}
+            }
+            if x.is_minimized()!=minimized {
+                if let Err(e)=x.set_suspended(minimized){eprintln!("GRAFITO_X11_MINIMIZE_STATE_ERROR {e}");}
+            }
+            if x.is_activated()!=focused {
+                if let Err(e)=x.set_activated(focused){eprintln!("GRAFITO_X11_ACTIVATION_STATE_ERROR {e}");}
+            }
+        }
+    }
+    fn x11_fullscreen(&mut self, window:&X11Surface, enabled:bool) {
+        let Some(id)=self.x11_id(window.window_id()) else {return;};
+        if self.policy.set_fullscreen(id,enabled).is_ok() {
+            self.reflow();
+            self.x11_focus_current(true);
+            eprintln!("GRAFITO_X11_FULLSCREEN id={id} enabled={}",self.policy.fullscreen_root()==Some(id));
+        }
+    }
     pub(super) fn clear_x11_windows(&mut self) {
         let ids: Vec<_> = self.windows.iter().filter_map(|w| w.window.x11_surface().map(|x|x.window_id())).collect();
         for id in ids { self.x11_remove(id); }
+        self.x11.deferred_focus=None;
     }
     fn x11_remove(&mut self, xid: u32) {
         if let Some(i) = self
@@ -187,10 +297,15 @@ impl State {
             .iter()
             .position(|w| w.window.x11_surface().is_some_and(|x| x.window_id() == xid))
         {
+            let removed_id=self.windows[i].id;
+            let before=self.policy.focused();
+            let before_keyboard=self.seat.get_keyboard().and_then(|kbd|kbd.current_focus());
+            let mut restore=before==Some(removed_id);
             if let Some(kbd) = self.seat.get_keyboard() {
                 if kbd.current_focus().is_some_and(
                     |focus| matches!(focus,super::KeyboardFocus::X11(x) if x.window_id()==xid),
                 ) {
+                    restore=true;
                     kbd.set_focus(self, None, smithay::utils::SERIAL_COUNTER.next_serial());
                 }
             }
@@ -199,8 +314,24 @@ impl State {
                 queue.cancel(w.id);
             }
             self.space.unmap_elem(&w.window);
-            let _ = self.policy.unmap(w.id);
+            let unmap=self.policy.unmap(w.id);
             self.reflow();
+            let after=self.policy.focused();
+            let keyboard=self.seat.get_keyboard().and_then(|kbd|kbd.current_focus());
+            let pending=after.filter(|id|self.layout.iter().any(|p|p.id==*id))
+                .and_then(|id|self.windows.iter().find(|w|w.id==id)
+                    .and_then(|w|super::KeyboardFocus::for_window(&w.window).map(|target|(id,target))));
+            eprintln!("GRAFITO_X11_UNMAP_FOCUS id={removed_id} ws={} before={before:?} after={after:?} keyboard_before={before_keyboard:?} keyboard_after={keyboard:?} visible={} result={unmap:?}",
+                self.policy.active().number(),self.layout.len());
+            match pending {
+                Some((id,target@super::KeyboardFocus::X11(_))) if keyboard.as_ref().is_none_or(|v|v==&target) && (restore||keyboard.is_none())=>{
+                    self.x11.deferred_focus=Some((id,std::time::Instant::now()+std::time::Duration::from_millis(50)));
+                    eprintln!("GRAFITO_X11_RESTORE_DEFERRED id={id}");
+                }
+                Some((_,target)) if restore && keyboard.as_ref().is_none_or(|v|v==&target)=>self.x11_focus_current(true),
+                None if restore && keyboard.is_none()=>self.x11_focus_current(false),
+                _=>{}
+            }
             self.policy.invalidate_output();
             eprintln!("GRAFITO_X11_UNMAP id={} xid={xid}", w.id);
         }
@@ -215,6 +346,9 @@ impl XWaylandShellHandler for State {
     }
     fn surface_associated(&mut self, _: XwmId, _: WlSurface, window: X11Surface) {
         eprintln!("GRAFITO_X11_ASSOCIATED xid={}", window.window_id());
+        if self.x11_id(window.window_id()).is_some_and(|id|self.policy.focused()==Some(id)) {
+            self.x11_focus_current(false);
+        }
         self.policy.invalidate_output();
     }
 }
@@ -241,7 +375,12 @@ impl XwmHandler for State {
         let Some(next) = id.checked_add(1) else {
             return;
         };
-        if self.policy.map(id, self.policy.active()).is_err() {
+        let initial_parent=window.is_transient_for().and_then(|xid|self.x11_id(xid));
+        let workspace=initial_parent.and_then(|p|self.policy.dock_window(p).map(|v|v.0)).unwrap_or(self.policy.active());
+        let old_focus=self.policy.focused();
+        let initial_fullscreen=window.is_fullscreen();
+        let initial_maximized=window.is_maximized();
+        if self.policy.map(id, workspace).is_err() {
             return;
         }
         self.next_id = next;
@@ -250,6 +389,14 @@ impl XwmHandler for State {
             window: Window::new_x11_window(window.clone()),
             server_decoration:false,initial_window_positioned:false,
         });
+        if initial_parent.is_some(){let _=self.policy.set_parent(id,initial_parent);}
+        if initial_maximized{let _=self.policy.set_maximized(id,true);}
+        // EWMH permits the fullscreen state on the initial, withdrawn window.
+        if initial_fullscreen{let _=self.policy.set_fullscreen(id,true);}
+        // Notifications/tooltips do not pull focus from the active app.
+        if matches!(window.window_type(),Some(WmWindowType::Notification|WmWindowType::Tooltip)){
+            if let Some(old)=old_focus{let _=self.policy.focus(old);}
+        }
         self.reflow();
         if let Err(e) = window.set_mapped(true) {
             eprintln!("GRAFITO_X11_MAP_ERROR {e}");
@@ -258,6 +405,48 @@ impl XwmHandler for State {
         }
         self.policy.invalidate_output();
         eprintln!("GRAFITO_X11_MAP id={id} xid={xid}");
+    }
+    fn map_window_notify(&mut self, _: XwmId, window:X11Surface){
+        // The XWM's client list is populated here, so it is safe to mirror
+        // the raised compositor window in _NET_CLIENT_LIST_STACKING.
+        if self.x11_id(window.window_id()).is_some_and(|id|self.policy.focused()==Some(id)){
+            self.x11_focus_current(true);
+        }
+    }
+    fn property_notify(&mut self, _:XwmId, window:X11Surface, property:WmWindowProperty){
+        if property!=WmWindowProperty::TransientFor{return;}
+        let Some(id)=self.x11_id(window.window_id())else{return;};
+        let parent=window.is_transient_for().and_then(|xid|self.x11_id(xid));
+        // A late transient relation follows the parent's workspace without
+        // switching the workspace or moving an unrelated parent family.
+        if let Some(target)=parent.and_then(|p|self.policy.dock_window(p).map(|v|v.0)){
+            if self.policy.dock_window(id).is_some_and(|v|v.0!=target){
+                if self.policy.set_parent(id,None).is_err()||self.policy.move_window(id,target).is_err(){return;}
+            }
+        }
+        if self.policy.set_parent(id,parent).is_ok(){self.reflow();self.x11_focus_current(false);}
+    }
+    fn fullscreen_request(&mut self,_:XwmId,window:X11Surface){self.x11_fullscreen(&window,true);}
+    fn unfullscreen_request(&mut self,_:XwmId,window:X11Surface){self.x11_fullscreen(&window,false);}
+    fn maximize_request(&mut self,_:XwmId,window:X11Surface){
+        if let Some(id)=self.x11_id(window.window_id()){
+            if self.policy.set_maximized(id,true).is_ok(){self.reflow();self.x11_focus_current(true);}
+        }
+    }
+    fn unmaximize_request(&mut self,_:XwmId,window:X11Surface){
+        if let Some(id)=self.x11_id(window.window_id()){
+            if self.policy.set_maximized(id,false).is_ok(){self.reflow();self.x11_focus_current(false);}
+        }
+    }
+    fn minimize_request(&mut self,_:XwmId,window:X11Surface){
+        if let Some(id)=self.x11_id(window.window_id()){
+            if self.policy.minimize(id).is_ok(){self.reflow();self.x11_focus_current(true);}
+        }
+    }
+    fn unminimize_request(&mut self,_:XwmId,window:X11Surface){
+        if let Some(id)=self.x11_id(window.window_id()){
+            if self.policy.focus(id).is_ok(){self.reflow();self.x11_focus_current(true);}
+        }
     }
     fn mapped_override_redirect_window(&mut self, _: XwmId, window: X11Surface) {
         // Menus/popups need independent stacking; not implemented in this milestone.
@@ -309,6 +498,7 @@ impl XwmHandler for State {
             self.x11_remove(id);
         }
         self.x11.close = None;
+        self.x11.deferred_focus=None;
         self.x11.disconnected = true;
         eprintln!("GRAFITO_X11_DISCONNECTED");
     }
@@ -316,14 +506,18 @@ impl XwmHandler for State {
 
 impl X11State {
     /// Called outside the event callback after dropping the XWayland event loop.
+    pub(super) fn ready_sent(&self)->bool{self.ready}
     pub fn connection(&self) -> Option<(String, std::path::PathBuf)> {
-        if self.wm.is_none() || self.close.is_none() || self.disconnected || self.start_error.is_some() {
+        if !self.ready || self.wm.is_none() || self.close.is_none() || self.disconnected || self.start_error.is_some() {
             return None;
         }
         self.auth.as_ref().map(|a| (format!(":{DISPLAY}"), a.file()))
     }
     pub fn finish_disconnect(&mut self, dh: &DisplayHandle) {
+        self.deferred_focus=None;
         self.close = None;
+        self.accel_probe=None;
+        self.ready=false;
         if let Some(socket)=self.wm_socket.take(){let _=socket.shutdown(std::net::Shutdown::Both);}
         self.wm = None;
         self.auth = None;
@@ -358,7 +552,32 @@ impl X11State {
             }
         }
     }
+    fn publish_ready(&mut self, accelerated:bool) {
+        if let Err(e)=self.auth.as_mut().ok_or("X11 auth missing").and_then(|a|a.publish_ready().map_err(|_|"X11 ready marker failed")){
+            self.start_error=Some(e.into());return;
+        }
+        self.ready=true;
+        eprintln!("GRAFITO_X11_READY DISPLAY=:{DISPLAY}");
+        eprintln!("GRAFITO_X11_AUTH_PRIVATE");
+        eprintln!("GRAFITO_X11_ROUTE_READY mode={} actual_gpu_unverified={}",if accelerated{"dri3_candidate"}else{"software"},accelerated);
+    }
+    fn poll_accel(&mut self){
+        use std::sync::mpsc::TryRecvError;
+        let Some(rx)=self.accel_probe.as_ref()else{return;};
+        let r=match rx.try_recv(){
+            Ok(r)=>r,
+            Err(TryRecvError::Empty)=>return,
+            Err(TryRecvError::Disconnected)=>Err("probe disconnected".into()),
+        };
+        self.accel_probe=None;
+        match r {
+            Ok(true)=>self.publish_ready(true),
+            Ok(false)=>self.start_error=Some("X11 DRI3/Present unavailable; software recovery".into()),
+            Err(e)=>self.start_error=Some(format!("X11 DRI3 probe failed: {e}")),
+        }
+    }
     pub fn poll_close(&mut self) {
+        self.poll_accel();
         let Some(queue) = self.close.as_mut() else {
             return;
         };
@@ -491,5 +710,16 @@ impl InputProbe {
             _ => {}
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::render_env;
+    #[test] fn acceleration_does_not_inherit_forced_software_overrides(){
+        let sw=render_env(false);
+        assert!(sw.iter().any(|(k,v)|k=="XWAYLAND_NO_GLAMOR" && v=="1"));
+        assert!(sw.iter().any(|(k,_)|k=="__EGL_VENDOR_LIBRARY_FILENAMES"));
+        assert!(render_env(true).is_empty());
     }
 }

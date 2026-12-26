@@ -188,6 +188,20 @@ def settings():
     save_button=add(choices,button("Guardar modo",save_mode,"gs-primary"));save_button.set_halign(Gtk.Align.START)
     if modes:resolution_selected(selected[0].split("@")[0])
     else:save_button.set_sensitive(False);status.set_text("No se encontraron modos para este conector.")
+    x11=card(display,"Juegos XWayland","Automático intenta DRI3/Present con DMA-BUF y vuelve a software si el arranque no es compatible. Experimental; no garantiza FPS.")
+    xcfg=config/"grafito-xwayland-mode"
+    xmode=read_small(xcfg,32).strip()
+    if xmode not in ("auto","software"):xmode="auto"
+    xstatus=add(x11,text("Preferencia: "+("Automático" if xmode=="auto" else "Software de rescate"),"gs-muted"))
+    xbuttons={}
+    def xwayland_mode(key):
+        try:
+            atomic(xcfg,key+"\n",".grafito-xwayland-")
+            for k,b in xbuttons.items():mark(b,k==key)
+            xstatus.set_text("Guardado. Sal con Super+Shift+M y vuelve a Grafito para aplicar.")
+        except OSError as exc:xstatus.set_text("No se pudo guardar: "+str(exc))
+    xbuttons.update(grid_buttons(x11,[("Automático (GPU)","auto"),("Software (rescate)","software")],xwayland_mode,2))
+    for k,b in xbuttons.items():mark(b,k==xmode)
     cfg=config/"grafito-appearance";appearance={"glass":"1","accent":"0"}
     for line in read_small(cfg).splitlines():
         k,_,v=line.partition("=")

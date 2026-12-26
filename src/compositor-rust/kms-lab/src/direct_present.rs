@@ -6,6 +6,26 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
+/// Bounded histogram of host-observed intervals, not GPU execution time.
+pub struct Timing{
+    bins:[u64;129],pub count:u64,pub sum_us:u64,pub max_us:u64
+}
+impl Default for Timing{fn default()->Self{Self{bins:[0;129],count:0,sum_us:0,max_us:0}}}
+impl Timing{
+    pub fn record(&mut self,d:Duration){self.record_us(d.as_micros().min(u64::MAX as u128) as u64);}
+    pub fn record_us(&mut self,us:u64){
+        self.count=self.count.saturating_add(1);self.sum_us=self.sum_us.saturating_add(us);
+        self.max_us=self.max_us.max(us);
+        let b=(us/1000).min(128) as usize;self.bins[b]=self.bins[b].saturating_add(1);
+    }
+    pub fn mean_us(&self)->u64{if self.count==0{0}else{self.sum_us/self.count}}
+    /// Rounded down to a one-ms bucket; 128 means >=128 ms.
+    pub fn percentile_ms(&self,pct:u64)->Option<usize>{
+        if self.count==0||!(1..=100).contains(&pct){return None}
+        let target=((self.count as u128)*u128::from(pct)).div_ceil(100);let mut sum=0u128;
+        self.bins.iter().position(|&n|{sum+=u128::from(n);sum>=target})
+    }
+}
 static STOP: AtomicBool = AtomicBool::new(false);
 extern "C" fn stop(_: libc::c_int) {
     STOP.store(true, Ordering::Relaxed);
@@ -188,7 +208,9 @@ pub fn loop_frames(
     let mut front = 0usize;
     let mut flips = 0usize;
     let started=Instant::now();let mut last_flip=None;
-    let mut interval_count=0u64;let mut interval_sum_us=0u64;let mut intervals=[0u64;101];let mut idle_gaps=0u64;
+    let mut active=Timing::default();let mut kms_wait=Timing::default();
+    let mut idle_gaps=0u64;let mut late_active=0u64;
+    let mut interval_window=Timing::default();let mut window_time=Instant::now();let mut window_flips=0u64;
     let exact_mhz=crate::mode_refresh_millihz(mode);
     let period_us=1_000_000_000/u64::from(exact_mhz.max(1));
     while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d|Instant::now()<d) {
@@ -207,7 +229,9 @@ pub fn loop_frames(
                 // Blocking atomic commit retires the previous scanout before its buffer is reused.
                 let mut flip = AtomicModeReq::new();
                 flip.add_raw_property(plane.into(), fbprop, u32::from(fbs[back]) as u64);
+                let begin_commit=Instant::now();
                 card.atomic_commit(AtomicCommitFlags::empty(), flip)?;
+                kms_wait.record(begin_commit.elapsed());
                 if card.get_crtc(crtc)?.framebuffer() != Some(fbs[back])
                     || card.get_plane(plane)?.framebuffer() != Some(fbs[back])
                 {
@@ -219,20 +243,26 @@ pub fn loop_frames(
                 if let Some(previous)=last_flip {
                     let us=now.duration_since(previous).as_micros().min(u64::MAX as u128) as u64;
                     if us>3*period_us{idle_gaps+=1;}else{
-                        interval_count+=1;interval_sum_us=interval_sum_us.saturating_add(us);
-                        intervals[(us/1000).min(100) as usize]+=1;
+                        active.record_us(us);interval_window.record_us(us);
+                        if us>period_us.saturating_mul(3)/2{late_active+=1;}
                     }
                 }
-                last_flip=Some(now);
+                last_flip=Some(now);window_flips+=1;
+                if hold_ms==0&&window_time.elapsed()>=Duration::from_secs(5){
+                    let wall=window_time.elapsed().as_secs_f64();
+                    println!("GRAFITO_FRAME_WINDOW native_millihz={exact_mhz} flips={window_flips} wall_fps={:.2} active_p95_ms={:?} scope=host_completed_flips",window_flips as f64/wall,interval_window.percentile_ms(95));
+                    window_time=now;window_flips=0;interval_window=Timing::default();
+                }
             }
             Step::Flip => return Err("flip requires two framebuffers".into()),
         }
     }
     if fbs.len() == 2 {
         println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
-        let active_fps=if interval_sum_us>0{1_000_000.0*interval_count as f64/interval_sum_us as f64}else{0.};
-        let percentile=|pct:u64|{let target=(interval_count*pct).div_ceil(100);let mut sum=0;intervals.iter().position(|n|{sum+=*n;sum>=target}).unwrap_or(0)};
-        println!("GRAFITO_FRAME_TIMING measured_hz={} native_millihz={exact_mhz} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={}",mode.vrefresh(),interval_count,percentile(50),percentile(95),started.elapsed().as_millis());
+        let active_fps=if active.sum_us>0{1_000_000.0*active.count as f64/active.sum_us as f64}else{0.};
+        let wall_fps=flips as f64/started.elapsed().as_secs_f64().max(0.001);
+        println!("GRAFITO_FRAME_TIMING measured_hz={} native_millihz={exact_mhz} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={} wall_fps={wall_fps:.2} active_late_intervals={late_active} kms_commit_mean_us={} kms_commit_p95_ms={:?} scope=host_completed_flips",mode.vrefresh(),active.count,active.percentile_ms(50).unwrap_or(0),active.percentile_ms(95).unwrap_or(0),started.elapsed().as_millis(),kms_wait.mean_us(),kms_wait.percentile_ms(95));
+
     }
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;
@@ -255,4 +285,16 @@ pub fn loop_frames(
         return Err("scanout framebuffer/mode mismatch".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod timing_tests{
+    use super::*;
+    #[test]fn bounded_host_intervals(){
+        let mut t=Timing::default();assert_eq!(t.percentile_ms(95),None);
+        for us in [13_333,13_333,26_666,250_000]{t.record_us(us);}
+        assert_eq!(t.count,4);assert_eq!(t.percentile_ms(50),Some(13));
+        assert_eq!(t.percentile_ms(95),Some(128));assert_eq!(t.max_us,250_000);
+        assert_eq!(t.mean_us(),75_833);
+    }
 }

@@ -346,7 +346,7 @@ unsafe fn record_pattern(
     w: u32,
     h: u32,
     wallpaper:Option<&crate::wallpaper::Wallpaper>,
-    overlay: Option<&crate::client_overlay::Overlay>,
+    overlay: Option<(&crate::client_overlay::Overlay,bool)>,
     clients:&[crate::dma_client::DrawClient],
 ) -> Res<()> {
     let clear = [vk::ClearValue {
@@ -372,8 +372,8 @@ unsafe fn record_pattern(
     if let Some(ui) = &gpu.ui {
         if let Some(wall)=wallpaper{wall.record(cmd);}
         ui.record_base(cmd,wallpaper.is_some());
-        if let Some(overlay) = overlay {
-            overlay.record(cmd);
+        if let Some((overlay,show_shm)) = overlay {
+            if show_shm {overlay.record(cmd);}
             overlay.record_clients(cmd,clients);
         }
         ui.record_decorations(cmd);
@@ -453,6 +453,35 @@ unsafe fn record_pattern(
         gpu.dev.cmd_clear_attachments(cmd, &a, &r);
     }
     gpu.dev.cmd_end_render_pass(cmd);
+    Ok(())
+}
+/// Validate a client's exact-size opaque DMA buffer against the current
+/// primary plane without changing it. No live client scanout or release.
+fn test_client_scanout(
+    card:&Card,plane:control::plane::Handle,w:u32,h:u32,
+    pairs:&BTreeSet<(u32,u64)>,client:&grafito_wayland_lab::native::DmaWindow,
+    description:(u32,u64,u32,u32),owned:[Option<buffer::Handle>;2],
+)->Res<()>{
+    let (fourcc,modifier,pitch,offset)=description;
+    if !pairs.contains(&(fourcc,modifier)){return Err("primary plane format/modifier unsupported".into())}
+    let fd=client.buffer.handles().next().ok_or("client DMA fd absent")?;
+    let handle=card.prime_fd_to_buffer(fd)?;
+    // PRIME returns the existing handle for a duplicate import in this
+    // DRM file namespace. Never close one of our two live framebuffer handles.
+    if owned.contains(&Some(handle)){return Err("client aliases compositor framebuffer".into())}
+    let mut import=Import{card,handle:Some(handle),fb:None,blob:None};
+    let spec=NativeBuffer{size:(w,h),format:DrmFourcc::try_from(fourcc)?,modifier:DrmModifier::from(modifier),handle,pitch,offset};
+    let fb=card.add_planar_framebuffer(&spec,FbCmd2Flags::MODIFIERS)?;
+    import.fb=Some(fb);
+    let before=card.get_plane(plane)?.framebuffer();
+    let fb_prop=Props::read(card,plane)?.get("FB_ID")?.0;
+    let mut req=control::atomic::AtomicModeReq::new();
+    req.add_raw_property(plane.into(),fb_prop,u32::from(fb) as u64);
+    card.atomic_commit(AtomicCommitFlags::TEST_ONLY,req)?;
+    if card.get_plane(plane)?.framebuffer()!=before{return Err("TEST_ONLY changed primary framebuffer".into())}
+    // Explicit cleanup before continuing composition: this was never a live framebuffer.
+    card.destroy_framebuffer(fb)?;import.fb=None;
+    card.close_buffer(handle)?;import.handle=None;
     Ok(())
 }
 pub fn test(
@@ -691,6 +720,14 @@ pub fn test(
         } else {
             None
         };
+        let own_handles=[first.imported.handle,second.imported.handle];
+        let mut preflight_attempts=0u32;let mut preflight_pass=0u32;
+        let mut probed_fullscreen=false;
+        let mut no_shm_frames=0u64;let mut atlas_uploads=0u64;let mut atlas_bytes=0u64;
+        let mut last_atlas_upload=None;let mut fullscreen_frames=0u64;let mut dma_frames=0u64;
+        let mut redraw_wall=crate::direct_present::Timing::default();
+        let mut fence_wall=crate::direct_present::Timing::default();
+        let mut last_report=std::time::Instant::now();
         let mut waiting_for_flip = false;
         let mut pending_surface = false;
         let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
@@ -728,14 +765,21 @@ pub fn test(
                         native_generations += 1;
                     }
                 }
-                if let Some(s)=server.as_ref(){input.set_window_state(s.fullscreen(),s.maximized());}
+                if let Some(s)=server.as_ref(){
+                    input.set_window_state(s.fullscreen(),s.maximized());
+                    input.pointer_state(s.pointer_position(),s.pointer_constrained());
+                }
                 if !input.poll(inputs)? {
                     return Ok(Step::Stop);
                 }
                 if let Some(s) = server.as_mut() {
-                    for event in input.drain_events() {
-                        s.route(event);
+                    for event in input.drain_packets() {
+                        match event{
+                            crate::native_input::PhysicalEvent::Logical(event)=>{s.route(event);}
+                            crate::native_input::PhysicalEvent::Relative{raw,delta,gain}=>{s.route_relative(raw,delta,gain);}
+                        }
                     }
+                    input.pointer_state(s.pointer_position(),s.pointer_constrained());
                     let (hscroll,vscroll)=input.take_scroll();s.scroll(hscroll,vscroll);
                     input.sync_leds(inputs,s.leds());
                     // Clicking a workspace in the chrome or using Super+number operates real window placement.
@@ -806,11 +850,12 @@ pub fn test(
                     if persistent&&!scene_dirty{if let Some(s)=server.as_ref(){s.wait_for_activity(inputs)?;}}
                     return Ok(Step::Idle);
                 }
-                let back = if front == 0 { &mut second } else { &mut first };
+                let show_shm=server.as_ref().is_some_and(|s|s.surfaces>s.dma_windows().len());
+                let atlas_info=server.as_ref().filter(|_|show_shm).map(|s|(s.atlas_generation,s.atlas().len() as u64));
                 let texture = overlay
                     .as_mut()
                     .zip(server.as_ref())
-                    .map(|(o, s)| (o, s.atlas(), s.atlas_generation));
+                    .map(|(o, s)| (o, s.atlas(), s.atlas_generation,show_shm));
                 let (clients,ready_dma,retry)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{(Vec::new(),0,server.as_ref().is_some_and(|s|!s.dma_windows().is_empty()))};
                 // Never replace a complete front buffer with a partial scene merely
                 // because a producer fence is not signalled yet. Retry on the next
@@ -820,6 +865,22 @@ pub fn test(
                     scene_dirty=true;
                     return Ok(Step::Idle);
                 }
+                if let Some(s)=server.as_ref(){
+                    if !s.fullscreen(){probed_fullscreen=false;}
+                    if persistent&&s.fullscreen()&&!probed_fullscreen&&preflight_attempts<8
+                        &&s.surfaces==1&&s.dma_windows().len()==1&&clients.len()==1&&ready_dma==1
+                        &&s.decorations().is_empty()&&input.edges()==(false,false)&&!screenshot_pending{
+                        let client=&s.dma_windows()[0];
+                        if let Some(desc)=crate::dma_client::scanout_candidate(client,w,h){
+                            probed_fullscreen=true;preflight_attempts+=1;
+                            match test_client_scanout(card,plane,w,h,&pairs,client,desc,own_handles){
+                                Ok(())=>{preflight_pass+=1;println!("GRAFITO_CLIENT_SCANOUT_TEST_ONLY_PASS {}x{} fourcc=0x{:08x} modifier=0x{:016x} scope=single_buffer active=false composition_retained=true",w,h,desc.0,desc.1);}
+                                Err(e)=>eprintln!("GRAFITO_CLIENT_SCANOUT_TEST_ONLY_REJECT {e} active=false composition_retained=true"),
+                            }
+                        }
+                    }
+                }
+                let back = if front == 0 { &mut second } else { &mut first };
                 if let Some(ui)=back.gpu.ui.as_mut(){
                     ui.set_edges(input.edges());
                     ui.set_decorations(server.as_ref().map(|s|s.decorations()).unwrap_or(&[]));
@@ -831,7 +892,20 @@ pub fn test(
                         Err(e)=>{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason={e}");None}
                     }
                 }else{None};
-                redraw(back, q, w, h, &input.shell, if input.shell.gaming{None}else{wallpaper.as_mut()},texture,&clients, capture.as_mut())?;
+                let draw_begin=std::time::Instant::now();
+                let fence_wait=redraw(back, q, w, h, &input.shell, if input.shell.gaming{None}else{wallpaper.as_mut()},texture,&clients, capture.as_mut())?;
+                if capture.is_none(){redraw_wall.record(draw_begin.elapsed());fence_wall.record(fence_wait);}
+                if !show_shm{no_shm_frames+=1;}
+                if let Some((generation,bytes))=atlas_info{
+                    if last_atlas_upload!=Some(generation){last_atlas_upload=Some(generation);atlas_uploads+=1;atlas_bytes=atlas_bytes.saturating_add(bytes);}
+                }
+                if !clients.is_empty(){dma_frames+=1;}
+                if server.as_ref().is_some_and(|s|s.fullscreen()){fullscreen_frames+=1;}
+                if persistent&&last_report.elapsed()>=std::time::Duration::from_secs(5){
+                    let shm_bytes=server.as_ref().map_or(0,|s|s.copied.saturating_mul(4));
+                    println!("GRAFITO_RENDER_WINDOW fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} shm_visible_pixel_bytes={shm_bytes} redraw_wall_mean_us={} fence_wait_mean_us={} dma_readback=0 client_scanout_active=false scope=cumulative_composite_host_timing",redraw_wall.mean_us(),fence_wall.mean_us());
+                    last_report=std::time::Instant::now();
+                }
                 if let Some(cap)=capture.as_ref(){
                     screenshot_copies=screenshot_copies.saturating_add(1);
                     if cap.saved{screenshot_files=screenshot_files.saturating_add(1);}
@@ -845,6 +919,7 @@ pub fn test(
                 Ok(Step::Flip)
             },
         )?;
+        println!("GRAFITO_RENDER_STATS fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
         println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_copies.saturating_mul(u64::from(w)*u64::from(h)*4));
         if let Some(s) = server.as_ref() {
             if !persistent&&!saw_surface {
@@ -1160,10 +1235,11 @@ fn redraw(
     h: u32,
     shell: &crate::shell_state::Shell,
     mut wallpaper:Option<&mut crate::wallpaper::Wallpaper>,
-    texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64)>,
+    texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64,bool)>,
     clients:&[crate::dma_client::DrawClient],
     mut capture:Option<&mut crate::capture::Capture>,
-) -> Res<()> {
+) -> Res<std::time::Duration> {
+    let fence_wait;
     let gpu = &mut frame.gpu;
     let cmd = frame.cmd;
     let range = frame.range;
@@ -1197,9 +1273,9 @@ fn redraw(
             &[],
             &acquire,
         );
-        let overlay = if let Some((overlay, pixels, generation)) = texture {
-            overlay.upload(cmd, pixels, generation)?;
-            Some(&*overlay)
+        let overlay = if let Some((overlay, pixels, generation, show_shm)) = texture {
+            if show_shm{overlay.upload(cmd, pixels, generation)?;}
+            Some((&*overlay,show_shm))
         } else {
             None
         };
@@ -1236,7 +1312,9 @@ fn redraw(
             .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
         gpu.submitted = true;
         if let Some(cap)=capture.as_deref_mut(){cap.in_flight=true;}
+        let fence_begin=std::time::Instant::now();
         gpu.dev.wait_for_fences(&[gpu.fence], true, 2_000_000_000)?;
+        fence_wait=fence_begin.elapsed();
         gpu.submitted = false;
         if let Some(wall)=wallpaper.as_deref_mut(){wall.finish_upload();}
         if let Some(cap)=capture{
@@ -1247,7 +1325,7 @@ fn redraw(
             }
         }
     }
-    Ok(())
+    Ok(fence_wait)
 }
 // GPU regression only: no DRM device and no modeset; explicit software ICD.
 #[cfg(test)]
@@ -1598,7 +1676,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.atlas_generation))?;
         let mut wallpaper=crate::wallpaper::Wallpaper::fixture(&gpu.dev,&mem,gpu.pass,w,h)?;
         wallpaper.upload(cmd)?;
-        record_pattern(&gpu, cmd, w, h, Some(&wallpaper),Some(&overlay),&[])?;
+        record_pattern(&gpu, cmd, w, h, Some(&wallpaper),Some((&overlay,true)),&[])?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1645,7 +1723,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
         let client=crate::dma_client::DrawClient::fixture(overlay.fixture_set());
         wallpaper.upload(cmd)?;
-        record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some(&overlay),&[client])?;
+        record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some((&overlay,false)),&[client])?;
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::PipelineStageFlags::TRANSFER,vk::DependencyFlags::empty(),&[],&[],&b);
         gpu.dev.cmd_copy_image_to_buffer(cmd,gpu.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,readback.buffer,&region);
         gpu.dev.end_command_buffer(cmd)?;
@@ -1654,6 +1732,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         let data=gpu.dev.map_memory(readback.memory,0,bytes,vk::MemoryMapFlags::empty())?;
         let pixels=std::slice::from_raw_parts(data.cast::<u8>(),bytes as usize);
         let at=(50*1920+1000)*4;let sample=pixels[at..at+4].to_vec();
+        assert_ne!(&pixels[expected_at..expected_at+4],&[0x6f,0xb9,0x23,255],"SHM layer must be omitted in DMA-only frame");
         let backdrop=pixels[wallpaper_at..wallpaper_at+4].to_vec();gpu.dev.unmap_memory(readback.memory);
         assert_eq!(backdrop,[101,61,31,255],"wallpaper remains after second draw");
         println!("GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true");
@@ -2073,6 +2152,62 @@ fn native_xwayland_demand()->Res<()>{
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     fixture.child=None;
+    // Two real Xlib windows stand in for Steam and a game. A fullscreen
+    // request must hide Steam even when it tries to raise itself, and the XWM
+    // must acknowledge the state/geometry to the client.
+    let log=std::fs::File::create(fixture.path.join("x11-fullscreen.log"))?;
+    fixture.child=Some(std::process::Command::new("/usr/bin/python3")
+        .arg(root.join("x11_fullscreen_probe.py")).current_dir(&fixture.path)
+        .env("DISPLAY",&display).env("XAUTHORITY",&auth).env("XDG_RUNTIME_DIR",&fixture.path)
+        .env_remove("WAYLAND_DISPLAY").stdout(log.try_clone()?).stderr(log).spawn()?);
+    let fullscreen_dir=fixture.path.clone();
+    let wait_stage=|server:&mut grafito_wayland_lab::native::NativeSession, marker:&str|->Res<()>{
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(9);
+        while !fullscreen_dir.join(marker).exists(){
+            if server.pump()?{server.presented()?;}
+            assert!(std::time::Instant::now()<deadline,"X11 fullscreen stage {marker} timeout: {}",std::fs::read_to_string(fullscreen_dir.join("x11-fullscreen.log")).unwrap_or_default());
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        Ok(())
+    };
+    wait_stage(&mut server,"fullscreen-on.ok")?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    loop {
+        if server.pump()?{server.presented()?;}
+        let blue=server.atlas().chunks_exact(4).filter(|p|p[2]>150&&p[0]<120&&p[1]<120&&p[3]>0).count();
+        if server.fullscreen()&&server.windows==2&&server.surfaces==1&&blue>500_000{break;}
+        assert!(std::time::Instant::now()<deadline,"game not presented alone: surfaces={} windows={} blue={blue}",server.surfaces,server.windows);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    std::fs::write(fixture.path.join("fullscreen-off"),b"ok")?;
+    wait_stage(&mut server,"fullscreen-off.ok")?;
+    assert!(!server.fullscreen());
+    let home=server.workspace();
+    let away=(home+1)%9;
+    server.switch(away);
+    std::fs::write(fixture.path.join("workspace-away"),b"ok")?;
+    wait_stage(&mut server,"inactive.ok")?;
+    assert_eq!(server.workspace(),away);
+    assert!(!server.fullscreen());assert_eq!(server.surfaces,0);
+    server.switch(home);
+    assert_eq!(server.workspace(),home);
+    assert!(server.focused_rect().is_some(),"return must restore the original visible workspace");
+    std::fs::write(fixture.path.join("workspace-back"),b"ok")?;
+    wait_stage(&mut server,"restored.ok")?;
+    std::fs::write(fixture.path.join("fullscreen-probe-close"),b"ok")?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    loop {
+        if server.pump()?{server.presented()?;}
+        if let Some(status)=fixture.child.as_mut().unwrap().try_wait()? {
+            assert!(status.success(),"X11 fullscreen probe failed: {}",std::fs::read_to_string(fixture.path.join("x11-fullscreen.log"))?);
+            if server.windows==0{break;}
+        }
+        assert!(std::time::Instant::now()<deadline,"X11 fullscreen probe did not clean up");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(std::fs::read_to_string(fixture.path.join("x11-fullscreen.log"))?.contains("GRAFITO_X11_FULLSCREEN_CLIENT_PASS"));
+    fixture.child=None;
+    println!("GRAFITO_NATIVE_X11_FULLSCREEN_PASS game_visible=true steam_hidden=true inactive_workspace=true focus_restored=true");
     server.stop_xwayland();
     assert!(!server.xwayland_running());assert!(!auth.exists());
     assert!(!std::path::Path::new("/tmp/.X11-unix/X90").exists());
@@ -2093,5 +2228,50 @@ fn native_xwayland_demand()->Res<()>{
     while server.surfaces==0&&std::time::Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
     assert_eq!(server.windows,1);assert_eq!(server.surfaces,1);
     println!("GRAFITO_NATIVE_X11_DEMAND_PASS pixels={colored} authenticated=true wrong_cookie_denied=true tcp_absent=true x_unmap=true cleanup=true restart=true wayland_survives=true scope=software");
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+#[ignore="requires a real local Wayland socket and Python3 wire client"]
+fn native_relative_pointer_roundtrip()->Res<()>{
+    use ultra_compositor_core::input::InputEvent as I;
+    for mode in ["lock","confine"] {
+        let mut fixture=NativeFixture::new()?;
+        let mut server=grafito_wayland_lab::native::NativeSession::new(&fixture.path)?;
+        server.switch(0);
+        fixture.spawn("relative_probe.py",&[mode])?;
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+        while server.surfaces==0&&std::time::Instant::now()<deadline{
+            if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(server.surfaces,1,"{}",std::fs::read_to_string(fixture.path.join("client.log")).unwrap_or_default());
+        let r=server.focused_rect().ok_or("relative test missing focused rect")?;
+        let pos=(r.x() as i32+40,r.y() as i32+40);
+        assert!(server.route(I::Move{x:pos.0,y:pos.1}));
+        assert!(server.route(I::Button{code:272,pressed:true}));
+        assert!(server.route(I::Button{code:272,pressed:false}));
+        let wait=|s:&mut grafito_wayland_lab::native::NativeSession,name:&str|->Res<()>{
+            let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+            while !fixture.path.join(name).is_file()&&std::time::Instant::now()<deadline{
+                if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert!(fixture.path.join(name).is_file(),"{}: {}",name,std::fs::read_to_string(fixture.path.join("client.log")).unwrap_or_default());Ok(())
+        };
+        wait(&mut server,"capture.ok")?;
+        assert!(server.pointer_constrained());
+        if mode=="lock"{assert!(matches!(server.cursor_frame(),grafito_wayland_lab::native::CursorFrame::Hidden));}
+        assert!(server.route_relative((4096,-7),(6144,-10),150));
+        assert_eq!(server.pointer_position(),pos,"absolute cursor must be frozen");
+        wait(&mut server,"relative.ok")?;
+        server.switch(1);
+        wait(&mut server,"released.ok")?;
+        assert!(!server.pointer_constrained(),"workspace focus loss must release");
+        server.switch(0);
+        assert!(server.route_relative((12,0),(18,0),150));
+        assert_eq!(server.pointer_position(),(pos.0+18,pos.1));
+        wait(&mut server,"absolute.ok")?;
+        println!("GRAFITO_RELATIVE_POINTER_PASS mode={mode} raw_before_clamp=true focus_release=true");
+    }
     Ok(())
 }

@@ -1,0 +1,5 @@
+source_sha256 89baba35d5ebeb61f987a239503b70192366d59fb96988290cdb2a767468cd8a
+rustc 1.101.0
+features xwayland
+KMS 55 passed, 6 ignored hardware/GTK/relative pointer tests
+Wayland 9 passed

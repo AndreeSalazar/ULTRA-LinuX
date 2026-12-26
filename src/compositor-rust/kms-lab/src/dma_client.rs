@@ -63,6 +63,24 @@ fn valid_size(w:i32,h:i32,stride:u32,offset:u32)->bool{
     (1..=4096).contains(&w)&&(1..=4096).contains(&h)&&u64::from(stride)>=w as u64*4
         && u64::from(offset)+u64::from(stride)*h as u64<=MAX_BYTES
 }
+/// Strict geometry for a *TEST_ONLY* direct scanout candidate. No alpha, scale,
+/// offset, clipping, rotation or second plane. It isn't permission to present.
+fn exact_geometry(origin:(i32,i32),size:(i32,i32),width:u32,height:u32,
+                  clip:(u32,u32,u32,u32),visible:&[(u32,u32,u32,u32)])->bool{
+    let full=(0,0,width,height);
+    origin==(0,0)&&size==(width as i32,height as i32)&&clip==full&&visible==[full]
+}
+pub fn scanout_candidate(window:&DmaWindow,width:u32,height:u32)->Option<(u32,u64,u32,u32)>{
+    let d=&window.buffer;let size=d.size();let fmt=d.format();
+    let clip=(window.clip.x(),window.clip.y(),window.clip.width(),window.clip.height());
+    let visible:Vec<_>=window.visible.iter().map(|x|(x.x(),x.y(),x.width(),x.height())).collect();
+    if !matches!(fmt.code,DmaFourcc::Xrgb8888|DmaFourcc::Xbgr8888)
+        ||d.num_planes()!=1||d.y_inverted()||size.w!=width as i32||size.h!=height as i32
+        ||!exact_geometry(window.origin,window.size,width,height,clip,&visible){return None}
+    let stride=d.strides().next()?;let offset=d.offsets().next()?;
+    if !valid_size(size.w,size.h,stride,offset){return None}
+    Some((fmt.code as u32,u64::from(fmt.modifier),stride,offset))
+}
 impl Importer {
     pub fn new(inst:&ash::Instance,dev:&ash::Device,p:vk::PhysicalDevice,layout:vk::DescriptorSetLayout,sampler:vk::Sampler)->Res<Self>{
         let mut formats=Vec::new();
@@ -191,5 +209,13 @@ mod tests{use super::*;#[test]fn input_bounds(){assert!(valid_size(1920,1080,768
     let mut b=Dmabuf::builder((64,64),DmaFourcc::Xrgb8888,DmaModifier::Linear,DmaFlags::empty());
     assert!(b.add_plane(fd,0,0,256));let buffer=b.build().unwrap();
     assert!(dma_fence(&buffer).is_err());
+}
+#[test]fn scanout_geometry_rejects_scaling_clipping_and_offset(){
+    let full=(0,0,1920,1080);
+    assert!(exact_geometry((0,0),(1920,1080),1920,1080,full,&[full]));
+    assert!(!exact_geometry((1,0),(1920,1080),1920,1080,full,&[full]));
+    assert!(!exact_geometry((0,0),(960,540),1920,1080,full,&[full]));
+    assert!(!exact_geometry((0,0),(1920,1080),1920,1080,full,&[(0,0,1920,1079)]));
+    assert!(!exact_geometry((0,0),(1920,1080),1920,1080,full,&[(0,0,960,1080),(960,0,960,1080)]));
 }
 #[test]fn clip_physical(){let d=DrawClient{image:vk::Image::null(),set:vk::DescriptorSet::null(),origin:(30,54),size:(1220,568),clip:(30,54,1220,568)};let(v,s)=d.bounds(1920,1080,1280,720).unwrap();assert_eq!(v.x,45.);assert_eq!(s.extent.width,1830);assert_eq!(s.offset.y,81);}}

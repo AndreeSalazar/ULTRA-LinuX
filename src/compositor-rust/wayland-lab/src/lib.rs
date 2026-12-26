@@ -7,6 +7,7 @@ mod close_worker;
 #[allow(unsafe_code)]
 mod egl_backend;
 mod focus;
+mod pointer_capture;
 #[allow(unsafe_code)]
 pub mod native;
 #[cfg(feature = "xwayland")]
@@ -121,6 +122,8 @@ struct State {
     seats: SeatState<State>,
     seat: Seat<State>,
     cursor_image: CursorImageStatus,
+    _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState,
+    _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState,
     data_device: DataDeviceState,
     primary:PrimarySelectionState,
     data_control:DataControlState,
@@ -264,6 +267,11 @@ impl State {
                     pointer.motion(self,focus,&MotionEvent{location:pos,serial,time});pointer.frame(self);
                     return true;
                 }
+                let (constrained,_)=self.pointer_capture();
+                if constrained {
+                    pointer.button(self,&ButtonEvent{button:code as u32,state:if pressed{ButtonState::Pressed}else{ButtonState::Released},serial,time});
+                    pointer.frame(self);return true;
+                }
                 let mask=1u8<<(code-272);
                 if code==272&&!pressed{
                     if let Some((id,hit))=self.decoration_press.take(){
@@ -344,6 +352,14 @@ impl State {
                         }
                     } else if let Some(kbd) = self.seat.get_keyboard() {
                         kbd.set_focus(self, None, serial);
+                    }
+                }
+                // A stationary click after a new window maps must refresh stale
+                // pointer focus, without emitting redundant absolute motion.
+                if pressed&&!pointer.is_grabbed(){
+                    let focus=self.surface_under(pos);
+                    if pointer.current_focus().as_ref()!=focus.as_ref().map(|(surface,_)|surface){
+                        pointer.motion(self,focus,&MotionEvent{location:pos,serial,time});
                     }
                 }
                 pointer.button(
@@ -565,6 +581,9 @@ impl State {
                 }
             }
         }
+        self.release_hidden_constraint();
+        #[cfg(feature="xwayland")]
+        self.x11_sync_properties();
         self.export_status();
     }
 }
@@ -689,6 +708,7 @@ impl SeatHandler for State {
         self.policy.invalidate_output();
     }
     fn focus_changed(&mut self, seat: &Seat<Self>, focus: Option<&KeyboardFocus>) {
+        self.release_unfocused_constraint(focus);
         // Do not grant native Wayland clipboard focus to the X server.
         let client = focus
             .and_then(KeyboardFocus::native_surface)
@@ -1115,6 +1135,8 @@ pub fn run() -> Result<()> {
         seats,
         seat,
         cursor_image:CursorImageStatus::default_named(),
+        _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState::new::<State>(&dh),
+        _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState::new::<State>(&dh),
         data_device: DataDeviceState::new::<State>(&dh),
         primary,data_control,client_drag:false,
         display_handle: dh.clone(),
