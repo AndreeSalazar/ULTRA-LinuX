@@ -26,7 +26,7 @@ if [[ "${1:-}" != --private ]]; then
     chown -R 1000:1000 "$work"
     timeout 75s setpriv --reuid=1000 --regid=1000 --clear-groups --no-new-privs \
         env -i HOME="$work/home" XDG_RUNTIME_DIR="$work/runtime" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin \
-        GRAFITO_AUDIO_HELPER="$helper" dbus-run-session -- bash "$self" --private
+        GRAFITO_AUDIO_HELPER="$helper" GRAFITO_AUDIO_UI_TEST="${GRAFITO_AUDIO_UI_TEST:-0}" dbus-run-session -- bash "$self" --private
     exit
 fi
 [[ "$(id -u)" == 1000 && "${HOME:-}" == /tmp/grafito-audio-fixture.*/home && "${XDG_RUNTIME_DIR:-}" == /tmp/grafito-audio-fixture.*/runtime ]] || exit 77
@@ -62,13 +62,18 @@ for _ in {1..30}; do
     sleep .1
 done
 [[ -n "$id" ]] || { cat "$HOME/wireplumber.log" "$HOME/pulse.log"; exit 1; }
-timeout 3s wpctl set-default "$id"
+selected=0
+for _ in {1..25}; do
+    if timeout 3s wpctl set-default "$id" >/dev/null 2>&1; then selected=1; break; fi
+    sleep .15
+done
+[[ "$selected" == 1 ]] || { echo "GRAFITO_AUDIO_PIPEWIRE_FAIL: null node not selectable"; exit 1; }
 export FIXTURE_ID="$id"
 python3 - <<'PY'
 import json,os,subprocess,time
 helper=os.environ["GRAFITO_AUDIO_HELPER"]
 def run(*args, check=True):
-    return subprocess.run(["python3",helper,*args],capture_output=True,text=True,timeout=25,check=check)
+    return subprocess.run([helper,*args],capture_output=True,text=True,timeout=25,check=check)
 def state():
     return json.loads(run("audio-estado").stdout)
 for _ in range(10):
@@ -93,3 +98,10 @@ run("maestro","valor","70")
 assert abs(volume("estado")["volumen"]-70)<1
 print("GRAFITO_AUDIO_PIPEWIRE_PASS real_null_sink=true manual_500=true master_cap=true mute=true no_playback=true",flush=True)
 PY
+
+# Optional GTK capture of the real isolated null sink, after restoring 70%.
+if [[ "${GRAFITO_AUDIO_UI_TEST:-0}" == 1 ]]; then
+    env PIPEWIRE_RUNTIME_DIR="$XDG_RUNTIME_DIR" GRAFITO_TEST_CLIENT_DIR=/tmp GRAFITO_REAL_CLIENT_TEST=1 GRAFITO_TEST_SETTINGS_PAGE=audio GRAFITO_TEST_SETTINGS_STYLE=eclipse GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-audio.png /tmp/grafito-native-tests --ignored --exact vulkan_bridge::native_gtk_editor_input --nocapture --test-threads=1
+    test -s /tmp/grafito-settings-audio.png
+    echo GRAFITO_AUDIO_UI_ATLAS_CAPTURE_PASS
+fi

@@ -160,7 +160,7 @@ else
     # Use the versioned session helper; never overwrite ultra-sonido in the stable root.
     audio_helper=$(dirname "$bin")/ultra-sonido
     [[ -f "$audio_helper" && ! -L "$audio_helper" && -x "$audio_helper" ]] || { echo 'ROJO [SONIDO]: falta helper experimental'; exit 2; }
-    [[ $(sha256sum "$audio_helper" | cut -d' ' -f1) == 4809b997673cb7e05a2e58114116286e511085785954c8cde32ee74de35d0f15 ]] || { echo 'ROJO [SONIDO]: SHA helper experimental'; exit 2; }
+    [[ $(sha256sum "$audio_helper" | cut -d' ' -f1) == 4c6cd48fba15ec9703bb489337689e56aed782c35ea919467ad658d36dcd5a86 ]] || { echo 'ROJO [SONIDO]: SHA helper experimental'; exit 2; }
     if [[ -x "$audio_helper" ]]; then
         /usr/bin/timeout 5s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" LANG=C.UTF-8 "$audio_helper" preparar 9>&- || echo 'AMARILLO [SONIDO]: se conserva configuracion existente'
     fi

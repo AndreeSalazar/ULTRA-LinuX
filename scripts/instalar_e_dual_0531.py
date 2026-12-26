@@ -29,6 +29,11 @@ def main():
     exp=json.loads((BUILD/"grafito-053-onix/profile-053-sha256.json").read_text())
     assert checks["usr/local/libexec/grafito-experimental/grafito-kms-lab"]==exp["grafito-kms-053"]
     assert checks["usr/local/libexec/grafito-experimental/ultra-sonido"]==exp["ultra-sonido-053"]
+    for deployed,staged in {"native-editor.py":"native-editor-053.py","seat-supervisor.sh":"seat-supervisor-053.sh","lumen.rgba":"lumen-053.rgba","marea.rgba":"marea-053.rgba","fonts/NotoColorEmoji.ttf":"NotoColorEmoji-053.ttf","fonts/NotoColorEmoji-LICENSE.txt":"NotoColorEmoji-053-LICENSE.txt"}.items():
+        assert checks["usr/local/libexec/grafito-experimental/"+deployed]==exp[staged],deployed
+    assert checks["usr/local/libexec/grafito-experimental/version"]==hashlib.sha256(b"0.53.1\n").hexdigest()
+    helper=BUILD/"grafito-053-onix/ultra-sonido-053"
+    assert sha(helper)==exp["ultra-sonido-053"] and helper.read_bytes().startswith(b"#!/usr/bin/python3\n") and b"\r\n" not in helper.read_bytes()
     assert not any(n.startswith("usr/local/libexec/grafito/") for n in checks)
     target=pathlib.Path("A:/ULTRA").resolve(strict=True)
     assert target.as_posix().lower()=="a:/ultra"

@@ -12,6 +12,7 @@ p.add_argument('--xwayland-test',action='store_true',help='Native on-demand XWay
 p.add_argument('--wallpaper-test',action='store_true',help='Verify static Vulkan texture, client composition and one-time upload')
 p.add_argument('--settings-capture',action='store_true',help='Export real GTK settings atlas in isolated VM')
 p.add_argument('--settings-style',choices=('onix','eclipse'),default='onix')
+p.add_argument('--settings-gallery',action='store_true',help='Capture additional real GTK settings tabs in same VM')
 p.add_argument('--audio-fixture',action='store_true',help='Real isolated PipeWire null sink, no physical audio')
 p.add_argument('--relative-test',action='store_true',help='Real relative pointer, lock and confine protocol test')
 p.add_argument('--history-test',action='store_true',help='Actual Grafito clipboard history with disposable QEMU HOME')
@@ -21,6 +22,7 @@ p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin 
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
 p.add_argument('--vga',choices=('virtio','std'),default='virtio')
 a=p.parse_args()
+if a.settings_gallery and not (a.native_tests and a.seat and a.audio_fixture and a.settings_capture):p.error('--settings-gallery requires --native-tests --seat --audio-fixture --settings-capture')
 if a.font_test and not (a.native_tests and a.seat):p.error('--font-test requires --native-tests and --seat')
 if a.wallpaper_test and not (a.native_tests and a.seat):p.error('--wallpaper-test requires --native-tests and --seat')
 if a.relative_test and not a.native_tests:p.error('--relative-test requires --native-tests')
@@ -245,9 +247,11 @@ test "$ok" = 1
             assert 'GRAFITO_EMOJI_FONT_PASS cases=5 spanish=true fallback=true' in t
         if a.audio_fixture:
             audio_guest='GRAFITO_AUDIO_FIXTURE_VM=1 GRAFITO_AUDIO_HELPER=/tmp/ultra-sonido-053 /usr/bin/bash /tmp/probar_grafito_audio_pipewire_vm.sh'
+            if a.settings_gallery:audio_guest='GRAFITO_AUDIO_UI_TEST=1 '+audio_guest
             audio_result=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(audio_guest),100,check=False)
             if 'GRAFITO_AUDIO_PIPEWIRE_SKIP' not in audio_result:
                 assert 'GRAFITO_AUDIO_PIPEWIRE_PASS real_null_sink=true manual_500=true master_cap=true mute=true no_playback=true' in audio_result
+                if a.settings_gallery:assert 'GRAFITO_AUDIO_UI_ATLAS_CAPTURE_PASS' in audio_result
         if a.xwayland_test:
             cmd("ultra-entrar /usr/bin/bash -c 'command -v Xwayland; test ! -e /tmp/.X11-unix/X90; test ! -e /tmp/.X90-lock; install -d -m 1777 -o 0 -g 0 /tmp/.X11-unix'")
         if native:
@@ -260,6 +264,7 @@ test "$ok" = 1
                 assert 'Ran 9 tests' in unit and 'Ran 3 tests' in unit and not 'skipped=' in unit
                 guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_TEST_HISTORY=1 GRAFITO_TEST_CLIENT_DIR=/tmp')
             if a.settings_capture:guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp',f'GRAFITO_TEST_SETTINGS_STYLE={a.settings_style} GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-shot.png GRAFITO_TEST_CLIENT_DIR=/tmp')
+            gallery_guest=guest
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),150 if a.history_test else 120)
             if a.settings_capture:
                 assert 'GRAFITO_SETTINGS_ATLAS_PASS' in t
@@ -268,6 +273,19 @@ test "$ok" = 1
                 m=re.search(r'GRAFITO_PNG:([A-Za-z0-9+/=]+)',encoded);assert m
                 raw=zlib.decompress(base64.b64decode(m[1],validate=True));assert raw.startswith(b'\x89PNG\r\n\x1a\n') and len(raw)<5*1024*1024
                 (out/'settings-gtk.png').write_bytes(raw);print('GRAFITO_SETTINGS_PNG_EXPORTED',flush=True)
+            if a.settings_gallery:
+                def export_page(page,source):
+                    code=f"import base64,zlib,pathlib; p=pathlib.Path({source!r}); assert p.stat().st_size<5*1024*1024; print('GRAFITO_PNG:'+base64.b64encode(zlib.compress(p.read_bytes(),9)).decode())"
+                    encoded=cmd("ultra-entrar /usr/bin/python -c "+shlex.quote(code),120,quiet=True)
+                    m=re.search(r'GRAFITO_PNG:([A-Za-z0-9+/=]+)',encoded);assert m
+                    raw=zlib.decompress(base64.b64decode(m[1],validate=True));assert raw.startswith(b'\x89PNG\r\n\x1a\n') and len(raw)<5*1024*1024
+                    (out/f'settings-{page}.png').write_bytes(raw);print('GRAFITO_GALLERY_EXPORTED '+page,flush=True)
+                if 'GRAFITO_AUDIO_UI_ATLAS_CAPTURE_PASS' in audio_result:export_page('audio','/tmp/grafito-settings-audio.png')
+                for page in ('look','notifications','pointer'):
+                    spec=gallery_guest.replace('GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-shot.png',f'GRAFITO_TEST_SETTINGS_PAGE={page} GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-{page}.png').replace('--ignored --nocapture --test-threads=1','--ignored --exact vulkan_bridge::native_gtk_editor_input --nocapture --test-threads=1')
+                    test=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(spec),90)
+                    assert 'GRAFITO_SETTINGS_ATLAS_PASS' in test and '1 passed; 0 failed' in test
+                    export_page(page,f'/tmp/grafito-settings-{page}.png')
             if a.history_test:assert 'GRAFITO_HISTORY_REAL_PASS text_png=true pins=true pause=true permissions=true two_watchers_reaped=true scope=private_qemu_home' in t
             assert 'GRAFITO_SCREENSHOT_CLIPBOARD_PASS replaced_two_images=true exact_png=true repeated_paste=true file_unlinked=true app_copy_restored=true scope=private_wayland' in t
             assert 'GRAFITO_REAL_NOTIFICATION_PASS dbus=true layer=true alpha=true crop=true dismissed=true' in t

@@ -633,7 +633,7 @@ def settings():
             row=Gtk.Box(spacing=12);k=text(key,"gs-kicker");k.set_size_request(171,-1);row.pack_start(k,False,False,0);row.pack_start(text(desc),True,True,0);add(c,row)
     add(pages["help"],text("Al maximizar, acerca el puntero al borde para mostrar panel y dock.","gs-muted"))
     test_page=os.environ.get("GRAFITO_TEST_SETTINGS_PAGE", "display") if os.environ.get("GRAFITO_TEST_INPUT")=="1" else "display"
-    select(test_page if test_page in pages else "display");win.show_all();Gtk.main()
+    win.show_all();select(test_page if test_page in pages else "display");Gtk.main()
 
 def terminal():
     win,box=real_window("Grafito / Terminal")
