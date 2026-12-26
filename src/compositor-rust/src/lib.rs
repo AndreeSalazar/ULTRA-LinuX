@@ -176,6 +176,7 @@ struct Window {
     focus_epoch: u32,
     minimized: bool,
     maximized: bool,
+    parent: Option<WindowId>,
 }
 
 const EMPTY_WINDOW: Window = Window {
@@ -185,6 +186,7 @@ const EMPTY_WINDOW: Window = Window {
     focus_epoch: 0,
     minimized: false,
     maximized: false,
+    parent: None,
 };
 
 /// Bounded dense window store; no allocation, no unsafe, insertion order preserved.
@@ -408,10 +410,61 @@ impl Desktop {
             .position(|w| w.id == id)
             .ok_or(Error::Missing)
     }
+    /// A bounded ancestor walk; malformed chains cannot loop indefinitely.
+    fn descendant_depth(&self,id:WindowId,ancestor:WindowId)->Option<usize>{
+        let mut current=id;
+        for depth in 0..=MAX_WINDOWS {
+            if current==ancestor{return Some(depth);}
+            let w=&self.windows[self.lookup(current).ok()?];
+            if w.minimized{return None;}
+            current=w.parent?;
+        }
+        None
+    }
+    pub fn parent(&self,id:WindowId)->Option<WindowId>{
+        self.windows[self.lookup(id).ok()?].parent
+    }
+    pub fn set_parent(&mut self,id:WindowId,parent:Option<WindowId>)->Result<(),Error>{
+        let i=self.lookup(id)?;
+        let ws=self.windows[i].workspace;
+        if let Some(p)=parent{
+            let mut current=Some(p);
+            for _ in 0..MAX_WINDOWS {
+                let Some(value)=current else {break};
+                let w=&self.windows[self.lookup(value)?];
+                if value==id || w.workspace!=ws{return Err(Error::Inactive);}
+                current=w.parent;
+            }
+            if current.is_some(){return Err(Error::Inactive);}
+        }
+        if self.windows[i].parent==parent{return Ok(());}
+        self.windows[i].parent=parent;
+        self.repair_focus(ws);
+        if ws==self.active{
+            if self.fullscreen[ws.index()].is_some_and(|root|self.descendant_depth(id,root).is_some()){
+                let _=self.focus(id);
+            }
+            self.gate.invalidate();
+        }
+        Ok(())
+    }
+    fn restore_parent_focus(&mut self,ws:Workspace,parent:Option<WindowId>){
+        let mut candidate=parent;
+        for _ in 0..MAX_WINDOWS{
+            let Some(id)=candidate else {break};
+            let Ok(i)=self.lookup(id) else {break};
+            let w=&self.windows[i];
+            if !w.minimized && self.fullscreen[ws.index()].is_none_or(|root|self.descendant_depth(id,root).is_some()){
+                self.focus[ws.index()]=Some(id);return;
+            }
+            candidate=w.parent;
+        }
+        self.repair_focus(ws);
+    }
     fn repair_focus(&mut self, ws: Workspace) {
         let i = ws.index();
-        if self.fullscreen[i].is_some() {
-            self.focus[i] = self.fullscreen[i];
+        if let Some(root)=self.fullscreen[i] {
+            if !self.focus[i].is_some_and(|id|self.descendant_depth(id,root).is_some()) {self.focus[i]=Some(root);}
         } else if !self.focus[i]
             .is_some_and(|id| self.windows.iter().any(|w| w.id == id && w.workspace == ws && !w.minimized))
         {
@@ -441,6 +494,7 @@ impl Desktop {
             focus_epoch: self.focus_epoch,
             minimized: false,
             maximized: false,
+            parent: None,
         })?;
         if self.fullscreen[ws.index()].is_none() {
             self.focus[ws.index()] = Some(id);
@@ -452,11 +506,14 @@ impl Desktop {
     }
     pub fn unmap(&mut self, id: WindowId) -> Result<(), Error> {
         let i = self.lookup(id)?;
-        let ws = self.windows.remove(i).ok_or(Error::Missing)?.workspace;
+        let removed=self.windows.remove(i).ok_or(Error::Missing)?;
+        let ws=removed.workspace;
+        // Orphaned descendants inherit the removed parent's own parent.
+        for j in 0..self.windows.len(){if self.windows[j].parent==Some(id){self.windows[j].parent=removed.parent;}}
         if self.fullscreen[ws.index()] == Some(id) {
             self.fullscreen[ws.index()] = None;
         }
-        self.repair_focus(ws);
+        if self.focus[ws.index()]==Some(id){self.restore_parent_focus(ws,removed.parent);}else{self.repair_focus(ws);}
         if ws == self.active {
             self.gate.invalidate();
         }
@@ -468,7 +525,7 @@ impl Desktop {
         if ws != self.active {
             return Err(Error::Inactive);
         }
-        if self.fullscreen[ws.index()].is_some_and(|v| v != id) {
+        if self.fullscreen[ws.index()].is_some_and(|v| v!=id && !self.parent(id).is_some_and(|p|self.descendant_depth(p,v).is_some())) {
             return Err(Error::Inactive);
         }
         if self.windows[i].minimized {
@@ -486,7 +543,7 @@ impl Desktop {
     pub fn cycle(&mut self, backward: bool) -> Option<WindowId> {
         let ws = self.active;
         if let Some(id) = self.fullscreen[ws.index()] {
-            return Some(id);
+            return self.focused().or(Some(id));
         }
         let focused = self.focused();
         let mut ids = self
@@ -526,7 +583,23 @@ impl Desktop {
         if self.fullscreen[source.index()] == Some(id) {
             self.fullscreen[source.index()] = None;
         }
-        self.windows[i].workspace = target;
+        // Move a family as a unit; moving a dialog alone would violate workspace ancestry.
+        let mut root=id;
+        for _ in 0..MAX_WINDOWS {
+            match self.parent(root) {Some(parent)=>root=parent,None=>break}
+        }
+        if self.parent(root).is_some(){return Err(Error::Inactive);}
+        let mut family=[false;MAX_WINDOWS];
+        for (j,w) in self.windows.iter().enumerate(){
+            let mut cur=Some(w.id);
+            for _ in 0..MAX_WINDOWS{
+                if cur==Some(root){family[j]=true;break;}
+                cur=cur.and_then(|v|self.parent(v));
+                if cur.is_none(){break;}
+            }
+        }
+        if self.fullscreen[source.index()].is_some_and(|v|self.lookup(v).is_ok_and(|j|family[j])){self.fullscreen[source.index()]=None;}
+        for (j,member) in family.into_iter().enumerate().take(self.windows.len()){if member{self.windows[j].workspace=target;}}
         self.repair_focus(source);
         if self.fullscreen[target.index()].is_none() && !self.windows[i].minimized {
             self.focus[target.index()] = Some(id);
@@ -558,7 +631,7 @@ impl Desktop {
         let ws = self.windows[i].workspace;
         self.windows[i].minimized = true;
         if self.fullscreen[ws.index()] == Some(id) { self.fullscreen[ws.index()] = None; }
-        self.repair_focus(ws);
+        if self.focus[ws.index()]==Some(id){self.restore_parent_focus(ws,self.windows[i].parent);}else{self.repair_focus(ws);}
         if ws == self.active { self.gate.invalidate(); }
         Ok(())
     }
@@ -581,6 +654,7 @@ impl Desktop {
         let ws = self.windows[i].workspace;
         if ws != self.active { return Err(Error::Inactive); }
         if enabled {
+            if self.fullscreen[ws.index()].is_some_and(|root|root!=id&&self.descendant_depth(id,root).is_some()){return Ok(());}
             self.windows[i].minimized = false;
             self.fullscreen[ws.index()] = Some(id);
             self.focus[ws.index()] = Some(id);
@@ -590,8 +664,23 @@ impl Desktop {
         self.gate.invalidate();
         Ok(())
     }
-    pub fn is_fullscreen(&self) -> bool {
-        self.fullscreen[self.active.index()].is_some()
+    pub fn is_fullscreen(&self) -> bool {self.fullscreen_root().is_some()}
+    pub fn fullscreen_root(&self)->Option<WindowId>{self.fullscreen[self.active.index()]}
+    pub fn fullscreen_family_member(&self,id:WindowId)->bool{
+        self.fullscreen_root().is_some_and(|root|id==root||self.parent(id).is_some_and(|p|self.descendant_depth(p,root).is_some()))
+    }
+    /// A focused dialog retains its maximized ancestor's work area.
+    pub fn maximized_root(&self)->Option<WindowId>{
+        let mut cursor=self.focused();let mut root=None;
+        for _ in 0..MAX_WINDOWS{
+            let Some(id)=cursor else{break};
+            let Ok(i)=self.lookup(id) else{break};
+            let w=&self.windows[i];
+            if w.minimized||w.workspace!=self.active{break;}
+            if w.maximized{root=Some(id);}
+            cursor=w.parent;
+        }
+        root
     }
     /// Repeated snaps are idempotent and do not schedule unnecessary frames.
     pub fn snap_focused(&mut self, position: SnapPosition) -> Result<bool, Error> {
@@ -600,6 +689,7 @@ impl Desktop {
         };
         let i = self.lookup(id)?;
         let ws = self.active.index();
+        if self.fullscreen[ws].is_some_and(|root|root!=id&&self.descendant_depth(id,root).is_some()){return Ok(false);}
         if position.number() == 5 {
             if self.fullscreen[ws] == Some(id) {
                 return Ok(false);
@@ -624,6 +714,7 @@ impl Desktop {
             return Err(Error::Inactive);
         }
         let n = ws.index();
+        if self.fullscreen[n].is_some_and(|root|root!=id&&self.descendant_depth(id,root).is_some()){return Ok(());}
         self.fullscreen[n] = if self.fullscreen[n] == Some(id) {
             None
         } else {
@@ -647,16 +738,28 @@ impl Desktop {
 
     fn layout_impl<S: LayoutSink>(&self, output: Rect, buffer: &mut S) -> Result<(), Error> {
         let ws = self.active;
-        if let Some(id) = self.fullscreen[ws.index()] {
-            return buffer.append(Placement {
-                id,
-                rect: output,
-                focused: true,
-                fullscreen: true,
-            });
-        }
-        if let Some(id)=self.focused().filter(|id|self.is_maximized(*id)){
-            return buffer.append(Placement{id,rect:output,focused:true,fullscreen:false});
+        if let Some(id) = self.fullscreen_root().or_else(||self.maximized_root()) {
+            let focused=self.focused();
+            buffer.append(Placement{id,rect:output,focused:focused==Some(id),fullscreen:self.fullscreen_root()==Some(id)})?;
+            // Parent first, descendants ordered by depth, focused peer last.
+            for depth in 1..MAX_WINDOWS {
+                let mut any=false;
+                for pass in 0..2 {
+                    for w in self.windows.iter().filter(|w|w.workspace==ws&&!w.minimized){
+                        if (focused==Some(w.id))!=(pass==1)||self.descendant_depth(w.id,id)!=Some(depth){continue;}
+                        any=true;
+                        let width=((u64::from(output.width)*3/5) as u32).clamp(1,960);
+                        let height=((u64::from(output.height)*3/5) as u32).clamp(1,640);
+                        // Incrementally inset nested dialogs so the ancestor remains visible.
+                        let inset=u32::try_from(depth-1).unwrap_or(0).saturating_mul(24).min(width/4).min(height/4);
+                        let width=width-2*inset;let height=height-2*inset;
+                        let r=Rect::new(output.x+(output.width-width)/2,output.y+(output.height-height)/2,width,height)?;
+                        buffer.append(Placement{id:w.id,rect:r,focused:focused==Some(w.id),fullscreen:false})?;
+                    }
+                }
+                if !any{break;}
+            }
+            return Ok(());
         }
         let tiled_count = self
             .windows
@@ -736,13 +839,11 @@ impl Desktop {
                             fullscreen: false,
                         })?;
                         i += 1;
-                    } else if stacked {
-                        if representative.is_none_or(|r| {
+                    } else if stacked && representative.is_none_or(|r| {
                             (focused == Some(w.id), w.focus_epoch)
                                 > (focused == Some(r.id), r.focus_epoch)
                         }) {
                             representative = Some(w);
-                        }
                     }
                 }
                 if let Some(w) = representative {
@@ -797,6 +898,55 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fullscreen_dialogs_center_and_restore_focus(){
+        let mut d=Desktop::default();let out=Rect::new(0,0,1920,1080).unwrap();
+        d.map(1,ws(1)).unwrap();d.set_fullscreen(1,true).unwrap();
+        d.map(2,ws(1)).unwrap();d.map(3,ws(1)).unwrap();
+        d.set_parent(3,Some(1)).unwrap();
+        let p=layout(&d,out).unwrap();
+        assert_eq!(p.len(),2);assert_eq!(p[0].id,1);assert_eq!(p[0].rect,out);
+        assert!(p[0].fullscreen&&!p[0].focused);assert_eq!(p[1].id,3);
+        assert!(p[1].focused&&!p[1].fullscreen);
+        assert_eq!(p[1].rect,Rect::new(480,220,960,640).unwrap());
+        assert_eq!(d.focus(2),Err(Error::Inactive));
+        assert!(!d.snap_focused(SnapPosition::new(5).unwrap()).unwrap());
+        d.map(4,ws(1)).unwrap();d.set_parent(4,Some(3)).unwrap();
+        assert_eq!(d.focused(),Some(4));assert_eq!(layout(&d,out).unwrap().len(),3);
+        d.unmap(4).unwrap();assert_eq!(d.focused(),Some(3));
+        d.minimize(3).unwrap();assert_eq!(d.focused(),Some(1));
+        assert_eq!(layout(&d,out).unwrap().len(),1);
+        d.focus(3).unwrap();assert_eq!(d.focused(),Some(3));
+        d.unmap(3).unwrap();assert_eq!(d.focused(),Some(1));assert!(d.is_fullscreen());
+    }
+    #[test]
+    fn maximized_dialog_keeps_parent_and_chrome_state(){
+        let mut d=Desktop::default();let out=Rect::new(0,0,1920,1080).unwrap();
+        d.map(1,ws(1)).unwrap();d.set_maximized(1,true).unwrap();
+        d.map(2,ws(1)).unwrap();d.set_parent(2,Some(1)).unwrap();
+        let p=layout(&d,out).unwrap();assert_eq!(p.len(),2);
+        assert_eq!(d.maximized_root(),Some(1));assert!(!d.is_fullscreen());
+        assert_eq!(p[0].id,1);assert_eq!(p[0].rect,out);assert!(!p[0].fullscreen);
+        assert_eq!(p[1].id,2);assert!(p[1].focused);
+        d.unmap(2).unwrap();assert_eq!(d.focused(),Some(1));assert_eq!(d.maximized_root(),Some(1));
+        d.set_fullscreen(1,true).unwrap();d.map(3,ws(1)).unwrap();d.set_parent(3,Some(1)).unwrap();
+        d.map(4,ws(1)).unwrap();assert!(d.fullscreen_family_member(3));assert!(!d.fullscreen_family_member(4));
+        assert_eq!(d.fullscreen_root(),Some(1));
+    }
+    #[test]
+    fn dialog_cycles_and_family_workspace_invariants(){
+        let mut d=Desktop::default();
+        for id in 1..=4 {d.map(id,ws(1)).unwrap();}
+        d.map(5,ws(2)).unwrap();
+        d.set_parent(2,Some(1)).unwrap();d.set_parent(3,Some(2)).unwrap();
+        assert!(d.set_parent(1,Some(3)).is_err());
+        assert!(d.set_parent(1,Some(1)).is_err());
+        assert!(d.set_parent(4,Some(5)).is_err());
+        d.set_fullscreen(1,true).unwrap();d.move_window(2,ws(2)).unwrap();
+        assert!(!d.is_fullscreen());assert_eq!(d.active_window_count(),1);
+        d.switch(ws(2));assert_eq!(d.active_window_count(),4);assert_eq!(d.parent(3),Some(2));
+        d.unmap(2).unwrap();assert_eq!(d.parent(3),Some(1));
+    }
     fn ws(n: u8) -> Workspace {
         Workspace::new(n).unwrap()
     }

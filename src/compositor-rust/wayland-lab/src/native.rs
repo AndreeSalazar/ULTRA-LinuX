@@ -16,6 +16,7 @@ pub struct DmaWindow {
     pub buffer:Dmabuf,
     pub origin:(i32,i32),
     pub clip:Rect,
+    pub visible:Vec<Rect>,
     pub size:(i32,i32),
 }
 pub use smithay::input::pointer::CursorIcon;
@@ -174,7 +175,7 @@ impl NativeSession {
             let title=s.window.toplevel().and_then(|top|with_states(top.wl_surface(),|st|st.data_map.get::<XdgToplevelSurfaceData>()
                 .and_then(|a|a.lock().ok().and_then(|a|a.title.as_ref().map(|t|t.chars().filter(|c|!c.is_control()).take(60).collect::<String>())))))
                 .filter(|s|!s.is_empty()).unwrap_or_else(||"Aplicación".into());
-            self.decorations.push(Decoration{frame,focused:p.focused,maximized:self.state.policy.is_maximized(s.id)&&p.focused,title,visible});
+            self.decorations.push(Decoration{frame,focused:p.focused,maximized:self.state.policy.maximized_root()==Some(s.id),title,visible});
         }
     }
     /// Honor client cursor visibility, named shapes and valid wl_shm cursor
@@ -281,8 +282,8 @@ impl NativeSession {
         }).max_by_key(|(rank,_,_)|*rank);
         let Some((_,id,ws))=target else{return false;};
         self.state.policy.switch(ws);
-        if self.state.policy.is_fullscreen(){
-            if let Some(old)=self.state.policy.focused(){if old!=id{let _=self.state.policy.set_fullscreen(old,false);}}
+        if let Some(root)=self.state.policy.fullscreen_root(){
+            if !self.state.policy.fullscreen_family_member(id){let _=self.state.policy.set_fullscreen(root,false);}
         }
         if self.state.policy.focus(id).is_ok(){
             self.state.reflow();
@@ -300,7 +301,7 @@ impl NativeSession {
         (self.state.policy.occupied_workspaces(),self.state.policy.active_window_count(),self.state.layout.len(),self.state.policy.active_minimized_count())
     }
     pub fn fullscreen(&self)->bool{self.state.policy.is_fullscreen()}
-    pub fn maximized(&self)->bool{!self.fullscreen()&&self.state.policy.focused().is_some_and(|id|self.state.policy.is_maximized(id))}
+    pub fn maximized(&self)->bool{!self.fullscreen()&&self.state.policy.maximized_root().is_some()}
     pub fn leds(&self)->[Option<bool>;3]{
         self.state.seat.get_keyboard().map(|k|{let l=k.led_state();[l.num,l.caps,l.scroll]}).unwrap_or([None;3])
     }
@@ -343,9 +344,11 @@ impl NativeSession {
         self.dma_windows.clear();
         self.update_decorations();
         let mut shm=Vec::new();
+        let mut dma_order=Vec::new();
+        let mut shm_order=Vec::new();
         self.windows = self.state.windows.len();
         self.surfaces = 0;
-        for w in self.state.space.elements() {
+        for (order,w) in self.state.space.elements().enumerate() {
             let Some(root) = window_surface(w) else {
                 continue;
             };
@@ -369,15 +372,24 @@ impl NativeSession {
                 let d=smithay::wayland::dmabuf::get_dmabuf(b).ok()?;
                 let size=d.size();let scale=state.buffer_scale();
                 if scale<1||state.buffer_transform()!=Transform::Normal||size.w%scale!=0||size.h%scale!=0{return None}
-                Some(DmaWindow{buffer:d.clone(),origin:offset,clip,size:(size.w/scale,size.h/scale)})
+                Some(DmaWindow{buffer:d.clone(),origin:offset,clip,visible:vec![clip],size:(size.w/scale,size.h/scale)})
             }).flatten();
             if let Some(dma)=dma {
                 self.surfaces+=1;
                 self.dma_windows.push(dma);
+                dma_order.push(order);
                 continue;
             }
             let supported=with_renderer_surface_state(&root,|state|state.buffer().is_some()&&state.buffer_scale()==1&&state.buffer_transform()==Transform::Normal).unwrap_or(false);
-            if supported{shm.push((root,clip,offset));}
+            if supported{shm.push((root,clip,offset));shm_order.push((order,placement.rect));}
+        }
+        // Atlas is rendered before DMA surfaces. Clip lower DMA to preserve
+        // the SHM dialogs above it, including their server decorations.
+        for (dma,order) in self.dma_windows.iter_mut().zip(dma_order){
+            for (_,cover) in shm_order.iter().filter(|(i,_)|*i>order){
+                dma.visible=dma.visible.iter().flat_map(|r|ultra_compositor_core::decoration::subtract(*r,*cover).into_iter().flatten()).take(65).collect();
+                if dma.visible.len()>64{dma.visible.clear();break;}
+            }
         }
         // An accelerated client may commit at display frequency while GTK
         // windows are unchanged. Reuse their cached pixels/texture instead of

@@ -781,8 +781,7 @@ pub fn test(
                     .as_mut()
                     .zip(server.as_ref())
                     .map(|(o, s)| (o, s.atlas(), s.atlas_generation));
-                let clients=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{Vec::new()};
-                let retry=server.as_ref().is_some_and(|s|s.dma_windows().len()>clients.len());
+                let (clients,ready_dma,retry)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{(Vec::new(),0,server.as_ref().is_some_and(|s|!s.dma_windows().is_empty()))};
                 // Never replace a complete front buffer with a partial scene merely
                 // because a producer fence is not signalled yet. Retry on the next
                 // input/seat iteration without acknowledging an unseen frame.
@@ -812,7 +811,7 @@ pub fn test(
                 frames += 1;
                 waiting_for_flip = server.is_some();
                 pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
-                pending_dma=clients.len();
+                pending_dma=ready_dma;
                 Ok(Step::Flip)
             },
         )?;
@@ -1924,5 +1923,44 @@ fn native_dock_real_task_lifecycle()->Res<()>{
     assert!(s.activate_dock_app(4));assert_eq!(s.dock_status()[4].minimized,0);
     assert!(s.dock_status()[4].focused);assert_eq!(s.dock_status()[4].count,1);
     println!("GRAFITO_REAL_DOCK_PASS workspace=true minimize_restore=true duplicate=false");
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires actual GTK3 Wayland process"]
+fn native_fullscreen_transient()->Res<()>{
+    native_transient_case(false)?;
+    native_transient_case(true)?;
+    println!("GRAFITO_REAL_TRANSIENT_PASS fullscreen=true maximized=true child_centered=true unrelated_hidden=true restored=true");
+    Ok(())
+}
+#[cfg(test)]
+fn native_transient_case(maximized:bool)->Res<()>{
+    let mut test=NativeFixture::new()?;
+    let mut s=grafito_wayland_lab::native::NativeSession::new_with_mode(&test.path,1920,1080,75000)?;
+    test.spawn("transient_probe.py",&[if maximized{"maximize"}else{"fullscreen"}])?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(6);
+    let active=|s:&grafito_wayland_lab::native::NativeSession| if maximized{s.maximized()}else{s.fullscreen()};
+    while (!active(&s)||s.surfaces!=1)&&std::time::Instant::now()<deadline{
+        if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(active(&s));assert_eq!(s.surfaces,1);
+    let parent=s.focused_rect().expect("parent placement");
+    std::fs::write(test.path.join("open.ok"),b"")?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(6);
+    while (s.surfaces!=2||s.workspace_status().1!=3)&&std::time::Instant::now()<deadline{
+        if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(active(&s));assert_eq!(s.workspace_status().1,3);assert_eq!(s.surfaces,2);
+    let child=s.focused_rect().expect("child placement");
+    assert!(parent.contains(child)&&parent!=child);
+    std::fs::write(test.path.join("close.ok"),b"")?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(6);
+    while (s.workspace_status().1!=2||s.surfaces!=1)&&std::time::Instant::now()<deadline{
+        if s.pump()?{s.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(active(&s));assert_eq!(s.workspace_status().1,2);assert_eq!(s.surfaces,1);
+    assert_eq!(s.focused_rect(),Some(parent));
     Ok(())
 }

@@ -143,14 +143,18 @@ impl Importer {
         println!("GRAFITO_CLIENT_DMA_IMPORT {}x{} fourcc={:?} modifier=0x{:x}",size.w,size.h,fmt.code,format.modifier);
         Ok(())
     }
-    pub fn prepare(&mut self,windows:&[DmaWindow])->Vec<DrawClient>{
-        let mut draws=Vec::new();
+    pub fn prepare(&mut self,windows:&[DmaWindow])->(Vec<DrawClient>,usize,bool){
+        let mut draws=Vec::new();let mut ready_surfaces=0;let mut retry=false;
         for w in windows {
-            let Some(t)=self.images.get(&w.buffer.weak()) else{continue;};
-            if !ready(&w.buffer).unwrap_or(false){continue;}
-            draws.push(DrawClient{image:t.image,set:t.set,origin:w.origin,size:w.size,clip:(w.clip.x(),w.clip.y(),w.clip.width(),w.clip.height())});
+            if w.visible.is_empty(){continue;}
+            let Some(t)=self.images.get(&w.buffer.weak()) else{retry=true;continue;};
+            if !ready(&w.buffer).unwrap_or(false){retry=true;continue;}
+            ready_surfaces+=1;
+            for r in &w.visible{
+                draws.push(DrawClient{image:t.image,set:t.set,origin:w.origin,size:w.size,clip:(r.x(),r.y(),r.width(),r.height())});
+            }
         }
-        self.draws+=draws.len() as u64;draws
+        self.draws+=draws.len() as u64;(draws,ready_surfaces,retry)
     }
 }
 pub struct DrawClient{image:vk::Image,pub set:vk::DescriptorSet,origin:(i32,i32),size:(i32,i32),clip:(u32,u32,u32,u32)}

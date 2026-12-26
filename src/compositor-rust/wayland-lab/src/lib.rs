@@ -206,6 +206,10 @@ impl State {
         self.space
             .element_under(pos)
             .and_then(|(window, location)| {
+                let id=self.windows.iter().find(|w|&w.window==window)?.id;
+                let p=self.layout.iter().find(|p|p.id==id)?;
+                let r=self.client_rect(id,p.rect);
+                if pos.x < r.x() as f64 || pos.y < r.y() as f64 || pos.x >= (r.x()+r.width()) as f64 || pos.y >= (r.y()+r.height()) as f64 {return None;}
                 window
                     .surface_under(pos - location.to_f64(), WindowSurfaceType::ALL)
                     .map(|(s, p)| (s, (p + location).to_f64()))
@@ -458,7 +462,7 @@ impl State {
     }
     fn area(&self) -> Option<Rect> {
         let full = Rect::new(0, 0, self.output_size.0 as u32, self.output_size.1 as u32).ok()?;
-        if self.policy.is_fullscreen() || self.policy.focused().is_some_and(|id|self.policy.is_maximized(id)) {
+        if self.policy.is_fullscreen() || self.policy.maximized_root().is_some() {
             return Some(full);
         }
         if self.native_chrome {
@@ -547,7 +551,7 @@ impl State {
             if let Some(top) = w.window.toplevel() {
                 top.with_pending_state(|s| {
                     s.size = Some((r.width() as i32, r.height() as i32).into());
-                    if self.policy.is_maximized(p.id)&&p.focused&&!p.fullscreen {
+                    if self.policy.maximized_root()==Some(p.id)&&!p.fullscreen {
                         s.states.set(xdg_toplevel::State::Maximized);
                     } else { s.states.unset(xdg_toplevel::State::Maximized); }
                     if p.fullscreen {
@@ -744,6 +748,22 @@ impl XdgShellHandler for State {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.shell
     }
+    fn parent_changed(&mut self,top:ToplevelSurface){
+        let Some(id)=self.windows.iter().find(|w|window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|w.id)else{return;};
+        let parent=top.parent().and_then(|p|self.windows.iter().find(|w|window_surface(&w.window).as_ref()==Some(&p)).map(|w|w.id));
+        // XDG clients may assign the parent after creating the toplevel.
+        if let Some(target)=parent.and_then(|p|self.policy.dock_window(p).map(|v|v.0)){
+            if self.policy.dock_window(id).is_some_and(|v|v.0!=target){
+                if self.policy.set_parent(id,None).is_err()||self.policy.move_window(id,target).is_err(){return;}
+            }
+        }
+        if self.policy.set_parent(id,parent).is_ok(){
+            self.reflow();
+            let focus=self.policy.focused().and_then(|id|self.windows.iter().find(|w|w.id==id)).and_then(|w|KeyboardFocus::for_window(&w.window));
+            if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,focus,SERIAL_COUNTER.next_serial());}
+            eprintln!("GRAFITO_TRANSIENT id={id} parent={parent:?}");
+        }
+    }
     fn new_toplevel(&mut self, top: ToplevelSurface) {
         // Capacity is a lab limit, not a production client policy.
         if self.windows.len() >= 12 || self.windows.len() >= MAX_WINDOWS {
@@ -756,7 +776,9 @@ impl XdgShellHandler for State {
             return;
         };
         self.next_id = next;
-        if self.policy.map(id, self.policy.active()).is_err() {
+        let initial_parent=top.parent().and_then(|p|self.windows.iter().find(|w|window_surface(&w.window).as_ref()==Some(&p)).map(|w|w.id));
+        let workspace=initial_parent.and_then(|p|self.policy.dock_window(p).map(|v|v.0)).unwrap_or(self.policy.active());
+        if self.policy.map(id, workspace).is_err() {
             top.send_close();
             return;
         }
@@ -765,7 +787,12 @@ impl XdgShellHandler for State {
             window: Window::new_wayland_window(top),
             server_decoration:false,initial_window_positioned:false,
         });
+        if initial_parent.is_some(){let _=self.policy.set_parent(id,initial_parent);}
         self.reflow();
+        if initial_parent.is_some(){
+            let focus=self.policy.focused().and_then(|id|self.windows.iter().find(|w|w.id==id)).and_then(|w|KeyboardFocus::for_window(&w.window));
+            if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,focus,SERIAL_COUNTER.next_serial());}
+        }
         eprintln!("GRAFITO_MAP id={id}");
     }
     fn title_changed(&mut self,top:ToplevelSurface){
@@ -793,6 +820,8 @@ impl XdgShellHandler for State {
             self.space.unmap_elem(&w.window);
             let _ = self.policy.unmap(w.id);
             self.reflow();
+            let focus=self.policy.focused().and_then(|id|self.windows.iter().find(|w|w.id==id)).and_then(|w|KeyboardFocus::for_window(&w.window));
+            if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,focus,SERIAL_COUNTER.next_serial());}
             eprintln!("GRAFITO_UNMAP id={}", w.id);
         }
     }
