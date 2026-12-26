@@ -1,0 +1,149 @@
+{
+  "identity": {
+    "deviceName": "NVIDIA GeForce RTX 3060",
+    "vendorID": "0x10de",
+    "deviceID": "0x2504",
+    "driverVersion": "610.88.0.0",
+    "apiVersion": "1.4.341",
+    "driverName": "NVIDIA",
+    "driverInfo": "610.88",
+    "driverID": "DRIVER_ID_NVIDIA_PROPRIETARY"
+  },
+  "limits": {
+    "timestampPeriod": "1",
+    "timestampComputeAndGraphics": "true",
+    "maxComputeSharedMemorySize": "49152",
+    "maxComputeWorkGroupInvocations": "1024",
+    "maxImageDimension2D": "32768",
+    "nonCoherentAtomSize": "0x00000040",
+    "bufferImageGranularity": "0x00000400",
+    "minUniformBufferOffsetAlignment": "0x00000040",
+    "subgroupSize": "32"
+  },
+  "features": {
+    "timelineSemaphore": true,
+    "synchronization2": true,
+    "dynamicRendering": true,
+    "bufferDeviceAddress": true,
+    "descriptorIndexing": true,
+    "shaderFloat16": true
+  },
+  "extensions": {
+    "VK_EXT_memory_budget": true,
+    "VK_EXT_descriptor_buffer": true,
+    "VK_EXT_image_drm_format_modifier": false,
+    "VK_EXT_external_memory_dma_buf": false,
+    "VK_KHR_external_memory_fd": false,
+    "VK_KHR_external_semaphore_fd": false,
+    "VK_KHR_external_fence_fd": false,
+    "VK_KHR_external_memory_win32": true,
+    "VK_KHR_external_semaphore_win32": true,
+    "VK_KHR_external_fence_win32": true,
+    "VK_KHR_timeline_semaphore": true,
+    "VK_KHR_synchronization2": true,
+    "VK_KHR_dynamic_rendering": true
+  },
+  "queue_families": [
+    {
+      "family": 0,
+      "count": 16,
+      "flags": [
+        "QUEUE_GRAPHICS_BIT",
+        "QUEUE_COMPUTE_BIT",
+        "QUEUE_TRANSFER_BIT",
+        "QUEUE_SPARSE_BINDING_BIT"
+      ],
+      "timestamp_valid_bits": 64,
+      "platform_present": "true"
+    },
+    {
+      "family": 1,
+      "count": 2,
+      "flags": [
+        "QUEUE_TRANSFER_BIT",
+        "QUEUE_SPARSE_BINDING_BIT"
+      ],
+      "timestamp_valid_bits": 64,
+      "platform_present": "false"
+    },
+    {
+      "family": 2,
+      "count": 8,
+      "flags": [
+        "QUEUE_COMPUTE_BIT",
+        "QUEUE_TRANSFER_BIT",
+        "QUEUE_SPARSE_BINDING_BIT"
+      ],
+      "timestamp_valid_bits": 64,
+      "platform_present": "true"
+    },
+    {
+      "family": 3,
+      "count": 1,
+      "flags": [
+        "QUEUE_TRANSFER_BIT",
+        "QUEUE_SPARSE_BINDING_BIT",
+        "QUEUE_VIDEO_DECODE_BIT_KHR"
+      ],
+      "timestamp_valid_bits": 32,
+      "platform_present": "false"
+    },
+    {
+      "family": 4,
+      "count": 1,
+      "flags": [
+        "QUEUE_TRANSFER_BIT",
+        "QUEUE_SPARSE_BINDING_BIT",
+        "QUEUE_VIDEO_ENCODE_BIT_KHR"
+      ],
+      "timestamp_valid_bits": 32,
+      "platform_present": "false"
+    },
+    {
+      "family": 5,
+      "count": 1,
+      "flags": [
+        "QUEUE_TRANSFER_BIT",
+        "QUEUE_SPARSE_BINDING_BIT",
+        "QUEUE_OPTICAL_FLOW_BIT_NV"
+      ],
+      "timestamp_valid_bits": 64,
+      "platform_present": "false"
+    }
+  ],
+  "memory_heaps": [
+    {
+      "index": 0,
+      "size_bytes": 12703498240,
+      "device_local": true
+    },
+    {
+      "index": 1,
+      "size_bytes": 8550924288,
+      "device_local": false
+    },
+    {
+      "index": 2,
+      "size_bytes": 224395264,
+      "device_local": true
+    }
+  ],
+  "schema": 1,
+  "platform": "Windows",
+  "scope": "Vulkan advertised capabilities; no stress test, no policy activation",
+  "linux_evidence": {
+    "report_sha256": "7beb609d686fd6b52a96cb60d3ddd8ce6e942cf384822aa0e04a6e7ebaf8ee5d",
+    "metrics": {
+      "GRAFITO_FRAME_TIMING": "GRAFITO_FRAME_TIMING measured_hz=75 native_millihz=74973 active_intervals=11043 active_fps=73.95 p50_ms=13 p95_ms=13 idle_or_slow_gaps=80 duration_ms=184819 wall_fps=60.19 active_late_intervals=146 kms_commit_mean_us=9801 kms_commit_p95_ms=Some(12) scope=host_completed_flips",
+      "GRAFITO_RENDER_STATS": "GRAFITO_RENDER_STATS fullscreen_frames=5021 dma_frames=11004 no_shm_frames=11060 atlas_uploads=18 atlas_upload_bytes=149299200 redraw_wall_mean_us=1500 redraw_wall_p95_ms=Some(3) fence_wait_mean_us=1421 fence_wait_p95_ms=Some(3) client_scanout_tests=2 client_scanout_test_pass=2 client_scanout_active=false scope=composite_host_timing_excluding_screenshot",
+      "GRAFITO_CLIENT_DMA_STATS": "GRAFITO_CLIENT_DMA_STATS imports=78 draws=11072 readback=0",
+      "GRAFITO_MESH_STATS": "GRAFITO_MESH_STATS rebuilds=221 cursor_updates=10903 upload_bytes=1204256844",
+      "GRAFITO_DIRECT_RESTORE_PASS": "GRAFITO_DIRECT_RESTORE_PASS interrupted=false",
+      "GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS": "GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS",
+      "exit_status": "0"
+    },
+    "scope": "Linux physical host presentation, not game FPS; last session only"
+  },
+  "capability_key_sha256": "de71e23caad46fbbab1ef42d4a2bb00a48f25608bbca8a4c92a22688ab4a1bd3",
+  "linux_runtime_policy": "unvalidated; Linux driver/DRM/KMS capabilities and regression tests required"
+}
