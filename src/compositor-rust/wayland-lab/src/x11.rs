@@ -244,10 +244,16 @@ impl State {
         self.clipboard_bridge.native_mimes=source.map(|s|text_mimes(s.mime_types())).filter(|m|!m.is_empty());
         self.publish_native_clipboard();
     }
+    pub(super) fn screenshot_x11_offer(&mut self){
+        // Invalidate any previous X proxy; advertise only this PNG, not old text.
+        self.drop_x11_clipboard();
+        self.clipboard_bridge.native_mimes=Some(vec![super::capture_clipboard::PNG.into()]);
+        self.publish_native_clipboard();
+    }
     pub(super) fn drop_x11_clipboard(&mut self){
         let old=self.clipboard_bridge.imported.take();
         if let Some((_,generation))=old {
-            if current_data_device_selection_userdata(&self.seat).is_some_and(|u|*u==generation){
+            if current_data_device_selection_userdata(&self.seat).is_some_and(|u|matches!(&*u,super::capture_clipboard::Selection::X11(g) if *g==generation)){
                 clear_data_device_selection(&self.display_handle,&self.seat);
             }
         }
@@ -559,6 +565,13 @@ impl XwmHandler for State {
     }
     fn send_selection(&mut self,xwm:XwmId,target:SelectionTarget,mime:String,fd:std::os::fd::OwnedFd){
         if !self.allow_selection_access(xwm,target)||!self.clipboard_bridge.native_mimes.as_ref().is_some_and(|m|m.contains(&mime)){return;}
+        if mime==super::capture_clipboard::PNG {
+            let image=current_data_device_selection_userdata(&self.seat).and_then(|u|match &*u{
+                super::capture_clipboard::Selection::Screenshot(image)=>Some(image.clone()),_=>None,
+            });
+            if let Some(image)=image{image.serve(fd);}
+            return;
+        }
         if request_data_device_client_selection(&self.seat,mime,fd).is_err(){eprintln!("GRAFITO_WL_CLIPBOARD_READ_FAIL");}
     }
     fn new_selection(&mut self,xwm:XwmId,target:SelectionTarget,mimes:Vec<String>){
@@ -572,7 +585,7 @@ impl XwmHandler for State {
         let Some(generation)=self.clipboard_bridge.advance()else{return;};
         self.clipboard_bridge.native_mimes=None;
         self.clipboard_bridge.imported=Some((xwm,generation));
-        set_data_device_selection(&self.display_handle,&self.seat,mimes,generation);
+        set_data_device_selection(&self.display_handle,&self.seat,mimes,super::capture_clipboard::Selection::X11(generation));
         eprintln!("GRAFITO_X11_CLIPBOARD_IMPORTED");
     }
     fn cleared_selection(&mut self,xwm:XwmId,target:SelectionTarget){

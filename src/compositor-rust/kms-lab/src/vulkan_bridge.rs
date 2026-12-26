@@ -338,7 +338,7 @@ unsafe fn pattern(
         &[],
         &first,
     );
-    record_pattern(gpu, cmd, w, h, None,None,&[])
+    record_pattern(gpu, cmd, w, h, None,None,&[],false,None)
 }
 unsafe fn record_pattern(
     gpu: &Gpu<'_>,
@@ -348,6 +348,8 @@ unsafe fn record_pattern(
     wallpaper:Option<&crate::wallpaper::Wallpaper>,
     overlay: Option<(&crate::client_overlay::Overlay,bool)>,
     clients:&[crate::dma_client::DrawClient],
+    opaque_cover:bool,
+    top:Option<(&crate::client_overlay::Overlay,ultra_compositor_core::Rect)>,
 ) -> Res<()> {
     let clear = [vk::ClearValue {
         color: vk::ClearColorValue {
@@ -370,14 +372,19 @@ unsafe fn record_pattern(
         vk::SubpassContents::INLINE,
     );
     if let Some(ui) = &gpu.ui {
-        if let Some(wall)=wallpaper{wall.record(cmd);}
-        ui.record_base(cmd,wallpaper.is_some());
+        // The only skipped draw is hidden desktop content beneath a proven
+        // full-output opaque DMA buffer. Visible overlays/cursor/edges remain.
+        if !opaque_cover {
+            if let Some(wall)=wallpaper{wall.record(cmd);}
+            ui.record_base(cmd,wallpaper.is_some());
+        }
         if let Some((overlay,show_shm)) = overlay {
             if show_shm {overlay.record(cmd);}
             overlay.record_clients(cmd,clients);
         }
         ui.record_decorations(cmd);
         ui.record_edges(cmd);
+        if let Some((o,r))=top{o.record_rect(cmd,r.x(),r.y(),r.width(),r.height());}
         ui.record_cursor(cmd);
         gpu.dev.cmd_end_render_pass(cmd);
         return Ok(());
@@ -701,6 +708,7 @@ pub fn test(
         } else {
             None
         };
+        let mut top_overlay:Option<(crate::client_overlay::Overlay,u32,u32)>=None;
         let mut wallpaper=if persistent{
             match unsafe{crate::wallpaper::Wallpaper::load(&owner.0,&mem,first.gpu.pass,w,h)}{
                 Ok(value)=>value,Err(e)=>{eprintln!("GRAFITO_WALLPAPER_FALLBACK {e}");None}
@@ -741,6 +749,7 @@ pub fn test(
         let mut probed_fullscreen=false;
         let mut no_shm_frames=0u64;let mut atlas_uploads=0u64;let mut atlas_bytes=0u64;
         let mut last_atlas_upload=None;let mut fullscreen_frames=0u64;let mut dma_frames=0u64;
+        let mut hidden_base_skips=0u64;
         let mut redraw_wall=crate::direct_present::Timing::default();
         let mut fence_wall=crate::direct_present::Timing::default();
         let mut last_report=std::time::Instant::now();
@@ -783,6 +792,7 @@ pub fn test(
                     }
                 }
                 if let Some(s)=server.as_ref(){
+                    input.set_top_layer_rects(s.top_layer_rects());
                     input.set_window_state(s.fullscreen(),s.maximized());
                     input.pointer_state(s.pointer_position(),s.pointer_constrained());
                 }
@@ -867,7 +877,7 @@ pub fn test(
                     if persistent&&!scene_dirty{if let Some(s)=server.as_ref(){s.wait_for_activity(inputs)?;}}
                     return Ok(Step::Idle);
                 }
-                let show_shm=server.as_ref().is_some_and(|s|s.surfaces>s.dma_windows().len());
+                let show_shm=server.as_ref().is_some_and(|s|s.has_shm_clients());
                 let atlas_info=server.as_ref().filter(|_|show_shm).map(|s|(s.atlas_generation,s.atlas().len() as u64));
                 let texture = overlay
                     .as_mut()
@@ -897,6 +907,23 @@ pub fn test(
                         }
                     }
                 }
+                // A notification, dialog, alpha format, partial viewport or
+                // scaled client disables the optimisation. Keep the same DRM
+                // presentation, cursor, screenshots and fence ownership path.
+                let opaque_cover=server.as_ref().is_some_and(|s|
+                    s.fullscreen()&&s.surfaces==1&&!show_shm&&s.top_layer_atlas().is_none()&&s.dma_windows().len()==1
+                    &&clients.len()==1&&ready_dma==1&&s.decorations().is_empty()
+                    &&crate::dma_client::scanout_candidate(&s.dma_windows()[0],w,h).is_some());
+                let top_data=server.as_ref().and_then(|s|s.top_layer_atlas());
+                if let Some((_,_,r))=top_data{
+                    if top_overlay.as_ref().is_none_or(|(_,aw,ah)|(*aw,*ah)!=(r.width(),r.height())){
+                        top_overlay=None;
+                        match unsafe{crate::client_overlay::Overlay::new_with_atlas(&owner.0,&mem,first.gpu.pass,w,h,r.width(),r.height())}{
+                            Ok(o)=>top_overlay=Some((o,r.width(),r.height())),Err(_)=>eprintln!("GRAFITO_TOP_LAYER_ALLOCATION_FAIL"),
+                        }
+                    }
+                }else{top_overlay=None;}
+                let top_texture=top_overlay.as_mut().zip(top_data).map(|((o,_,_),(pixels,generation,r))|(o,pixels,generation,r));
                 let back = if front == 0 { &mut second } else { &mut first };
                 if let Some(ui)=back.gpu.ui.as_mut(){
                     ui.set_edges(input.edges());
@@ -910,7 +937,8 @@ pub fn test(
                     }
                 }else{None};
                 let draw_begin=std::time::Instant::now();
-                let fence_wait=redraw(back, q, w, h, &input.shell, if input.shell.gaming{None}else{wallpaper.as_mut()},texture,&clients, capture.as_mut())?;
+                let fence_wait=redraw(back, q, w, h, &input.shell, if input.shell.gaming||opaque_cover{None}else{wallpaper.as_mut()},texture,&clients,opaque_cover,top_texture,capture.as_mut())?;
+                if opaque_cover{hidden_base_skips+=1;}
                 if capture.is_none(){redraw_wall.record(draw_begin.elapsed());fence_wall.record(fence_wait);}
                 if !show_shm{no_shm_frames+=1;}
                 if let Some((generation,bytes))=atlas_info{
@@ -920,12 +948,15 @@ pub fn test(
                 if server.as_ref().is_some_and(|s|s.fullscreen()){fullscreen_frames+=1;}
                 if persistent&&last_report.elapsed()>=std::time::Duration::from_secs(5){
                     let shm_bytes=server.as_ref().map_or(0,|s|s.copied.saturating_mul(4));
-                    println!("GRAFITO_RENDER_WINDOW fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} shm_visible_pixel_bytes={shm_bytes} redraw_wall_mean_us={} fence_wait_mean_us={} dma_readback=0 client_scanout_active=false scope=cumulative_composite_host_timing",redraw_wall.mean_us(),fence_wall.mean_us());
+                    println!("GRAFITO_RENDER_WINDOW hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} shm_visible_pixel_bytes={shm_bytes} redraw_wall_mean_us={} fence_wait_mean_us={} dma_readback=0 client_scanout_active=false scope=cumulative_composite_host_timing",redraw_wall.mean_us(),fence_wall.mean_us());
                     last_report=std::time::Instant::now();
                 }
-                if let Some(cap)=capture.as_ref(){
+                if let Some(cap)=capture.as_mut(){
                     screenshot_copies=screenshot_copies.saturating_add(1);
                     if cap.saved{screenshot_files=screenshot_files.saturating_add(1);}
+                    if let (Some(file),Some(s))=(cap.clipboard_file.take(),server.as_mut()){
+                        if let Err(e)=s.screenshot_to_clipboard(file){eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_FAILED {e}");}
+                    }
                 }
 
                 scene_dirty = false;
@@ -936,7 +967,7 @@ pub fn test(
                 Ok(Step::Flip)
             },
         )?;
-        println!("GRAFITO_RENDER_STATS fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
+        println!("GRAFITO_RENDER_STATS hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
         println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_copies.saturating_mul(u64::from(w)*u64::from(h)*4));
         if let Some(s) = server.as_ref() {
             if !persistent&&!saw_surface {
@@ -1254,6 +1285,8 @@ fn redraw(
     mut wallpaper:Option<&mut crate::wallpaper::Wallpaper>,
     texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64,bool)>,
     clients:&[crate::dma_client::DrawClient],
+    opaque_cover:bool,
+    top_texture:Option<(&mut crate::client_overlay::Overlay,&[u8],u64,ultra_compositor_core::Rect)>,
     mut capture:Option<&mut crate::capture::Capture>,
 ) -> Res<std::time::Duration> {
     let fence_wait;
@@ -1298,7 +1331,8 @@ fn redraw(
         };
         if let Some(wall)=wallpaper.as_deref_mut(){wall.upload(cmd)?;}
         crate::dma_client::barriers(&gpu.dev,cmd,q,clients,true);
-        record_pattern(gpu, cmd, w, h, wallpaper.as_deref(),overlay,clients)?;
+        let top=if let Some((o,pixels,generation,r))=top_texture{o.upload(cmd,pixels,generation)?;Some((&*o,r))}else{None};
+        record_pattern(gpu, cmd, w, h, wallpaper.as_deref(),overlay,clients,opaque_cover,top)?;
         crate::dma_client::barriers(&gpu.dev,cmd,q,clients,false);
         if let Some(cap)=capture.as_ref(){cap.record(cmd,gpu.img,range);}
         let (old_layout,src_access,src_stage)=if capture.is_some(){
@@ -1337,7 +1371,7 @@ fn redraw(
         if let Some(cap)=capture{
             cap.in_flight=false;
             match cap.save(){
-                Ok(path)=>{cap.saved=true;println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",w,h,path.display());},
+                Ok((path,file))=>{cap.saved=true;cap.clipboard_file=Some(file);println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",w,h,path.display());},
                 Err(e)=>eprintln!("GRAFITO_SCREENSHOT_SAVE_FAILED {e}"),
             }
         }
@@ -1607,7 +1641,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &[],
             &acquire,
         );
-        record_pattern(&gpu, cmd, w, h, None,None,&[])?;
+        record_pattern(&gpu, cmd, w, h, None,None,&[],false,None)?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1653,6 +1687,9 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         let cursor_bytes=u64::from(cursor_vertices)*std::mem::size_of::<crate::desktop_scene::Vertex>() as u64;
         assert_eq!(after.2-before.2,cursor_bytes,"only cursor vertices may be uploaded");
         println!("GRAFITO_CURSOR_CACHE_PASS uploaded_bytes={cursor_bytes} vertices={cursor_vertices}");
+        gpu.ui.as_mut().unwrap().update(&shell)?;
+        assert_eq!(gpu.ui.as_ref().unwrap().stats(),after,"identical cursor/base must not re-upload");
+        println!("GRAFITO_CURSOR_STABLE_PASS uploaded_bytes=0 scope=per_framebuffer");
         // Real external Wayland in QEMU or another environment permitting private Unix sockets.
         // Otherwise exercise the exact texture pipeline with a bounded synthetic fixture only.
         let real_test = std::env::var_os("GRAFITO_REAL_CLIENT_TEST").is_some();
@@ -1713,7 +1750,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.atlas_generation))?;
         let mut wallpaper=crate::wallpaper::Wallpaper::fixture(&gpu.dev,&mem,gpu.pass,w,h)?;
         wallpaper.upload(cmd)?;
-        record_pattern(&gpu, cmd, w, h, Some(&wallpaper),Some((&overlay,true)),&[])?;
+        record_pattern(&gpu, cmd, w, h, Some(&wallpaper),Some((&overlay,true)),&[],false,None)?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1760,7 +1797,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
         let client=crate::dma_client::DrawClient::fixture(overlay.fixture_set());
         wallpaper.upload(cmd)?;
-        record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some((&overlay,false)),&[client])?;
+        record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some((&overlay,false)),&[client],false,None)?;
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::PipelineStageFlags::TRANSFER,vk::DependencyFlags::empty(),&[],&[],&b);
         gpu.dev.cmd_copy_image_to_buffer(cmd,gpu.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,readback.buffer,&region);
         gpu.dev.end_command_buffer(cmd)?;
@@ -1775,6 +1812,32 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         println!("GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true");
         assert_eq!(sample,[0x6f,0xb9,0x23,255],"client viewport");
         println!("GRAFITO_CLIENT_VIEWPORT_PASS scope=software_descriptor_fixture");
+        // Test the exact same pixels with and without the hidden backdrop. A
+        // full-output opaque descriptor fixture is deliberately used instead
+        // of falsely claiming physical DMA or scanout measurement in software.
+        let opaque=[0x11,0x72,0xb4,0xff].repeat((1280*720) as usize);
+        let mut normal=None;
+        for skip in [false,true] {
+            gpu.dev.reset_fences(&[gpu.fence])?;
+            gpu.dev.reset_command_pool(gpu.pool,vk::CommandPoolResetFlags::empty())?;
+            gpu.dev.begin_command_buffer(cmd,&vk::CommandBufferBeginInfo::default())?;
+            gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
+            if !skip{overlay.upload(cmd,&opaque,u64::MAX)?;}
+            let client=crate::dma_client::DrawClient::fixture_full(overlay.fixture_set(),1280,720);
+            record_pattern(&gpu,cmd,w,h,if skip{None}else{Some(&wallpaper)},Some((&overlay,false)),&[client],skip,None)?;
+            gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::PipelineStageFlags::TRANSFER,vk::DependencyFlags::empty(),&[],&[],&b);
+            gpu.dev.cmd_copy_image_to_buffer(cmd,gpu.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,readback.buffer,&region);
+            gpu.dev.end_command_buffer(cmd)?;
+            gpu.dev.queue_submit(gpu.dev.get_device_queue(q,0),&submit,gpu.fence)?;
+            gpu.submitted=true;gpu.dev.wait_for_fences(&[gpu.fence],true,5_000_000_000)?;gpu.submitted=false;
+            let data=gpu.dev.map_memory(readback.memory,0,bytes,vk::MemoryMapFlags::empty())?;
+            let pixels=std::slice::from_raw_parts(data.cast::<u8>(),bytes as usize).to_vec();
+            gpu.dev.unmap_memory(readback.memory);
+            assert_eq!(&pixels[wallpaper_at..wallpaper_at+4],&[0xb4,0x72,0x11,255]);
+            if skip{assert_eq!(normal.as_ref(),Some(&pixels),"opaque fullscreen output changed");}
+            else{normal=Some(pixels);}
+        }
+        println!("GRAFITO_OPAQUE_COVER_PASS pixels={} scope=software_descriptor_fixture",w*h);
         if let (Some(s), Some(test)) = (server.as_mut(), fixture.as_ref()) {
             s.presented()?;
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
@@ -1848,6 +1911,47 @@ impl Drop for NativeFixture {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
+#[cfg(test)]
+#[test]
+#[ignore="requires actual Mako, notify-send and D-Bus in an isolated guest"]
+fn native_mako_real_notification()->Res<()>{
+    use std::{process::{Child,Command,Stdio},time::{Duration,Instant}};
+    struct Owned(Child);impl Drop for Owned{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
+    let fixture=NativeFixture::new()?;
+    let mut server=grafito_wayland_lab::native::NativeSession::new(&fixture.path)?;
+    let socket=fixture.path.join("bus");let address=format!("unix:path={}",socket.display());
+    let _bus=Owned(Command::new("/usr/bin/dbus-daemon").args(["--session","--nofork","--address",&address]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?);
+    let deadline=Instant::now()+Duration::from_secs(3);
+    while !socket.exists()&&Instant::now()<deadline{std::thread::sleep(Duration::from_millis(10));}
+    assert!(socket.exists());
+    let cfg=fixture.path.join("mako.conf");
+    std::fs::write(&cfg,"anchor=top-right\nwidth=350\nheight=160\nmargin=20\nbackground-color=#112233d0\nborder-color=#57e5f4ff\nborder-size=2\nborder-radius=10\nmarkup=0\ndefault-timeout=5000\n")?;
+    let setup=|bin:&str|{let mut c=Command::new(bin);c.env("XDG_RUNTIME_DIR",&fixture.path).env("WAYLAND_DISPLAY","grafito-live").env("DBUS_SESSION_BUS_ADDRESS",&address).env_remove("DISPLAY").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());c};
+    let mut mako=Owned(setup("/usr/bin/mako").arg("--config").arg(&cfg).spawn()?);
+    let until=Instant::now()+Duration::from_millis(1000);
+    while Instant::now()<until{if server.pump()?{server.presented()?;}assert!(mako.0.try_wait()?.is_none());std::thread::sleep(Duration::from_millis(10));}
+    assert!(server.top_layer_atlas().is_none());
+    let mut notify=Owned(setup("/usr/bin/notify-send").args(["--expire-time=5000","Grafito fixture","Synthetic notification only"]).spawn()?);
+    let deadline=Instant::now()+Duration::from_secs(4);
+    while server.top_layer_atlas().is_none()&&Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(10));}
+    let (pixels,_,rect)=server.top_layer_atlas().ok_or("Mako layer never composed")?;
+    assert!(rect.x()>640&&rect.y()<200&&rect.width()<=400&&rect.height()<=200);
+    assert_eq!(pixels.len(),rect.width() as usize*rect.height() as usize*4);
+    assert!(pixels.chunks_exact(4).any(|p|p[3]>0));
+    assert!(pixels.chunks_exact(4).any(|p|p[3]>0&&p[3]<255));
+    assert!(server.atlas().iter().all(|&v|v==0));assert!(!server.has_shm_clients());
+    let deadline=Instant::now()+Duration::from_secs(2);
+    loop{if let Some(status)=notify.0.try_wait()?{assert!(status.success());break;}assert!(Instant::now()<deadline);if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(10));}
+    let mut dismiss=Owned(setup("/usr/bin/makoctl").args(["dismiss","-a"]).spawn()?);
+    let deadline=Instant::now()+Duration::from_secs(3);
+    while server.top_layer_atlas().is_some()&&Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(10));}
+    assert!(server.top_layer_atlas().is_none());
+    let deadline=Instant::now()+Duration::from_secs(2);
+    loop{if let Some(status)=dismiss.0.try_wait()?{assert!(status.success());break;}assert!(Instant::now()<deadline);if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(10));}
+    println!("GRAFITO_REAL_NOTIFICATION_PASS dbus=true layer=true alpha=true crop=true dismissed=true");
+    Ok(())
+}
+
 #[cfg(test)]
 #[test]
 #[ignore = "requires GTK3 and actual Wayland client process"]
@@ -1992,6 +2096,19 @@ fn native_gtk_editor_input() -> Res<()> {
     let r=server.focused_rect().ok_or("settings placement missing")?;
     assert!(r.width()<=1030&&r.height()<=760&&r.x()>0&&r.y()>0,"settings must start centered, {r:?}");
     assert_eq!(server.dock_status()[6].count,1);
+    if let Some(path)=std::env::var_os("GRAFITO_TEST_SETTINGS_PNG") {
+        // Capture only the actual GTK client atlas in this private synthetic fixture.
+        for _ in 0..15 {if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(15));}
+        let rect=server.focused_rect().ok_or("settings capture rectangle")?;
+        let (x,y,w,h)=(rect.x() as usize,rect.y() as usize,rect.width() as usize,rect.height() as usize);
+        assert!(x+w<=1920&&y+h<=1080&&w>0&&h>0);
+        let mut pixels=Vec::with_capacity(w*h*4);
+        for row in y..y+h {let start=(row*1920+x)*4;pixels.extend_from_slice(&server.atlas()[start..start+w*4]);}
+        let mut out=std::fs::OpenOptions::new().create_new(true).write(true).open(path)?;
+        crate::capture::png(&mut out,&pixels,w as u32,h as u32,false)?;
+        out.sync_all()?;
+        println!("GRAFITO_SETTINGS_ATLAS_PASS width={w} height={h} source=real_gtk_shm");
+    }
     server.switch(1);assert!(server.activate_dock_app(6));assert_eq!(server.dock_status()[6].count,1);
     println!("GRAFITO_REAL_SETTINGS_PASS centered={}x{} at={},{} singleton_focus=true",r.width(),r.height(),r.x(),r.y());
     Ok(())
@@ -2455,5 +2572,57 @@ fn native_xwayland_clipboard_roundtrip()->Res<()>{
     while server.xwayland_connection().is_none(){cycle(&mut server)?;assert!(Instant::now()<deadline,"X clipboard restart timeout");}
     paste(&mut server,Some(last))?;server.stop_xwayland();paste(&mut server,Some(last))?;
     println!("GRAFITO_X11_CLIPBOARD_PASS two_way_utf8=true background_denied=true owner_clear=true native_survives_restart=true scope=synthetic");
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+#[ignore="requires private native Wayland socket and installed real wl-clipboard tools"]
+fn native_screenshot_clipboard_replaces_previous_image()->Res<()>{
+    use std::io::{Read,Write};
+    use std::process::{Child,Command,Stdio};
+    use std::time::{Duration,Instant};
+    use std::os::unix::fs::OpenOptionsExt;
+    struct Owned(Child);
+    impl Drop for Owned{fn drop(&mut self){let _=self.0.kill();let _=self.0.wait();}}
+    let fixture=NativeFixture::new()?;let dir=fixture.path.clone();
+    let mut server=grafito_wayland_lab::native::NativeSession::new_with_mode(&dir,1280,720,75000)?;
+    let cycle=|s:&mut grafito_wayland_lab::native::NativeSession|->Res<()>{if s.pump()?{s.presented()?;}std::thread::sleep(Duration::from_millis(5));Ok(())};
+    let paste=|s:&mut grafito_wayland_lab::native::NativeSession,mime:&str,expected:&[u8]|->Res<()>{
+        let mut child=Owned(Command::new("/usr/bin/wl-paste").args(["--no-newline","--type",mime])
+            .env("XDG_RUNTIME_DIR",&dir).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?);
+        let deadline=Instant::now()+Duration::from_secs(6);
+        let status=loop{cycle(s)?;if let Some(code)=child.0.try_wait()?{break code;}assert!(Instant::now()<deadline,"screenshot paste timeout");};
+        let mut actual=Vec::new();child.0.stdout.take().ok_or("paste stdout")?.take(1024*1024).read_to_end(&mut actual)?;
+        assert!(status.success());assert_eq!(actual,expected,"clipboard returned an old image or wrong MIME");Ok(())
+    };
+    let image=|seed:u8|->Res<Vec<u8>>{
+        let mut bytes=Vec::new();crate::capture::png(&mut bytes,&[seed,100,200,255,seed,2,3,255],2,1,false)?;Ok(bytes)
+    };
+    let old=image(1)?;let first=image(20)?;let second=image(220)?;
+    assert!(old!=first&&first!=second&&old!=second);
+    let copy=|s:&mut grafito_wayland_lab::native::NativeSession,mime:&str,bytes:&[u8]|->Res<Owned>{
+        let mut child=Owned(Command::new("/usr/bin/wl-copy").args(["--foreground","--type",mime])
+            .env("XDG_RUNTIME_DIR",&dir).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+            .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?);
+        child.0.stdin.take().ok_or("copy stdin")?.write_all(bytes)?;
+        for _ in 0..40{cycle(s)?;}assert!(child.0.try_wait()?.is_none());Ok(child)
+    };
+    let _previous=copy(&mut server,"image/png",&old)?;
+    paste(&mut server,"image/png",&old)?;
+    for (name,bytes) in [("first.png",first.as_slice()),("second.png",second.as_slice())]{
+        // Use the exact same screenshot file-handle handoff as Capture::save.
+        let path=dir.join(name);let mut file=std::fs::OpenOptions::new().mode(0o600).create_new(true).read(true).write(true).open(&path)?;
+        file.write_all(bytes)?;file.flush()?;server.screenshot_to_clipboard(file)?;
+        // No race waiting on another wl-copy owner: the new offer is already current.
+        paste(&mut server,"image/png",bytes)?;paste(&mut server,"image/png",bytes)?;
+        // File deletion must not silently select the previous image or break a retained offer.
+        std::fs::remove_file(path)?;paste(&mut server,"image/png",bytes)?;
+    }
+    let normal=b"Grafito application clipboard still works";
+    let _text=copy(&mut server,"text/plain;charset=utf-8",normal)?;
+    paste(&mut server,"text/plain;charset=utf-8",normal)?;
+    println!("GRAFITO_SCREENSHOT_CLIPBOARD_PASS replaced_two_images=true exact_png=true repeated_paste=true file_unlinked=true app_copy_restored=true scope=private_wayland");
     Ok(())
 }

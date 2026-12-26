@@ -53,6 +53,8 @@ pub struct NativeSession {
     shm_cache:Vec<(WlSurface,Rect,(i32,i32))>,
     shm_epoch:u64,
     cached_shm_surfaces:usize,
+    top_atlas:Vec<u8>,top_cache:Vec<(WlSurface,Rect,(i32,i32))>,
+    top_rect:Option<Rect>,top_epoch:u64,top_generation:u64,top_surfaces:usize,
     pub copied: u64,
     pub presented: u64,
     pub windows: usize,
@@ -61,6 +63,90 @@ pub struct NativeSession {
     dma_windows:Vec<DmaWindow>,
     decorations:Vec<Decoration>,
 }
+fn copy_shm_surface(atlas:&mut [u8],width:usize,height:usize,root:&WlSurface,clip:Rect,offset:(i32,i32))->usize {
+    with_renderer_surface_state(root, |state| {
+                let Some(buffer) = state.buffer() else {
+                    return 0;
+                };
+                // This first native adapter supports normal scale=1 shm top-level buffers.
+                // Unsupported transforms are never guessed or treated as a valid client.
+                if state.buffer_scale() != 1 || state.buffer_transform() != Transform::Normal {
+                    return 0;
+                }
+                with_buffer_contents(buffer, |ptr, len, d| {
+                    let format = match d.format {
+                        wl_shm::Format::Argb8888 => true,
+                        wl_shm::Format::Xrgb8888 => false,
+                        _ => return 0,
+                    };
+                    let (Ok(w), Ok(h), Ok(stride), Ok(off)) = (
+                        usize::try_from(d.width),
+                        usize::try_from(d.height),
+                        usize::try_from(d.stride),
+                        usize::try_from(d.offset),
+                    ) else {
+                        return 0;
+                    };
+                    if w == 0
+                        || h == 0
+                        || w > 4096
+                        || h > 4096
+                        || stride < w * 4
+                        || off
+                            .checked_add((h - 1) * stride)
+                            .and_then(|x| x.checked_add(w * 4))
+                            .is_none_or(|end| end > len)
+                    {
+                        return 0;
+                    }
+                    // Shared pool may be mutated by a client; never build a Rust reference into it.
+                    // Copy bounded rows into our private rgba atlas; DRM images are not mapped or read.
+                    let mut row = vec![0u8; w * 4];
+                    let mut copied = 0;
+                    for y in 0..h {
+                        let dy = offset.1.saturating_add(y as i32);
+                        if dy < clip.y() as i32
+                            || dy >= (clip.y() + clip.height()) as i32
+                            || dy < 0
+                            || dy >= height as i32
+                        {
+                            continue;
+                        }
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                ptr.add(off + y * stride),
+                                row.as_mut_ptr(),
+                                w * 4,
+                            )
+                        }
+                        for (x, src) in row.chunks_exact(4).enumerate() {
+                            let dx = offset.0.saturating_add(x as i32);
+                            if dx < clip.x() as i32
+                                || dx >= (clip.x() + clip.width()) as i32
+                                || dx < 0
+                                || dx >= width as i32
+                            {
+                                continue;
+                            }
+                            let a = if format { src[3] } else { 255 };
+                            let i = (dy as usize * width + dx as usize) * 4;
+                            let dst = &mut atlas[i..i + 4];
+                            let inv = 255 - u32::from(a);
+                            for (k, v) in [src[2], src[1], src[0]].into_iter().enumerate() {
+                                dst[k] = (u32::from(v.min(a)) + u32::from(dst[k]) * inv / 255)
+                                    .min(255) as u8
+                            }
+                            dst[3] = (u32::from(a) + u32::from(dst[3]) * inv / 255).min(255) as u8;
+                            copied += 1;
+                        }
+                    }
+                    copied
+                })
+                .unwrap_or(0)
+            })
+            .unwrap_or(0)
+}
+
 impl NativeSession {
     pub fn new(runtime: &Path) -> Result<Self> { Self::new_with_refresh(runtime,60_000) }
     pub fn new_with_refresh(runtime: &Path, refresh:i32) -> Result<Self> { Self::new_with_mode(runtime,WIDTH as u32,HEIGHT as u32,refresh) }
@@ -163,6 +249,7 @@ impl NativeSession {
             generation: 0,
             atlas_generation:0,atlas_rebuilds:0,atlas_skips:0,
             shm_cache:Vec::new(),shm_epoch:0,cached_shm_surfaces:0,
+            top_atlas:Vec::new(),top_cache:Vec::new(),top_rect:None,top_epoch:0,top_generation:0,top_surfaces:0,
             copied: 0,
             presented: 0,
             windows: 0,
@@ -330,6 +417,17 @@ impl NativeSession {
             .route_input(event, self.started.elapsed().as_millis() as u32);
         accepted
     }
+    /// Publish the exact just-saved composed frame, independent of client focus.
+    pub fn screenshot_to_clipboard(&mut self,file:std::fs::File)->Result<()> {
+        let screenshot=super::capture_clipboard::Screenshot::new(file)?;
+        #[cfg(feature="xwayland")]
+        self.state.screenshot_x11_offer();
+        smithay::wayland::selection::data_device::set_data_device_selection(
+            &self.state.display_handle,&self.state.seat,vec![super::capture_clipboard::PNG.into()],
+            super::capture_clipboard::Selection::Screenshot(screenshot));
+        eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_READY mime=image/png");
+        Ok(())
+    }
     pub fn switch(&mut self, n: u8) {
         if let Ok(ws) = ultra_compositor_core::Workspace::new(n + 1) {
             if self.state.policy.active() != ws {
@@ -405,6 +503,48 @@ impl NativeSession {
     }
     pub fn workspace(&self) -> u8 {
         self.state.policy.active().number() - 1
+    }
+    pub fn top_layer_atlas(&self)->Option<(&[u8],u64,Rect)>{
+        self.top_rect.filter(|_|self.top_surfaces>0).map(|r|(&self.top_atlas[..],self.top_generation,r))
+    }
+    pub fn top_layer_rects(&self)->impl Iterator<Item=Rect>+'_ {self.top_cache.iter().filter(|_|self.top_surfaces>0).map(|(_,r,_)|*r)}
+    pub fn has_shm_clients(&self)->bool {self.cached_shm_surfaces>0}
+    fn compose_top_layers(&mut self){
+        let mut layers=Vec::new();
+        {
+            let map=layer_map_for_output(&self.output);
+            for level in [Layer::Top,Layer::Overlay]{
+                for l in map.layers().filter(|l|l.layer()==level){
+                    let Some(geo)=map.layer_geometry(l)else{continue};
+                    let root=l.layer_surface().wl_surface().clone();
+                    let size=with_renderer_surface_state(&root,|st|{
+                        if st.buffer_scale()!=1||st.buffer_transform()!=Transform::Normal{return None;}
+                        with_buffer_contents(st.buffer()?,|_,_,d|{
+                            (matches!(d.format,wl_shm::Format::Argb8888|wl_shm::Format::Xrgb8888)&&d.width>0&&d.height>0&&d.width<=4096&&d.height<=4096).then_some((d.width,d.height))
+                        }).ok().flatten()
+                    }).flatten();
+                    let Some((w,h))=size else{continue};
+                    let x0=geo.loc.x.max(0);let y0=geo.loc.y.max(0);
+                    let x1=geo.loc.x.saturating_add(w.min(geo.size.w)).min(self.width as i32);
+                    let y1=geo.loc.y.saturating_add(h.min(geo.size.h)).min(self.height as i32);
+                    if x1>x0&&y1>y0{if let Ok(rect)=Rect::new(x0 as u32,y0 as u32,(x1-x0) as u32,(y1-y0) as u32){layers.push((root,rect,(geo.loc.x,geo.loc.y)));}}
+                }
+            }
+        }
+        if layers.is_empty(){self.top_atlas.fill(0);self.top_atlas=Vec::new();self.top_cache.clear();self.top_rect=None;self.top_surfaces=0;return;}
+        if layers==self.top_cache&&self.top_epoch==self.state.shm_epoch{self.surfaces+=self.top_surfaces;return;}
+        let x0=layers.iter().map(|(_,r,_)|r.x()).min().unwrap();let y0=layers.iter().map(|(_,r,_)|r.y()).min().unwrap();
+        let x1=layers.iter().map(|(_,r,_)|r.x()+r.width()).max().unwrap();let y1=layers.iter().map(|(_,r,_)|r.y()+r.height()).max().unwrap();
+        let bounds=Rect::new(x0,y0,x1-x0,y1-y0).unwrap();
+        let w=bounds.width() as usize;let h=bounds.height() as usize;
+        self.top_atlas.fill(0);self.top_atlas=vec![0;w*h*4];
+        self.top_rect=Some(bounds);self.top_generation=self.top_generation.saturating_add(1);self.top_surfaces=0;self.top_epoch=self.state.shm_epoch;
+        for (root,r,offset) in &layers{
+            let clip=Rect::new(r.x()-x0,r.y()-y0,r.width(),r.height()).unwrap();
+            let copied=copy_shm_surface(&mut self.top_atlas,w,h,root,clip,(offset.0-x0 as i32,offset.1-y0 as i32));
+            if copied>0{self.top_surfaces+=1;self.copied=self.copied.saturating_add(copied as u64);}
+        }
+        self.surfaces+=self.top_surfaces;self.top_cache=layers;
     }
     pub fn atlas(&self) -> &[u8] {
         &self.atlas
@@ -496,6 +636,7 @@ impl NativeSession {
         // An accelerated client may commit at display frequency while GTK
         // windows are unchanged. Reuse their cached pixels/texture instead of
         // copying and uploading a full 3.5 MiB atlas for every GPU commit.
+        self.compose_top_layers();
         let cache_dirty=shm!=self.shm_cache||(!shm.is_empty()&&self.shm_epoch!=self.state.shm_epoch);
         if !cache_dirty {
             self.atlas_skips=self.atlas_skips.saturating_add(1);
@@ -508,87 +649,7 @@ impl NativeSession {
         self.atlas_rebuilds=self.atlas_rebuilds.saturating_add(1);
         self.cached_shm_surfaces=0;
         for (root,clip,offset) in &shm {
-            let copied = with_renderer_surface_state(root, |state| {
-                let Some(buffer) = state.buffer() else {
-                    return 0;
-                };
-                // This first native adapter supports normal scale=1 shm top-level buffers.
-                // Unsupported transforms are never guessed or treated as a valid client.
-                if state.buffer_scale() != 1 || state.buffer_transform() != Transform::Normal {
-                    return 0;
-                }
-                with_buffer_contents(buffer, |ptr, len, d| {
-                    let format = match d.format {
-                        wl_shm::Format::Argb8888 => true,
-                        wl_shm::Format::Xrgb8888 => false,
-                        _ => return 0,
-                    };
-                    let (Ok(w), Ok(h), Ok(stride), Ok(off)) = (
-                        usize::try_from(d.width),
-                        usize::try_from(d.height),
-                        usize::try_from(d.stride),
-                        usize::try_from(d.offset),
-                    ) else {
-                        return 0;
-                    };
-                    if w == 0
-                        || h == 0
-                        || w > 4096
-                        || h > 4096
-                        || stride < w * 4
-                        || off
-                            .checked_add((h - 1) * stride)
-                            .and_then(|x| x.checked_add(w * 4))
-                            .is_none_or(|end| end > len)
-                    {
-                        return 0;
-                    }
-                    // Shared pool may be mutated by a client; never build a Rust reference into it.
-                    // Copy bounded rows into our private rgba atlas; DRM images are not mapped or read.
-                    let mut row = vec![0u8; w * 4];
-                    let mut copied = 0;
-                    for y in 0..h {
-                        let dy = offset.1.saturating_add(y as i32);
-                        if dy < clip.y() as i32
-                            || dy >= (clip.y() + clip.height()) as i32
-                            || dy < 0
-                            || dy >= self.height as i32
-                        {
-                            continue;
-                        }
-                        unsafe {
-                            std::ptr::copy_nonoverlapping(
-                                ptr.add(off + y * stride),
-                                row.as_mut_ptr(),
-                                w * 4,
-                            )
-                        }
-                        for (x, src) in row.chunks_exact(4).enumerate() {
-                            let dx = offset.0.saturating_add(x as i32);
-                            if dx < clip.x() as i32
-                                || dx >= (clip.x() + clip.width()) as i32
-                                || dx < 0
-                                || dx >= self.width as i32
-                            {
-                                continue;
-                            }
-                            let a = if format { src[3] } else { 255 };
-                            let i = (dy as usize * self.width + dx as usize) * 4;
-                            let dst = &mut self.atlas[i..i + 4];
-                            let inv = 255 - u32::from(a);
-                            for (k, v) in [src[2], src[1], src[0]].into_iter().enumerate() {
-                                dst[k] = (u32::from(v.min(a)) + u32::from(dst[k]) * inv / 255)
-                                    .min(255) as u8
-                            }
-                            dst[3] = (u32::from(a) + u32::from(dst[3]) * inv / 255).min(255) as u8;
-                            copied += 1;
-                        }
-                    }
-                    copied
-                })
-                .unwrap_or(0)
-            })
-            .unwrap_or(0);
+            let copied=copy_shm_surface(&mut self.atlas,self.width,self.height,root,*clip,*offset);
             if copied > 0 {
                 self.surfaces += 1;
                 self.cached_shm_surfaces+=1;
@@ -608,6 +669,7 @@ impl NativeSession {
                 |_, _| Some(self.output.clone()),
             );
         }
+        for l in layer_map_for_output(&self.output).layers(){l.send_frame(&self.output,self.started.elapsed(),Some(Duration::ZERO),|_,_|Some(self.output.clone()));}
         if let CursorImageStatus::Surface(cursor)=&self.state.cursor_image {
             smithay::desktop::utils::send_frames_surface_tree(cursor,&self.output,self.started.elapsed(),Some(Duration::ZERO),|_,_|Some(self.output.clone()));
         }

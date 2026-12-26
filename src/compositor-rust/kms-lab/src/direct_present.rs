@@ -212,6 +212,7 @@ pub fn loop_frames(
     let mut active=Timing::default();let mut kms_wait=Timing::default();
     let mut idle_gaps=0u64;let mut late_active=0u64;
     let mut interval_window=Timing::default();let mut window_time=Instant::now();let mut window_flips=0u64;
+    let mut window_late=0u64;let mut window_idle_or_slow=0u64;
     let exact_mhz=crate::mode_refresh_millihz(mode);
     let period_us=1_000_000_000/u64::from(exact_mhz.max(1));
     while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d|Instant::now()<d) {
@@ -244,16 +245,16 @@ pub fn loop_frames(
                 let now=Instant::now();
                 if let Some(previous)=last_flip {
                     let us=now.duration_since(previous).as_micros().min(u64::MAX as u128) as u64;
-                    if us>3*period_us{idle_gaps+=1;}else{
+                    if us>3*period_us{idle_gaps+=1;window_idle_or_slow+=1;}else{
                         active.record_us(us);interval_window.record_us(us);
-                        if us>period_us.saturating_mul(3)/2{late_active+=1;}
+                        if us>period_us.saturating_mul(3)/2{late_active+=1;window_late+=1;}
                     }
                 }
                 last_flip=Some(now);window_flips+=1;
                 if hold_ms==0&&window_time.elapsed()>=Duration::from_secs(5){
                     let wall=window_time.elapsed().as_secs_f64();
-                    println!("GRAFITO_FRAME_WINDOW native_millihz={exact_mhz} flips={window_flips} wall_fps={:.2} active_p95_ms={:?} scope=host_completed_flips",window_flips as f64/wall,interval_window.percentile_ms(95));
-                    window_time=now;window_flips=0;interval_window=Timing::default();
+                    println!("GRAFITO_FRAME_WINDOW native_millihz={exact_mhz} flips={window_flips} wall_fps={:.2} active_p95_ms={:?} active_intervals={} active_late_intervals={window_late} idle_or_slow_gaps={window_idle_or_slow} interval_max_us={} scope=host_completed_flips",window_flips as f64/wall,interval_window.percentile_ms(95),interval_window.count,interval_window.max_us);
+                    window_time=now;window_flips=0;interval_window=Timing::default();window_late=0;window_idle_or_slow=0;
                 }
             }
             Step::Flip => return Err("flip requires two framebuffers".into()),

@@ -82,8 +82,15 @@ impl Drop for HistoryWatcher {
 }
 
 /// Only the explicitly allowed applications, no shell interpolation or execution of arbitrary paths.
-pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
+pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,notifications:Option<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
     #[cfg(feature="xwayland")] steam:Option<App>,
+}
+fn notification_start()->Option<App>{
+    let config="/etc/ultra/mako.conf";
+    if !Path::new("/usr/bin/mako").is_file()||!Path::new(config).is_file()||std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none(){eprintln!("GRAFITO_NOTIFICATIONS_UNAVAILABLE");return None;}
+    match owned_spawn(Command::new("/usr/bin/mako").arg("--config").arg(config).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())){
+        Ok(a)=>{println!("GRAFITO_NOTIFICATIONS_STARTED scope=session");Some(a)},Err(e)=>{eprintln!("GRAFITO_NOTIFICATIONS_START_FAIL {e}");None}
+    }
 }
 fn audio_start()->Vec<App>{
     let mut children=Vec::new();
@@ -168,11 +175,12 @@ impl AppSet{
     pub fn new(mode:String,modes:String,accelerated:bool,persistent:bool)->Res<Self>{
         let audio=if persistent{audio_start()}else{vec![]};
         let history=if persistent{HistoryWatcher::start()}else{None};
+        let notifications=if persistent{notification_start()}else{None};
         let actions=if persistent{
             let root=PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("runtime missing")?);
             match UnixDatagram::bind(root.join("grafito-actions")).and_then(|s|{s.set_nonblocking(true)?;Ok(s)}){Ok(s)=>Some(s),Err(e)=>{eprintln!("GRAFITO_LAUNCHER_IPC_UNAVAILABLE {e}");None}}
         }else{None};
-        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,history,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
+        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,history,notifications,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
             #[cfg(feature="xwayland")] steam:None,
         })
     }
@@ -229,6 +237,7 @@ impl AppSet{
         if self.steam.as_mut().is_some_and(|a|a.finished()){self.steam=None;}
         self.children.retain_mut(|c|!c.finished());
         self.audio.retain_mut(|c|!c.finished());
+        if self.notifications.as_mut().is_some_and(|a|a.finished()){self.notifications=None;eprintln!("GRAFITO_NOTIFICATIONS_STOPPED");}
         if self.history.as_mut().is_some_and(|h|h.finished()){
             self.history=None;eprintln!("GRAFITO_HISTORY_EXITED");
         }

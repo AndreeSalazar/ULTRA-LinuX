@@ -1,0 +1,18 @@
+# Grafito region capture: review-only 0.54 candidate
+
+The current fullscreen capture now offers its exact PNG through the compositor. Region capture is a separate interaction; do not fake it by mapping Super+Shift+S to fullscreen or by launching Hyprland's slurp/grim wrapper. Grafito currently lacks required screencopy protocol.
+
+## Native implementation contract
+1. Reserve exact `SUPER|SHIFT`+S, leaving Print and Super+S unchanged. Start `RegionSelector::Armed` only for active output with transfer-src capability, no active pointer constraint, no active buttons/drag and no pending capture. Never release a game's lock just for capture. Refuse with real notification. Preserve all normal keybinds on exit.
+2. Modal input state at `Live::event`: consume selector left button, motion and Escape/right click, track release for keys already sent to client, never allow held keys to become stuck. No click/scroll/motion leaks into client or shell; suppress dock/edges and avoid pointer warp. On `SYN_DROPPED` or seat suspend/exit abort selector, reconcile pointer position and all existing forwarded releases. Ensure screenshot shortcut press/release is one-shot. Do not alter app focus.
+3. Display rectangle on top of composed desktop (Prisma post-client overlay, separate tiny scissor/geometry draw). Logical display coordinates from evdev must be normalized to physical pixel rectangle; compositor-owned visible cursor (crosshair), selection frame and clear cancel cue. Avoid layout changes. Selector overlay must disappear before capture, preferably explicitly render and copy without selector overlay in same frame; never capture dimmed preview or outline.
+4. GPU capture region directly: `Capture::new(..., region.width, region.height, format)` allocate staging for selected pixels only; `vk::BufferImageCopy.image_offset=(region.x,region.y,0)` and `.image_extent=(width,height,1)`, existing barrier/fence remains. Validate output bounds using checked arithmetic. No continuous readback, no full desktop readback for region. Use existing PNG encoder, 0600 unique filename and exact saved-file clipboard endpoint; previous selection stays intact on cancel/allocation/fence/save failure. Offer updated only after success. History watcher remains independent.
+5. On completion/Cancellation: clear modal state, restore normal shell pointer and focus from actual accepted position. Ensure one click cannot leave user in selector. Display resolution changes invalidate selection or cancel safely. No window/seat capture beyond active output.
+
+## Gates
+- Pure geometry/state test `region_geometry.rs` (5/5 local Rust tests pass): reverse drag, inclusive clipped pixel corners, minimum area, constraint/held-button refusal, Escape/overrun, one-shot and crop source pixel order.
+- Native input unit tests: exact Super+Shift+S chord, suppress selector event sequence but release previously forwarded keys; cancel implies no capture; locked pointer refuses; resync releases exactly forwarded state.
+- Native render regression: synthetic framebuffer with known quadrants; crop through Vulkan staging with nonzero offset and varied dimensions, decode PNG and assert exact expected pixels. Assert no selection overlay in capture. Existing full capture path unchanged.
+- Real isolated Wayland clipboard: successive region captures differing area and content, verify PNG IHDR dimensions and bytes, cancel preserves previous item, old history retained. Add physical drag, reverse drag, Escape, fullscreen and multiple resolutions when 0.54 is installed and user tests.
+
+Status: geometry and interaction-state prototype only, not connected to compositor or installed. 0.53 full screenshot path should be validated and released separately.

@@ -190,6 +190,8 @@ pub unsafe fn barriers(dev:&ash::Device,cmd:vk::CommandBuffer,q:u32,draws:&[Draw
 impl DrawClient{
     #[cfg(test)]
     pub fn fixture(set:vk::DescriptorSet)->Self{Self{image:vk::Image::null(),set,origin:(640,0),size:(640,360),clip:(640,0,640,360)}}
+    #[cfg(test)]
+    pub fn fixture_full(set:vk::DescriptorSet,w:u32,h:u32)->Self{Self{image:vk::Image::null(),set,origin:(0,0),size:(w as i32,h as i32),clip:(0,0,w,h)}}
     pub fn bounds(&self,w:u32,h:u32,logical_w:u32,logical_h:u32)->Option<(vk::Viewport,vk::Rect2D)>{
         if logical_w==0||logical_h==0{return None;} let sx=w as f32/logical_w as f32;let sy=h as f32/logical_h as f32;
         let (x,y,cw,ch)=self.clip;

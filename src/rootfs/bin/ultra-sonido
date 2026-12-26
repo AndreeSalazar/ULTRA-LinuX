@@ -273,10 +273,10 @@ def volume():
         return 0, False
 
 
-def status(state=None):
+def status(state=None, objects=None):
     state = state or load()
     vol, muted = volume()
-    objects = dump()
+    objects = dump() if objects is None else objects
     node = audio_node(objects, NODE)
     output = audio_node(objects, NODE+'.salida')
     actual = live_controls(node)
@@ -305,8 +305,33 @@ def status(state=None):
 
 # ---------- real output and bounded gain ----------
 def wp(*args):
-    return subprocess.run(['wpctl', *args], capture_output=True, text=True,
-                          timeout=3, check=True).stdout
+    result = subprocess.run(['wpctl', *args], capture_output=True, text=True,
+                            timeout=3, check=False)
+    if result.returncode:
+        raise ValueError('WirePlumber: '+(result.stderr.strip() or 'operacion rechazada')[:240])
+    return result.stdout
+
+
+def node_serial(props):
+    try:
+        serial = int(props.get('object.serial'))
+        return str(serial) if serial >= 0 else None
+    except (TypeError,ValueError): return None
+
+
+def audio_streams(objects):
+    found=[]
+    for obj in objects:
+        if obj.get('type') != 'PipeWire:Interface:Node': continue
+        props=(obj.get('info') or {}).get('props') or {}
+        ident=obj.get('id')
+        serial=node_serial(props)
+        if (props.get('media.class') != 'Stream/Output/Audio' or not isinstance(ident,int)
+                or serial is None or props.get('node.name') in (NODE,NODE+'.salida')): continue
+        found.append(dict(id=ident, serial=serial, name=str(props.get('node.name',''))[:120],
+            description=str(props.get('application.name') or props.get('media.name') or props.get('node.description') or 'Aplicacion de audio')[:120]))
+    return found[:64]
+
 
 
 def sinks(objects):
@@ -323,17 +348,46 @@ def sinks(objects):
         if isinstance(position, str):
             position = re.findall(r'[A-Z][A-Z0-9]*', position)
         if not isinstance(position, list): position = []
-        found.append(dict(id=ident, name=name, description=str(props.get('node.description', name))[:100],
+        found.append(dict(id=ident, serial=node_serial(props), name=name, description=str(props.get('node.description', name))[:100],
                           channels=position))
     return found
 
 
-def default_sink(available):
-    match = re.search(r'^\s*id\s+(\d+),', wp('inspect','@DEFAULT_AUDIO_SINK@'), re.M)
+def default_id():
+    match = re.search(r'^\s*id\s+(\d+)\s*[, ]', wp('inspect','@DEFAULT_AUDIO_SINK@'), re.M)
     if not match: raise ValueError('No se identifico la salida predeterminada')
-    node = next((x for x in available if x['id'] == int(match[1])), None)
-    if not node: raise ValueError('Salida predeterminada no identificada entre los dispositivos')
-    return node
+    return int(match[1])
+
+
+def default_sink(available, objects=None):
+    ident=default_id()
+    node=next((x for x in available if x['id']==ident),None)
+    if node: return node
+    # The smart filter may be the default. Resolve its actual downstream sink
+    # from links, not by selecting an arbitrary first device.
+    if objects is None: objects=dump()
+    capture=audio_node(objects,NODE)
+    output=audio_node(objects,NODE+'.salida')
+    if ident != capture.get('id') or not output:
+        raise ValueError('Salida predeterminada no identificada entre los dispositivos')
+    linked=set()
+    for obj in objects:
+        if obj.get('type')!='PipeWire:Interface:Link':continue
+        info=obj.get('info') or {}
+        if info.get('output-node-id')==output.get('id') and info.get('state') in ('active','paused'):
+            linked.add(info.get('input-node-id'))
+    candidates=[x for x in available if x['id'] in linked]
+    if len(candidates)==1:return candidates[0]
+    raise ValueError('Filtro virtual sin salida fisica unica; selecciona un dispositivo')
+
+
+def with_volume(node):
+    try:
+        volume,mute=node_volume(node)
+        return dict(node,volumen=volume,silencio=mute,disponible=True)
+    except (ValueError,OSError,subprocess.SubprocessError):
+        return dict(node,volumen=None,silencio=False,disponible=False)
+
 
 
 def node_volume(node):
@@ -360,16 +414,55 @@ def persist_master(node):
 
 
 def master_state():
-    available = sinks(dump())
-    result = dict(salidas=available, seleccionado=None, disponible=False,
-                  volumen=None, silencio=False, guardado=remembered().get('name'), hrtf_verificado=False)
+    objects=dump()
+    available=sinks(objects)
+    # Only query the default output by default. Per-node mixer queries are
+    # separate, to bound polling even with dozens of audio applications.
+    result=dict(salidas=available, aplicaciones=audio_streams(objects), seleccionado=None,
+                disponible=False, volumen=None, silencio=False, guardado=remembered().get('name'),
+                ruta='no_verificada', hrtf_verificado=False)
     try:
-        node = default_sink(available)
-        value,mute = node_volume(node)
-        result.update(seleccionado=node['name'], disponible=True, volumen=value, silencio=mute)
-    except (ValueError,OSError,subprocess.SubprocessError): pass
-    result['efectos'] = status()
+        node=default_sink(available,objects)
+        value,mute=node_volume(node)
+        result.update(seleccionado=node['name'], disponible=True, volumen=value, silencio=mute,
+                      ruta='salida_identificada')
+    except (ValueError,OSError,subprocess.SubprocessError) as exc:result['error']=str(exc)
+    result['efectos']=status(objects=objects)
     return result
+
+
+def mixer_node(kind, ident, serial):
+    try:ident=int(ident)
+    except ValueError:raise ValueError('Identificador invalido') from None
+    if kind not in ('salida','aplicacion') or not serial.isdecimal():
+        raise ValueError('Tipo o serial invalido')
+    objects=dump()
+    available=sinks(objects) if kind=='salida' else audio_streams(objects)
+    node=next((x for x in available if x['id']==ident and x['serial']==serial),None)
+    if not node:raise ValueError('Dispositivo o aplicacion ya no disponible; actualiza la lista')
+    return node
+
+
+def mixer(args):
+    if len(args)<4:raise ValueError('audio-nivel salida|aplicacion ID SERIAL estado|silencio|valor N [amplificar]')
+    kind,ident,serial,*action=args
+    node=mixer_node(kind,ident,serial)
+    ident=str(node['id'])
+    if action==['estado']:return with_volume(node)
+    if action==['silencio']:wp('set-mute',ident,'toggle')
+    elif len(action) in (2,3) and action[0]=='valor' and (len(action)==2 or action[2]=='amplificar'):
+        cap=500 if len(action)==3 else 100
+        value=float(action[1])
+        if not math.isfinite(value) or not 0<=value<=cap:
+            raise ValueError('Fuera de rango: amplificacion requiere permiso explicito')
+        wp('set-volume','-l',str(cap/100),ident,f'{value/100:.4f}')
+    else:raise ValueError('Accion invalida')
+    # Re-check identity after request; report real actual readback only.
+    node=mixer_node(kind,ident,serial)
+    result=with_volume(node)
+    if not result['disponible']:raise ValueError('Cambio no confirmado')
+    return result
+
 
 
 def select_sink(name):
@@ -392,7 +485,8 @@ def master(args):
     if args not in (['subir'],['bajar'],['silencio']) and not (
             len(args) in (2,3) and args[0]=='valor' and (len(args)==2 or args[2]=='amplificar')):
         raise ValueError('maestro subir|bajar|silencio|valor N [amplificar]')
-    node = default_sink(sinks(dump()))
+    objects=dump()
+    node = default_sink(sinks(objects),objects)
     ident = str(node['id'])
     if args == ['silencio']:
         wp('set-mute',ident,'toggle')
@@ -492,6 +586,7 @@ def main():
     elif action == 'panel': panel()
     elif action == 'estado': print(json.dumps(status()))
     elif action == 'audio-estado' and len(args)==1: print(json.dumps(master_state()))
+    elif action == 'audio-nivel': print(json.dumps(mixer(args[1:])))
     elif action == 'salida' and len(args)==2: select_sink(args[1])
     elif action == 'maestro': master(args[1:])
     elif action == 'escuchar': listen()

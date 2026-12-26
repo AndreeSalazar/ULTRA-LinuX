@@ -22,7 +22,7 @@ mark_startup() {
     last_startup=$now
 }
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == 8441004ded0027621ce6a8390ff991dbbd5fd42995ac66f3ed6cd3d2d00e8361 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == a64e84b59d5fef60b94c4d8415d17c62070d4045c06b2a23ead39390d7dc291a ]] || { echo 'SHA incorrecto'; exit 2; }
 mark_startup binary_verified
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
@@ -79,7 +79,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.52 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.53 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -160,7 +160,7 @@ else
     # Use the versioned session helper; never overwrite ultra-sonido in the stable root.
     audio_helper=$(dirname "$bin")/ultra-sonido
     [[ -f "$audio_helper" && ! -L "$audio_helper" && -x "$audio_helper" ]] || { echo 'ROJO [SONIDO]: falta helper experimental'; exit 2; }
-    [[ $(sha256sum "$audio_helper" | cut -d' ' -f1) == 077758fcce53b5ab9e73c5e4443113ea619e9fea93d4f9ba2b00ca277c8ec528 ]] || { echo 'ROJO [SONIDO]: SHA helper experimental'; exit 2; }
+    [[ $(sha256sum "$audio_helper" | cut -d' ' -f1) == 4809b997673cb7e05a2e58114116286e511085785954c8cde32ee74de35d0f15 ]] || { echo 'ROJO [SONIDO]: SHA helper experimental'; exit 2; }
     if [[ -x "$audio_helper" ]]; then
         /usr/bin/timeout 5s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" LANG=C.UTF-8 "$audio_helper" preparar 9>&- || echo 'AMARILLO [SONIDO]: se conserva configuracion existente'
     fi

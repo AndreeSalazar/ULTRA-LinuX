@@ -23,6 +23,9 @@ pub struct Draw {
     cursor_theme:crate::cursor::Theme,
     cursor_frame:grafito_wayland_lab::native::CursorFrame,
     cursor_pixels:Option<(i32,i32)>,
+    // Per scanout buffer: mesh contents belong to this Draw, not a global
+    // last cursor, because the alternate framebuffer may be a frame behind.
+    uploaded_cursor:Option<(Option<(i32,i32)>,grafito_wayland_lab::native::CursorFrame)>,
     output:(u32,u32),
     edges:(bool,bool),
     key:Option<(Shell,String)>,
@@ -93,7 +96,7 @@ impl Draw {
             count: n as u32,base_count:n as u32,decorations:Vec::new(),decor_ranges:Vec::new(),decor_changed:false,
             cursor_count: 0,
             cursor_theme:crate::cursor::Theme::new(),
-            cursor_frame:Default::default(),cursor_pixels:None,output:(w,h),
+            cursor_frame:Default::default(),cursor_pixels:None,uploaded_cursor:None,output:(w,h),
             edges:(false,false),
             key:None,rebuilds:0,cursor_updates:0,upload_bytes:0,
             scene: s,
@@ -268,6 +271,12 @@ impl Draw {
         let wall_clock=clock();
         let key=mesh_key(shell);
         let rebuild=self.decor_changed||self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
+        let cursor_pos=shell.pointer.map(|(x,y)|self.cursor_pixels.unwrap_or(((u64::from(x)*u64::from(self.output.0)/1280) as i32,(u64::from(y)*u64::from(self.output.1)/720) as i32)));
+        if !rebuild && self.uploaded_cursor.as_ref().is_some_and(|(pos,frame)|*pos==cursor_pos&&frame==&self.cursor_frame){
+            // Existing base and cursor vertices are immutable and this GPU
+            // buffer's previous submit already completed before update().
+            return Ok(());
+        }
         if rebuild {
             desktop_scene::render_shell_into(&mut self.scene,shell,None,None,&wall_clock);
             self.base_count=self.scene.vertices.len() as u32;
@@ -285,8 +294,7 @@ impl Draw {
             self.cursor_updates+=1;
         }
         let base=self.scene.vertices.len();
-        if let Some((x,y))=shell.pointer {
-            let pos=self.cursor_pixels.unwrap_or(((u64::from(x)*u64::from(self.output.0)/1280) as i32,(u64::from(y)*u64::from(self.output.1)/720) as i32));
+        if let Some(pos)=cursor_pos {
             self.cursor_theme.append(&mut self.scene.vertices,&self.cursor_frame,pos,self.output);
             // A client-controlled image must never exhaust the compositor mesh.
             if self.scene.vertices.len()>MAX_VERTICES{self.scene.vertices.truncate(base);}
@@ -306,6 +314,7 @@ impl Draw {
         self.dev.unmap_memory(self.mem);
         self.upload_bytes=self.upload_bytes.saturating_add(copied as u64);
         self.count=n as u32;
+        self.uploaded_cursor=Some((cursor_pos,self.cursor_frame.clone()));
         Ok(())
     }
     unsafe fn bind(&self, cmd: vk::CommandBuffer) {

@@ -49,6 +49,7 @@ pub struct Live {
     raw_motion:[(i32,i32);32],
     adjusted_motion:[(i32,i32);32],
     constrained:bool,
+    top_layers:Vec<ultra_compositor_core::Rect>,
 }
 impl Live {
     pub fn new() -> Self {
@@ -68,7 +69,7 @@ impl Live {
             capture: false,
             screenshot_requested:false,
             persistent:false,launches:0,extra:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
-            events: Vec::with_capacity(1024),raw_motion:[(0,0);32],adjusted_motion:[(0,0);32],constrained:false,
+            events: Vec::with_capacity(1024),raw_motion:[(0,0);32],adjusted_motion:[(0,0);32],constrained:false,top_layers:Vec::new(),
         }
     }
     pub fn set_display_size(&mut self,w:u32,h:u32){
@@ -103,6 +104,8 @@ impl Live {
             self.dirty=true;self.refresh_edges();
         }
     }
+    pub fn set_top_layer_rects(&mut self,layers:impl Iterator<Item=ultra_compositor_core::Rect>){self.top_layers.clear();self.top_layers.extend(layers.take(8));}
+    fn top_layer_hit(&self)->bool{self.top_layers.iter().any(|r|self.x>=r.x() as i32&&self.y>=r.y() as i32&&self.x<(r.x()+r.width()) as i32&&self.y<(r.y()+r.height()) as i32)}
     pub fn cursor_shell_owned(&self)->bool{self.edge_hit()}
     fn chrome_pos(&self)->(u16,u16){
         ((i64::from(self.x)*1280/i64::from(self.width)) as u16,(i64::from(self.y)*720/i64::from(self.height)) as u16)
@@ -124,7 +127,7 @@ impl Live {
     }
     fn edge_hit(&self)->bool{
         let(x,y)=self.chrome_pos();
-        !self.constrained&&((self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y)))
+        !self.constrained&&!self.top_layer_hit()&&((self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y)))
     }
     pub fn persistent(&mut self){self.persistent=true;self.set_sensitivity(150);self.shell.active=0;self.shell.panel=false;self.dirty=true;}
     pub fn capture_events(&mut self) {
@@ -217,7 +220,7 @@ impl Live {
         let mut suppress=false;
         if kind==1&&(272..=279).contains(&code){
             let mask=1u8<<(code-272);
-            if value==1&&!self.constrained&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
+            if value==1&&!self.constrained&&!self.top_layer_hit()&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
                 let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)
             })){self.edge_buttons|=mask;}
             if self.edge_buttons&mask!=0{suppress=true;if value==0{self.edge_buttons&=!mask;}}
@@ -295,6 +298,7 @@ impl Live {
                 if self.persistent {self.launches|=64;} else {self.dirty |= self.shell.dispatch(Event::TogglePanel)}
             }
             (1, 272) if value == 1 => {
+                if self.top_layer_hit(){return;}
                 let (x,y)=self.chrome_pos();
                 if self.persistent {
                     if self.constrained||self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}

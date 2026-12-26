@@ -1,0 +1,30 @@
+   Compiling grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/src-053-final/wayland-lab)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib test) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab --tests` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 1.08s
+     Running unittests src/lib.rs (/workspace/scratch/5d7a9f2ad346/buildenv/target/release/build/grafito-wayland-lab/afabf6de601acea3/out/grafito_wayland_lab-afabf6de601acea3)
+
+running 9 tests
+test x11::route_tests::acceleration_does_not_inherit_forced_software_overrides ... ok
+test xauth::tests::auth_file_private_unique_and_cleanup ... ok
+test xauth::tests::authority_is_display_specific_and_big_endian ... ok
+test xauth::tests::launch_arguments_are_bounded ... ok
+test close_worker::tests::committed_request_ignores_cancel_but_not_deadline ... ok
+test close_worker::tests::cancellation_interrupts_wait ... ok
+test close_worker::tests::deadline_on_silent_socket ... ok
+test close_worker::tests::x11_protocol_handshake_has_real_deadline ... ok
+test close_worker::tests::queue_bounded_and_deduplicated_while_peer_stalls ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s

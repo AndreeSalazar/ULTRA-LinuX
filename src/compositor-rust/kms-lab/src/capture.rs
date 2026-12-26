@@ -4,7 +4,7 @@
 use crate::Res;
 use ash::vk;
 use std::{
-    fs::{self, OpenOptions},
+    fs::{self, File, OpenOptions},
     io::{self, Write},
     os::unix::fs::OpenOptionsExt,
     path::PathBuf,
@@ -23,6 +23,7 @@ pub struct Capture {
     /// Protect against destruction if the submission's bounded wait failed.
     pub in_flight: bool,
     pub saved: bool,
+    pub clipboard_file: Option<File>,
 }
 
 impl Drop for Capture {
@@ -65,6 +66,7 @@ impl Capture {
             len,
             in_flight: false,
             saved: false,
+            clipboard_file:None,
         };
         unsafe {
             this.buffer = dev.create_buffer(
@@ -158,7 +160,7 @@ impl Capture {
         );
     }
     /// Save only when the command submission's fence signalled successfully.
-    pub fn save(&self) -> Res<PathBuf> {
+    pub fn save(&self) -> Res<(PathBuf,File)> {
         if self.in_flight {
             return Err("capture fence has not completed".into());
         }
@@ -178,6 +180,7 @@ impl Capture {
         let mut file = OpenOptions::new()
             .mode(0o600)
             .write(true)
+            .read(true)
             .create_new(true)
             .open(&path)?;
         let result = (|| -> Res<()> {
@@ -202,7 +205,7 @@ impl Capture {
             let _ = fs::remove_file(&path);
             return Err(e);
         }
-        Ok(path)
+        Ok((path,file))
     }
 }
 

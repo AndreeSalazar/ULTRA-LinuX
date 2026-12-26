@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """KMS test in snapshot-only ULTRA VM, no host GPU or storage."""
-import argparse, hashlib, json, pathlib, re, socket, subprocess, tarfile, time, struct, uuid, zlib
+import argparse, base64, hashlib, json, pathlib, re, socket, subprocess, tarfile, time, struct, uuid, zlib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
@@ -10,6 +10,8 @@ p.add_argument('--namespace-test',action='store_true'); p.add_argument('--packag
 p.add_argument('--font-test',help='Noto Color Emoji TTF verified in build; real Pango/Cairo and icon test')
 p.add_argument('--xwayland-test',action='store_true',help='Native on-demand XWayland real Xlib, auth and cleanup')
 p.add_argument('--wallpaper-test',action='store_true',help='Verify static Vulkan texture, client composition and one-time upload')
+p.add_argument('--settings-capture',action='store_true',help='Export real GTK settings atlas in isolated VM')
+p.add_argument('--audio-fixture',action='store_true',help='Real isolated PipeWire null sink, no physical audio')
 p.add_argument('--relative-test',action='store_true',help='Real relative pointer, lock and confine protocol test')
 p.add_argument('--history-test',action='store_true',help='Actual Grafito clipboard history with disposable QEMU HOME')
 p.add_argument('--transient-test',action='store_true',help='Prueba estricta de diálogos GTK encima de ventana fullscreen y maximizada')
@@ -119,6 +121,10 @@ with tarfile.open(out/'probe.tar','x') as tf:
         for src,name in [(ROOT/'scripts/probar_portapapeles_instalado.py','tmp/probar_portapapeles_instalado.py'),(ROOT/'scripts/probar_portapapeles.py','tmp/grafito-history-tests/scripts/probar_portapapeles.py'),(ROOT/'scripts/probar_portapapeles_vigilar.py','tmp/grafito-history-tests/scripts/probar_portapapeles_vigilar.py'),(ROOT/'src/rootfs/bin/ultra-portapapeles','tmp/grafito-history-tests/src/rootfs/bin/ultra-portapapeles')]:
             i=tf.gettarinfo(str(src),name);i.mode=0o644;i.uid=i.gid=0
             with src.open('rb') as f:tf.addfile(i,f)
+    if a.audio_fixture:
+        for src,name in [(ROOT/'scripts/probar_grafito_audio_pipewire_vm.sh','tmp/probar_grafito_audio_pipewire_vm.sh'),(ROOT/'src/rootfs/bin/ultra-sonido','tmp/ultra-sonido-053')]:
+            i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
     if a.relative_test:
         source=ROOT/'src/compositor-rust/wayland-lab/relative_probe.py'
         i=tf.gettarinfo(str(source),'tmp/relative_probe.py');i.mode=0o644;i.uid=i.gid=0
@@ -163,12 +169,13 @@ def wait_for(pattern,seconds=75):
             slog.write(b);slog.flush();pending+=b
         except socket.timeout:pass
     raise RuntimeError(f'timeout: {pending[-2000:]!r}')
-def cmd(s,seconds=70,check=True):
+def cmd(s,seconds=70,check=True,quiet=False):
     global seq
     seq+=1;mark=f'KMS_CMD_{seq}:'
     c.sendall((s+f"; printf '\\n{mark}%s\\n' \"$?\"\n").encode())
     b=wait_for((mark+r'\d+\r?\n').encode(),seconds)
-    t=b.decode(errors='replace').replace('\r','');report.append(t);print(t,flush=True)
+    t=b.decode(errors='replace').replace('\r','')
+    if not quiet:report.append(t);print(t,flush=True)
     if check and not re.search(mark+r'0\n',t):raise RuntimeError('guest command failed')
     return t
 try:
@@ -235,6 +242,11 @@ test "$ok" = 1
             guest="set -eu; sed 's|@GRAFITO_ASSET_DIR@|/tmp/grafito-font-assets|g' /tmp/grafito-fonts.conf.in > /tmp/grafito-fonts.conf; chmod 644 /tmp/grafito-fonts.conf; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp FONTCONFIG_FILE=/tmp/grafito-fonts.conf /usr/bin/python /tmp/font_probe.py"
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),60)
             assert 'GRAFITO_EMOJI_FONT_PASS cases=5 spanish=true fallback=true' in t
+        if a.audio_fixture:
+            audio_guest='GRAFITO_AUDIO_FIXTURE_VM=1 GRAFITO_AUDIO_HELPER=/tmp/ultra-sonido-053 /usr/bin/bash /tmp/probar_grafito_audio_pipewire_vm.sh'
+            audio_result=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(audio_guest),100,check=False)
+            if 'GRAFITO_AUDIO_PIPEWIRE_SKIP' not in audio_result:
+                assert 'GRAFITO_AUDIO_PIPEWIRE_PASS real_null_sink=true manual_500=true master_cap=true mute=true no_playback=true' in audio_result
         if a.xwayland_test:
             cmd("ultra-entrar /usr/bin/bash -c 'command -v Xwayland; test ! -e /tmp/.X11-unix/X90; test ! -e /tmp/.X90-lock; install -d -m 1777 -o 0 -g 0 /tmp/.X11-unix'")
         if native:
@@ -246,8 +258,19 @@ test "$ok" = 1
                 unit=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(history),70)
                 assert 'Ran 9 tests' in unit and 'Ran 3 tests' in unit and not 'skipped=' in unit
                 guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_TEST_HISTORY=1 GRAFITO_TEST_CLIENT_DIR=/tmp')
+            if a.settings_capture:guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-shot.png GRAFITO_TEST_CLIENT_DIR=/tmp')
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),150 if a.history_test else 120)
+            if a.settings_capture:
+                assert 'GRAFITO_SETTINGS_ATLAS_PASS' in t
+                code="import base64,zlib,pathlib; p=pathlib.Path('/tmp/grafito-settings-shot.png'); assert p.stat().st_size<5*1024*1024; print('GRAFITO_PNG:'+base64.b64encode(zlib.compress(p.read_bytes(),9)).decode())"
+                encoded=cmd("ultra-entrar /usr/bin/python -c "+shlex.quote(code),120,quiet=True)
+                m=re.search(r'GRAFITO_PNG:([A-Za-z0-9+/=]+)',encoded);assert m
+                raw=zlib.decompress(base64.b64decode(m[1],validate=True));assert raw.startswith(b'\x89PNG\r\n\x1a\n') and len(raw)<5*1024*1024
+                (out/'settings-gtk.png').write_bytes(raw);print('GRAFITO_SETTINGS_PNG_EXPORTED',flush=True)
             if a.history_test:assert 'GRAFITO_HISTORY_REAL_PASS text_png=true pins=true pause=true permissions=true two_watchers_reaped=true scope=private_qemu_home' in t
+            assert 'GRAFITO_SCREENSHOT_CLIPBOARD_PASS replaced_two_images=true exact_png=true repeated_paste=true file_unlinked=true app_copy_restored=true scope=private_wayland' in t
+            assert 'GRAFITO_REAL_NOTIFICATION_PASS dbus=true layer=true alpha=true crop=true dismissed=true' in t
+            assert 'GRAFITO_OPAQUE_COVER_PASS' in t and 'GRAFITO_CURSOR_STABLE_PASS' in t
             m=re.search(r'GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=(\d+)(?: vertices=(\d+))?\s*$',t,re.M)
             # Legacy procedural cursor had six vertices. The theme path reports its actual
             # vertex count; the Rust test already asserts cursor-only update and exact delta.
@@ -255,7 +278,7 @@ test "$ok" = 1
             if a.wallpaper_test:
                 assert t.count('GRAFITO_WALLPAPER_UPLOAD_PASS uploads=1 staging_released=true cpu_pixels_released=true')==1 and 'GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true' in t
             if a.xwayland_test:assert 'GRAFITO_EXPLORER_GAME_PASS fullscreen_preserved=true visible_after_release=true cleanup=true' in t
-            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{(7 if a.xwayland_test else 5 if a.transient_test else 4)+int(a.relative_test)} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{(7 if a.xwayland_test else 5 if a.transient_test else 4)+int(a.relative_test)+2} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
             if a.relative_test:
                 assert 'GRAFITO_RELATIVE_POINTER_PASS mode=lock raw_before_clamp=true focus_release=true' in t
                 assert 'GRAFITO_RELATIVE_POINTER_PASS mode=confine raw_before_clamp=true focus_release=true' in t

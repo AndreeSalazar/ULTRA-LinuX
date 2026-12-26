@@ -41,20 +41,20 @@ def real_window(title):
 def settings():
     import re, threading, queue
     win,outer=real_window("Grafito / Configuración")
-    win.set_default_size(980,650)
+    win.set_default_size(1020,720)
     win.get_style_context().add_class("grafito-settings")
     outer.get_children()[0].get_style_context().add_class("gs-titlebar")
     theme=Gtk.CssProvider()
     theme.load_from_data(b"""
-    window.grafito-settings {background:#10151d;color:#eef3fa;font-family:system-ui,sans-serif;font-size:14px;}
-    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#10151d;}
+    window.grafito-settings {background:#0b1018;color:#eef3fa;font-family:sans-serif;font-size:15px;}
+    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#0b1018;}
     .grafito-settings label {color:#e9eef6;}
-    .grafito-settings .gs-titlebar {padding:2px;}
+    .grafito-settings .gs-titlebar {padding:8px 12px;background:#111925;border:1px solid #253346;border-radius:12px;}
     .grafito-settings .gs-titlebar label {font-weight:700;font-size:14px;}
-    .grafito-settings .gs-heading {font-size:28px;font-weight:700;}
+    .grafito-settings .gs-heading {font-size:32px;font-weight:700;}
     .grafito-settings .gs-kicker {color:#68d4dc;font-size:11px;font-weight:700;}
     .grafito-settings .gs-muted {color:#a4b1c0;font-size:13px;}
-    .grafito-settings .gs-card {background:#171e27;border:1px solid #303a46;border-radius:14px;padding:17px;}
+    .grafito-settings .gs-card {background:#151d29;border:1px solid #2a3a4d;border-radius:18px;padding:20px;}
     .grafito-settings .gs-section {font-weight:700;font-size:17px;}
     .grafito-settings button {background-image:none;background:#232c37;color:#edf5fa;border:1px solid #384758;border-radius:8px;padding:7px 12px;box-shadow:none;text-shadow:none;}
     .grafito-settings button:hover {background:#314555;border-color:#6599a7;}
@@ -63,7 +63,14 @@ def settings():
     .grafito-settings button.grafito-window-close:hover {background:#58323b;}
     .grafito-settings button.gs-selected label,.grafito-settings button.gs-primary label {color:#f5ffff;font-weight:700;}
     .grafito-settings button:disabled {opacity:.42;}
-    .grafito-settings .gs-nav button {background:transparent;border-color:transparent;padding:13px;}
+    .grafito-settings .gs-nav {background:#101824;border:1px solid #25344a;border-radius:16px;padding:14px;}
+    .grafito-settings .gs-nav button {background:transparent;border-color:transparent;padding:13px 12px;}
+    .grafito-settings .gs-chip {color:#91d9e0;font-size:12px;font-weight:700;background:#152d36;border:1px solid #284b57;border-radius:10px;padding:8px;}
+    .grafito-settings .gs-mini-value {font-size:16px;font-weight:700;color:#b5f4fb;}
+    .grafito-settings .gs-critical {background:#332631;border-color:#754256;color:#ffddbd;}
+    .grafito-settings .gs-critical:hover {background:#503344;border-color:#bb7d8a;}
+    .grafito-settings .gs-row {background:#11202e;border:1px solid #294054;border-radius:10px;padding:10px;}
+    .grafito-settings .gs-nav button label {font-weight:600;}
     .grafito-settings .gs-nav button.gs-selected {background:#20343d;border-color:#427983;}
     .grafito-settings .gs-nav button label {color:#c8d4e3;}
     .grafito-settings .gs-nav button.gs-selected label {color:#c7fbff;}
@@ -107,12 +114,12 @@ def settings():
         add(box,g);return found
     scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.AUTOMATIC)
     outer.pack_start(scroll,True,True,0)
-    shell=Gtk.Box(spacing=24);shell.set_halign(Gtk.Align.CENTER);shell.set_valign(Gtk.Align.START)
+    shell=Gtk.Box(spacing=24);shell.set_halign(Gtk.Align.FILL);shell.set_valign(Gtk.Align.START)
     shell.set_border_width(20);scroll.add(shell)
-    nav=styled(col(8),"gs-nav");nav.set_size_request(166,-1);shell.pack_start(nav,False,False,0)
-    add(nav,text("ULTRA / GRAFITO","gs-kicker"));add(nav,text("Control","gs-section"))
+    nav=styled(col(10),"gs-nav");nav.set_size_request(205,-1);nav.set_valign(Gtk.Align.START);shell.pack_start(nav,False,False,0)
+    add(nav,text("ULTRA  /  GRAFITO","gs-kicker"));add(nav,text("Centro de control","gs-section"));add(nav,text("Tu escritorio. Tus ajustes.","gs-muted"))
     stack=Gtk.Stack();stack.set_transition_type(Gtk.StackTransitionType.NONE);stack.set_hhomogeneous(False);stack.set_vhomogeneous(False)
-    stack.set_size_request(535,-1);shell.pack_start(stack,False,False,0)
+    stack.set_size_request(560,-1);stack.set_hexpand(True);shell.pack_start(stack,True,True,0)
     tabs={}
     def select(name):
         stack.set_visible_child_name(name)
@@ -121,22 +128,32 @@ def settings():
     for name,title,sub in [
         ("display","Pantalla","Resolucion, frecuencia y presentación"),
         ("look","Apariencia","Personaliza el material y el acento"),
-        ("audio","Audio","Control de salida real de PipeWire"),
+        ("audio","Sonido","Mezclador profesional y salida real PipeWire"),
+        ("notifications","Notificaciones","Prueba y consulta los avisos de las aplicaciones"),
         ("pointer","Ratón","Sensibilidad del puntero y precisión física"),
         ("help","Atajos","Acciones de escritorio y ventanas")]:
         page=col(16);add(page,text(title,"gs-heading"));add(page,text(sub,"gs-muted"))
         stack.add_named(page,name);pages[name]=page
-        tabs[name]=add(nav,button(title,lambda _,k=name:select(k)))
-    add(nav,text("VULKAN  /  DRM-KMS","gs-kicker"))
+        tabs[name]=add(nav,button(title,lambda _,k=name:select(k)));tabs[name].get_child().set_xalign(0)
+    add(nav,text("VULKAN  /  DRM-KMS","gs-chip"))
     def responsive(_,allocation):
         # Vertically stack navigation when a tiled window is narrow.
-        narrow=allocation.width<790
+        narrow=allocation.width<850
         orientation=Gtk.Orientation.VERTICAL if narrow else Gtk.Orientation.HORIZONTAL
         if shell.get_orientation()!=orientation:shell.set_orientation(orientation)
-        width=420 if narrow else 535
+        width=375 if narrow else 560
         if stack.get_size_request()[0]!=width:stack.set_size_request(width,-1)
     scroll.connect("size-allocate",responsive)
     config=Path.home()/".config"
+    notice=card(pages["notifications"],"Avisos del escritorio","Comprueba que una notificación real alcance el escritorio.")
+    notice_result=add(notice,text("Todavía no se ha enviado una prueba.","gs-muted"))
+    def test_notice(_):
+        try:
+            subprocess.Popen(["/usr/bin/notify-send","-a","Grafito","Grafito","Las notificaciones del escritorio funcionan."],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            notice_result.set_text("Prueba enviada. Debe aparecer un aviso en pantalla; si no aparece, revisa el informe de sesión.")
+        except OSError as exc:notice_result.set_text("No se pudo iniciar notify-send: "+str(exc))
+    add(notice,button("Enviar notificación de prueba",test_notice,"gs-primary"))
+    add(notice,text("No se concede permiso a aplicaciones ni se desactivan avisos del sistema desde esta prueba.","gs-muted"))
     def atomic(path,value,prefix):
         path.parent.mkdir(mode=0o700,exist_ok=True)
         name=None
@@ -160,12 +177,13 @@ def settings():
     display=pages["display"]
     physical=card(display,"Señal activa","Modo físico del conector. Las aplicaciones usan la resolución física.")
     add(physical,text(actual+" Hz","gs-value"))
-    choices=card(display,"Modo de video","Elige una resolución y su frecuencia. El cambio se aplica en la próxima sesión.")
+    choices=card(display,"Modo de video","Elige resolución y frecuencia. Se guardan automáticamente para la próxima sesión.")
     add(choices,text("RESOLUCIÓN","gs-kicker"))
-    rates=col(8);rate_buttons={};res_buttons={}
+    rates=col(8);rate_buttons={};res_buttons={};mode_ready=[False]
     def rate_selected(mode):
         selected[0]=mode
         for k,b in rate_buttons.items():mark(b,k==mode)
+        if mode_ready[0]:save_mode(None)
     def resolution_selected(res):
         for k,b in res_buttons.items():mark(b,k==res)
         for child in rates.get_children():rates.remove(child)
@@ -186,8 +204,13 @@ def settings():
             atomic(config/"grafito-display-mode",selected[0]+"\n",".grafito-mode-")
             status.set_text("Guardado: "+selected[0]+" Hz. Sal con Super+Shift+M y vuelve a Grafito.")
         except OSError as exc:status.set_text("No se pudo guardar: "+str(exc))
-    save_button=add(choices,button("Guardar modo",save_mode,"gs-primary"));save_button.set_halign(Gtk.Align.START)
-    if modes:resolution_selected(selected[0].split("@")[0])
+    def restore_active(_):
+        if actual in modes:
+            selected[0]=actual;resolution_selected(actual.split("@")[0])
+    save_button=add(choices,button("Volver al modo activo",restore_active));save_button.set_halign(Gtk.Align.START)
+    if modes:
+        resolution_selected(selected[0].split("@")[0]);mode_ready[0]=True
+        save_button.set_sensitive(actual in modes)
     else:save_button.set_sensitive(False);status.set_text("No se encontraron modos para este conector.")
     x11=card(display,"Juegos XWayland","Automático intenta DRI3/Present con DMA-BUF y vuelve a software si el arranque no es compatible. Experimental; no garantiza FPS.")
     xcfg=config/"grafito-xwayland-mode"
@@ -293,10 +316,19 @@ def settings():
     scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);scale.set_draw_value(False);scale.set_hexpand(True)
     add(output,scale);scale.set_sensitive(False)
     state={"closed":False,"updating":False,"busy":False,"timer":0,"available":False,"actual":0.0}
-    boost=Gtk.CheckButton(label="Permitir amplificación hasta 500 %");add(output,boost)
+    boost=Gtk.CheckButton(label="Amplificación profesional (hasta 500 %)");add(output,boost)
+    boost.set_sensitive(False)
+    add(output,text("MODO NORMAL · 0–100 %", "gs-chip"))
     add(output,text("Más de 100 % puede distorsionar o producir un volumen peligroso. Actívalo solo si lo necesitas.","gs-warning"))
     mute=add(output,button("Silenciar / restaurar"));mute.set_halign(Gtk.Align.START);mute.set_sensitive(False)
     info=add(output,text("Los ajustes se aplican a la salida de audio real.","gs-muted"))
+    mixer=card(pages["audio"],"Mezclador de aplicaciones", "Controla un flujo o una salida real; los elementos se actualizan mientras están activos.")
+    mix_selector=Gtk.ComboBoxText();add(mixer,mix_selector);mix_selector.set_sensitive(False)
+    mix_value=add(mixer,text("Selecciona una aplicación", "gs-mini-value"))
+    mix_scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);mix_scale.set_draw_value(False);mix_scale.set_hexpand(True);mix_scale.set_sensitive(False);add(mixer,mix_scale)
+    mix_mute=add(mixer,button("Silenciar / restaurar flujo"));mix_mute.set_sensitive(False);mix_mute.set_halign(Gtk.Align.START)
+    mix_info=add(mixer,text("Los flujos aparecen cuando reproducen audio.","gs-muted"))
+    state.update(mix_target=None,mix_entries={},mix_actual=0.0,mix_timer=0,mix_available=False)
     effects=card(pages["audio"],"Efectos PipeWire","Ecualizador real y espacio estereo; no HRTF simulado")
     effect_status=add(effects,text("Consultando filtro.","gs-muted"))
     profiles=Gtk.ComboBoxText();add(effects,profiles)
@@ -315,7 +347,7 @@ def settings():
         name=text(title);name.set_size_request(178,-1);row.pack_start(name,False,False,0)
         control=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,lo,hi,1)
         control.set_draw_value(False);control.set_hexpand(True);control.set_sensitive(False)
-        value=text("0"+unit,"gs-value");value.set_size_request(64,-1)
+        value=text("0"+unit,"gs-mini-value");value.set_size_request(64,-1)
         row.pack_start(control,True,True,0);row.pack_end(value,False,False,0);add(effects,row)
         controls[key]=(control,value,unit)
     apply_eq=add(effects,button("Aplicar ecualizador"));apply_eq.set_sensitive(False)
@@ -329,8 +361,9 @@ def settings():
         if error:
             info.set_text(error)
             state["available"]=False
-            scale.set_sensitive(False);mute.set_sensitive(False);selector.set_sensitive(False);profiles.set_sensitive(False)
+            scale.set_sensitive(False);mute.set_sensitive(False);boost.set_sensitive(False);selector.set_sensitive(False);profiles.set_sensitive(False)
             effect_toggle.set_sensitive(False);apply_eq.set_sensitive(False)
+            mix_selector.set_sensitive(False);mix_scale.set_sensitive(False);mix_mute.set_sensitive(False);state["mix_available"]=False
             for control,_,_ in controls.values():control.set_sensitive(False)
             return False
         state["updating"]=True
@@ -343,7 +376,7 @@ def settings():
         selector.set_sensitive(bool(data["salidas"]))
         available=data["disponible"]
         state["available"]=available
-        scale.set_sensitive(available);mute.set_sensitive(available)
+        scale.set_sensitive(available);mute.set_sensitive(available);boost.set_sensitive(available)
         if available:
             value,muted=data["volumen"],data["silencio"]
             state["actual"]=value
@@ -352,6 +385,32 @@ def settings():
             info.set_text("Salida real; el limitador del filtro no protege la amplificacion del dispositivo." if value>100 else "Salida real PipeWire; WirePlumber conserva sus perfiles.")
         else:
             audio.set_text("Nivel no disponible");info.set_text("Selecciona una salida disponible.")
+        entries={}
+        for kind,source,label in [("aplicacion",data.get("aplicaciones",[]),"App"),("salida",data.get("salidas",[]),"Salida")]:
+            for node in source:
+                if "id" not in node or "serial" not in node:continue
+                target=(kind,str(node["id"]),str(node["serial"]))
+                entries[":".join(target)]=(target,label+" · "+str(node.get("description") or node.get("name") or node["id"])[:100])
+        if entries!=state["mix_entries"]:
+            active=mix_selector.get_active_id();mix_selector.remove_all()
+            for k,(_,label) in entries.items():mix_selector.append(k,label)
+            if active in entries:mix_selector.set_active_id(active)
+            else:
+                mix_selector.set_active(-1);state["mix_target"]=None
+                if state["mix_timer"]:GLib.source_remove(state["mix_timer"]);state["mix_timer"]=0
+            state["mix_entries"]=entries
+        mix_selector.set_sensitive(bool(entries));boost.set_sensitive(available or bool(entries))
+        response=data.get("_mixer") or {}
+        good=bool(state["mix_target"] and response.get("target")==list(state["mix_target"]) and response.get("disponible"))
+        state["mix_available"]=good;mix_scale.set_sensitive(good);mix_mute.set_sensitive(good)
+        if good:
+            v=float(response["volumen"]);state["mix_actual"]=v
+            mix_value.set_text(f"{v:.0f} %"+(" / Silenciado" if response.get("silencio") else ""))
+            if not state["mix_timer"]:mix_scale.set_value(min(v,500 if boost.get_active() else 100))
+            mix_info.set_text("Nivel confirmado por PipeWire.")
+        else:
+            mix_value.set_text("Sin flujo seleccionado" if not state["mix_target"] else "Consultando nivel…")
+            mix_info.set_text("Los flujos pueden desaparecer al cerrar aplicaciones.")
         effect=data["efectos"]
         profiles.set_sensitive(effect["motor"])
         effect_toggle.set_sensitive(effect["motor"])
@@ -373,19 +432,25 @@ def settings():
         while True:
             job=jobs.get()
             if job is None:return
+            commands,target=job
             try:
-                if job:run_command(job)
+                if commands:run_command(commands)
                 data=json.loads(run_command(["audio-estado"]))
+                if target:
+                    try:
+                        level=json.loads(run_command(["audio-nivel",*target,"estado"]))
+                        level["target"]=list(target);data["_mixer"]=level
+                    except (OSError,ValueError,subprocess.SubprocessError):data["_mixer"]={}
                 GLib.idle_add(complete,data,None)
             except (OSError,ValueError,subprocess.SubprocessError):
                 GLib.idle_add(complete,None,"Audio: cambio no confirmado o servicio no disponible.")
     threading.Thread(target=worker,daemon=True).start()
     def request(args=None):
         if state["closed"]:return False
-        state["busy"]=True;jobs.put(args)
+        state["busy"]=True;jobs.put((args,state["mix_target"]))
         return True
     def poll():
-        if stack.get_visible_child_name()=="audio" and not state["busy"] and not state["timer"]:request()
+        if stack.get_visible_child_name()=="audio" and not state["busy"] and not state["timer"] and not state["mix_timer"]:request()
         return not state["closed"]
     def set_volume():
         if state["busy"]:return True
@@ -399,12 +464,43 @@ def settings():
         if state["timer"]:GLib.source_remove(state["timer"])
         state["timer"]=GLib.timeout_add(120,set_volume)
     def boost_changed(_):
+        if state["updating"]:return
         if state["timer"]:GLib.source_remove(state["timer"]);state["timer"]=0
+        if state["mix_timer"]:GLib.source_remove(state["mix_timer"]);state["mix_timer"]=0
         state["updating"]=True
+        if boost.get_active():
+            dialog=Gtk.MessageDialog(transient_for=win,modal=True,message_type=Gtk.MessageType.WARNING,buttons=Gtk.ButtonsType.NONE,text="¿Habilitar amplificación profesional?")
+            dialog.format_secondary_text("El 500 % puede producir un nivel peligroso, distorsión o daño en los altavoces. Escucha primero a un nivel bajo. El desbloqueo no cambia el volumen por sí solo. El limitador del EQ no protege necesariamente la ganancia final de hardware.")
+            dialog.add_buttons("Cancelar",Gtk.ResponseType.CANCEL,"Habilitar manualmente",Gtk.ResponseType.OK)
+            dialog.set_default_response(Gtk.ResponseType.CANCEL)
+            allowed=dialog.run()==Gtk.ResponseType.OK;dialog.destroy()
+            if not allowed:boost.set_active(False)
         cap=500 if boost.get_active() else 100
-        scale.set_range(0,cap);scale.set_value(min(cap,state["actual"]));state["updating"]=False
+        scale.set_range(0,cap);scale.set_value(min(cap,state["actual"]))
+        mix_scale.set_range(0,cap);mix_scale.set_value(min(cap,state["mix_actual"]));state["updating"]=False
+        if boost.get_active():info.set_text("Amplificación desbloqueada para esta ventana. Empieza con volumen moderado.")
     scale.connect("value-changed",changed);boost.connect("toggled",boost_changed)
     mute.connect("clicked",lambda _:request(["maestro","silencio"]) if not state["busy"] else None)
+    def select_mix(_):
+        if state["updating"]:return
+        if state["mix_timer"]:GLib.source_remove(state["mix_timer"]);state["mix_timer"]=0
+        key=mix_selector.get_active_id();entry=state["mix_entries"].get(key)
+        state["mix_target"]=entry[0] if entry else None;state["mix_available"]=False
+        mix_scale.set_sensitive(False);mix_mute.set_sensitive(False)
+        if not state["busy"] and entry:request()
+    def set_mix_volume():
+        if state["busy"]:return True
+        state["mix_timer"]=0;target=state["mix_target"]
+        if target and state["mix_available"]:
+            cap=500 if boost.get_active() else 100
+            request(["audio-nivel",*target,"valor",str(round(max(0,min(cap,mix_scale.get_value()))))]+(["amplificar"] if boost.get_active() else []))
+        return False
+    def changed_mix(_):
+        if state["updating"] or not state["mix_available"]:return
+        if state["mix_timer"]:GLib.source_remove(state["mix_timer"])
+        state["mix_timer"]=GLib.timeout_add(180,set_mix_volume)
+    mix_selector.connect("changed",select_mix);mix_scale.connect("value-changed",changed_mix)
+    mix_mute.connect("clicked",lambda _:request(["audio-nivel",*state["mix_target"],"silencio"]) if state["mix_target"] and state["mix_available"] and not state["busy"] else None)
     def select_output(_):
         selected=selector.get_active_id()
         if selected and not state["updating"] and not state["busy"]:
@@ -430,8 +526,11 @@ def settings():
     apply_eq.connect("clicked",eq_apply)
     selector.connect("changed",select_output);profiles.connect("changed",profile_selected)
     def close(_):
-        state["closed"]=True;jobs.put(None)
-    win.connect("destroy",close);poll();GLib.timeout_add_seconds(2,poll)
+        state["closed"]=True
+        for key in ("timer","mix_timer"):
+            if state[key]:GLib.source_remove(state[key]);state[key]=0
+        jobs.put(None)
+    win.connect("destroy",close);stack.connect("notify::visible-child-name",lambda *_:poll());GLib.timeout_add_seconds(2,poll)
     for title,keys in [
         ("Ventanas",[("Super + Q","Cerrar aplicación"),("Alt + Tab","Cambiar ventana"),("Super + Numpad","Acomodar por posición"),("Super + número","Cambiar espacio")]),
         ("Escritorio",[("Super + Enter","Terminal"),("Super + E","Archivos"),("Super + B","Brave"),("Super + I","Configuración"),("Super + S / Impr Pant","Captura de pantalla"),("Super + .","Emoji y símbolos"),("Super + Shift + M","Volver al menú")])]:

@@ -1,0 +1,30 @@
+source sha256 002131d697e0eb09e0d1a62688298044a6d284c87fb516e012b5fd4acdd70290
+rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+/workspace/scratch/5d7a9f2ad346/out-053-final/kms-tests.log:test result: ok. 58 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.32s
+/workspace/scratch/5d7a9f2ad346/out-053-final/wayland-tests.log:test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+ABI dependencies:
+ 0x0000000000000001 (NEEDED)             Shared library: [libgbm.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libxkbcommon.so.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]
+GLIBC_2.2.5
+GLIBC_2.3
+GLIBC_2.3.4
+GLIBC_2.9
+GLIBC_2.10
+GLIBC_2.14
+GLIBC_2.15
+GLIBC_2.16
+GLIBC_2.17
+GLIBC_2.18
+GLIBC_2.25
+GLIBC_2.28
+GLIBC_2.29
+GLIBC_2.30
+GLIBC_2.32
+GLIBC_2.33
+GLIBC_2.34
+GLIBC_2.39

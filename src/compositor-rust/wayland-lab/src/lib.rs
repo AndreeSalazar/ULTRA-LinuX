@@ -7,6 +7,7 @@ mod close_worker;
 #[allow(unsafe_code)]
 mod egl_backend;
 mod focus;
+mod capture_clipboard;
 mod pointer_capture;
 #[allow(unsafe_code)]
 pub mod native;
@@ -192,7 +193,7 @@ impl State {
         eprintln!("GRAFITO_DECORATION_ACTION id={id} action={hit:?}");
         true
     }
-    fn surface_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+    fn top_layer_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
         if let Some(output) = self.space.outputs().next() {
             let map = layer_map_for_output(output);
             for layer in [Layer::Overlay, Layer::Top] {
@@ -207,6 +208,10 @@ impl State {
                 }
             }
         }
+        None
+    }
+    fn surface_under(&self,pos:Point<f64,Logical>)->Option<(WlSurface,Point<f64,Logical>)>{
+        if let Some(layer)=self.top_layer_under(pos){return Some(layer);}
         if self.decoration_at((pos.x as i32,pos.y as i32)).is_some(){return None;}
         self.space
             .element_under(pos)
@@ -284,6 +289,14 @@ impl State {
                 }
                 if !pressed&&self.suppressed_buttons&mask!=0{self.suppressed_buttons&=!mask;return true;}
                 if self.drag.is_some(){if pressed{self.suppressed_buttons|=mask;}return true;}
+                // Top layer interaction must not raise, drag, close or focus a window beneath it.
+                if pressed&&!pointer.is_grabbed(){
+                    if let Some(focus)=self.top_layer_under(pos){
+                        pointer.motion(self,Some(focus),&MotionEvent{location:pos,serial,time});
+                        pointer.button(self,&ButtonEvent{button:code as u32,state:ButtonState::Pressed,serial,time});
+                        pointer.frame(self);return true;
+                    }
+                }
                 if pressed&&code==272&&!pointer.is_grabbed(){
                     if let Some((id,hit))=self.decoration_at(routed.pointer){
                         let _=self.policy.focus(id);
@@ -720,17 +733,23 @@ impl SeatHandler for State {
     }
 }
 impl SelectionHandler for State {
-    // Unique generation per X selection; stale offers never read newer data.
-    type SelectionUserData = u64;
+    // X selections carry their generation, captures carry the actual saved file.
+    // Stale screenshot offers never accidentally read the newest image.
+    type SelectionUserData = capture_clipboard::Selection;
     #[cfg(feature="xwayland")]
     fn new_selection(&mut self, target:smithay::wayland::selection::SelectionTarget,
                      source:Option<smithay::wayland::selection::SelectionSource>,_seat:Seat<Self>){
         self.native_clipboard_changed(target,source);
     }
-    #[cfg(feature="xwayland")]
     fn send_selection(&mut self,target:smithay::wayland::selection::SelectionTarget,
-                      mime:String,fd:std::os::fd::OwnedFd,_seat:Seat<Self>,generation:&u64){
-        self.x11_clipboard_send(target,mime,fd,*generation);
+                      mime:String,fd:std::os::fd::OwnedFd,_seat:Seat<Self>,selection:&capture_clipboard::Selection){
+        match selection {
+            capture_clipboard::Selection::Screenshot(image)=>{
+                if target==smithay::wayland::selection::SelectionTarget::Clipboard&&mime==capture_clipboard::PNG{image.serve(fd);}
+            }
+            #[cfg(feature="xwayland")]
+            capture_clipboard::Selection::X11(generation)=>self.x11_clipboard_send(target,mime,fd,*generation),
+        }
     }
 }
 impl DataDeviceHandler for State {
