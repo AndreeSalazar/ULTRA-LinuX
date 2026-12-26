@@ -1,0 +1,10 @@
+{
+  "sha256": "a52ead6585a0dfec5fb0ae2a9ad76ed11b700a8ee06cfedfb95d7ceb2d6ee8d9",
+  "backup": "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-E-050-20261226-101711",
+  "backup_sha256": "8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4",
+  "backup_c": "C:\\Users\\Salazar\\Documents\\ULTRA-Linux\\ULTRA-LinuX\\build\\ultra-e-menu-20261226-090835\\sistema-pc.erofs",
+  "daily_sha256": "8e337c183e2550a6f6f304e8120dc74b9935e774d9ab581bfb29682921972d80",
+  "stable": "0.50",
+  "experimental": "0.51",
+  "efi_datos_generic_unchanged": true
+}

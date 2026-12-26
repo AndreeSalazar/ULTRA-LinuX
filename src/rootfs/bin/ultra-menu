@@ -7,23 +7,40 @@ if [[ ! -t 0 || ! -t 1 ]]; then
     exit 2
 fi
 # Stable numbers are a compatibility contract. Do not reorder these actions.
-version_file=/usr/local/libexec/grafito/version
-version=desconocida
-if [[ -f $version_file && ! -L $version_file ]]; then
-    IFS= read -r candidate < "$version_file" || :
-    [[ ${candidate:-} =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && version=$candidate
+# The stable bundle keeps its original directory and launcher unchanged.
+leer_version() {
+    local file=$1 candidate=''
+    if [[ -f $file && ! -L $file ]]; then
+        IFS= read -r candidate < "$file" || :
+    fi
+    if [[ $candidate =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+        printf '%s' "$candidate"
+    else
+        printf 'desconocida'
+    fi
+}
+version=$(leer_version /usr/local/libexec/grafito/version)
+experimental_version=$(leer_version /usr/local/libexec/grafito-experimental/version)
+experimental_launcher=/usr/local/libexec/ultra-grafito-experimental
+experimental_disponible=0
+if [[ $experimental_version != desconocida && -x $experimental_launcher && ! -L $experimental_launcher ]]; then
+    experimental_disponible=1
+    experimental_label="Grafito Experimental [$experimental_version]"
+else
+    experimental_label='Grafito Experimental [no instalado]'
 fi
-options=("Grafito Vulkan / Wayland [$version]" 'Hyprland NVIDIA (rescate y juegos)' 'Cage software (recuperacion)'
+options=("Grafito Estable [$version]" 'Hyprland NVIDIA (rescate y juegos)' 'Cage software (recuperacion)'
          'Ver ultimo diagnostico' 'Ver estado NVIDIA' 'Volver a la consola'
-         'Revisar y reparar /juegos (Steam y GOG)' 'Hyprland automatico (rescate)')
-descriptions=('Escritorio principal · Vulkan nativo, apps Wayland/X11'
+         'Revisar y reparar /juegos (Steam y GOG)' 'Hyprland automatico (rescate)' "$experimental_label")
+descriptions=('Escritorio principal: Vulkan nativo, apps Wayland/X11'
               'Alternativa de rescate con NVIDIA'
               'Terminal grafica de emergencia'
               'Ultimo informe de la sesion y de la GPU'
               'Tarjeta, driver, temperatura y memoria'
               'Regresar a BusyBox sin apagar'
               'Revision sin escritura primero; reparacion requiere confirmacion'
-              'Detectar GPU y abrir Hyprland de rescate')
+              'Detectar GPU y abrir Hyprland de rescate'
+              'Canal de pruebas separado: nunca sustituye al Grafito Estable')
 selected=0
 kernel=$(uname -r)
 if [[ -n ${NO_COLOR:-} || ${TERM:-linux} == dumb ]]; then
@@ -43,13 +60,14 @@ pause() {
 }
 while :; do
     printf '\033[H\033[2J%sULTRA  //  CENTRO DE ESCRITORIO%s\n' "$cyan" "$reset"
-    printf '%sGrafito %s   |   Kernel %s%s\n' "$dim" "$version" "$kernel" "$reset"
+    printf '%sEstable %s   |   Kernel %s%s\n' "$dim" "$version" "$kernel" "$reset"
     printf '%s  E  /  Selecciona tu modo de trabajo%s\n' "$violet" "$reset"
-    printf '  1 Grafito principal | 2 Hyprland rescate | 8 GPU automatica\n\n'
+    printf '  1 Grafito Estable | 9 Experimental | 2 Hyprland rescate\n\n'
     printf '%s SESIONES%s\n' "$violet" "$reset"
     for i in "${!options[@]}"; do
         case "$i" in
             3) printf '\n%s SISTEMA Y RECUPERACION%s\n' "$violet" "$reset";;
+            8) printf '\n%s CANAL DE PRUEBAS%s\n' "$violet" "$reset";;
         esac
         if (( i == selected )); then
             printf '%s > %d. %-52s %s\n' "$active" "$((i + 1))" "${options[i]}" "$reset"
@@ -58,7 +76,7 @@ while :; do
         fi
     done
     printf '\n%s%s%s\n' "$cyan" "${descriptions[selected]}" "$reset"
-    printf 'Flechas arriba/abajo y Enter. 1-8 selecciona; Q/Esc vuelve a consola.\n'
+    printf 'Flechas arriba/abajo y Enter. 1-9 selecciona; Q/Esc vuelve a consola.\n'
     printf '%sAl cerrar Grafito o Hyprland con Super+Shift+M vuelves al menu. Cage: exit.%s\n' "$dim" "$reset"
     printf 'Desde BusyBox: escribe e (E en minuscula) y pulsa Enter.\n'
     key=''
@@ -68,12 +86,12 @@ while :; do
             suffix=''
             IFS= read -rsn2 -t 0.2 suffix || :
             case "$suffix" in
-                '[A'|'OA') selected=$(((selected + 7) % 8)) ;;
-                '[B'|'OB') selected=$(((selected + 1) % 8)) ;;
+                '[A'|'OA') selected=$(((selected + 8) % 9)) ;;
+                '[B'|'OB') selected=$(((selected + 1) % 9)) ;;
                 '') volver_consola ;;
             esac
             continue ;;
-        [1-8]) selected=$((key - 1)); continue ;;
+        [1-9]) selected=$((key - 1)); continue ;;
         q|Q) volver_consola ;;
         '') ;; # Enter: bash read -n consumes its newline delimiter.
         *) continue ;;
@@ -87,6 +105,22 @@ while :; do
             { printf 'modo=nvidia\ncompositor=grafito\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito.log; } > /run/ultra-escritorio/informe-gpu.txt
             printf '\nSesion Grafito terminada (codigo %d).\n' "$result"
             (( result == 0 )) || /usr/bin/tail -n 14 /run/ultra-escritorio/grafito.log
+            ;;
+        8)
+            if (( ! experimental_disponible )); then
+                printf 'Grafito Experimental no instalado. Usa la opcion 1 (Estable).\n'
+                selected=0
+            else
+                printf 'Abriendo Grafito Experimental %s...\n' "$experimental_version"
+                /usr/bin/bash "$experimental_launcher" > /run/ultra-escritorio/grafito-experimental.log 2>&1
+                result=$?
+                { printf 'modo=nvidia\ncompositor=grafito\ncanal=experimental\nsalida=%d\n' "$result"; tail -c 12000 /run/ultra-escritorio/grafito-experimental.log; } > /run/ultra-escritorio/informe-gpu.txt
+                printf '\nSesion Grafito Experimental terminada (codigo %d).\n' "$result"
+                if (( result != 0 )); then
+                    /usr/bin/tail -n 14 /run/ultra-escritorio/grafito-experimental.log
+                    selected=0
+                fi
+            fi
             ;;
         1|2|7)
             modes=(auto nvidia software)
@@ -106,11 +140,11 @@ while :; do
         3)
             printf 'ULTIMO INTENTO REGISTRADO (temporal, puede ser de una sesion anterior)\n'
             found=0
-            for log in /run/ultra-escritorio/informe-gpu.txt /run/ultra-escritorio/nodos.log /run/ultra-escritorio/lanzador.log /run/ultra-escritorio/ultima.log /run/ultra-escritorio/seatd.log /run/ultra-escritorio/grafito.log; do
+            for log in /run/ultra-escritorio/informe-gpu.txt /run/ultra-escritorio/nodos.log /run/ultra-escritorio/lanzador.log /run/ultra-escritorio/ultima.log /run/ultra-escritorio/seatd.log /run/ultra-escritorio/grafito.log /run/ultra-escritorio/grafito-experimental.log; do
                 if [[ -f $log ]]; then
                     found=1
                     printf '\n--- %s (resumen) ---\n' "$log"
-                    /usr/bin/grep -Ei 'CREDENCIALES|GL.vendor|GL.renderer|GL_VENDOR|GL_RENDERER|EGL.vendor|EGL.driver|ROJO|WARN|ERR|CRIT|termino|GPU|AUSENTE|modo=|salida=|compositor=' "$log" | /usr/bin/tail -n 12
+                    /usr/bin/grep -Ei 'CREDENCIALES|GL.vendor|GL.renderer|GL_VENDOR|GL_RENDERER|EGL.vendor|EGL.driver|ROJO|WARN|ERR|CRIT|termino|GPU|AUSENTE|modo=|salida=|compositor=|canal=' "$log" | /usr/bin/tail -n 12
                 fi
             done
             (( found )) || printf 'Todavia no hay registros. Inicia un escritorio primero.\n'

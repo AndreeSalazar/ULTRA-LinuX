@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Separate experimental bundle, reachable only from a root console.
+# Never accept a path or replace the stable launcher/bundle.
+set -eu
+[[ $(id -u) == 0 && -t 0 && $# == 0 ]] || exit 2
+root=/usr/local/libexec/grafito-experimental
+[[ -d "$root" && ! -L "$root" ]] || { echo 'Grafito Experimental no disponible. Usa Estable.'; exit 2; }
+for name in grafito-kms-lab seat-supervisor.sh version; do
+    [[ -f "$root/$name" && ! -L "$root/$name" ]] || { echo 'Bundle experimental incompleto. Usa Estable.'; exit 2; }
+done
+[[ -x "$root/grafito-kms-lab" ]] || exit 2
+version=''
+IFS= read -r version < "$root/version" || :
+[[ $version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 2
+exec /usr/bin/bash "$root/seat-supervisor.sh" "$root/grafito-kms-lab" metal-session

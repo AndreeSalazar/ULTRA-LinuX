@@ -1,0 +1,13 @@
+{
+  "usr/local/libexec/ultra-menu": "293d91dff2bbf2a14a46e7c6d5638e4b4046c4c8e904f0f290dce5aa8121f696",
+  "usr/local/libexec/ultra-grafito-experimental": "8c5b5e0dcda8e444c3d7d81869ec04ed4344aa9fe3fded6df0b052c6c471cd91",
+  "usr/local/libexec/grafito-experimental/grafito-kms-lab": "ab1090187cf51323aa4a9856e3ce17e1209b30ce89093cf31c2374ac710d1345",
+  "usr/local/libexec/grafito-experimental/seat-supervisor.sh": "ba55d27358d7ddfe2fd1783921f0eacc6534272a08c7ef0d1b120b0f8b30aaae",
+  "usr/local/libexec/grafito-experimental/native-editor.py": "165e76bf4c80375a16a97c4a94917f5bb57cea7b57d9c06431bda7acac59e75f",
+  "usr/local/libexec/grafito-experimental/lumen.rgba": "1d1c9fc648d6e2b8130dc96467736606b9a23b4909f881c2b71abab9942a2993",
+  "usr/local/libexec/grafito-experimental/marea.rgba": "cadf532c76742b6fd8870d785bf1b1cda9215aafde315ff016124aa8c317c2eb",
+  "usr/local/libexec/grafito-experimental/fonts/NotoColorEmoji.ttf": "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44",
+  "usr/local/libexec/grafito-experimental/fonts/NotoColorEmoji-LICENSE.txt": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+  "usr/local/libexec/grafito-experimental/version": "22b89471ae2470b2955ffed8db2d9b4dad2cde3cb6dce319551023ab1c8074c2",
+  "usr/local/libexec/grafito-experimental/grafito-fonts.conf": "c9740eb13dcc21723806e59cbfee092d4fd86dc43a839535843152efd3be5fad"
+}

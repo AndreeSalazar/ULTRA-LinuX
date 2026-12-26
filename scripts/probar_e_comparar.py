@@ -3,7 +3,10 @@ import os,stat,hashlib,json
 from pathlib import Path
 old=Path("/tmp/oldsys");new=Path("/tmp/newsys")
 allowed=set(json.loads(Path("/tmp/menu-payload-sha256.json").read_text()))
-allowed.add("usr/local/libexec/grafito/fonts")
+if any(n.startswith("usr/local/libexec/grafito/fonts/") for n in allowed):
+ allowed.add("usr/local/libexec/grafito/fonts")
+if any(n.startswith("usr/local/libexec/grafito-experimental/") for n in allowed):
+ allowed.update({"usr/local/libexec/grafito-experimental","usr/local/libexec/grafito-experimental/fonts"})
 def paths(root):
  result=set()
  for a,dirs,files in os.walk(root,followlinks=False):
