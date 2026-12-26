@@ -46,7 +46,7 @@ def req(sock, obj, op, args=b"", fd=None):
 def main():
     color = int(sys.argv[1], 16)
     out = sys.argv[2]
-    socket_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], "grafito-lab")
+    socket_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("WAYLAND_DISPLAY","grafito-lab"))
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(8)
         sock.connect(socket_path)

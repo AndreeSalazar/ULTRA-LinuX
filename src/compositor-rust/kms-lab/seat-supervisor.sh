@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == a5eb16ebac71ee4cf89813c551563802980ad2c3f8ed23abaa58c0e79c453e0a ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == d14b81334fd3b14f7ef5d2c029e6d0fbfc8072da1ed0929130edd1100280631b ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -48,13 +48,18 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.37 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.38 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
+runtime=''
 cleanup() {
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
     if [[ -S /run/seatd.sock ]]; then echo 'AMARILLO: socket sigue presente'; return 1; fi
+    if [[ -n $runtime ]]; then
+        rm -f -- "$runtime/grafito-live" "$runtime/grafito-live.lock"
+        rmdir -- "$runtime" || true
+    fi
     echo 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS'
 }
 trap cleanup EXIT
@@ -82,6 +87,13 @@ if [[ $profile == qemu ]]; then
     probe --seat-vm-flip
     echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
 else
-    probe --seat-vulkan-live 75s
-    echo 'GRAFITO_METAL_LIVE_PASS'
+    runtime=$(mktemp -d /tmp/grafito-live.XXXXXX)
+    chown ultra:ultra "$runtime"
+    chmod 700 "$runtime"
+    home=$(getent passwd ultra | cut -d: -f6)
+    client=$(dirname "$bin")/native-editor.py
+    [[ -f "$client" && -d "$home" ]] || exit 2
+    /usr/bin/timeout --preserve-status -k 3s 75s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME="$home" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" --seat-vulkan-wayland "$card" 9>&-
+
+    echo 'GRAFITO_METAL_WAYLAND_PASS'
 fi

@@ -7,21 +7,22 @@ base=/bmo/ULTRA/GRAFITO
 [ -x /arch/usr/bin/bash ] && [ -d /arch/tmp ] || { echo 'Arch no esta listo'; exit 2; }
 tmp=$(mktemp -d /arch/tmp/grafito-seat.XXXXXX)
 cleanup() {
-    rm -f "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh" "$tmp/informe.txt"
+    rm -f "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh" "$tmp/informe.txt" "$tmp/native-editor.py"
     rmdir "$tmp"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chmod 755 "$tmp"
-cp "$base/grafito-kms-037" "$tmp/grafito-kms-lab"
-cp "$base/seat-supervisor-037.sh" "$tmp/seat-supervisor.sh"
-chmod 755 "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh"
+cp "$base/grafito-kms-038" "$tmp/grafito-kms-lab"
+cp "$base/seat-supervisor-038.sh" "$tmp/seat-supervisor.sh"
+cp "$base/native-editor.py" "$tmp/native-editor.py"
+chmod 755 "$tmp/grafito-kms-lab" "$tmp/seat-supervisor.sh" "$tmp/native-editor.py"
 child=${tmp#/arch}
-echo 'Grafito LIVE: mueve el raton, Super+1..9, Escape para salir; retorno en 60s.'
+echo 'Grafito Wayland: editor GTK real, clic y teclado; Escape vuelve a consola (60s).'
 rc=0
 ultra-entrar /usr/bin/bash "$child/seat-supervisor.sh" "$child/grafito-kms-lab" metal > "$tmp/informe.txt" 2>&1 || rc=$?
 cat "$tmp/informe.txt"
-report="$base/informe-live-$(date +%s).txt"
+report="$base/informe-wayland-$(date +%s).txt"
 cp "$tmp/informe.txt" "$report" && sync && echo "Informe: $report"
 exit "$rc"

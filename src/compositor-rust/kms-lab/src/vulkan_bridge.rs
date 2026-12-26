@@ -327,9 +327,15 @@ unsafe fn pattern(
         &[],
         &first,
     );
-    record_pattern(gpu, cmd, w, h)
+    record_pattern(gpu, cmd, w, h, None)
 }
-unsafe fn record_pattern(gpu: &Gpu<'_>, cmd: vk::CommandBuffer, w: u32, h: u32) -> Res<()> {
+unsafe fn record_pattern(
+    gpu: &Gpu<'_>,
+    cmd: vk::CommandBuffer,
+    w: u32,
+    h: u32,
+    overlay: Option<&crate::client_overlay::Overlay>,
+) -> Res<()> {
     let clear = [vk::ClearValue {
         color: vk::ClearColorValue {
             float32: [0.026, 0.032, 0.050, 1.],
@@ -351,7 +357,11 @@ unsafe fn record_pattern(gpu: &Gpu<'_>, cmd: vk::CommandBuffer, w: u32, h: u32) 
         vk::SubpassContents::INLINE,
     );
     if let Some(ui) = &gpu.ui {
-        ui.record(cmd);
+        ui.record_base(cmd);
+        if let Some(overlay) = overlay {
+            overlay.record(cmd);
+        }
+        ui.record_cursor(cmd);
         gpu.dev.cmd_end_render_pass(cmd);
         return Ok(());
     }
@@ -439,6 +449,7 @@ pub fn test(
     prisma: bool,
     pump: &dyn Fn(i32) -> Res<()>,
     live: Option<&[std::fs::File]>,
+    native_wayland: bool,
 ) -> Res<()> {
     let (w, h) = mode.size();
     let (w, h) = (u32::from(w), u32::from(h));
@@ -588,6 +599,34 @@ pub fn test(
         let mut input = crate::native_input::Live::new();
         let mut frames = 0u64;
         let mut tick = std::time::Instant::now();
+        let mut server = if native_wayland {
+            let runtime =
+                std::env::var_os("XDG_RUNTIME_DIR").ok_or("private Wayland runtime missing")?;
+            input.capture_events();
+            Some(grafito_wayland_lab::native::NativeSession::new(Path::new(
+                &runtime,
+            ))?)
+        } else {
+            None
+        };
+        let mem = unsafe { inst.get_physical_device_memory_properties(physical) };
+        let mut overlay = if server.is_some() {
+            Some(unsafe {
+                crate::client_overlay::Overlay::new(&owner.0, &mem, first.gpu.pass, w, h)
+            }?)
+        } else {
+            None
+        };
+        let _app = if server.is_some() {
+            Some(crate::native_app::launch()?)
+        } else {
+            None
+        };
+        let mut waiting_for_flip = false;
+        let mut pending_surface = false;
+        let mut native_generations = 0u64;
+        let mut saw_surface = false;
+        let mut scene_dirty = true;
         crate::direct_present::loop_frames(
             card,
             con,
@@ -600,23 +639,63 @@ pub fn test(
             pump,
             &mut |front| {
                 use crate::direct_present::Step;
+                if let Some(s) = server.as_mut() {
+                    if waiting_for_flip {
+                        s.presented()?;
+                        waiting_for_flip = false;
+                        saw_surface |= pending_surface;
+                    }
+                    if s.pump()? {
+                        scene_dirty = true;
+                        native_generations += 1;
+                    }
+                }
                 if !input.poll(inputs)? {
                     return Ok(Step::Stop);
                 }
-                // Motion events are coalesced and rendered on demand (max 60 Hz).
-                if tick.elapsed() < std::time::Duration::from_millis(16) || !input.take_dirty() {
+                if let Some(s) = server.as_mut() {
+                    for event in input.drain_events() {
+                        s.route(event);
+                    }
+                    // Clicking a workspace in the chrome or using Super+number operates real window placement.
+                    // Route decisions are synchronized rather than creating preview windows.
+                    if input.shell.active != s.workspace() {
+                        // Physical workspace short-cut and chrome agree; input has priority for this event.
+                        s.switch(input.shell.active);
+                    }
+                    if s.surfaces > 0 {
+                        input.shell.panel = false;
+                    }
+                }
+                scene_dirty |= input.take_dirty();
+                if tick.elapsed() < std::time::Duration::from_millis(16) || !scene_dirty {
                     return Ok(Step::Idle);
                 }
                 let back = if front == 0 { &mut second } else { &mut first };
-                redraw(back, q, w, h, &input.shell)?;
+                let texture = overlay
+                    .as_mut()
+                    .zip(server.as_ref())
+                    .map(|(o, s)| (o, s.atlas(), s.generation));
+                redraw(back, q, w, h, &input.shell, texture)?;
+                scene_dirty = false;
                 frames += 1;
                 tick = std::time::Instant::now();
+                waiting_for_flip = server.is_some();
+                pending_surface = server.as_ref().is_some_and(|s| s.surfaces > 0);
                 Ok(Step::Flip)
             },
         )?;
-        println!(
-            "GRAFITO_NATIVE_LIVE_PASS frames={frames} readback=0 pipelines=2 actual_apps=false"
-        );
+        if let Some(s) = server.as_ref() {
+            if !saw_surface {
+                return Err("no real wl_shm application reached scanout".into());
+            }
+            println!("GRAFITO_NATIVE_WAYLAND_PASS frames={frames} commits={native_generations} presented={} copied_client_pixels={} readback=0 scope=wl_shm",s.presented,s.copied);
+        } else {
+            println!(
+                "GRAFITO_NATIVE_LIVE_PASS frames={frames} readback=0 pipelines=2 actual_apps=false"
+            );
+        }
+        drop(overlay);
         second.cleanup()?;
     } else if present {
         crate::direct_present::once(
@@ -912,6 +991,7 @@ fn redraw(
     w: u32,
     h: u32,
     shell: &crate::shell_state::Shell,
+    texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64)>,
 ) -> Res<()> {
     let gpu = &mut frame.gpu;
     let cmd = frame.cmd;
@@ -946,7 +1026,13 @@ fn redraw(
             &[],
             &acquire,
         );
-        record_pattern(gpu, cmd, w, h)?;
+        let overlay = if let Some((overlay, pixels, generation)) = texture {
+            overlay.upload(cmd, pixels, generation)?;
+            Some(&*overlay)
+        } else {
+            None
+        };
+        record_pattern(gpu, cmd, w, h, overlay)?;
         let release = [vk::ImageMemoryBarrier::default()
             .image(gpu.img)
             .subresource_range(range)
@@ -1219,7 +1305,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &[],
             &acquire,
         );
-        record_pattern(&gpu, cmd, w, h)?;
+        record_pattern(&gpu, cmd, w, h, None)?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1254,6 +1340,232 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.dev.unmap_memory(readback.memory);
         assert!(changed > 100_000);
         println!("PRISMA_REUSE_PASS changed_pixels={changed} pipelines=1 scope=software_test_only");
+        // Real external Wayland in QEMU or another environment permitting private Unix sockets.
+        // Otherwise exercise the exact texture pipeline with a bounded synthetic fixture only.
+        let real_test = std::env::var_os("GRAFITO_REAL_CLIENT_TEST").is_some();
+        let mut fixture = if real_test {
+            Some(NativeFixture::new()?)
+        } else {
+            None
+        };
+        let mut server = if let Some(test) = fixture.as_mut() {
+            let mut server = grafito_wayland_lab::native::NativeSession::new(&test.path)?;
+            test.spawn("probe.py", &["23b96f", "callback.ok"])?;
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            while server.surfaces == 0 && std::time::Instant::now() < deadline {
+                server.pump()?;
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert!(
+                server.surfaces == 1 && server.copied > 0,
+                "no real client buffer"
+            );
+            Some(server)
+        } else {
+            None
+        };
+        let mut synthetic = vec![0u8; 1280 * 720 * 4];
+        if server.is_none() {
+            for y in 54..214 {
+                for x in 30..230 {
+                    synthetic[(y * 1280 + x) * 4..(y * 1280 + x) * 4 + 4]
+                        .copy_from_slice(&[0x23, 0xb9, 0x6f, 0xff]);
+                }
+            }
+        }
+        let atlas = server.as_ref().map(|s| s.atlas()).unwrap_or(&synthetic);
+        assert!(
+            atlas
+                .chunks_exact(4)
+                .filter(|p| *p == [0x23, 0xb9, 0x6f, 0xff])
+                .count()
+                > 20_000
+        );
+        let mut overlay = crate::client_overlay::Overlay::new(&gpu.dev, &mem, gpu.pass, w, h)?;
+        gpu.dev.reset_fences(&[gpu.fence])?;
+        gpu.dev
+            .reset_command_pool(gpu.pool, vk::CommandPoolResetFlags::empty())?;
+        gpu.dev
+            .begin_command_buffer(cmd, &vk::CommandBufferBeginInfo::default())?;
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &acquire,
+        );
+        overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.generation))?;
+        record_pattern(&gpu, cmd, w, h, Some(&overlay))?;
+        gpu.dev.cmd_pipeline_barrier(
+            cmd,
+            vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &b,
+        );
+        gpu.dev.cmd_copy_image_to_buffer(
+            cmd,
+            gpu.img,
+            vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+            readback.buffer,
+            &region,
+        );
+        gpu.dev.end_command_buffer(cmd)?;
+        gpu.dev
+            .queue_submit(gpu.dev.get_device_queue(q, 0), &submit, gpu.fence)?;
+        gpu.submitted = true;
+        gpu.dev.wait_for_fences(&[gpu.fence], true, 5_000_000_000)?;
+        gpu.submitted = false;
+        let data = gpu
+            .dev
+            .map_memory(readback.memory, 0, bytes, vk::MemoryMapFlags::empty())?;
+        let pixels = std::slice::from_raw_parts(data.cast::<u8>(), bytes as usize);
+        let real = pixels
+            .chunks_exact(4)
+            .filter(|p| *p == [0x6f, 0xb9, 0x23, 255])
+            .count();
+        let expected_at = (100 * 1920 + 80) * 4;
+        let sample = pixels[expected_at..expected_at + 4].to_vec();
+        gpu.dev.unmap_memory(readback.memory);
+        assert!(real > 40_000, "actual client pixels missing: {real}");
+        assert_eq!(sample, [0x6f, 0xb9, 0x23, 255], "actual client position");
+        if let (Some(s), Some(test)) = (server.as_mut(), fixture.as_ref()) {
+            s.presented()?;
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+            while !test.path.join("callback.ok").exists() && std::time::Instant::now() < deadline {
+                s.pump()?;
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert!(test.path.join("callback.ok").exists());
+            println!("GRAFITO_WAYLAND_VULKAN_PASS real_pixels={real} callback=true scope=software_test_only");
+        } else {
+            println!(
+                "GRAFITO_OVERLAY_SOFTWARE_PASS fixture_pixels={real} scope=synthetic_texture_only"
+            );
+        }
+    }
+    Ok(())
+}
+#[cfg(test)]
+struct NativeFixture {
+    path: std::path::PathBuf,
+    child: Option<std::process::Child>,
+}
+#[cfg(test)]
+impl NativeFixture {
+    fn new() -> Res<Self> {
+        use std::os::unix::fs::DirBuilderExt;
+        let path = std::env::temp_dir().join(format!(
+            "grafito-native-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+        Ok(Self { path, child: None })
+    }
+    fn spawn(&mut self, name: &str, args: &[&str]) -> Res<()> {
+        let dir = std::env::var_os("GRAFITO_TEST_CLIENT_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wayland-lab")
+            });
+        let script = dir.join(name);
+        let log = std::fs::File::create(self.path.join("client.log"))?;
+        self.child = Some(
+            std::process::Command::new("/usr/bin/python3")
+                .arg(script)
+                .args(args)
+                .current_dir(&self.path)
+                .env("XDG_RUNTIME_DIR", &self.path)
+                .env("WAYLAND_DISPLAY", "grafito-live")
+                .env("GDK_BACKEND", "wayland")
+                .env("GRAFITO_TEST_INPUT", "1")
+                .env_remove("DISPLAY")
+                .stdout(log.try_clone()?)
+                .stderr(log)
+                .spawn()?,
+        );
+        Ok(())
+    }
+}
+#[cfg(test)]
+impl Drop for NativeFixture {
+    fn drop(&mut self) {
+        if let Some(c) = self.child.as_mut() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+#[cfg(test)]
+#[test]
+#[ignore = "requires GTK3 and actual Wayland client process"]
+fn native_gtk_editor_input() -> Res<()> {
+    use ultra_compositor_core::input::InputEvent as I;
+    let mut test = NativeFixture::new()?;
+    let mut server = grafito_wayland_lab::native::NativeSession::new(&test.path)?;
+    test.spawn("native-editor.py", &[])?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    while server.surfaces == 0 && std::time::Instant::now() < deadline {
+        if server.pump()? {
+            server.presented()?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(
+        server.surfaces,
+        1,
+        "GTK did not map: {}",
+        std::fs::read_to_string(test.path.join("client.log")).unwrap_or_default()
+    );
+    assert!(server.route(I::Move { x: 300, y: 280 }));
+    assert!(server.route(I::Button {
+        code: 272,
+        pressed: true
+    }));
+    assert!(server.route(I::Button {
+        code: 272,
+        pressed: false
+    }));
+    // Allow GTK to receive the pointer and focus before the keyboard event.
+    for _ in 0..20 {
+        if server.pump()? {
+            server.presented()?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(server.route(I::Key {
+        code: 30,
+        pressed: true
+    }));
+    assert!(server.route(I::Key {
+        code: 30,
+        pressed: false
+    }));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    loop {
+        if server.pump()? {
+            server.presented()?;
+        }
+        let log = std::fs::read_to_string(test.path.join("client.log")).unwrap_or_default();
+        if log.contains("GRAFITO_EDITOR_INPUT_PASS") {
+            println!(
+                "GRAFITO_GTK_WAYLAND_INPUT_PASS surfaces={} copied_pixels={}",
+                server.surfaces, server.copied
+            );
+            break;
+        }
+        if std::time::Instant::now() > deadline {
+            return Err(format!("GTK input missing: {log}").into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
     Ok(())
 }

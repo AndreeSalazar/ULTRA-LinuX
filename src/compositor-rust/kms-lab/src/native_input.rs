@@ -16,6 +16,8 @@ pub struct Live {
     exit: bool,
     dropped: [bool; 32],
     clock: Instant,
+    capture: bool,
+    events: Vec<ultra_compositor_core::input::InputEvent>,
 }
 impl Live {
     pub fn new() -> Self {
@@ -31,7 +33,17 @@ impl Live {
             exit: false,
             dropped: [false; 32],
             clock: Instant::now(),
+            capture: false,
+            events: Vec::with_capacity(1024),
         }
+    }
+    pub fn capture_events(&mut self) {
+        self.capture = true;
+    }
+    pub fn drain_events(
+        &mut self,
+    ) -> impl Iterator<Item = ultra_compositor_core::input::InputEvent> + '_ {
+        self.events.drain(..)
     }
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
         if kind == 0 && code == 3 {
@@ -45,6 +57,27 @@ impl Live {
                 self.dropped[i] = false;
             }
             return;
+        }
+        if self.capture {
+            use ultra_compositor_core::input::InputEvent as I;
+            let event = match (kind, code, value) {
+                (0, 0, _) => Some(I::Move {
+                    x: self.x,
+                    y: self.y,
+                }),
+                (1, 272..=279, 0 | 1) => Some(I::Button {
+                    code,
+                    pressed: value == 1,
+                }),
+                (1, 1..=767, 0 | 1) if code != 1 => Some(I::Key {
+                    code,
+                    pressed: value == 1,
+                }),
+                _ => None,
+            };
+            if let Some(event) = event {
+                self.events.push(event);
+            }
         }
         match (kind, code) {
             (2, 0) => {
@@ -78,7 +111,7 @@ impl Live {
             (1, 50) if value == 1 && self.super_keys != 0 && self.shift_keys != 0 => {
                 self.exit = true
             }
-            (1, 2..=10) if value == 1 && self.super_keys != 0 => {
+            (1, 2..=10) if value == 1 && self.super_keys != 0 && self.shift_keys == 0 => {
                 self.dirty |= self.shell.dispatch(Event::Workspace((code - 2) as u8))
             }
             (1, 57) if value == 1 && self.super_keys != 0 => {

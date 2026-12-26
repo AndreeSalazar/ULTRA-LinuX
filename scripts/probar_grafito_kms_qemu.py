@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """KMS test in snapshot-only ULTRA VM, no host GPU or storage."""
-import argparse, json, pathlib, re, socket, subprocess, tarfile, time
+import argparse, hashlib, json, pathlib, re, socket, subprocess, tarfile, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BUILD=(ROOT/'build').resolve()
 p=argparse.ArgumentParser()
 p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
-p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
+p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
 p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captura aislada de dos clientes reales')
@@ -17,6 +17,9 @@ def verify(x,name):
     if not x.is_relative_to(BUILD) or x.name!=name or not x.is_file():raise ValueError(name)
     return x
 binary=verify(a.binary,'grafito-kms-lab')
+native=verify(a.native_tests,'grafito-native-tests') if a.native_tests else None
+driver=BUILD/'vulkan-swrast-26.2.5-1-x86_64.pkg.tar.zst' if native else None
+if driver: assert hashlib.sha256(driver.read_bytes()).hexdigest()=='e14837dfe51c29d8bdb29422b40daaafc2291908c4a6349a0e63addd09fa546b'
 disk=verify(a.base,'prueba-gpt.img')
 wayland=verify(a.wayland_frame,'grafito-wayland-lab') if a.wayland_frame else None
 with disk.open('rb') as f:
@@ -28,6 +31,10 @@ with tarfile.open(out/'probe.tar','x') as tf:
     if a.seat:
         i=tf.gettarinfo(str(ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh'),'tmp/seat-supervisor.sh');i.mode=0o755;i.uid=i.gid=0
         with (ROOT/'src/compositor-rust/kms-lab/seat-supervisor.sh').open('rb') as f:tf.addfile(i,f)
+    if native:
+        for src,name in [(native,'tmp/grafito-native-tests'),(driver,'tmp/grafito-swrast.pkg.tar.zst'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py'),(ROOT/'src/compositor-rust/wayland-lab/native-editor.py','tmp/native-editor.py')]:
+            i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
+            with src.open('rb') as f:tf.addfile(i,f)
     if wayland:
         for src,name in [(wayland,'tmp/grafito-wayland-lab'),(ROOT/'src/compositor-rust/wayland-lab/probe.py','tmp/probe.py')]:
             i=tf.gettarinfo(str(src),name);i.mode=0o755;i.uid=i.gid=0
@@ -80,6 +87,10 @@ try:
         t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),45)
         assert 'GRAFITO_SEAT_ACQUIRED uid=1000' in t and 'KMS_ATOMIC_TEST_PASS' in t and 'no display changed' in t and 'GRAFITO_SEAT_RELEASE_PASS' in t and 'GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS' in t and 'KMS_ROUTE connector=' in t and 'GRAFITO_DMA_BRIDGE_UNVERIFIED' in t and t.count('GRAFITO_DIRECT_SCANOUT fb_match=true')==3 and 'GRAFITO_VM_FLIP_PASS frames=8' in t and 'GRAFITO_LIVE_FLIPS count=8' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=false' in t and 'GRAFITO_DIRECT_RESTORE_PASS interrupted=true' in t and 'GRAFITO_VM_DIRECT_RECOVERY_PASS' in t
         cmd('ultra-entrar /usr/bin/bash -c "test ! -S /run/seatd.sock"')
+        if native:
+            guest='''set -e; icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name "lvp*json" | head -1); lib=""; if [ -z "$icd" ]; then r=$(mktemp -d /tmp/grafito-lvp.XXXXXX); chmod 755 "$r"; bsdtar -xf /tmp/grafito-swrast.pkg.tar.zst -C "$r"; lib="$r/usr/lib"; test -f "$lib/libvulkan_lvp.so"; icd="$r/lvp.json"; printf '{"file_format_version":"1.0.0","ICD":{"library_path":"%s/libvulkan_lvp.so","api_version":"1.3.0"}}' "$lib" > "$icd"; chmod 644 "$icd"; ldd "$lib/libvulkan_lvp.so"; fi; test -n "$icd"; /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME=/tmp GRAFITO_TEST_CLIENT_DIR=/tmp GRAFITO_REAL_CLIENT_TEST=1 LD_LIBRARY_PATH="$lib" VK_DRIVER_FILES="$icd" /tmp/grafito-native-tests --ignored --nocapture --test-threads=1'''
+            t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),120)
+            assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and '2 passed; 0 failed' in t
         report.append('GRAFITO_SEAT_VM_PASS (bounded modeset, restored)\n')
         print(report[-1],flush=True)
         raise SystemExit(0)

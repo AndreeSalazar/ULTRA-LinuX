@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Native Wayland protocol adapter. wl_shm buffers only; never captures a framebuffer.
+use super::*;
+use smithay::{
+    backend::renderer::utils::with_renderer_surface_state,
+    reexports::wayland_server::protocol::wl_shm, wayland::shm::with_buffer_contents,
+};
+use std::{os::unix::fs::MetadataExt, path::Path};
+pub const WIDTH: usize = 1280;
+pub const HEIGHT: usize = 720;
+pub struct NativeSession {
+    display: Display<State>,
+    state: State,
+    output: Output,
+    listener: ListeningSocket,
+    started: Instant,
+    atlas: Vec<u8>,
+    pub generation: u64,
+    pub copied: u64,
+    pub presented: u64,
+    pub windows: usize,
+    pub surfaces: usize,
+    dirty: bool,
+}
+impl NativeSession {
+    pub fn new(runtime: &Path) -> Result<Self> {
+        let md = std::fs::symlink_metadata(runtime)?;
+        // Caller provides a private runtime owned by the actual session uid.
+        if !md.is_dir() || md.mode() & 0o077 != 0 || md.uid() != unsafe { libc::geteuid() } {
+            return Err("private Wayland runtime required".into());
+        }
+        let display = Display::<State>::new()?;
+        let dh = display.handle();
+        let mut seats = SeatState::<State>::new();
+        let mut seat = seats.new_wl_seat(&dh, "grafito");
+        seat.add_keyboard(Default::default(), 200, 25)?;
+        seat.add_pointer();
+        let mut state = State {
+            seats,
+            seat,
+            data_device: DataDeviceState::new::<State>(&dh),
+            display_handle: dh.clone(),
+            input: InputRouter::default(),
+            layout: LayoutBuffer::default(),
+            shortcuts: Shortcuts::default(),
+            audio: None,
+            compositor: CompositorState::new::<State>(&dh),
+            shm: ShmState::new::<State>(&dh, vec![]),
+            shell: XdgShellState::new::<State>(&dh),
+            _output_manager: OutputManagerState::new_with_xdg_output::<State>(&dh),
+            layer_shell: WlrLayerShellState::new::<State>(&dh),
+            status_path: None,
+            native_chrome: true,
+            #[cfg(feature = "xwayland")]
+            x11: x11::X11State::new(&dh, false),
+            policy: Desktop::default(),
+            windows: vec![],
+            next_id: 1,
+            space: Space::default(),
+            commits: 0,
+            frames: 0,
+        };
+        let output = Output::new(
+            "GRAFITO".into(),
+            PhysicalProperties {
+                size: (0, 0).into(),
+                subpixel: Subpixel::Unknown,
+                make: "ULTRA".into(),
+                model: "Grafito Vulkan".into(),
+            },
+        );
+        output.create_global::<State>(&dh);
+        let mode = Mode {
+            size: (W, H).into(),
+            refresh: 60_000,
+        };
+        output.change_current_state(
+            Some(mode),
+            Some(Transform::Normal),
+            None,
+            Some((0, 0).into()),
+        );
+        output.set_preferred(mode);
+        state.space.map_output(&output, (0, 0));
+        state
+            .policy
+            .switch(ultra_compositor_core::Workspace::new(3).unwrap());
+        state.reflow();
+        let listener = ListeningSocket::bind_absolute(runtime.join("grafito-live"))?;
+        println!("GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm");
+        Ok(Self {
+            display,
+            state,
+            output,
+            listener,
+            started: Instant::now(),
+            atlas: vec![0; WIDTH * HEIGHT * 4],
+            generation: 0,
+            copied: 0,
+            presented: 0,
+            windows: 0,
+            surfaces: 0,
+            dirty: true,
+        })
+    }
+    pub fn route(&mut self, event: InputEvent) -> bool {
+        let accepted = self
+            .state
+            .route_input(event, self.started.elapsed().as_millis() as u32);
+        accepted
+    }
+    pub fn switch(&mut self, n: u8) {
+        if let Ok(ws) = ultra_compositor_core::Workspace::new(n + 1) {
+            if self.state.policy.active() != ws {
+                self.state.policy.switch(ws);
+                self.state.reflow();
+                let focus = self
+                    .state
+                    .policy
+                    .focused()
+                    .and_then(|id| self.state.windows.iter().find(|w| w.id == id))
+                    .and_then(|w| KeyboardFocus::for_window(&w.window));
+                if let Some(kbd) = self.state.seat.get_keyboard() {
+                    kbd.set_focus(&mut self.state, focus, SERIAL_COUNTER.next_serial());
+                }
+            }
+        }
+    }
+    pub fn workspace(&self) -> u8 {
+        self.state.policy.active().number() - 1
+    }
+    pub fn atlas(&self) -> &[u8] {
+        &self.atlas
+    }
+    pub fn pump(&mut self) -> Result<bool> {
+        for _ in 0..8 {
+            let Some(stream) = self.listener.accept()? else {
+                break;
+            };
+            self.display
+                .handle()
+                .insert_client(stream, Arc::new(ClientState::default()))?;
+        }
+        self.display.dispatch_clients(&mut self.state)?;
+        self.display.flush_clients()?;
+        if self.state.policy.take_frame().is_some() {
+            self.dirty = true;
+        }
+        if !self.dirty {
+            return Ok(false);
+        }
+        self.dirty = false;
+        self.generation = self.generation.saturating_add(1);
+        self.atlas.fill(0);
+        self.windows = self.state.windows.len();
+        self.surfaces = 0;
+        for w in self.state.space.elements() {
+            let Some(root) = window_surface(w) else {
+                continue;
+            };
+            let Some(loc) = self.state.space.element_location(w) else {
+                continue;
+            };
+            let geometry = w.geometry();
+            let Some(placement) = self
+                .state
+                .windows
+                .iter()
+                .find(|s| &s.window == w)
+                .and_then(|s| self.state.layout.iter().find(|p| p.id == s.id))
+            else {
+                continue;
+            };
+            let clip = placement.rect;
+            let offset = (loc.x - geometry.loc.x, loc.y - geometry.loc.y);
+            let copied = with_renderer_surface_state(&root, |state| {
+                let Some(buffer) = state.buffer() else {
+                    return 0;
+                };
+                // This first native adapter supports normal scale=1 shm top-level buffers.
+                // Unsupported transforms are never guessed or treated as a valid client.
+                if state.buffer_scale() != 1 || state.buffer_transform() != Transform::Normal {
+                    return 0;
+                }
+                with_buffer_contents(buffer, |ptr, len, d| {
+                    let format = match d.format {
+                        wl_shm::Format::Argb8888 => true,
+                        wl_shm::Format::Xrgb8888 => false,
+                        _ => return 0,
+                    };
+                    let (Ok(w), Ok(h), Ok(stride), Ok(off)) = (
+                        usize::try_from(d.width),
+                        usize::try_from(d.height),
+                        usize::try_from(d.stride),
+                        usize::try_from(d.offset),
+                    ) else {
+                        return 0;
+                    };
+                    if w == 0
+                        || h == 0
+                        || w > 4096
+                        || h > 4096
+                        || stride < w * 4
+                        || off
+                            .checked_add((h - 1) * stride)
+                            .and_then(|x| x.checked_add(w * 4))
+                            .is_none_or(|end| end > len)
+                    {
+                        return 0;
+                    }
+                    // Shared pool may be mutated by a client; never build a Rust reference into it.
+                    // Copy bounded rows into our private rgba atlas; DRM images are not mapped or read.
+                    let mut row = vec![0u8; w * 4];
+                    let mut copied = 0;
+                    for y in 0..h {
+                        let dy = offset.1.saturating_add(y as i32);
+                        if dy < clip.y() as i32
+                            || dy >= (clip.y() + clip.height()) as i32
+                            || dy < 0
+                            || dy >= HEIGHT as i32
+                        {
+                            continue;
+                        }
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                ptr.add(off + y * stride),
+                                row.as_mut_ptr(),
+                                w * 4,
+                            )
+                        }
+                        for (x, src) in row.chunks_exact(4).enumerate() {
+                            let dx = offset.0.saturating_add(x as i32);
+                            if dx < clip.x() as i32
+                                || dx >= (clip.x() + clip.width()) as i32
+                                || dx < 0
+                                || dx >= WIDTH as i32
+                            {
+                                continue;
+                            }
+                            let a = if format { src[3] } else { 255 };
+                            let i = (dy as usize * WIDTH + dx as usize) * 4;
+                            let dst = &mut self.atlas[i..i + 4];
+                            let inv = 255 - u32::from(a);
+                            for (k, v) in [src[2], src[1], src[0]].into_iter().enumerate() {
+                                dst[k] = (u32::from(v.min(a)) + u32::from(dst[k]) * inv / 255)
+                                    .min(255) as u8
+                            }
+                            dst[3] = (u32::from(a) + u32::from(dst[3]) * inv / 255).min(255) as u8;
+                            copied += 1;
+                        }
+                    }
+                    copied
+                })
+                .unwrap_or(0)
+            })
+            .unwrap_or(0);
+            if copied > 0 {
+                self.surfaces += 1;
+                self.copied = self.copied.saturating_add(copied as u64);
+            }
+        }
+        Ok(true)
+    }
+    // Called only after the compositor's frame is presented (or explicitly in isolated tests).
+    pub fn presented(&mut self) -> Result<()> {
+        for w in self.state.space.elements() {
+            w.send_frame(
+                &self.output,
+                self.started.elapsed(),
+                Some(Duration::ZERO),
+                |_, _| Some(self.output.clone()),
+            );
+        }
+        self.state.space.refresh();
+        self.display.flush_clients()?;
+        self.presented += 1;
+        Ok(())
+    }
+}

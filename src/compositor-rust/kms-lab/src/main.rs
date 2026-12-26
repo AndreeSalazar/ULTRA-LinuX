@@ -3,10 +3,13 @@
 //! No compositor takeover, VT switching, input grabs or privileged process kills.
 #![deny(unsafe_code)]
 #[allow(unsafe_code)]
+mod client_overlay;
+#[allow(unsafe_code)]
 mod direct_present;
 #[allow(unsafe_code)]
 mod gbm_path;
 mod modifier_blob;
+mod native_app;
 #[allow(unsafe_code)]
 mod native_input;
 #[allow(unsafe_code)]
@@ -160,6 +163,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-present"
                 | "--seat-vulkan-prisma"
                 | "--seat-vulkan-live"
+                | "--seat-vulkan-wayland"
                 | "--seat-vm-present"
                 | "--seat-vm-flip"
         ))
@@ -177,6 +181,7 @@ fn run() -> Res<()> {
             | "--seat-vulkan-present"
             | "--seat-vulkan-prisma"
             | "--seat-vulkan-live"
+            | "--seat-vulkan-wayland"
             | "--seat-vm-present"
             | "--seat-vm-flip"
     );
@@ -201,7 +206,10 @@ fn run() -> Res<()> {
     let path = Path::new(&a[2]);
     safe_card(path)?;
     if mediated {
-        let live = a[1] == "--seat-vulkan-live";
+        let live = matches!(
+            a[1].as_str(),
+            "--seat-vulkan-live" | "--seat-vulkan-wayland"
+        );
         return seat::with_card(path, live, |file, pump, inputs| {
             let card = Card(file);
             run_card(
@@ -417,8 +425,12 @@ fn run_card(
             | "--seat-vulkan-present"
             | "--seat-vulkan-prisma"
             | "--seat-vulkan-live"
+            | "--seat-vulkan-wayland"
     ) {
-        let prisma = matches!(a[1].as_str(), "--seat-vulkan-prisma" | "--seat-vulkan-live");
+        let prisma = matches!(
+            a[1].as_str(),
+            "--seat-vulkan-prisma" | "--seat-vulkan-live" | "--seat-vulkan-wayland"
+        );
         let present = a[1] == "--seat-vulkan-present" || prisma;
         if present {
             let device = Path::new("/sys/class/drm")
@@ -450,6 +462,7 @@ fn run_card(
             prisma,
             pump,
             live,
+            a[1] == "--seat-vulkan-wayland",
         );
     }
     if a[1] == "--seat-vm-flip" {

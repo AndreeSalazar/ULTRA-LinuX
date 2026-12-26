@@ -1,5 +1,17 @@
 fn main() {
-    let source = include_str!("../vulkan-lab/src/chrome.wgsl");
+    compile(
+        include_str!("../vulkan-lab/src/chrome.wgsl"),
+        "vs_main",
+        "fs_main",
+    );
+    compile(
+        include_str!("src/client_overlay.wgsl"),
+        "vs_client",
+        "fs_client",
+    );
+    println!("cargo:rerun-if-changed=src/client_overlay.wgsl");
+}
+fn compile(source: &str, vs: &str, fs: &str) {
     let module = naga::front::wgsl::parse_str(source).unwrap();
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
@@ -9,8 +21,8 @@ fn main() {
     .unwrap();
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     for (stage, name) in [
-        (naga::ShaderStage::Vertex, "vs_main"),
-        (naga::ShaderStage::Fragment, "fs_main"),
+        (naga::ShaderStage::Vertex, vs),
+        (naga::ShaderStage::Fragment, fs),
     ] {
         let words = naga::back::spv::write_vec(
             &module,

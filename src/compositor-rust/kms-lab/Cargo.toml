@@ -12,6 +12,7 @@ libloading = "=0.8.9"
 ash = "=0.38.0"
 libc = "=0.2.192"
 fontdue = "=0.9.3"
+grafito-wayland-lab = { path = "../wayland-lab" }
 ultra-compositor-core = { path = "..", default-features = false }
 [build-dependencies]
 naga = { version = "=24.0.0", features = ["wgsl-in","spv-out"] }

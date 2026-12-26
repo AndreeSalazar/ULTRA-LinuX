@@ -15,6 +15,7 @@ pub struct Draw {
     pipeline: vk::Pipeline,
     layout: vk::PipelineLayout,
     count: u32,
+    cursor_count: u32,
     scene: desktop_scene::Scene,
 }
 impl Drop for Draw {
@@ -77,6 +78,7 @@ impl Draw {
             pipeline: vk::Pipeline::null(),
             layout: vk::PipelineLayout::null(),
             count: n as u32,
+            cursor_count: 0,
             scene: s,
         };
         me.vertices = dev.create_buffer(
@@ -235,7 +237,9 @@ impl Draw {
     }
     pub unsafe fn update(&mut self, shell: &Shell) -> Res<()> {
         desktop_scene::render_shell_into(&mut self.scene, shell, None, None, &clock());
+        self.cursor_count = 0;
         if let Some((x, y)) = shell.pointer {
+            self.cursor_count = 6;
             let (x, y) = (x as f32, y as f32);
             for (points, color) in [
                 (
@@ -273,7 +277,7 @@ impl Draw {
         self.count = n as u32;
         Ok(())
     }
-    pub unsafe fn record(&self, cmd: vk::CommandBuffer) {
+    unsafe fn bind(&self, cmd: vk::CommandBuffer) {
         self.dev
             .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
         self.dev
@@ -285,7 +289,18 @@ impl Draw {
             0,
             &0.0f32.to_le_bytes(),
         );
-        self.dev.cmd_draw(cmd, self.count, 1, 0, 0);
+    }
+    pub unsafe fn record_base(&self, cmd: vk::CommandBuffer) {
+        self.bind(cmd);
+        self.dev
+            .cmd_draw(cmd, self.count - self.cursor_count, 1, 0, 0);
+    }
+    pub unsafe fn record_cursor(&self, cmd: vk::CommandBuffer) {
+        if self.cursor_count != 0 {
+            self.bind(cmd);
+            self.dev
+                .cmd_draw(cmd, self.cursor_count, 1, self.count - self.cursor_count, 0);
+        }
     }
 }
 #[cfg(test)]
