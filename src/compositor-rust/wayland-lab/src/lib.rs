@@ -108,6 +108,8 @@ struct State {
     audio: Option<std::sync::mpsc::SyncSender<AudioAction>>,
     compositor: CompositorState,
     shm: ShmState,
+    dmabuf: smithay::wayland::dmabuf::DmabufState,
+    dma_import: Option<Box<dyn FnMut(&smithay::backend::allocator::dmabuf::Dmabuf)->bool>>, 
     shell: XdgShellState,
     _output_manager: OutputManagerState,
     layer_shell: WlrLayerShellState,
@@ -497,6 +499,13 @@ impl CompositorHandler for State {
 impl BufferHandler for State {
     fn buffer_destroyed(&mut self, _: &wl_buffer::WlBuffer) {}
 }
+impl smithay::wayland::dmabuf::DmabufHandler for State {
+    fn dmabuf_state(&mut self)->&mut smithay::wayland::dmabuf::DmabufState { &mut self.dmabuf }
+    fn dmabuf_imported(&mut self,_:&smithay::wayland::dmabuf::DmabufGlobal,buffer:smithay::backend::allocator::dmabuf::Dmabuf,notifier:smithay::wayland::dmabuf::ImportNotifier){
+        if self.dma_import.as_mut().is_some_and(|f|f(&buffer)){let _=notifier.successful::<State>();}else{notifier.failed();}
+    }
+}
+smithay::delegate_dmabuf!(State);
 impl ShmHandler for State {
     fn shm_state(&self) -> &ShmState {
         &self.shm
@@ -857,6 +866,7 @@ pub fn run() -> Result<()> {
         audio,
         compositor: CompositorState::new::<State>(&dh),
         shm: ShmState::new::<State>(&dh, vec![]),
+        dmabuf: smithay::wayland::dmabuf::DmabufState::new(), dma_import:None,
         shell: XdgShellState::new::<State>(&dh),
         _output_manager: OutputManagerState::new_with_xdg_output::<State>(&dh),
         layer_shell: WlrLayerShellState::new::<State>(&dh),

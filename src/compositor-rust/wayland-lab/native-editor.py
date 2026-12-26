@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """An actual GTK3 Wayland editor, bounded by the native Grafito test session."""
-import os, sys, gi
+import os, sys, gi, subprocess
+from gi.repository import GLib
 from pathlib import Path
 import tempfile
 gi.require_version("Gtk", "3.0")
@@ -51,6 +52,21 @@ def settings():
         if not mode:continue
         bt=Gtk.Button(label=mode+" Hz"+("  ·  ACTUAL" if mode==actual else ""));bt.connect("clicked",save,mode);box.pack_start(bt,False,False,0)
     box.pack_start(status,False,False,0)
+    audio=Gtk.Label(label="Audio: consultando PipeWire");audio.set_xalign(0);box.pack_start(audio,False,False,0)
+    def audio_update():
+        try:
+            r=subprocess.run(["/usr/bin/wpctl","get-volume","@DEFAULT_AUDIO_SINK@"],capture_output=True,text=True,timeout=0.8)
+            audio.set_text("Audio real: "+r.stdout.strip() if r.returncode==0 else "Audio: sin salida disponible")
+        except (OSError,subprocess.TimeoutExpired):audio.set_text("Audio: servicio no disponible")
+        return True
+    def audio_change(_,args):
+        try:subprocess.run(["/usr/bin/wpctl",*args],timeout=0.8,check=True)
+        except (OSError,subprocess.SubprocessError):pass
+        audio_update()
+    row=Gtk.Box(spacing=8)
+    for title,args in [("−5%",["set-volume","@DEFAULT_AUDIO_SINK@","5%-"]),("+5%",["set-volume","-l","1.5","@DEFAULT_AUDIO_SINK@","5%+"]),("Silencio",["set-mute","@DEFAULT_AUDIO_SINK@","toggle"])]:
+        bt=Gtk.Button(label=title);bt.connect("clicked",audio_change,args);row.pack_start(bt,True,True,0)
+    box.pack_start(row,False,False,0);audio_update();GLib.timeout_add_seconds(2,audio_update)
     win.show_all();Gtk.main()
 
 def terminal():
@@ -70,9 +86,29 @@ def terminal():
         print("GRAFITO_VTE_UNAVAILABLE",flush=True)
     win.show_all();Gtk.main()
 
+def monitor():
+    win,box=real_window("Grafito / Equipo")
+    label=Gtk.Label();label.set_xalign(0);box.pack_start(label,True,True,0)
+    prev=[]
+    def update():
+        try:
+            m={x.split(":")[0]:int(x.split()[1]) for x in Path("/proc/meminfo").read_text().splitlines() if len(x.split())>1 and x.split()[1].isdigit()}
+            row=list(map(int,Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
+            total=sum(row);idle=row[3]+row[4]
+            cpu=0.0 if not prev or total==prev[0] else 100.*(1-(idle-prev[1])/(total-prev[0]))
+            prev[:]=[total,idle]
+            ram=(m["MemTotal"]-m["MemAvailable"])/1048576
+            label.set_text(f"CPU: {cpu:.1f}%\nRAM ocupada: {ram:.2f} / {m['MemTotal']/1048576:.2f} GiB\nPantalla: {os.environ.get('GRAFITO_ACTUAL_MODE','?')} Hz\nKernel: {os.uname().release}\nVulkan / DRM-KMS · sesión Grafito")
+        except (OSError,KeyError,ValueError):label.set_text("Telemetría no disponible")
+        return True
+    update();GLib.timeout_add_seconds(1,update);win.show_all();Gtk.main()
+
 if len(sys.argv)>1:
     if sys.argv[1]=="settings": settings();sys.exit(0)
     if sys.argv[1]=="terminal": terminal();sys.exit(0)
+    if sys.argv[1]=="monitor": monitor();sys.exit(0)
+    if sys.argv[1]=="browser-unavailable":
+        win,box=real_window("Grafito / Navegador");box.pack_start(Gtk.Label(label="No hay formatos DMA-BUF importables en esta GPU."),True,True,0);win.show_all();Gtk.main();sys.exit(0)
 
 win=Gtk.Window(title="GRAFITO • Editor Wayland")
 win.set_default_size(760,450)

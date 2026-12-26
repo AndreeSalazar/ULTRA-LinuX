@@ -5,10 +5,13 @@
 #[allow(unsafe_code)]
 mod client_overlay;
 #[allow(unsafe_code)]
+mod dma_client;
+#[allow(unsafe_code)]
 mod direct_present;
 #[allow(unsafe_code)]
 mod gbm_path;
 mod modifier_blob;
+#[allow(unsafe_code)]
 mod native_app;
 #[allow(unsafe_code)]
 mod native_input;

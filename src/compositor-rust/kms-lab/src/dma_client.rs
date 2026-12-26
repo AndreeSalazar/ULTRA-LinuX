@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Import a Wayland client's DMA-BUF directly into a sampled Vulkan image.
+//! Implicit-sync protocol only: export a read fence and wait before sampling;
+//! the compositor completes its submission before releasing a client buffer.
+use ash::vk;
+use grafito_wayland_lab::native::{AllocatorBuffer,DmaFormat,DmaFourcc,DmaModifier,DmaWindow,Dmabuf,WeakDmabuf,WIDTH,HEIGHT};
+use std::{collections::HashMap,os::fd::{AsRawFd,FromRawFd,IntoRawFd,OwnedFd}};
+use crate::Res;
+const DMA:vk::ExternalMemoryHandleTypeFlags=vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
+const MAX_BYTES:u64=256*1024*1024;
+const MAX_IMAGES:usize=48;
+#[derive(Clone,Copy)]
+struct Format { code:DmaFourcc, modifier:u64, vk:vk::Format, opaque:bool }
+pub struct Importer {
+    dev:ash::Device,
+    instance:ash::Instance,
+    physical:vk::PhysicalDevice,
+    formats:Vec<Format>,
+    layout:vk::DescriptorSetLayout,
+    sampler:vk::Sampler,
+    images:HashMap<WeakDmabuf,Texture>,
+    pub imports:u64,
+    pub draws:u64,
+}
+impl Drop for Importer{fn drop(&mut self){unsafe{let _=self.dev.device_wait_idle();} self.images.clear();}}
+struct Texture {
+    dev:ash::Device,
+    image:vk::Image,
+    memory:vk::DeviceMemory,
+    view:vk::ImageView,
+    pool:vk::DescriptorPool,
+    set:vk::DescriptorSet,
+    bytes:u64,
+}
+impl Drop for Texture{
+    fn drop(&mut self){unsafe{
+        self.dev.destroy_descriptor_pool(self.pool,None);
+        self.dev.destroy_image_view(self.view,None);
+        self.dev.destroy_image(self.image,None);
+        self.dev.free_memory(self.memory,None);
+    }}
+}
+#[repr(C)]
+struct ExportSyncFile{flags:u32,fd:i32}
+fn dma_fence(d:&Dmabuf)->Res<OwnedFd>{
+    let f=d.handles().next().ok_or("missing dma plane")?;
+    // _IOWR('b', 2, struct dma_buf_export_sync_file), Linux x86_64.
+    // Reject ordinary files masquerading as buffers; no mapping or CPU read.
+    let mut info=ExportSyncFile{flags:1,fd:-1};
+    if unsafe{libc::ioctl(f.as_raw_fd(),0xc0086202u64,&mut info)}!=0||info.fd<0{
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(unsafe{OwnedFd::from_raw_fd(info.fd)})
+}
+fn ready(d:&Dmabuf)->Res<bool>{
+    let f=dma_fence(d)?;
+    let mut poll=libc::pollfd{fd:f.as_raw_fd(),events:libc::POLLIN,revents:0};
+    let r=unsafe{libc::poll(&mut poll,1,0)};
+    if r<0{return Err(std::io::Error::last_os_error().into());}
+    Ok(r==1&&poll.revents&libc::POLLIN!=0&&poll.revents&(libc::POLLERR|libc::POLLNVAL)==0)
+}
+fn valid_size(w:i32,h:i32,stride:u32,offset:u32)->bool{
+    (1..=4096).contains(&w)&&(1..=4096).contains(&h)&&u64::from(stride)>=w as u64*4
+        && u64::from(offset)+u64::from(stride)*h as u64<=MAX_BYTES
+}
+impl Importer {
+    pub fn new(inst:&ash::Instance,dev:&ash::Device,p:vk::PhysicalDevice,layout:vk::DescriptorSetLayout,sampler:vk::Sampler)->Res<Self>{
+        let mut formats=Vec::new();
+        for (code,vk,opaque) in [
+            (DmaFourcc::Argb8888,vk::Format::B8G8R8A8_UNORM,false),
+            (DmaFourcc::Xrgb8888,vk::Format::B8G8R8A8_UNORM,true),
+            (DmaFourcc::Abgr8888,vk::Format::R8G8B8A8_UNORM,false),
+            (DmaFourcc::Xbgr8888,vk::Format::R8G8B8A8_UNORM,true),
+        ]{
+            let mut list=vk::DrmFormatModifierPropertiesListEXT::default();
+            unsafe{inst.get_physical_device_format_properties2(p,vk,&mut vk::FormatProperties2::default().push_next(&mut list));}
+            if list.drm_format_modifier_count>4096{return Err("excessive DMA format modifiers".into());}
+            let mut mods=vec![vk::DrmFormatModifierPropertiesEXT::default();list.drm_format_modifier_count as usize];
+            let mut list=vk::DrmFormatModifierPropertiesListEXT::default().drm_format_modifier_properties(&mut mods);
+            unsafe{inst.get_physical_device_format_properties2(p,vk,&mut vk::FormatProperties2::default().push_next(&mut list));}
+            let n=list.drm_format_modifier_count as usize;
+            if n>mods.len(){return Err("changed DMA format modifiers".into());}
+            for m in mods.into_iter().take(n){
+                if m.drm_format_modifier_plane_count!=1||!m.drm_format_modifier_tiling_features.contains(vk::FormatFeatureFlags::SAMPLED_IMAGE){continue;}
+                let mut ext=vk::PhysicalDeviceExternalImageFormatInfo::default().handle_type(DMA);
+                let mut modi=vk::PhysicalDeviceImageDrmFormatModifierInfoEXT::default().drm_format_modifier(m.drm_format_modifier).sharing_mode(vk::SharingMode::EXCLUSIVE);
+                let info=vk::PhysicalDeviceImageFormatInfo2::default().format(vk).ty(vk::ImageType::TYPE_2D).tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT).usage(vk::ImageUsageFlags::SAMPLED).push_next(&mut ext).push_next(&mut modi);
+                let mut ex=vk::ExternalImageFormatProperties::default();
+                if unsafe{inst.get_physical_device_image_format_properties2(p,&info,&mut vk::ImageFormatProperties2::default().push_next(&mut ex))}.is_ok()
+                    &&ex.external_memory_properties.external_memory_features.contains(vk::ExternalMemoryFeatureFlags::IMPORTABLE)
+                    &&ex.external_memory_properties.compatible_handle_types.contains(DMA){
+                    formats.push(Format{code,modifier:m.drm_format_modifier,vk,opaque});
+                }
+            }
+        }
+        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0})
+    }
+    pub fn formats(&self)->Vec<DmaFormat>{self.formats.iter().map(|f|DmaFormat{code:f.code,modifier:DmaModifier::from(f.modifier)}).collect()}
+    pub fn import(&mut self,d:&Dmabuf)->Res<()>{
+        self.images.retain(|k,_|!k.is_gone());
+        if self.images.contains_key(&d.weak()){return Ok(());}
+        let size=d.size();let fmt=d.format();
+        let format=self.formats.iter().copied().find(|f|f.code==fmt.code&&f.modifier==u64::from(fmt.modifier)).ok_or("unsupported client DMA format")?;
+        if d.num_planes()!=1||d.y_inverted(){return Err("multi-plane or inverted DMA buffer unsupported".into());}
+        let stride=d.strides().next().ok_or("missing stride")?;
+        let offset=d.offsets().next().ok_or("missing offset")?;
+        if !valid_size(size.w,size.h,stride,offset){return Err("invalid DMA dimensions/stride".into());}
+        let _=dma_fence(d)?;
+        if self.images.len()>=MAX_IMAGES{return Err("client GPU texture limit".into());}
+        let mut tex=Texture{dev:self.dev.clone(),image:vk::Image::null(),memory:vk::DeviceMemory::null(),view:vk::ImageView::null(),pool:vk::DescriptorPool::null(),set:vk::DescriptorSet::null(),bytes:0};
+        unsafe{
+            let plane=[vk::SubresourceLayout{offset:offset as u64,size:0,row_pitch:stride as u64,array_pitch:0,depth_pitch:0}];
+            let mut explicit=vk::ImageDrmFormatModifierExplicitCreateInfoEXT::default().drm_format_modifier(format.modifier).plane_layouts(&plane);
+            let mut external=vk::ExternalMemoryImageCreateInfo::default().handle_types(DMA);
+            tex.image=self.dev.create_image(&vk::ImageCreateInfo::default().image_type(vk::ImageType::TYPE_2D).format(format.vk).extent(vk::Extent3D{width:size.w as u32,height:size.h as u32,depth:1}).mip_levels(1).array_layers(1).samples(vk::SampleCountFlags::TYPE_1).tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT).usage(vk::ImageUsageFlags::SAMPLED).sharing_mode(vk::SharingMode::EXCLUSIVE).push_next(&mut explicit).push_next(&mut external),None)?;
+            let r=self.dev.get_image_memory_requirements(tex.image);
+            let used=self.images.values().map(|t|t.bytes).sum::<u64>();
+            if r.size==0||r.size>MAX_BYTES||used.checked_add(r.size).is_none_or(|n|n>MAX_BYTES){return Err("DMA texture memory budget".into());}
+            let fd=d.handles().next().ok_or("missing fd")?.try_clone_to_owned()?;
+            let loader=ash::khr::external_memory_fd::Device::new(&self.instance,&self.dev);
+            let mut props=vk::MemoryFdPropertiesKHR::default();
+            loader.get_memory_fd_properties(DMA,fd.as_raw_fd(),&mut props)?;
+            let mem=self.instance.get_physical_device_memory_properties(self.physical);
+            let index=(0..mem.memory_type_count).find(|i|(r.memory_type_bits&props.memory_type_bits)&(1<<i)!=0).ok_or("client DMA memory type mismatch")?;
+            let mut dma=vk::ImportMemoryFdInfoKHR::default().handle_type(DMA).fd(fd.as_raw_fd());
+            let mut dedicated=vk::MemoryDedicatedAllocateInfo::default().image(tex.image);
+            tex.memory=self.dev.allocate_memory(&vk::MemoryAllocateInfo::default().allocation_size(r.size).memory_type_index(index).push_next(&mut dma).push_next(&mut dedicated),None)?;
+            let _=fd.into_raw_fd(); // Vulkan owns the duplicate only after successful allocation.
+            self.dev.bind_image_memory(tex.image,tex.memory,0)?;
+            tex.bytes=r.size;
+            let components=if format.opaque{vk::ComponentMapping::default().a(vk::ComponentSwizzle::ONE)}else{vk::ComponentMapping::default()};
+            tex.view=self.dev.create_image_view(&vk::ImageViewCreateInfo::default().image(tex.image).view_type(vk::ImageViewType::TYPE_2D).format(format.vk).components(components).subresource_range(range()),None)?;
+            let sizes=[vk::DescriptorPoolSize{ty:vk::DescriptorType::SAMPLED_IMAGE,descriptor_count:1},vk::DescriptorPoolSize{ty:vk::DescriptorType::SAMPLER,descriptor_count:1}];
+            tex.pool=self.dev.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(1).pool_sizes(&sizes),None)?;
+            tex.set=self.dev.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(tex.pool).set_layouts(&[self.layout]))?[0];
+            let image=[vk::DescriptorImageInfo::default().image_view(tex.view).image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+            let sampler=[vk::DescriptorImageInfo::default().sampler(self.sampler)];
+            self.dev.update_descriptor_sets(&[
+                vk::WriteDescriptorSet::default().dst_set(tex.set).dst_binding(0).descriptor_type(vk::DescriptorType::SAMPLED_IMAGE).image_info(&image),
+                vk::WriteDescriptorSet::default().dst_set(tex.set).dst_binding(1).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&sampler)],&[]);
+        }
+        self.images.insert(d.weak(),tex);self.imports+=1;
+        println!("GRAFITO_CLIENT_DMA_IMPORT {}x{} fourcc={:?} modifier=0x{:x}",size.w,size.h,fmt.code,format.modifier);
+        Ok(())
+    }
+    pub fn prepare(&mut self,windows:&[DmaWindow])->Vec<DrawClient>{
+        let mut draws=Vec::new();
+        for w in windows {
+            let Some(t)=self.images.get(&w.buffer.weak()) else{continue;};
+            if !ready(&w.buffer).unwrap_or(false){continue;}
+            draws.push(DrawClient{image:t.image,set:t.set,origin:w.origin,size:w.size,clip:(w.clip.x(),w.clip.y(),w.clip.width(),w.clip.height())});
+        }
+        self.draws+=draws.len() as u64;draws
+    }
+}
+pub struct DrawClient{image:vk::Image,pub set:vk::DescriptorSet,origin:(i32,i32),size:(i32,i32),clip:(u32,u32,u32,u32)}
+fn range()->vk::ImageSubresourceRange{vk::ImageSubresourceRange::default().aspect_mask(vk::ImageAspectFlags::COLOR).level_count(1).layer_count(1)}
+pub unsafe fn barriers(dev:&ash::Device,cmd:vk::CommandBuffer,q:u32,draws:&[DrawClient],acquire:bool){
+    // A buffer may be attached to multiple surfaces; one ownership transfer per image.
+    let mut seen=std::collections::HashSet::new();
+    let b:Vec<_>=draws.iter().filter(|d|seen.insert(d.image)).map(|d|{
+        let v=vk::ImageMemoryBarrier::default().image(d.image).subresource_range(range());
+        if acquire{v.old_layout(vk::ImageLayout::GENERAL).new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL).src_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT).dst_queue_family_index(q).dst_access_mask(vk::AccessFlags::SHADER_READ)}
+        else{v.old_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL).new_layout(vk::ImageLayout::GENERAL).src_queue_family_index(q).dst_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT).src_access_mask(vk::AccessFlags::SHADER_READ)}
+    }).collect();
+    if !b.is_empty(){dev.cmd_pipeline_barrier(cmd,if acquire{vk::PipelineStageFlags::TOP_OF_PIPE}else{vk::PipelineStageFlags::FRAGMENT_SHADER},if acquire{vk::PipelineStageFlags::FRAGMENT_SHADER}else{vk::PipelineStageFlags::BOTTOM_OF_PIPE},vk::DependencyFlags::empty(),&[],&[],&b);}
+}
+impl DrawClient{
+    #[cfg(test)]
+    pub fn fixture(set:vk::DescriptorSet)->Self{Self{image:vk::Image::null(),set,origin:(640,0),size:(640,360),clip:(640,0,640,360)}}
+    pub fn bounds(&self,w:u32,h:u32)->Option<(vk::Viewport,vk::Rect2D)>{
+        let sx=w as f32/WIDTH as f32;let sy=h as f32/HEIGHT as f32;
+        let (x,y,cw,ch)=self.clip;
+        let l=(x as f32*sx).floor().max(0.) as u32;let t=(y as f32*sy).floor().max(0.) as u32;
+        let r=(((x+cw) as f32*sx).ceil() as u32).min(w);let b=(((y+ch) as f32*sy).ceil() as u32).min(h);
+        if r<=l||b<=t||self.size.0<=0||self.size.1<=0{return None;}
+        Some((vk::Viewport{x:self.origin.0 as f32*sx,y:self.origin.1 as f32*sy,width:self.size.0 as f32*sx,height:self.size.1 as f32*sy,min_depth:0.,max_depth:1.},vk::Rect2D{offset:vk::Offset2D{x:l as i32,y:t as i32},extent:vk::Extent2D{width:r-l,height:b-t}}))
+    }
+}
+#[cfg(test)]
+mod tests{use super::*;#[test]fn input_bounds(){assert!(valid_size(1920,1080,7680,0));assert!(!valid_size(1920,1080,4,0));assert!(!valid_size(0,1080,7680,0));assert!(!valid_size(8192,8192,32768,0));assert!(!valid_size(1920,1080,u32::MAX,0));}
+#[test]fn ordinary_file_is_not_dmabuf(){
+    use std::os::fd::FromRawFd;
+    use grafito_wayland_lab::native::{DmaFlags};
+    let f=unsafe{libc::memfd_create(c"grafito-invalid".as_ptr(),libc::MFD_CLOEXEC)};
+    assert!(f>=0); let fd=unsafe{OwnedFd::from_raw_fd(f)};
+    let mut b=Dmabuf::builder((64,64),DmaFourcc::Xrgb8888,DmaModifier::Linear,DmaFlags::empty());
+    assert!(b.add_plane(fd,0,0,256));let buffer=b.build().unwrap();
+    assert!(dma_fence(&buffer).is_err());
+}
+#[test]fn clip_physical(){let d=DrawClient{image:vk::Image::null(),set:vk::DescriptorSet::null(),origin:(30,54),size:(1220,568),clip:(30,54,1220,568)};let(v,s)=d.bounds(1920,1080).unwrap();assert_eq!(v.x,45.);assert_eq!(s.extent.width,1830);assert_eq!(s.offset.y,81);}}

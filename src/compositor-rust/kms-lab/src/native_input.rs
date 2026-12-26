@@ -19,6 +19,9 @@ pub struct Live {
     capture: bool,
     persistent:bool,
     pub launches:u8,
+    scroll:(i32,i32),
+    launch_keys:u8,
+    pub fullscreen:bool,
     events: Vec<ultra_compositor_core::input::InputEvent>,
 }
 impl Live {
@@ -36,7 +39,7 @@ impl Live {
             dropped: [false; 32],
             clock: Instant::now(),
             capture: false,
-            persistent:false,launches:0,
+            persistent:false,launches:0,scroll:(0,0),launch_keys:0,fullscreen:false,
             events: Vec::with_capacity(1024),
         }
     }
@@ -49,6 +52,7 @@ impl Live {
     ) -> impl Iterator<Item = ultra_compositor_core::input::InputEvent> + '_ {
         self.events.drain(..)
     }
+    pub fn take_scroll(&mut self)->(i32,i32){std::mem::take(&mut self.scroll)}
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
         if kind == 0 && code == 3 {
             if self.persistent {self.exit=true;return;}
@@ -62,6 +66,13 @@ impl Live {
                 self.dropped[i] = false;
             }
             return;
+        }
+        if self.persistent&&kind==1&&matches!(code,18|28){
+            let bit=if code==18{1}else{2};
+            if value==1&&self.super_keys!=0&&self.shift_keys==0{
+                self.launch_keys|=bit;self.launches|=if code==18{2}else{4};return;
+            }
+            if self.launch_keys&bit!=0 {if value==0{self.launch_keys&=!bit;}return;}
         }
         if self.capture {
             use ultra_compositor_core::input::InputEvent as I;
@@ -85,6 +96,8 @@ impl Live {
             }
         }
         match (kind, code) {
+            (2, 6) => {self.scroll.0=self.scroll.0.saturating_add(value).clamp(-120,120);}
+            (2, 8) => {self.scroll.1=self.scroll.1.saturating_sub(value).clamp(-120,120);}
             (2, 0) => {
                 self.x = self.x.saturating_add(value).clamp(0, 1279);
             }
@@ -125,9 +138,12 @@ impl Live {
             (1, 272) if value == 1 => {
                 let (x, y) = (self.x as u16, self.y as u16);
                 if self.persistent {
+                    if self.fullscreen{return;}
                     if shell_state::dock_rect(0).contains(x,y){self.launches|=1;}
                     if shell_state::dock_rect(2).contains(x,y){self.launches|=2;}
                     if shell_state::dock_rect(1).contains(x,y){self.launches|=4;}
+                    if shell_state::dock_rect(3).contains(x,y){self.launches|=16;}
+                    if shell_state::dock_rect(5).contains(x,y){self.launches|=32;}
                     if shell_state::dock_rect(6).contains(x,y)||shell_state::PANEL_BUTTON.contains(x,y){self.launches|=8;return;}
                 }
                 // Only controls and workspaces are functional in this milestone.
@@ -219,12 +235,16 @@ mod tests {
     #[test]
     fn daily_controls_launch_real_apps() {
         let mut l=Live::new();l.persistent();
-        for (i,expected) in [(1,4),(2,2),(6,8)] {
+        for (i,expected) in [(1,4),(2,2),(3,16),(5,32),(6,8)] {
             let r=shell_state::dock_rect(i);l.x=(r.x+r.w/2) as i32;l.y=(r.y+r.h/2) as i32;
             l.event(0,1,272,1);
             assert_eq!(std::mem::take(&mut l.launches),expected);
         }
         assert!(!l.shell.panel);
+        l.event(0,1,125,1);l.event(0,1,28,1);l.event(0,1,28,0);
+        assert_eq!(std::mem::take(&mut l.launches),4);
+        l.event(0,1,18,1);l.event(0,1,18,0);assert_eq!(std::mem::take(&mut l.launches),2);
+        l.event(0,2,8,1);l.event(0,2,6,2);assert_eq!(l.take_scroll(),(2,-1));
     }
     #[test]
     fn lost_sync_resets_shortcuts() {

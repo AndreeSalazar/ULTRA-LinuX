@@ -327,7 +327,7 @@ unsafe fn pattern(
         &[],
         &first,
     );
-    record_pattern(gpu, cmd, w, h, None)
+    record_pattern(gpu, cmd, w, h, None,&[])
 }
 unsafe fn record_pattern(
     gpu: &Gpu<'_>,
@@ -335,6 +335,7 @@ unsafe fn record_pattern(
     w: u32,
     h: u32,
     overlay: Option<&crate::client_overlay::Overlay>,
+    clients:&[crate::dma_client::DrawClient],
 ) -> Res<()> {
     let clear = [vk::ClearValue {
         color: vk::ClearColorValue {
@@ -360,6 +361,7 @@ unsafe fn record_pattern(
         ui.record_base(cmd);
         if let Some(overlay) = overlay {
             overlay.record(cmd);
+            overlay.record_clients(cmd,clients);
         }
         ui.record_cursor(cmd);
         gpu.dev.cmd_end_render_pass(cmd);
@@ -620,17 +622,37 @@ pub fn test(
         } else {
             None
         };
+        let importer=if persistent {
+            if let (Some(s),Some(o))=(server.as_mut(),overlay.as_ref()){
+                let renderer=crate::dma_client::Importer::new(inst,&owner.0,physical,o.descriptor_layout(),o.sampler())?;
+                let formats=renderer.formats();
+                if formats.is_empty(){println!("GRAFITO_CLIENT_DMA_UNAVAILABLE");None}
+                else{
+                    let shared=std::rc::Rc::new(std::cell::RefCell::new(renderer));
+                    let cb=std::rc::Rc::downgrade(&shared);
+                    // The selected physical device's DRM render node is the advertised device.
+                    let mut prop=vk::PhysicalDeviceDrmPropertiesEXT::default();
+                    unsafe{inst.get_physical_device_properties2(physical,&mut vk::PhysicalDeviceProperties2::default().push_next(&mut prop));}
+                    if prop.has_render==0{return Err("Vulkan render node missing".into());}
+                    let device=libc::makedev(prop.render_major as u32,prop.render_minor as u32);
+                    println!("GRAFITO_CLIENT_DMA_GLOBAL formats={} sync=implicit_read_fence",formats.len());
+                    s.enable_dmabuf(device,formats,Box::new(move|d|cb.upgrade().is_some_and(|r|match r.borrow_mut().import(d){Ok(())=>true,Err(e)=>{eprintln!("GRAFITO_CLIENT_DMA_REJECT {e}");false}})))?;
+                    Some(shared)
+                }
+            }else{None}
+        }else{None};
         let mut apps = if server.is_some() {
             Some(crate::native_app::AppSet::new(
                 crate::mode_label(mode),
                 card.get_connector(con,false)?.modes().iter().copied()
-                    .filter(|m|crate::daily_mode(*m)).map(crate::mode_label).collect::<Vec<_>>().join(",")
+                    .filter(|m|crate::daily_mode(*m)).map(crate::mode_label).collect::<Vec<_>>().join(","),importer.is_some(),persistent
             )?)
         } else {
             None
         };
         let mut waiting_for_flip = false;
         let mut pending_surface = false;
+        let mut pending_dma=0usize; let mut dma_presented=0u64;
         let mut native_generations = 0u64;
         let mut saw_surface = false;
         let mut scene_dirty = true;
@@ -651,12 +673,18 @@ pub fn test(
                         s.presented()?;
                         waiting_for_flip = false;
                         saw_surface |= pending_surface;
+                        if pending_dma>0{
+                            if dma_presented==0{println!("GRAFITO_CLIENT_DMA_PRESENT_PASS surfaces={pending_dma} readback=0");}
+                            dma_presented+=pending_dma as u64;
+                            pending_dma=0;
+                        }
                     }
                     if s.pump()? {
                         scene_dirty = true;
                         native_generations += 1;
                     }
                 }
+                if let Some(s)=server.as_ref(){input.fullscreen=s.fullscreen();}
                 if !input.poll(inputs)? {
                     return Ok(Step::Stop);
                 }
@@ -664,6 +692,7 @@ pub fn test(
                     for event in input.drain_events() {
                         s.route(event);
                     }
+                    let (hscroll,vscroll)=input.take_scroll();s.scroll(hscroll,vscroll);
                     // Clicking a workspace in the chrome or using Super+number operates real window placement.
                     // Route decisions are synchronized rather than creating preview windows.
                     if input.shell.active != s.workspace() {
@@ -685,12 +714,16 @@ pub fn test(
                     .as_mut()
                     .zip(server.as_ref())
                     .map(|(o, s)| (o, s.atlas(), s.generation));
-                redraw(back, q, w, h, &input.shell, texture)?;
-                scene_dirty = false;
+                let clients=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{Vec::new()};
+                let retry=server.as_ref().is_some_and(|s|s.dma_windows().len()>clients.len());
+                redraw(back, q, w, h, &input.shell, texture,&clients)?;
+
+                scene_dirty = retry;
                 frames += 1;
                 tick = std::time::Instant::now();
                 waiting_for_flip = server.is_some();
-                pending_surface = server.as_ref().is_some_and(|s| s.surfaces > 0);
+                pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
+                pending_dma=clients.len();
                 Ok(Step::Flip)
             },
         )?;
@@ -698,7 +731,7 @@ pub fn test(
             if !saw_surface {
                 return Err("no real wl_shm application reached scanout".into());
             }
-            println!("GRAFITO_NATIVE_WAYLAND_PASS frames={frames} commits={native_generations} presented={} copied_client_pixels={} readback=0 scope=wl_shm",s.presented,s.copied);
+            println!("GRAFITO_NATIVE_WAYLAND_PASS frames={frames} commits={native_generations} presented={} copied_client_pixels={} readback=0 dma_presented={dma_presented} scope=actual_wayland",s.presented,s.copied);
         } else {
             println!(
                 "GRAFITO_NATIVE_LIVE_PASS frames={frames} readback=0 pipelines=2 actual_apps=false"
@@ -707,7 +740,8 @@ pub fn test(
         let a=first.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
-        drop(apps);drop(overlay);
+        if let Some(d)=importer.as_ref(){let d=d.borrow();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0",d.imports,d.draws);}
+        drop(apps);drop(server);drop(importer);drop(overlay);
         second.cleanup()?;
     } else if present {
         crate::direct_present::once(
@@ -1004,6 +1038,7 @@ fn redraw(
     h: u32,
     shell: &crate::shell_state::Shell,
     texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64)>,
+    clients:&[crate::dma_client::DrawClient],
 ) -> Res<()> {
     let gpu = &mut frame.gpu;
     let cmd = frame.cmd;
@@ -1044,7 +1079,9 @@ fn redraw(
         } else {
             None
         };
-        record_pattern(gpu, cmd, w, h, overlay)?;
+        crate::dma_client::barriers(&gpu.dev,cmd,q,clients,true);
+        record_pattern(gpu, cmd, w, h, overlay,clients)?;
+        crate::dma_client::barriers(&gpu.dev,cmd,q,clients,false);
         let release = [vk::ImageMemoryBarrier::default()
             .image(gpu.img)
             .subresource_range(range)
@@ -1317,7 +1354,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &[],
             &acquire,
         );
-        record_pattern(&gpu, cmd, w, h, None)?;
+        record_pattern(&gpu, cmd, w, h, None,&[])?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1414,7 +1451,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &acquire,
         );
         overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.generation))?;
-        record_pattern(&gpu, cmd, w, h, Some(&overlay))?;
+        record_pattern(&gpu, cmd, w, h, Some(&overlay),&[])?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1450,6 +1487,22 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.dev.unmap_memory(readback.memory);
         assert!(real > 40_000, "actual client pixels missing: {real}");
         assert_eq!(sample, [0x6f, 0xb9, 0x23, 255], "actual client position");
+        gpu.dev.reset_fences(&[gpu.fence])?;
+        gpu.dev.reset_command_pool(gpu.pool,vk::CommandPoolResetFlags::empty())?;
+        gpu.dev.begin_command_buffer(cmd,&vk::CommandBufferBeginInfo::default())?;
+        gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
+        let client=crate::dma_client::DrawClient::fixture(overlay.fixture_set());
+        record_pattern(&gpu,cmd,w,h,Some(&overlay),&[client])?;
+        gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::PipelineStageFlags::TRANSFER,vk::DependencyFlags::empty(),&[],&[],&b);
+        gpu.dev.cmd_copy_image_to_buffer(cmd,gpu.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,readback.buffer,&region);
+        gpu.dev.end_command_buffer(cmd)?;
+        gpu.dev.queue_submit(gpu.dev.get_device_queue(q,0),&submit,gpu.fence)?;
+        gpu.submitted=true;gpu.dev.wait_for_fences(&[gpu.fence],true,5_000_000_000)?;gpu.submitted=false;
+        let data=gpu.dev.map_memory(readback.memory,0,bytes,vk::MemoryMapFlags::empty())?;
+        let pixels=std::slice::from_raw_parts(data.cast::<u8>(),bytes as usize);
+        let at=(50*1920+1000)*4;let sample=pixels[at..at+4].to_vec();gpu.dev.unmap_memory(readback.memory);
+        assert_eq!(sample,[0x6f,0xb9,0x23,255],"client viewport");
+        println!("GRAFITO_CLIENT_VIEWPORT_PASS scope=software_descriptor_fixture");
         if let (Some(s), Some(test)) = (server.as_mut(), fixture.as_ref()) {
             s.presented()?;
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);

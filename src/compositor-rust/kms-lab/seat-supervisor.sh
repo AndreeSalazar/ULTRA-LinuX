@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == b1070802dcfe66655f5d771092457cca8aeb8e35fcd78b8aa9a0743d7980ba3f ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 8637fd04dd56a21170165da3a76310aca0fea2ef7b05b02bdef4b881f9ace03d ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -48,7 +48,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.40 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.41 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -94,7 +94,7 @@ else
     home=$(getent passwd ultra | cut -d: -f6)
     client=$(dirname "$bin")/native-editor.py
     [[ -f "$client" && -d "$home" ]] || exit 2
-    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME="$home" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin")
+    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin HOME="$home" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- "$bin")
     if [[ $profile == metal-session ]]; then
         "${command[@]}" --seat-vulkan-session "$card" 9>&-
     else

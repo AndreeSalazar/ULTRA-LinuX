@@ -6,6 +6,13 @@ use smithay::{
     reexports::wayland_server::protocol::wl_shm, wayland::shm::with_buffer_contents,
 };
 use std::{os::unix::fs::MetadataExt, path::Path};
+pub use smithay::backend::allocator::{Buffer as AllocatorBuffer,Format as DmaFormat,Fourcc as DmaFourcc,Modifier as DmaModifier,dmabuf::{Dmabuf,WeakDmabuf,DmabufFlags as DmaFlags}};
+pub struct DmaWindow {
+    pub buffer:Dmabuf,
+    pub origin:(i32,i32),
+    pub clip:Rect,
+    pub size:(i32,i32),
+}
 pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
 pub struct NativeSession {
@@ -21,6 +28,7 @@ pub struct NativeSession {
     pub windows: usize,
     pub surfaces: usize,
     dirty: bool,
+    dma_windows:Vec<DmaWindow>,
 }
 impl NativeSession {
     pub fn new(runtime: &Path) -> Result<Self> { Self::new_with_refresh(runtime,60_000) }
@@ -48,6 +56,7 @@ impl NativeSession {
             audio: None,
             compositor: CompositorState::new::<State>(&dh),
             shm: ShmState::new::<State>(&dh, vec![]),
+            dmabuf:smithay::wayland::dmabuf::DmabufState::new(),dma_import:None,
             shell: XdgShellState::new::<State>(&dh),
             _output_manager: OutputManagerState::new_with_xdg_output::<State>(&dh),
             layer_shell: WlrLayerShellState::new::<State>(&dh),
@@ -103,7 +112,27 @@ impl NativeSession {
             windows: 0,
             surfaces: 0,
             dirty: true,
+            dma_windows:Vec::new(),
         })
+    }
+    /// Advertise only formats queried from and actually importable by the GPU.
+    pub fn enable_dmabuf(&mut self,device:u64,formats:Vec<DmaFormat>,import:Box<dyn FnMut(&Dmabuf)->bool>)->Result<()>{
+        if formats.is_empty(){return Err("no importable DMA-BUF format".into());}
+        let feedback=smithay::wayland::dmabuf::DmabufFeedbackBuilder::new(device as libc::dev_t,formats).build()?;
+        self.state.dmabuf.create_global_with_default_feedback::<State>(&self.display.handle(),&feedback);
+        self.state.dma_import=Some(import);
+        Ok(())
+    }
+    pub fn dma_windows(&self)->&[DmaWindow]{&self.dma_windows}
+    pub fn scroll(&mut self,h:i32,v:i32){
+        use smithay::{backend::input::{Axis,AxisSource},input::pointer::AxisFrame};
+        if h==0&&v==0{return;}
+        if let Some(pointer)=self.state.seat.get_pointer(){
+            let mut frame=AxisFrame::new(self.started.elapsed().as_millis() as u32).source(AxisSource::Wheel);
+            if h!=0{frame=frame.value(Axis::Horizontal,h as f64*15.).v120(Axis::Horizontal,h.saturating_mul(120));}
+            if v!=0{frame=frame.value(Axis::Vertical,v as f64*15.).v120(Axis::Vertical,v.saturating_mul(120));}
+            pointer.axis(&mut self.state,frame);pointer.frame(&mut self.state);
+        }
     }
     pub fn route(&mut self, event: InputEvent) -> bool {
         let accepted = self
@@ -128,6 +157,7 @@ impl NativeSession {
             }
         }
     }
+    pub fn fullscreen(&self)->bool{self.state.policy.is_fullscreen()}
     pub fn workspace(&self) -> u8 {
         self.state.policy.active().number() - 1
     }
@@ -166,6 +196,7 @@ impl NativeSession {
         self.dirty = false;
         self.generation = self.generation.saturating_add(1);
         self.atlas.fill(0);
+        self.dma_windows.clear();
         self.windows = self.state.windows.len();
         self.surfaces = 0;
         for w in self.state.space.elements() {
@@ -187,6 +218,18 @@ impl NativeSession {
             };
             let clip = placement.rect;
             let offset = (loc.x - geometry.loc.x, loc.y - geometry.loc.y);
+            let dma=with_renderer_surface_state(&root,|state|{
+                let b=state.buffer()?;
+                let d=smithay::wayland::dmabuf::get_dmabuf(b).ok()?;
+                let size=d.size();let scale=state.buffer_scale();
+                if scale<1||state.buffer_transform()!=Transform::Normal||size.w%scale!=0||size.h%scale!=0{return None}
+                Some(DmaWindow{buffer:d.clone(),origin:offset,clip,size:(size.w/scale,size.h/scale)})
+            }).flatten();
+            if let Some(dma)=dma {
+                self.surfaces+=1;
+                self.dma_windows.push(dma);
+                continue;
+            }
             let copied = with_renderer_surface_state(&root, |state| {
                 let Some(buffer) = state.buffer() else {
                     return 0;

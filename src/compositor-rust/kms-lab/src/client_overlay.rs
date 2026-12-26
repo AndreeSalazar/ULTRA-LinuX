@@ -19,6 +19,7 @@ pub struct Overlay {
     layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
     generation: Option<u64>,
+    width:u32,height:u32,
 }
 impl Drop for Overlay {
     fn drop(&mut self) {
@@ -66,6 +67,7 @@ impl Overlay {
             layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
             generation: None,
+            width:w,height:h,
         };
         let memory_type = |bits: u32, flags: vk::MemoryPropertyFlags| -> Res<u32> {
             (0..memory.memory_type_count)
@@ -263,7 +265,9 @@ impl Overlay {
                 .alpha_blend_op(vk::BlendOp::ADD)
                 .color_write_mask(vk::ColorComponentFlags::RGBA)];
             let cb = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend);
-            let info = vk::GraphicsPipelineCreateInfo::default()
+            let dynamic=[vk::DynamicState::VIEWPORT,vk::DynamicState::SCISSOR];
+            let dynamic=vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic);
+            let info = vk::GraphicsPipelineCreateInfo::default().dynamic_state(&dynamic)
                 .stages(&stages)
                 .vertex_input_state(&vi)
                 .input_assembly_state(&ia)
@@ -382,10 +386,26 @@ impl Overlay {
         self.generation = Some(generation);
         Ok(())
     }
+    #[cfg(test)]
+    pub fn fixture_set(&self)->vk::DescriptorSet{self.set}
+    pub fn descriptor_layout(&self)->vk::DescriptorSetLayout{self.descriptor_layout}
+    pub fn sampler(&self)->vk::Sampler{self.sampler}
+    pub unsafe fn record_clients(&self,cmd:vk::CommandBuffer,clients:&[crate::dma_client::DrawClient]){
+        self.dev.cmd_bind_pipeline(cmd,vk::PipelineBindPoint::GRAPHICS,self.pipeline);
+        for d in clients{
+            if let Some((v,s))=d.bounds(self.width,self.height){
+                self.dev.cmd_set_viewport(cmd,0,&[v]);self.dev.cmd_set_scissor(cmd,0,&[s]);
+                self.dev.cmd_bind_descriptor_sets(cmd,vk::PipelineBindPoint::GRAPHICS,self.layout,0,&[d.set],&[]);
+                self.dev.cmd_draw(cmd,3,1,0,0);
+            }
+        }
+    }
     pub unsafe fn record(&self, cmd: vk::CommandBuffer) {
         if self.generation.is_none() {
             return;
         }
+        self.dev.cmd_set_viewport(cmd,0,&[vk::Viewport{x:0.,y:0.,width:self.width as f32,height:self.height as f32,min_depth:0.,max_depth:1.}]);
+        self.dev.cmd_set_scissor(cmd,0,&[vk::Rect2D{offset:vk::Offset2D{x:0,y:0},extent:vk::Extent2D{width:self.width,height:self.height}}]);
         self.dev
             .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
         self.dev.cmd_bind_descriptor_sets(
