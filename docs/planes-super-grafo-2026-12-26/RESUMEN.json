@@ -1,0 +1,28 @@
+{
+  "planes": 27,
+  "planes_previstos": 27,
+  "origenes": 641,
+  "origenes_previstos": 641,
+  "metadatos_no_indexados": 5,
+  "componentes_cubiertos": 646,
+  "grupos_plan": 101,
+  "estados_grupos": {
+    "pendiente": 101
+  },
+  "tareas": 120,
+  "tipos_tareas": {
+    "COMPONENTES": 23,
+    "CONTRATO": 78,
+    "FAMILIA_PAQUETES": 15,
+    "DOCUMENTACION_EVIDENCIA": 4
+  },
+  "contratos": 78,
+  "paquetes": 582,
+  "documentacion_evidencia": 2390,
+  "planes_recortados": 0,
+  "origenes_sin_enlaces": 502,
+  "bloqueados": 0,
+  "cambios_detectados": 0,
+  "nuevos_fuera_de_base": 2,
+  "nota": "Grupos pueden solaparse entre planes, estados no son certificacion; tareas de paquetes referencian metadata, no codigo upstream."
+}

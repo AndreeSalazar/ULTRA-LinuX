@@ -1,0 +1,28 @@
+clave	categoria	origenes	archivos_en_impacto	grupos	pendiente	aplicado	verificado	desactualizado	sin_huella	sin_enlaces_conocidos	recortado
+ultra-20261226-almacenamiento-y-archivos-01	Almacenamiento y archivos	12	12	1	1	0	0	0	0	12	False
+ultra-20261226-arranque-c-y-efi-01	Arranque C y EFI	14	26	5	5	0	0	0	0	0	False
+ultra-20261226-arranque-y-sesiones-01	Arranque y sesiones	11	11	1	1	0	0	0	0	11	False
+ultra-20261226-artefacto-o-documentacion-01	Artefacto o documentación	1	1	1	1	0	0	0	0	1	False
+ultra-20261226-audio-01	Audio	2	2	1	1	0	0	0	0	2	False
+ultra-20261226-caja-y-aislamiento-01	Caja y aislamiento	10	12	3	3	0	0	0	0	0	False
+ultra-20261226-configuracion-activos-01	Configuración / activos	64	64	3	3	0	0	0	0	64	False
+ultra-20261226-configuracion-activos-02	Configuración / activos	20	20	4	4	0	0	0	0	20	False
+ultra-20261226-construccion-y-empaquetado-01	Construcción y empaquetado	64	67	2	2	0	0	0	0	61	False
+ultra-20261226-construccion-y-empaquetado-02	Construcción y empaquetado	35	42	3	3	0	0	0	0	30	False
+ultra-20261226-gpu-y-pantalla-01	GPU y pantalla	5	5	1	1	0	0	0	0	5	False
+ultra-20261226-grafito-kms-vulkan-01	Grafito KMS / Vulkan	21	26	3	3	0	0	0	0	6	False
+ultra-20261226-grafito-wayland-x11-01	Grafito Wayland/X11	22	22	2	2	0	0	0	0	15	False
+ultra-20261226-grafito-geometria-shell-01	Grafito geometría / shell	22	26	8	8	0	0	0	0	11	False
+ultra-20261226-guardianes-laboratorio-01	Guardianes laboratorio	64	71	14	14	0	0	0	0	45	False
+ultra-20261226-guardianes-laboratorio-02	Guardianes laboratorio	26	42	8	8	0	0	0	0	8	False
+ultra-20261226-guardianes-produccion-01	Guardianes producción	13	59	9	9	0	0	0	0	3	False
+ultra-20261226-herramientas-rust-ring-3-01	Herramientas Rust Ring 3	16	16	7	7	0	0	0	0	14	False
+ultra-20261226-interfaz-y-ergonomia-01	Interfaz y ergonomía	13	13	1	1	0	0	0	0	13	False
+ultra-20261226-juegos-y-aplicaciones-01	Juegos y aplicaciones	20	20	1	1	0	0	0	0	20	False
+ultra-20261226-laboratorio-grafico-01	Laboratorio gráfico	17	22	6	6	0	0	0	0	8	False
+ultra-20261226-pruebas-y-verificacion-01	Pruebas y verificación	64	68	4	4	0	0	0	0	60	False
+ultra-20261226-pruebas-y-verificacion-02	Pruebas y verificación	61	71	5	5	0	0	0	0	52	False
+ultra-20261226-recursos-y-diagnostico-01	Recursos y diagnóstico	13	13	1	1	0	0	0	0	13	False
+ultra-20261226-red-y-hora-01	Red y hora	5	5	1	1	0	0	0	0	5	False
+ultra-20261226-seguridad-y-actualizaciones-01	Seguridad y actualizaciones	6	6	1	1	0	0	0	0	6	False
+ultra-20261226-ultra-pkg-01	ULTRA PKG	20	20	5	5	0	0	0	0	17	False

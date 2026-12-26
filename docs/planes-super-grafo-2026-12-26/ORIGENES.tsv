@@ -1,0 +1,642 @@
+ruta	categoria	clave	enlaces
+src/rootfs/bin/ultra-archivos	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-bibliotecas	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-bibliotecas.py	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-buscar-archivos	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-comprobar-datos	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-discos	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-espacio	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-personal	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-bibliotecas	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-reparar-juegos	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-usb	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-vigilar-almacenamiento	Almacenamiento y archivos	ultra-20261226-almacenamiento-y-archivos-01	SIN_ENLACES_CONOCIDOS
+src/efi-order.h	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/efi.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/hardware.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/init.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/init.h	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/logo.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/modopciones.h	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/particiones.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/perfil.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/raiz.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/recursos.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/red.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/sistema.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/tarjeta.c	Arranque C y EFI	ultra-20261226-arranque-c-y-efi-01	EN_GRAFO
+src/rootfs/bin/e	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-cliente	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-desktop-session	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-entrar	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-escritorio	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-grafito-sesion	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-hyprland	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-iniciar-escritorio	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-menu	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-sesion	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-sesion-control	Arranque y sesiones	ultra-20261226-arranque-y-sesiones-01	SIN_ENLACES_CONOCIDOS
+src/guardian/README.md	Artefacto o documentación	ultra-20261226-artefacto-o-documentacion-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-audio	Audio	ultra-20261226-audio-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-sonido	Audio	ultra-20261226-audio-01	SIN_ENLACES_CONOCIDOS
+src/caja/caja.c	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/identidad-politica.h	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/probar-guardian-pid1.c	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/probar-identidad.c	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/probar-seccomp.c	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/probar-stdio.c	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/seccomp-politica.h	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/stdio-politica.h	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/syscalls-politica.h	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+src/caja/syscalls-x86_64.h	Caja y aislamiento	ultra-20261226-caja-y-aislamiento-01	EN_GRAFO
+config/red-laboratorio.config	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/logo/ultra-tux-demonio.webp	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/logo/ultra-tux.webp	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/AUTOR.txt	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/AYUDA.txt	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/MangoHud.conf	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/alacritty.toml	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/archivos.css	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/atajos.tsv	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/brave-browser.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/brave-gpu.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/brave-sandbox.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/centro.css	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/chrony.conf	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/discord.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/emblema-autor.svg	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/eww.scss	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/eww.yuck	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/foot.ini	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/fuzzel.ini	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/gtk-settings.ini	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/gtk.css	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/hyprland-mimeapps.list	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/hyprland.lua	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/inicio.html	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/juegos.conf	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/mako.conf	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-aviso.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-captura.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-critico.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-error.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-escritorio.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-inicio.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-juego-salir.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-juego.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-menu.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-portapapeles.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-proceso.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-ventana-abrir.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-ventana-cerrar.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido-volumen.wav	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido.scss	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/sonido.yuck	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/steam.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/terminal-bashrc	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-actualizar.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-archivos.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-audio.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-buscar-archivos.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-carpetas.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-cyberpunk.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-entrada.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-espacio.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-gog.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-graficos.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-pantallas.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-personal.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-portapapeles.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-revision.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-steam-enlaces.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/ultra-windows.desktop	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/wallpaper-demonio.png	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/wallpaper-grafito.png	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/wallpaper-nucleo.svg	Configuración / activos	ultra-20261226-configuracion-activos-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/wallpaper.svg	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/waybar.css	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/waybar.jsonc	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/windows.conf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/desktop/wireplumber-usb.conf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/etc/os-release	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/etc/profile	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/etc/timezone	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/etc/ultra-intro.bin	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/etc/ultra-logo.bin	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/ChakraPetch-Bold.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/ChakraPetch-Medium.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/ChakraPetch-Regular.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/ChakraPetch-SemiBold.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/OFL-chakrapetch.txt	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/OFL-rajdhani.txt	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/Rajdhani-Bold.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/Rajdhani-Medium.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/fuentes/Rajdhani-SemiBold.ttf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/modprobe/ultra-nvidia.conf	Configuración / activos	ultra-20261226-configuracion-activos-02	SIN_ENLACES_CONOCIDOS
+scripts/actualizar-almacen-nativo.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/actualizar-escritorio.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/actualizar-main.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/aislar-grafica-software.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/aislar-mina.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/ampliar_copia_almacen.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/analizar_energia_informe.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	EN_GRAFO
+scripts/analizar_informe_juegos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/banco_diagnostico_warframe.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/banco_limites.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/banco_puntero.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/banco_tema_nucleo.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/build-baseline.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-buffers.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-cadenas.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-custodia.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-dominios.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-hilos.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-instalacion.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-minas.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-owner-asm.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/campo-punteros.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/catalogo-syscalls.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/comparar-custodia.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/comparar-recursos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	EN_GRAFO
+scripts/construir_compresion_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/construir_familia_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/construir_upstream_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/construir_xz_nls_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/construir_zstd_compat_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/construir_zstd_meta_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/convertir_intro.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/convertir_logo.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/crear-almacen-juegos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/crear-banco-juegos.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/crear-banco-windows.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/crear-disco-bmo-pruebas.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/crear_fondo_demonio.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/crear_sonidos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/cruces-guardianes.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/ejecutar-grafica-limitada.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/empaquetar_ultra.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/fichas-carpetas.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/fixture_recursos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	EN_GRAFO
+scripts/generar_grafito.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_escritorio_metal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_interop_metal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_metal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_metal_profile.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_native_metal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_vivo_metal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/grafito_vulkan_metal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/guardianes-lab.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/guardianes.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/importar-super-grafo.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/inspeccionar-asm-hex.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/inspeccionar-custodia-hex.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/inspeccionar_almacen_personal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-brave.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-carpetas.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-discord.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-eww.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-heroic.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-heronite.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-01	SIN_ENLACES_CONOCIDOS
+scripts/instalar-herramientas.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/instalar-waybar-lua.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/limpiar-taller-compilacion.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/limpiar_capa_almacen_personal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/minas-evaluar.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/museo-sistemas.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/museo-ub.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/mutantes-custodia.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/normalizar_staging_compresion.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/pantallas-nativo.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar-fondos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar-linux.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar-revision-entrega.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_auxiliares_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_desc_ultra.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_e_menu_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_grafito_046.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_grafito_047.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_grafito_048.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/preparar_grafito_049.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/reanudar_grafito_menu_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/recursos_intervalos.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	EN_GRAFO
+scripts/resumir-benchmark-grafico.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/resumir_medicion.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	EN_GRAFO
+scripts/resumir_red.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	EN_GRAFO
+scripts/revisar-proyecto.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	EN_GRAFO
+scripts/revision_vigencia.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	EN_GRAFO
+scripts/sincronizar-rescate.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/super-grafo-mcp.sh	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/taller_qemu.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/ultra-ab-journal.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/ultra-ab-plan.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/ultra-release.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+scripts/waybar-numericos-lua.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/crear-tema.py	Construcción y empaquetado	ultra-20261226-construccion-y-empaquetado-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-captura	GPU y pantalla	ultra-20261226-gpu-y-pantalla-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-graficos	GPU y pantalla	ultra-20261226-gpu-y-pantalla-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-informe-gpu	GPU y pantalla	ultra-20261226-gpu-y-pantalla-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-pantallas	GPU y pantalla	ultra-20261226-gpu-y-pantalla-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-nvidia	GPU y pantalla	ultra-20261226-gpu-y-pantalla-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/Cargo.lock	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/Cargo.toml	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/build.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/probar-metal.sh	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/seat-supervisor.sh	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/src/capture.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/client_overlay.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/client_overlay.wgsl	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/kms-lab/src/cursor.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/direct_present.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/dma_client.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/gbm_path.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/main.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/modifier_blob.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/native_app.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/native_input.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/prisma_render.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/seat.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/telemetry.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/vulkan_bridge.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/kms-lab/src/wallpaper.rs	Grafito KMS / Vulkan	ultra-20261226-grafito-kms-vulkan-01	EN_GRAFO
+src/compositor-rust/wayland-lab/Cargo.lock	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/Cargo.toml	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/desktop_lab.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/dock_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/font_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/grafito-fonts.conf.in	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/gtk_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/native-editor.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/src/close_worker.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/src/egl_backend.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/src/focus.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/src/lib.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/src/main.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/src/native.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/src/x11.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/src/xauth.rs	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	EN_GRAFO
+src/compositor-rust/wayland-lab/transient_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/x11_crash_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/x11_input_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/x11_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/wayland-lab/xauth_probe.py	Grafito Wayland/X11	ultra-20261226-grafito-wayland-x11-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/Cargo.lock	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/Cargo.toml	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/examples/input_benchmark.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/examples/layout_benchmark.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/examples/nostd_smoke.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/src/adaptive.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/src/bin/grafito-audio.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/src/controls.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/src/decoration.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/src/dock.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/src/input.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/src/lib.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/src/main.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/super-grafo/MAPA.md	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/super-grafo/mapa.json	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/super-grafo/orden.json	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/src/chrome.wgsl	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/src/desktop_scene.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/motion.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/prisma.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/shell_scene.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/shell_state.rs	Grafito geometría / shell	ultra-20261226-grafito-geometria-shell-01	EN_GRAFO
+ASM/README.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+ASM/laboratorio/CASOS-MUSEO.txt	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+ASM/laboratorio/abi.S	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+ASM/laboratorio/probar-abi.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/CMakeLists.txt	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/GPUS.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/README.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/laboratorio/CMakeLists.txt	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/laboratorio/categorias.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/laboratorio/grafica/medicion.hpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/laboratorio/grafica/sonda-egl.cpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/laboratorio/grafica/sonda-gpus.cpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/laboratorio/grafica/sonda-vulkan.cpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/laboratorio/herramientas/probar-contratos.cpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/laboratorio/herramientas/sonda-cxx.cpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/produccion/CMakeLists.txt	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+C++/produccion/gpus.hpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/produccion/guard_gles.hpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+C++/produccion/limites.hpp	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+Museo/README.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+Museo/catalogo.json	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+Museo/triangulo.json	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/CASOS-MUSEO.txt	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/README.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/buffer-ignorado.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/cadena-ignorada.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/control-aislamiento.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/controles.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/custodia/medir-custodia.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/custodia/probar-custodia.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/custodia/probar-fronteras.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/custodia/probar-secuencias.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/custodia/ultra_custodia.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/custodia/ultra_custodia.h	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/llvm/README.md	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/llvm/casos.json	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/llvm/probar.py	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/alloca.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/analizador-doble-free.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/analizador-nulo.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/analizador-uso-tras-free.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/atoi.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/minas-compilacion/caida-switch.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/cast-desalineado.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/cast-funcion.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/comparar-signo.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/constante-desborda.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/copia-constante.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/declaracion-implicita.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/desplazamiento-constante.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/division-constante.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/formato.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/fuga.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/funcion-anidada.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/indice-constante.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/len-puntero.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	EN_GRAFO
+src/guardian/laboratorio/minas-compilacion/memcpy-solapado-constante.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/memset-puntero.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/puntero-a-int.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/puntero-colgante.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/punto-secuencia.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/quitar-const.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/retorna-local.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/signo.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-01	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/sin-inicializar.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/sin-return.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/sizeof-parametro.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/sombra.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/sprintf.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/minas-compilacion/strcpy.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/minas-compilacion/strncpy.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/minas-compilacion/truncado.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-compilacion/vla.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas-hilos.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/minas.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/perfil-gcc.sh	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	SIN_ENLACES_CONOCIDOS
+src/guardian/laboratorio/probar-buffers.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-cadena-tarjeta.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-cadenas.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-ctype.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-efi-io.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-efi-order.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-instalacion.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-owner-agotamiento.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-owner.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/probar-red.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/punteros-limites.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/revisar-cargador.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/laboratorio/ultra_guard.h	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/minas.c	Guardianes laboratorio	ultra-20261226-guardianes-laboratorio-02	EN_GRAFO
+src/guardian/produccion/README.md	Guardianes producción	ultra-20261226-guardianes-produccion-01	SIN_ENLACES_CONOCIDOS
+src/guardian/produccion/compilar.sh	Guardianes producción	ultra-20261226-guardianes-produccion-01	SIN_ENLACES_CONOCIDOS
+src/guardian/produccion/perfil-gcc.sh	Guardianes producción	ultra-20261226-guardianes-produccion-01	SIN_ENLACES_CONOCIDOS
+src/guardian/produccion/ultra_buffer.h	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_custodia.c	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_custodia.h	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_guard.c	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_guard.h	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_owner.c	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_owner.h	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/produccion/ultra_string.h	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/ultra_guard.c	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/guardian/ultra_guard.h	Guardianes producción	ultra-20261226-guardianes-produccion-01	EN_GRAFO
+src/rootfs/archivos-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/archivos-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/espacio-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/espacio-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/medicion-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/medicion-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/portapapeles-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/portapapeles-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/ram-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/ram-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/terminal-rust/ayuda.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	EN_GRAFO
+src/rootfs/terminal-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/terminal-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	EN_GRAFO
+src/rootfs/terminal-rust/retirar-foot.py	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/usb-rust/instalar.sh	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/usb-rust/main.rs	Herramientas Rust Ring 3	ultra-20261226-herramientas-rust-ring-3-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-ambiente	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-aplicaciones	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-centro	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-crear-fondo	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-entrada	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-escritorio-ir	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-fondo-vivo	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-personalizar	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-portapapeles	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-super	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-tarjetas	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-tema	Interfaz y ergonomía	ultra-20261226-interfaz-y-ergonomia-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/steam	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-brave	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-brave.py	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-diagnostico-gta	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-diagnostico-juego	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-discord	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-gog-cyberpunk	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-heronite	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-heronite-appimage	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-hud	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-hud-heronite	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-juegos	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-juegos-vivo	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-modo-juego	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-juegos	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-warframe	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-windows	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-steam-protocolo	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-steam-warframe	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-windows	Juegos y aplicaciones	ultra-20261226-juegos-y-aplicaciones-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/render-lab/Cargo.lock	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/render-lab/Cargo.toml	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/render-lab/src/backend.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/render-lab/src/main.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/render-lab/src/scene.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/Cargo.lock	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/Cargo.toml	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/assets/Inter-Bold.ttf	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/assets/Inter-Regular.ttf	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/assets/OFL-Inter.txt	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/build.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	SIN_ENLACES_CONOCIDOS
+src/compositor-rust/vulkan-lab/src/host_window.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/interop.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/main.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/options.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/presentation.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+src/compositor-rust/vulkan-lab/src/stream.rs	Laboratorio gráfico	ultra-20261226-laboratorio-grafico-01	EN_GRAFO
+scripts/auditar-cargador.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/auditar-elf-produccion.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/auditar-syscalls.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/auditar_cobertura_upkg.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/auditar_dll_pe.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/auditar_ram_reposo_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/auditar_red.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	EN_GRAFO
+scripts/inventario_ultra_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/medir-categorias.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/medir-custodia.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/medir_perfiles.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-discos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-elf-produccion.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-evaluador.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-hora.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-intro.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-menu-categorias.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-museo-sistemas.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-museo-ub.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-pantallas.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-perfiles.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-recursos-c.c	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	EN_GRAFO
+scripts/probar-ultra-graficos.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-validacion-elf.ps1	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar-warframe.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_administrador.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_analisis_energia.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	EN_GRAFO
+scripts/probar_arranque.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_audio_juegos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_auditar_dll_pe.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_auditoria_red.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	EN_GRAFO
+scripts/probar_banco_salida.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_bibliotecas.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_bibliotecas_linux.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_buscar_archivos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_busqueda_steam.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_capas_steam.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_captura.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_captura_instalada.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_centro.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_clientes.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_compresion_upkg.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_compresion_upkg_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_controles_barra.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_descubrimiento_juegos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_diagnostico_gta.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_diagnostico_warframe.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_discord_instalado.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_e_comparar.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_e_menu_boot.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_energia_cpu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_enlace_tardio.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_entrada.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_entrada_instalada.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_espacio.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_estado_puntero.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_familia_upkg.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_familia_upkg_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_fondo_vivo.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_gog_cyberpunk.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_grafito_kms_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_grafito_wayland_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_heronite.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_heronite_nativo.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-01	SIN_ENLACES_CONOCIDOS
+scripts/probar_hud_heronite.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_hud_lanzador.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_hud_steam.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_importar_super_grafo.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_incidente.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_instalacion_datos.ps1	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_intro.c	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_io_perfil.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_io_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_juegos_vivo.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_lanzador_cyberpunk.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_latencia.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_llavero.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_medicion.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_menu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_modo_juego.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_modopciones.c	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_nodos_nvidia.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_oom.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_oom_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_particion_juegos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_personalizar.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_portapapeles.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_portapapeles_instalado.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_portapapeles_vigilar.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_raiz.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_recursos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_recursos_intervalos.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_red_c.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_red_colas.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_red_paquetes.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_red_tls.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_registro_steam.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_respaldo.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_resumen_medicion.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_resumen_red.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_revision_instalada.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_revision_vigencia.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	EN_GRAFO
+scripts/probar_salud_personal.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_sesion_control.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_sesion_instalada.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_sonido.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_staging_upkg.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_staging_upkg_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_super.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_super_grafo_instalado.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_super_grafo_mcp.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_tarjetas.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_terminal_acento.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_terminal_qemu.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_ub_compiladores.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_ultra_ab.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_ultra_ab_journal.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_usb.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_vigilante.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/probar_vigilante_instalado.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/test_prepara_linux.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/validar-elf-produccion.ps1	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/verificar-recursos-c.sh	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/verificar-seccomp.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+scripts/verificar_indice_ultra.py	Pruebas y verificación	ultra-20261226-pruebas-y-verificacion-02	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-cpu-control	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-energia	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-equipo	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-eventos-kernel	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-io-perfil	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-latencia	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-medir-recursos	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-medir-sesion	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-oom	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-limites	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-salud	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-vigilante	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra_termica.py	Recursos y diagnóstico	ultra-20261226-recursos-y-diagnostico-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-hora	Red y hora	ultra-20261226-red-y-hora-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-informe-red	Red y hora	ultra-20261226-red-y-hora-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-hora	Red y hora	ultra-20261226-red-y-hora-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-preparar-red	Red y hora	ultra-20261226-red-y-hora-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-puntero-red	Red y hora	ultra-20261226-red-y-hora-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/probar-caja	Seguridad y actualizaciones	ultra-20261226-seguridad-y-actualizaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-actualizar	Seguridad y actualizaciones	ultra-20261226-seguridad-y-actualizaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-incidente	Seguridad y actualizaciones	ultra-20261226-seguridad-y-actualizaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-respaldo	Seguridad y actualizaciones	ultra-20261226-seguridad-y-actualizaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-revisar-proyecto	Seguridad y actualizaciones	ultra-20261226-seguridad-y-actualizaciones-01	SIN_ENLACES_CONOCIDOS
+src/rootfs/bin/ultra-verificar-escritorio	Seguridad y actualizaciones	ultra-20261226-seguridad-y-actualizaciones-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/Cargo.lock	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/Cargo.toml	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/README.md	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/direct-pc.txt	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/bootstrap-make-zlib.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/bzip2-1.0.8-u2.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/bzip2-1.0.8.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/catalogo-transicion.tsv	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/compresion-familia2.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/xz-5.8.5-nls.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/zstd-1.5.7-compat.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/recipes/zstd-1.5.7-meta.sh	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/src/arch_db.rs	ULTRA PKG	ultra-20261226-ultra-pkg-01	EN_GRAFO
+src/paquetes-rust/src/lib.rs	ULTRA PKG	ultra-20261226-ultra-pkg-01	EN_GRAFO
+src/paquetes-rust/src/main.rs	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/src/package.rs	ULTRA PKG	ultra-20261226-ultra-pkg-01	EN_GRAFO
+src/paquetes-rust/tests/cli.rs	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/tests/fixtures/dry-run.tsv	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/tests/fixtures/local-db/0000.desc	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS
+src/paquetes-rust/tests/fixtures/local-db/0001.desc	ULTRA PKG	ultra-20261226-ultra-pkg-01	SIN_ENLACES_CONOCIDOS

@@ -1,0 +1,3 @@
+ruta	estado	criterio
+scripts/auditar_matriz_ultra.py	PENDIENTE_NUEVO	Clasificar y crear plan adicional sin modificar el registro base.
+scripts/organizar_planes_super_grafo.py	PENDIENTE_NUEVO	Clasificar y crear plan adicional sin modificar el registro base.

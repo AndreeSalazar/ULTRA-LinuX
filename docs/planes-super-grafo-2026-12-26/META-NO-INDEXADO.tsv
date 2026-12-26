@@ -1,0 +1,6 @@
+ruta	categoria	estado	criterio
+src/compositor-rust/.gitignore	Grafito geometría / shell	METADATO_NO_INDEXADO	Revisar reglas de exclusion del indice; no asignar evidencia funcional.
+src/compositor-rust/kms-lab/.gitignore	Grafito KMS / Vulkan	METADATO_NO_INDEXADO	Revisar reglas de exclusion del indice; no asignar evidencia funcional.
+src/compositor-rust/render-lab/.gitignore	Laboratorio gráfico	METADATO_NO_INDEXADO	Revisar reglas de exclusion del indice; no asignar evidencia funcional.
+src/compositor-rust/vulkan-lab/.gitignore	Laboratorio gráfico	METADATO_NO_INDEXADO	Revisar reglas de exclusion del indice; no asignar evidencia funcional.
+src/compositor-rust/wayland-lab/.gitignore	Grafito Wayland/X11	METADATO_NO_INDEXADO	Revisar reglas de exclusion del indice; no asignar evidencia funcional.
