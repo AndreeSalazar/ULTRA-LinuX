@@ -11,6 +11,7 @@ p.add_argument('--font-test',help='Noto Color Emoji TTF verified in build; real 
 p.add_argument('--xwayland-test',action='store_true',help='Native on-demand XWayland real Xlib, auth and cleanup')
 p.add_argument('--wallpaper-test',action='store_true',help='Verify static Vulkan texture, client composition and one-time upload')
 p.add_argument('--settings-capture',action='store_true',help='Export real GTK settings atlas in isolated VM')
+p.add_argument('--settings-style',choices=('onix','eclipse'),default='onix')
 p.add_argument('--audio-fixture',action='store_true',help='Real isolated PipeWire null sink, no physical audio')
 p.add_argument('--relative-test',action='store_true',help='Real relative pointer, lock and confine protocol test')
 p.add_argument('--history-test',action='store_true',help='Actual Grafito clipboard history with disposable QEMU HOME')
@@ -258,7 +259,7 @@ test "$ok" = 1
                 unit=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(history),70)
                 assert 'Ran 9 tests' in unit and 'Ran 3 tests' in unit and not 'skipped=' in unit
                 guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_TEST_HISTORY=1 GRAFITO_TEST_CLIENT_DIR=/tmp')
-            if a.settings_capture:guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp','GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-shot.png GRAFITO_TEST_CLIENT_DIR=/tmp')
+            if a.settings_capture:guest=guest.replace('GRAFITO_TEST_CLIENT_DIR=/tmp',f'GRAFITO_TEST_SETTINGS_STYLE={a.settings_style} GRAFITO_TEST_SETTINGS_PNG=/tmp/grafito-settings-shot.png GRAFITO_TEST_CLIENT_DIR=/tmp')
             t=cmd("ultra-entrar /usr/bin/bash -c "+shlex.quote(guest),150 if a.history_test else 120)
             if a.settings_capture:
                 assert 'GRAFITO_SETTINGS_ATLAS_PASS' in t

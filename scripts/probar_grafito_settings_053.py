@@ -28,7 +28,7 @@ class TestSettings(unittest.TestCase):
     def env(self,boost=False,response=0):
         calls=[];removed=[];status=[]
         e=dict(state=dict(busy=False,timer=6,mix_timer=7,actual=68.,mix_actual=26.,updating=False,mix_available=True,mix_target=('aplicacion','22','122')),boost=Switch(boost),scale=Slider(68),mix_scale=Slider(26),win=None,info=SimpleNamespace(set_text=status.append),request=lambda args:calls.append(args),GLib=SimpleNamespace(source_remove=removed.append),Gtk=SimpleNamespace(MessageDialog=lambda **_:Dialog(response),MessageType=SimpleNamespace(WARNING=1),ButtonsType=SimpleNamespace(NONE=0),ResponseType=SimpleNamespace(CANCEL=0,OK=1)))
-        for name in ['boost_changed','set_volume','set_mix_volume','rate_selected']:
+        for name in ['boost_changed','set_volume','set_mix_volume','rate_selected','apply_style']:
             f=next(n for n in SETTINGS.body if isinstance(n,ast.FunctionDef) and n.name==name)
             exec(compile(ast.Module(body=[f],type_ignores=[]),'<settings callback>','exec'),e)
         return e,calls,removed,status
@@ -48,6 +48,13 @@ class TestSettings(unittest.TestCase):
         e,c,*_=self.env(False);e['state']['mix_available']=False;e['set_mix_volume']();self.assertEqual(c,[])
     def test_initial_mode_does_not_write_and_user_mode_autosaves(self):
         e,c,*_=self.env();e.update(selected=['1920x1080@75'],rate_buttons={},mode_ready=[False],save_mode=lambda _:c.append(e['selected'][0]));e['rate_selected']('1920x1080@75');self.assertFalse(c);e['mode_ready'][0]=True;e['rate_selected']('1920x1080@60');self.assertEqual(c,['1920x1080@60'])
+    def test_style_persists_and_invalid_is_ignored(self):
+        e,c,*_=self.env();classes=set();labels=[];writes=[];status=[];refresh=[]
+        context=SimpleNamespace(remove_class=lambda k:classes.discard(k),add_class=classes.add)
+        label=SimpleNamespace(set_text=labels.append);outer=SimpleNamespace(get_children=lambda:[SimpleNamespace(get_children=lambda:[label])])
+        e.update(win=SimpleNamespace(get_style_context=lambda:context),outer=outer,brand_name=label,style_buttons={},style_result=[SimpleNamespace(set_text=status.append)],style_refreshers=[refresh.append],style_state=['onix'],style_path='fixture-style',atomic=lambda *args:writes.append(args),mark=lambda *args:None)
+        e['apply_style']('eclipse');self.assertEqual(e['style_state'],['eclipse']);self.assertEqual(classes,{'grafito-eclipse'});self.assertEqual(writes,[('fixture-style','eclipse\n','.grafito-style-')]);self.assertEqual(refresh,['eclipse'])
+        e['apply_style']('bad');self.assertEqual(len(writes),1);e['apply_style']('onix',False);self.assertFalse(classes);self.assertEqual(len(writes),1)
     def test_no_audio_write_while_busy(self):
         e,c,*_=self.env(True,1);e['state']['busy']=True;self.assertTrue(e['set_volume']());self.assertTrue(e['set_mix_volume']());self.assertFalse(c)
 if __name__=='__main__':unittest.main(verbosity=2)

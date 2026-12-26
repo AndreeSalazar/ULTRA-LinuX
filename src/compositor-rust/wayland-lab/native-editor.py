@@ -39,39 +39,45 @@ def real_window(title):
     return win,box
 
 def settings():
-    import re, threading, queue
+    import re, threading, queue, math
     win,outer=real_window("Grafito / Configuración")
+    outer.get_children()[0].get_children()[0].set_text("Grafito / Ónix · Configuración")
     win.set_default_size(1020,720)
     win.get_style_context().add_class("grafito-settings")
     outer.get_children()[0].get_style_context().add_class("gs-titlebar")
     theme=Gtk.CssProvider()
     theme.load_from_data(b"""
-    window.grafito-settings {background:#0b1018;color:#eef3fa;font-family:sans-serif;font-size:15px;}
-    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#0b1018;}
+    window.grafito-settings {background:#090c14;color:#eef3fa;font-family:sans-serif;font-size:15px;}
+    .grafito-settings viewport,.grafito-settings scrolledwindow {background:#090c14;}
     .grafito-settings label {color:#e9eef6;}
-    .grafito-settings .gs-titlebar {padding:8px 12px;background:#111925;border:1px solid #253346;border-radius:12px;}
+    .grafito-settings .gs-titlebar {padding:7px 14px;background-image:linear-gradient(to right,#161d2b,#111523);border:1px solid #273342;border-radius:15px;}
     .grafito-settings .gs-titlebar label {font-weight:700;font-size:14px;}
     .grafito-settings .gs-heading {font-size:32px;font-weight:700;}
     .grafito-settings .gs-kicker {color:#68d4dc;font-size:11px;font-weight:700;}
     .grafito-settings .gs-muted {color:#a4b1c0;font-size:13px;}
-    .grafito-settings .gs-card {background:#151d29;border:1px solid #2a3a4d;border-radius:18px;padding:20px;}
+    .grafito-settings .gs-card {background-image:linear-gradient(to bottom right,#181f2d,#121825);border:1px solid #2b3448;border-radius:22px;padding:18px;}
+    .grafito-settings .gs-hero {background-image:linear-gradient(to bottom right,#1b3440,#20243a 58%,#18192b);border:1px solid #415d73;border-radius:24px;padding:20px;}
+    .grafito-settings .gs-hero-value {font-size:30px;font-weight:700;color:#bcf7ff;}
+    .grafito-settings .gs-subtle {color:#a99bdf;font-size:12px;font-weight:700;}
+    .grafito-settings .gs-nav-heading {font-size:26px;font-weight:700;color:#eef1ff;}
+    .grafito-settings .gs-micro {font-size:10px;font-weight:700;color:#9aaec3;}
     .grafito-settings .gs-section {font-weight:700;font-size:17px;}
     .grafito-settings button {background-image:none;background:#232c37;color:#edf5fa;border:1px solid #384758;border-radius:8px;padding:7px 12px;box-shadow:none;text-shadow:none;}
     .grafito-settings button:hover {background:#314555;border-color:#6599a7;}
-    .grafito-settings button.gs-selected,.grafito-settings button.gs-primary {background:#243d45;border-color:#52858b;color:#f5ffff;}
+    .grafito-settings button.gs-selected,.grafito-settings button.gs-primary {background-image:linear-gradient(to bottom right,#274e58,#2b3a55);border-color:#5a8c9b;color:#f5ffff;}
     .grafito-settings button.grafito-window-close {background:#38242c;color:#ffbdc2;border-color:#5b3943;}
     .grafito-settings button.grafito-window-close:hover {background:#58323b;}
     .grafito-settings button.gs-selected label,.grafito-settings button.gs-primary label {color:#f5ffff;font-weight:700;}
     .grafito-settings button:disabled {opacity:.42;}
-    .grafito-settings .gs-nav {background:#101824;border:1px solid #25344a;border-radius:16px;padding:14px;}
-    .grafito-settings .gs-nav button {background:transparent;border-color:transparent;padding:13px 12px;}
+    .grafito-settings .gs-nav {background-image:linear-gradient(to bottom,#181c30,#121925 58%,#101622);border:1px solid #303c56;border-radius:22px;padding:12px;}
+    .grafito-settings .gs-nav button {background:transparent;border-color:transparent;padding:9px 8px;border-radius:13px;}
     .grafito-settings .gs-chip {color:#91d9e0;font-size:12px;font-weight:700;background:#152d36;border:1px solid #284b57;border-radius:10px;padding:8px;}
     .grafito-settings .gs-mini-value {font-size:16px;font-weight:700;color:#b5f4fb;}
     .grafito-settings .gs-critical {background:#332631;border-color:#754256;color:#ffddbd;}
     .grafito-settings .gs-critical:hover {background:#503344;border-color:#bb7d8a;}
     .grafito-settings .gs-row {background:#11202e;border:1px solid #294054;border-radius:10px;padding:10px;}
     .grafito-settings .gs-nav button label {font-weight:600;}
-    .grafito-settings .gs-nav button.gs-selected {background:#20343d;border-color:#427983;}
+    .grafito-settings .gs-nav button.gs-selected {background-image:linear-gradient(to right,#234653,#222d43);border-color:#47777f;}
     .grafito-settings .gs-nav button label {color:#c8d4e3;}
     .grafito-settings .gs-nav button.gs-selected label {color:#c7fbff;}
     .grafito-settings scale trough {background:#0f141b;border:1px solid #394657;min-height:6px;border-radius:5px;}
@@ -79,6 +85,26 @@ def settings():
     .grafito-settings scale slider {background:#e0f9ff;border:1px solid #7adbe2;box-shadow:none;}
     .grafito-settings .gs-warning {color:#ffd398;font-size:13px;}
     .grafito-settings .gs-value {font-size:26px;font-weight:700;color:#b5f4fb;}
+    window.grafito-settings.grafito-eclipse,.grafito-eclipse viewport,.grafito-eclipse scrolledwindow {background:#0c0b12;}
+    .grafito-eclipse .gs-titlebar {background:#13111e;border:0;border-bottom:1px solid #383143;border-radius:12px;padding:7px 14px;}
+    .grafito-eclipse .gs-nav {background-image:linear-gradient(to bottom right,#201b30,#10111b 66%,#10121a);border:0;border-radius:26px;padding:14px 10px;}
+    .grafito-eclipse .gs-nav button {padding:9px 8px;border-radius:18px;}
+    .grafito-eclipse .gs-nav button.gs-selected {background-image:linear-gradient(to right,#382d59,#273047);border:0;}
+    .grafito-eclipse .gs-heading {font-size:34px;color:#f0e9ff;}
+    .grafito-eclipse .gs-card {background-image:linear-gradient(to bottom,#171522,#12111a);border:0;border-top:1px solid #302a40;border-radius:16px;padding:16px 18px;}
+    .grafito-eclipse .gs-hero {background-image:linear-gradient(to bottom right,#161424,#29203d 58%,#132c34);border:1px solid #403751;border-radius:28px;padding:22px;}
+    .grafito-eclipse .gs-hero-value {color:#f3e9ff;font-size:34px;}
+    .grafito-eclipse .gs-value {color:#9be9ee;}
+    .grafito-eclipse .gs-kicker {color:#a89de7;}
+    .grafito-eclipse .gs-chip {color:#b8b0ed;background:#241d38;border:0;border-radius:14px;}
+    .grafito-eclipse button {background:#211e2d;border:0;border-radius:15px;padding:8px 14px;}
+    .grafito-eclipse button:hover {background:#392e50;border-color:transparent;}
+    .grafito-eclipse button.gs-selected,.grafito-eclipse button.gs-primary {background-image:linear-gradient(to right,#383456,#275364);border:0;}
+    .grafito-eclipse button.grafito-window-close {background:#3b2638;color:#ffbec9;}
+    .grafito-eclipse scale trough {background:#221d32;border:0;min-height:8px;}
+    .grafito-eclipse scale highlight {background-image:linear-gradient(to right,#a891eb,#70e0e9);}
+    .grafito-eclipse scale slider {background:#eff0ff;border:1px solid #a8a6d8;}
+
     """)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),theme,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
     def styled(widget,*classes):
@@ -106,6 +132,19 @@ def settings():
         b=styled(col(12),"gs-card");add(page,b);add(b,text(title,"gs-section"))
         if subtitle:add(b,text(subtitle,"gs-muted"))
         return b
+    # Native Pixbuf vector decoding. No new Python Cairo dependency or daemon.
+    def set_vector(widget,svg,fallback="preferences-system-symbolic"):
+        try:
+            loader=GdkPixbuf.PixbufLoader.new_with_type("svg");loader.write(svg.encode("utf-8"));loader.close();widget.set_from_pixbuf(loader.get_pixbuf())
+        except (GLib.Error,ValueError):widget.set_from_icon_name(fallback,Gtk.IconSize.DIALOG)
+    def icon(kind):
+        colors={"display":"#62dce8","look":"#b69ce9","audio":"#62dce8","notifications":"#e6b47e","pointer":"#8cbeff","help":"#b8adf2"}
+        paths={"display":"M8 22V10Q8 9 10 9H25Q27 9 27 11V21Q27 22 25 22ZM17.5 22V26M13 26H22","look":"M17.5 7L28 17.5 17.5 28 7 17.5ZM11 17.5L17.5 24 24 17.5","audio":"M8 14H12L18 9V26L12 21H8ZM22 12Q28 17.5 22 23","notifications":"M10 23H25L23 20V15Q23 9 17.5 9T12 15V20ZM15 25Q17.5 29 20 25","pointer":"M10 8L26 19 19 20 22 27 18 29 15 22 10 25Z","help":"M7 10H28V25H7ZM11 14H24M11 18H24M13 22H22"}
+        c=colors.get(kind,"#8ddde7");path=paths.get(kind,paths["look"])
+        svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="35" height="35" viewBox="0 0 35 35"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="{c}" stop-opacity=".24"/><stop offset="1" stop-color="{c}" stop-opacity=".04"/></linearGradient></defs><rect x="1" y="1" width="33" height="33" rx="10" fill="url(#g)" stroke="{c}" stroke-opacity=".42"/><path d="{path}" stroke="{c}" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        widget=Gtk.Image();widget.set_size_request(35,35);set_vector(widget,svg);return widget
+    def nav_item(title,key,callback):
+        b=Gtk.Button();row=Gtk.Box(spacing=10);row.pack_start(icon(key),False,False,0);row.pack_start(text(title),True,True,0);b.add(row);b.connect("clicked",callback);return b
     def grid_buttons(box,items,callback,columns=3):
         g=Gtk.Grid(column_spacing=8,row_spacing=8,column_homogeneous=True)
         found={}
@@ -117,7 +156,9 @@ def settings():
     shell=Gtk.Box(spacing=24);shell.set_halign(Gtk.Align.FILL);shell.set_valign(Gtk.Align.START)
     shell.set_border_width(20);scroll.add(shell)
     nav=styled(col(10),"gs-nav");nav.set_size_request(205,-1);nav.set_valign(Gtk.Align.START);shell.pack_start(nav,False,False,0)
-    add(nav,text("ULTRA  /  GRAFITO","gs-kicker"));add(nav,text("Centro de control","gs-section"));add(nav,text("Tu escritorio. Tus ajustes.","gs-muted"))
+    brand=Gtk.Box(spacing=10);brand.pack_start(icon("look"),False,False,0)
+    brand_words=col(1);brand_name=add(brand_words,text("Ó N I X","gs-nav-heading"));add(brand_words,text("GRAFITO / ULTRA","gs-micro"));brand.pack_start(brand_words,True,True,0);add(nav,brand)
+    add(nav,text("CENTRO DE CONTROL","gs-kicker"))
     stack=Gtk.Stack();stack.set_transition_type(Gtk.StackTransitionType.NONE);stack.set_hhomogeneous(False);stack.set_vhomogeneous(False)
     stack.set_size_request(560,-1);stack.set_hexpand(True);shell.pack_start(stack,True,True,0)
     tabs={}
@@ -132,10 +173,12 @@ def settings():
         ("notifications","Notificaciones","Prueba y consulta los avisos de las aplicaciones"),
         ("pointer","Ratón","Sensibilidad del puntero y precisión física"),
         ("help","Atajos","Acciones de escritorio y ventanas")]:
-        page=col(16);add(page,text(title,"gs-heading"));add(page,text(sub,"gs-muted"))
-        stack.add_named(page,name);pages[name]=page
-        tabs[name]=add(nav,button(title,lambda _,k=name:select(k)));tabs[name].get_child().set_xalign(0)
+        page=col(15);headline=Gtk.Box(spacing=10);head=col(3)
+        add(head,text(title,"gs-heading"));add(head,text(sub,"gs-muted"));headline.pack_start(head,True,True,0)
+        mark_icon=icon(name);mark_icon.set_valign(Gtk.Align.CENTER);headline.pack_end(mark_icon,False,False,0);add(page,headline)
+        stack.add_named(page,name);pages[name]=page;tabs[name]=add(nav,nav_item(title,name,lambda _,k=name:select(k)))
     add(nav,text("VULKAN  /  DRM-KMS","gs-chip"))
+    adaptive_rows=[]
     def responsive(_,allocation):
         # Vertically stack navigation when a tiled window is narrow.
         narrow=allocation.width<850
@@ -143,6 +186,8 @@ def settings():
         if shell.get_orientation()!=orientation:shell.set_orientation(orientation)
         width=375 if narrow else 560
         if stack.get_size_request()[0]!=width:stack.set_size_request(width,-1)
+        for row in adaptive_rows:
+            if row.get_orientation()!=orientation:row.set_orientation(orientation)
     scroll.connect("size-allocate",responsive)
     config=Path.home()/".config"
     notice=card(pages["notifications"],"Avisos del escritorio","Comprueba que una notificación real alcance el escritorio.")
@@ -170,13 +215,47 @@ def settings():
             if path.is_file() and not path.is_symlink() and path.stat().st_size<=limit:return path.read_text()
         except (OSError,UnicodeError):pass
         return ""
+    style_path=config/"grafito-settings-style"
+    style_state=[read_small(style_path,32).strip()]
+    if style_state[0] not in ("onix","eclipse"):style_state[0]="onix"
+    if os.environ.get("GRAFITO_TEST_INPUT")=="1" and os.environ.get("GRAFITO_TEST_SETTINGS_STYLE") in ("onix","eclipse"):
+        style_state[0]=os.environ["GRAFITO_TEST_SETTINGS_STYLE"]
+    style_buttons={};style_refreshers=[];style_result=[None]
+    def apply_style(key,persist=True):
+        if key not in ("onix","eclipse"):return
+        if persist:
+            try:atomic(style_path,key+"\n",".grafito-style-")
+            except OSError as exc:
+                if style_result[0]:style_result[0].set_text("No se pudo guardar: "+str(exc))
+                return
+        style_state[0]=key;context=win.get_style_context();context.remove_class("grafito-eclipse")
+        if key=="eclipse":context.add_class("grafito-eclipse")
+        name="Eclipse" if key=="eclipse" else "Ónix"
+        brand_name.set_text(name.upper());outer.get_children()[0].get_children()[0].set_text("Grafito / "+name+" · Configuración")
+        for k,bt in style_buttons.items():mark(bt,k==key)
+        for refresh in style_refreshers:refresh(key)
+        if style_result[0]:style_result[0].set_text("Estilo guardado: "+name if persist else "Estilo activo: "+name)
+    apply_style(style_state[0],False)
     actual=os.environ.get("GRAFITO_ACTUAL_MODE","No disponible")
     modes=[x for x in dict.fromkeys(os.environ.get("GRAFITO_AVAILABLE_MODES","").split(",")) if re.fullmatch(r"\d+x\d+@\d+(?:\.\d+)?",x)]
     saved=read_small(config/"grafito-display-mode").strip()
     selected=[saved if saved in modes else actual if actual in modes else modes[0] if modes else ""]
     display=pages["display"]
-    physical=card(display,"Señal activa","Modo físico del conector. Las aplicaciones usan la resolución física.")
-    add(physical,text(actual+" Hz","gs-value"))
+    physical=styled(col(10),"gs-hero");add(display,physical);add(physical,text("SEÑAL FÍSICA  /  DRM-KMS","gs-kicker"))
+    hero_row=Gtk.Box(spacing=20);adaptive_rows.append(hero_row);add(physical,hero_row)
+    monitor=Gtk.Image();monitor.set_size_request(250,145);hero_row.pack_start(monitor,False,False,0)
+    mode_match=re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)",actual)
+    ratio=float(mode_match[1])/max(1,float(mode_match[2])) if mode_match else 16/9
+    sw=min(230,115*ratio);sh=sw/max(.4,ratio);x=(250-sw)/2;y=(120-sh)/2
+    mon=f'<svg xmlns="http://www.w3.org/2000/svg" width="250" height="145" viewBox="0 0 250 145"><defs><linearGradient id="m" x2="1" y2="1"><stop stop-color="#235b60"/><stop offset=".55" stop-color="#202f52"/><stop offset="1" stop-color="#432967"/></linearGradient><clipPath id="screen"><rect x="{x}" y="{y}" width="{sw}" height="{sh}" rx="6"/></clipPath></defs><rect x="{x-4}" y="{y-4}" width="{sw+8}" height="{sh+8}" rx="9" fill="#080c13" stroke="#4c6378"/><rect x="{x}" y="{y}" width="{sw}" height="{sh}" rx="6" fill="url(#m)" stroke="#80c7d9" stroke-opacity=".6"/><g clip-path="url(#screen)"><path d="M{x} {y+sh*.98} L{x+sw*.63} {y} {x+sw*.87} {y+sh*.5}Z" fill="#6ee5f0" fill-opacity=".3"/><path d="M{x+sw*.87} {y+sh*.5} L{x+sw*.63} {y} {x+sw} {y+sh*.2} {x+sw} {y+sh}Z" fill="#b18be9" fill-opacity=".24"/><rect x="{x+sw*.24}" y="{y+sh*.84}" width="{sw*.52}" height="{sh*.1}" rx="5" fill="#e7f9ff" fill-opacity=".2"/></g><path d="M125 {y+sh+6}V{y+sh+15} M104 {y+sh+17}H146" stroke="#9cbfd2" stroke-width="3" stroke-linecap="round"/></svg>'
+    def refresh_monitor(style):
+        variant=mon if style=="onix" else mon.replace("#235b60","#28203f").replace("#202f52","#171b2d").replace("#432967","#153844").replace("#6ee5f0","#bca7f8").replace("#b18be9","#66d9e4")
+        set_vector(monitor,variant,"video-display-symbolic")
+    style_refreshers.append(refresh_monitor);refresh_monitor(style_state[0])
+    facts=col(7);hero_row.pack_start(facts,True,True,0)
+    add(facts,text((mode_match[1]+" × "+mode_match[2]) if mode_match else actual,"gs-hero-value"))
+    add(facts,text((mode_match[3]+" Hz") if mode_match else "Frecuencia sin verificar","gs-value"))
+    add(facts,text("Modo actual de salida. Vista proporcional ilustrada.","gs-muted"));add(facts,text("VULKAN  /  RENDER NATIVO","gs-subtle"))
     choices=card(display,"Modo de video","Elige resolución y frecuencia. Se guardan automáticamente para la próxima sesión.")
     add(choices,text("RESOLUCIÓN","gs-kicker"))
     rates=col(8);rate_buttons={};res_buttons={};mode_ready=[False]
@@ -231,6 +310,8 @@ def settings():
         k,_,v=line.partition("=")
         if k=="glass" and v in ("0","1"):appearance[k]=v
         if k=="accent" and v in tuple(map(str,range(5))):appearance[k]=v
+    style_card=card(pages["look"],"Identidad visual","Dos estilos nativos: Ónix es cristal geométrico; Eclipse es oscuro y suave. Se conserva la misma funcionalidad.")
+    style_buttons.update(grid_buttons(style_card,[("Ónix","onix"),("Eclipse","eclipse")],apply_style,2));style_result[0]=add(style_card,text("Estilo activo: "+style_state[0],"gs-muted"));apply_style(style_state[0],False)
     material=card(pages["look"],"Superficies","Cristal para profundidad y reflejos; mate para un escritorio sobrio.")
     accent=card(pages["look"],"Color de acento","El color identifica elementos activos y controles.")
     result=add(pages["look"],text("Cambios guardados automáticamente.","gs-muted"))
@@ -312,10 +393,22 @@ def settings():
     gain_scale.connect("value-changed",change_gain)
     output=card(pages["audio"],"Salida predeterminada","Nivel real del sistema")
     selector=Gtk.ComboBoxText();add(output,selector);selector.set_sensitive(False)
-    audio=add(output,text("Consultando…","gs-value"))
-    scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);scale.set_draw_value(False);scale.set_hexpand(True)
-    add(output,scale);scale.set_sensitive(False)
+    audio_row=Gtk.Box(spacing=18);adaptive_rows.append(audio_row);add(output,audio_row)
+    gauge=Gtk.Image();gauge.set_size_request(110,105);audio_row.pack_start(gauge,False,False,0)
+    audio_facts=col(7);audio_row.pack_start(audio_facts,True,True,0)
+    audio=add(audio_facts,text("Consultando…","gs-hero-value"));add(audio_facts,text("Ganancia real de salida · no es un medidor de señal","gs-muted"))
+    scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);scale.set_draw_value(False);scale.set_hexpand(True);add(audio_facts,scale);scale.set_sensitive(False)
     state={"closed":False,"updating":False,"busy":False,"timer":0,"available":False,"actual":0.0}
+    gauge_key=[None]
+    def refresh_gauge():
+        key=(state["available"],round(state["actual"],1))
+        if key==gauge_key[0]:return
+        gauge_key[0]=key
+        over=state["actual"]>100;cap=500 if over else 100;fraction=max(0,min(1,state["actual"]/cap)) if state["available"] else 0
+        color="#ffbd7b" if over else "#a392e9";value=219.9*fraction
+        svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="105" viewBox="0 0 110 105"><defs><linearGradient id="g"><stop stop-color="#65dce6"/><stop offset="1" stop-color="{color}"/></linearGradient></defs><circle cx="55" cy="52" r="35" fill="none" stroke="#283347" stroke-width="9"/><circle cx="55" cy="52" r="35" fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="{value:.1f} 219.9" transform="rotate(-90 55 52)" opacity="{1 if fraction>0 else 0}"/><text x="55" y="56" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#b8cbd8">{"GAIN" if state["available"] else "N/D"}</text></svg>'
+        set_vector(gauge,svg,"audio-volume-medium-symbolic")
+    refresh_gauge()
     boost=Gtk.CheckButton(label="Amplificación profesional (hasta 500 %)");add(output,boost)
     boost.set_sensitive(False)
     add(output,text("MODO NORMAL · 0–100 %", "gs-chip"))
@@ -360,7 +453,7 @@ def settings():
         state["busy"]=False
         if error:
             info.set_text(error)
-            state["available"]=False
+            state["available"]=False;refresh_gauge()
             scale.set_sensitive(False);mute.set_sensitive(False);boost.set_sensitive(False);selector.set_sensitive(False);profiles.set_sensitive(False)
             effect_toggle.set_sensitive(False);apply_eq.set_sensitive(False)
             mix_selector.set_sensitive(False);mix_scale.set_sensitive(False);mix_mute.set_sensitive(False);state["mix_available"]=False
@@ -411,6 +504,7 @@ def settings():
         else:
             mix_value.set_text("Sin flujo seleccionado" if not state["mix_target"] else "Consultando nivel…")
             mix_info.set_text("Los flujos pueden desaparecer al cerrar aplicaciones.")
+        refresh_gauge()
         effect=data["efectos"]
         profiles.set_sensitive(effect["motor"])
         effect_toggle.set_sensitive(effect["motor"])
@@ -538,7 +632,8 @@ def settings():
         for key,desc in keys:
             row=Gtk.Box(spacing=12);k=text(key,"gs-kicker");k.set_size_request(171,-1);row.pack_start(k,False,False,0);row.pack_start(text(desc),True,True,0);add(c,row)
     add(pages["help"],text("Al maximizar, acerca el puntero al borde para mostrar panel y dock.","gs-muted"))
-    select("display");win.show_all();Gtk.main()
+    test_page=os.environ.get("GRAFITO_TEST_SETTINGS_PAGE", "display") if os.environ.get("GRAFITO_TEST_INPUT")=="1" else "display"
+    select(test_page if test_page in pages else "display");win.show_all();Gtk.main()
 
 def terminal():
     win,box=real_window("Grafito / Terminal")
