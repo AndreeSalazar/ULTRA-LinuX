@@ -4,9 +4,11 @@
 use ash::{vk, Entry};
 use std::{ffi::CStr, io::Write, time::Instant};
 mod desktop_scene;
+mod host_window;
 mod interop;
 mod motion;
 mod options;
+mod presentation;
 mod shell_state;
 mod stream;
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -197,7 +199,7 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.31");
+        println!("Grafito Vulkan lab 0.32");
         return Ok(());
     }
     let mut previous_shell = None;
@@ -245,13 +247,28 @@ fn main() -> Res<()> {
     );
     let smoke = desktop || opts.mode == options::Mode::Smoke;
     let require = opts.require_gpu;
+    let mut window = if opts.present_frames.is_some() {
+        Some(host_window::Window::open()?)
+    } else {
+        None
+    };
     // SAFETY: dynamically load Vulkan loader, owned instance/device and
     // resources, one queue, bounded sizes, no untrusted SPIR-V or input code.
     unsafe {
         let entry = Entry::load()?;
         let app = vk::ApplicationInfo::default().api_version(vk::API_VERSION_1_1);
+        let instance_extensions = if window.is_some() {
+            vec![
+                ash::khr::surface::NAME.as_ptr(),
+                ash::khr::wayland_surface::NAME.as_ptr(),
+            ]
+        } else {
+            Vec::new()
+        };
         let instance = entry.create_instance(
-            &vk::InstanceCreateInfo::default().application_info(&app),
+            &vk::InstanceCreateInfo::default()
+                .application_info(&app)
+                .enabled_extension_names(&instance_extensions),
             None,
         )?;
         let owner = Instance {
@@ -259,6 +276,10 @@ fn main() -> Res<()> {
             instance,
         };
         let inst = &owner.instance;
+        let surface = window
+            .as_ref()
+            .map(|w| presentation::Surface::new(&owner._entry, inst, w))
+            .transpose()?;
         let mut choices = Vec::new();
         for p in inst.enumerate_physical_devices()? {
             let prop = inst.get_physical_device_properties(p);
@@ -309,15 +330,22 @@ fn main() -> Res<()> {
                     pci.pci_domain, pci.pci_bus, pci.pci_device, pci.pci_function
                 );
             }
-            if !require || hardware {
-                if let Some(q) = inst
+            if (!require || hardware) && (surface.is_none() || has(ash::khr::swapchain::NAME)) {
+                for (i, q) in inst
                     .get_physical_device_queue_family_properties(p)
                     .iter()
-                    .position(|q| {
-                        q.queue_count > 0 && q.queue_flags.contains(vk::QueueFlags::GRAPHICS)
-                    })
+                    .enumerate()
                 {
-                    choices.push((p, q as u32, name, hardware));
+                    if q.queue_count == 0 || !q.queue_flags.contains(vk::QueueFlags::GRAPHICS) {
+                        continue;
+                    }
+                    if let Some(s) = surface.as_ref() {
+                        if !s.supports(p, i as u32)? {
+                            continue;
+                        }
+                    }
+                    choices.push((p, i as u32, name, hardware));
+                    break;
                 }
             }
         }
@@ -340,13 +368,32 @@ fn main() -> Res<()> {
         let queues = [vk::DeviceQueueCreateInfo::default()
             .queue_family_index(family)
             .queue_priorities(&[1.0])];
+        let device_extensions = if surface.is_some() {
+            vec![ash::khr::swapchain::NAME.as_ptr()]
+        } else {
+            Vec::new()
+        };
         let dev = inst.create_device(
             physical,
-            &vk::DeviceCreateInfo::default().queue_create_infos(&queues),
+            &vk::DeviceCreateInfo::default()
+                .queue_create_infos(&queues)
+                .enabled_extension_names(&device_extensions),
             None,
         )?;
         let mut l = Lab::new(dev);
         let queue = l.dev.get_device_queue(family, 0);
+        let presenter = surface
+            .as_ref()
+            .map(|s| {
+                presentation::Swapchain::new(
+                    inst,
+                    physical,
+                    &l.dev,
+                    s,
+                    window.as_ref().unwrap().size(),
+                )
+            })
+            .transpose()?;
         let format = vk::Format::R8G8B8A8_UNORM;
         let properties = inst.get_physical_device_format_properties(physical, format);
         if !properties.optimal_tiling_features.contains(
@@ -398,35 +445,37 @@ fn main() -> Res<()> {
                 .subresource_range(range),
             None,
         )?;
-        l.buffer = l.dev.create_buffer(
-            &vk::BufferCreateInfo::default()
-                .size(BYTES)
-                .usage(vk::BufferUsageFlags::TRANSFER_DST)
-                .sharing_mode(vk::SharingMode::EXCLUSIVE),
-            None,
-        )?;
-        let req = l.dev.get_buffer_memory_requirements(l.buffer);
-        let required =
-            vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
-        let readback_type = mem_type(
-            &memory,
-            req.memory_type_bits,
-            required | vk::MemoryPropertyFlags::HOST_CACHED,
-        )
-        .or_else(|_| mem_type(&memory, req.memory_type_bits, required))?;
-        println!(
-            "GRAFITO_READBACK_MEMORY index={readback_type} cached={}",
-            memory.memory_types[readback_type as usize]
-                .property_flags
-                .contains(vk::MemoryPropertyFlags::HOST_CACHED)
-        );
-        l.buffer_mem = l.dev.allocate_memory(
-            &vk::MemoryAllocateInfo::default()
-                .allocation_size(req.size)
-                .memory_type_index(readback_type),
-            None,
-        )?;
-        l.dev.bind_buffer_memory(l.buffer, l.buffer_mem, 0)?;
+        if presenter.is_none() {
+            l.buffer = l.dev.create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(BYTES)
+                    .usage(vk::BufferUsageFlags::TRANSFER_DST)
+                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                None,
+            )?;
+            let req = l.dev.get_buffer_memory_requirements(l.buffer);
+            let required =
+                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
+            let readback_type = mem_type(
+                &memory,
+                req.memory_type_bits,
+                required | vk::MemoryPropertyFlags::HOST_CACHED,
+            )
+            .or_else(|_| mem_type(&memory, req.memory_type_bits, required))?;
+            println!(
+                "GRAFITO_READBACK_MEMORY index={readback_type} cached={}",
+                memory.memory_types[readback_type as usize]
+                    .property_flags
+                    .contains(vk::MemoryPropertyFlags::HOST_CACHED)
+            );
+            l.buffer_mem = l.dev.allocate_memory(
+                &vk::MemoryAllocateInfo::default()
+                    .allocation_size(req.size)
+                    .memory_type_index(readback_type),
+                None,
+            )?;
+            l.dev.bind_buffer_memory(l.buffer, l.buffer_mem, 0)?;
+        }
         let attach = [vk::AttachmentDescription::default()
             .format(format)
             .samples(vk::SampleCountFlags::TYPE_1)
@@ -610,8 +659,19 @@ fn main() -> Res<()> {
         l.fence = l.dev.create_fence(&vk::FenceCreateInfo::default(), None)?;
         let mut capacity = 0usize;
         let mut retained: Option<desktop_scene::Scene> = None;
-        let mut ppm_rgb = Vec::with_capacity(W as usize * H as usize * 3);
-        let mut readback = vec![0u8; BYTES as usize];
+        let mut ppm_rgb = Vec::with_capacity(if presenter.is_none() {
+            W as usize * H as usize * 3
+        } else {
+            0
+        });
+        let mut readback = vec![
+            0u8;
+            if presenter.is_none() {
+                BYTES as usize
+            } else {
+                0
+            }
+        ];
         let mut frame_id = 0usize;
         let mut reallocations = 0usize;
         let mut skipped = 0usize;
@@ -678,6 +738,15 @@ fn main() -> Res<()> {
             } else {
                 "grafito-desktop.ppm".to_string()
             };
+            let image_index = if let Some(p) = presenter.as_ref() {
+                window
+                    .as_mut()
+                    .ok_or("missing Wayland window")?
+                    .request_frame()?;
+                Some(p.acquire()?)
+            } else {
+                None
+            };
             l.dev.begin_command_buffer(
                 cmd,
                 &vk::CommandBufferBeginInfo::default()
@@ -727,44 +796,73 @@ fn main() -> Res<()> {
                 }
             }
             l.dev.cmd_end_render_pass(cmd);
-            let copy = vk::BufferImageCopy::default()
-                .image_subresource(
-                    vk::ImageSubresourceLayers::default()
-                        .aspect_mask(vk::ImageAspectFlags::COLOR)
-                        .layer_count(1),
-                )
-                .image_extent(extent);
-            l.dev.cmd_copy_image_to_buffer(
-                cmd,
-                l.image,
-                vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
-                l.buffer,
-                &[copy],
-            );
-            let barrier = vk::BufferMemoryBarrier::default()
-                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
-                .dst_access_mask(vk::AccessFlags::HOST_READ)
-                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .buffer(l.buffer)
-                .size(BYTES);
-            l.dev.cmd_pipeline_barrier(
-                cmd,
-                vk::PipelineStageFlags::TRANSFER,
-                vk::PipelineStageFlags::HOST,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[barrier],
-                &[],
-            );
+            if let Some(p) = presenter.as_ref() {
+                p.record(cmd, l.image, image_index.ok_or("missing swapchain image")?);
+            } else {
+                let copy = vk::BufferImageCopy::default()
+                    .image_subresource(
+                        vk::ImageSubresourceLayers::default()
+                            .aspect_mask(vk::ImageAspectFlags::COLOR)
+                            .layer_count(1),
+                    )
+                    .image_extent(extent);
+                l.dev.cmd_copy_image_to_buffer(
+                    cmd,
+                    l.image,
+                    vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
+                    l.buffer,
+                    &[copy],
+                );
+                let barrier = vk::BufferMemoryBarrier::default()
+                    .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+                    .dst_access_mask(vk::AccessFlags::HOST_READ)
+                    .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                    .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                    .buffer(l.buffer)
+                    .size(BYTES);
+                l.dev.cmd_pipeline_barrier(
+                    cmd,
+                    vk::PipelineStageFlags::TRANSFER,
+                    vk::PipelineStageFlags::HOST,
+                    vk::DependencyFlags::empty(),
+                    &[],
+                    &[barrier],
+                    &[],
+                );
+            }
             l.dev.end_command_buffer(cmd)?;
-            l.dev.queue_submit(
-                queue,
-                &[vk::SubmitInfo::default().command_buffers(&[cmd])],
-                l.fence,
-            )?;
+            if let Some(p) = presenter.as_ref() {
+                p.submit_present(
+                    queue,
+                    cmd,
+                    l.fence,
+                    image_index.ok_or("missing swapchain image")?,
+                )?;
+            } else {
+                l.dev.queue_submit(
+                    queue,
+                    &[vk::SubmitInfo::default().command_buffers(&[cmd])],
+                    l.fence,
+                )?;
+            }
             l.dev.wait_for_fences(&[l.fence], true, 5_000_000_000)?;
             let gpu_ms = gpu_start.elapsed().as_secs_f64() * 1000.;
+            if let Some(n) = opts.present_frames {
+                let win = window.as_mut().ok_or("missing Wayland window")?;
+                win.wait_frame()?;
+                println!("GRAFITO_WSI_FRAME id={frame_id} callback=true gpu_submit_wait_ms={gpu_ms:.3} total_ms={:.3} cpu_readback=0",frame_start.elapsed().as_secs_f64()*1000.);
+                if frame_id + 1 >= n as usize {
+                    win.hold(opts.present_hold_ms)?;
+                    println!("GRAFITO_WSI_PRESENT_PASS frames={n} hardware={hardware} pipeline_creations=1 cpu_readback=0 scope=nested_wayland");
+                    break;
+                }
+                let state = shell.as_mut().ok_or("WSI requires shell")?;
+                state.dispatch(shell_state::Event::Workspace((state.active + 1) % 9));
+                previous_shell = None;
+                frame = None;
+                frame_id += 1;
+                continue;
+            }
             let ptr = l
                 .dev
                 .map_memory(l.buffer_mem, 0, BYTES, vk::MemoryMapFlags::empty())?;

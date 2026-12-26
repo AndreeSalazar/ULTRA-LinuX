@@ -1205,3 +1205,40 @@ ELF Linux SHA256 f703acd90d42b5779bafd33472033c421375cd0771c07664c869d7b4154c285
 Portable vivo.py predeterminado Prisma; --estilo grafito conserva
 clasico. --captura --demo=espacio prueba el anillo sin GTK.
 Vista fisica GTK pendiente, no cambios en A:, EFI, KMS, Hyprland, no push.
+
+### Grafito 0.32: superficie Vulkan nativa sobre Wayland
+
+Feature Linux wayland-present: xdg-shell y libwayland nativo,
+swapchain FIFO B8G8R8A8_UNORM/R8G8B8A8_UNORM, uso TRANSFER_DST
+validado; escena persistente a imagen GPU y un blit GPU al swapchain.
+Semaforo de presentacion por imagen, fence, callback Wayland y
+limites. No asigna buffer de readback en WSI, no usa GTK ni PPM;
+no es scanout directo, ni elimina al compositor anfitrion.
+--present-frames=1..8 --present-hold-ms=0..15000, escenas de prueba
+acotadas, no entrada de aplicaciones reales. Win/feature ausente
+rechazo explicito, 31/31 tests Windows y Linux. Desktop historico
+PPM SHA exacto.
+
+QEMU snapshot sin disco fisico: lavapipe Arch 26.2.5-1 extrajo paquete
+solo en /tmp, firma GPG VALIDSIG 83BC8889351B5DEBBB68416EB8AC08600F108CDF,
+huella oficial https://archlinux.org/people/developers/.
+Archivo SHA e14837dfe51c29d8bdb29422b40daaafc2291908c4a6349a0e63addd09fa546b,
+firma SHA 54a48ed17ffad22d4fe77fede37b235475f4292fca5ef582b7cb71d79e906578.
+Compositor Grafito Wayland Pixman recibio 3 callbacks, swapchain
+1270x710 5 imagenes FIFO, CPU software (hardware=false), cero
+readback EN CLIENTE, 6904 pixeles del numeral 03 en captura del
+compositor, desmontaje correcto. Tiempos software no FPS fisico.
+ELF Linux SHA256 1e3d15d34913a81c76c9abe8321d4a9a5790807bb667dd4fcb6327c13ce1eb1e.
+
+Prueba METAL separada sin Hyprland con anfitrion temporal Cage
+existente y UID ultra sin root. Cliente requiere GPU fisica;
+3 cuadros, retiene 10s y vuelve consola. No es el compositor propio
+independiente ni entrada EFI nueva. No matar Hyprland; salir con
+Super+Shift+M, opcion 6 consola. Lanzador en A:/ULTRA/GRAFITO/probar.sh
+(solo archivo independiente); desde consola:
+sh /bmo/ULTRA/GRAFITO/probar.sh
+Alternativa directamente: ultra-escritorio --nvidia -- /usr/bin/python3 /windows/Users/Salazar/Grafito-METAL/present.py
+El ELF/Python viven en Windows y la copia ejecutable en /tmp. Informe
+grafito-metal-wsi-* en HOME. La GPU fisica y la sesion Cage aun no
+han sido comprobadas en METAL; se rechazo falta de hardware y
+se conserva el visor previo. KMS directo de Grafito sigue pendiente.

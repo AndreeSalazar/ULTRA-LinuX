@@ -34,8 +34,10 @@ pub struct Options {
     pub clock: Option<String>,
     pub stream: bool,
     pub stream_pipe: bool,
+    pub present_frames: Option<u32>,
+    pub present_hold_ms: u32,
 }
-pub const HELP:&str="Grafito Vulkan lab 0.31\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--shell-prisma      Identidad Grafito Prisma\n--stream            Mantener Vulkan activo (con --shell; eventos stdin)\n--stream-pipe       Enviar RGB crudo por stdout, sin archivos (con --stream)\n                     Animacion: animate --key=...; tick=1..240 por stdin\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--key=super+w       Gestor de ventanas\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
+pub const HELP:&str="Grafito Vulkan lab 0.32\n\n--shell             Vista reactiva Grafito Vivo (LAB)\n--shell-matte       Vista reactiva sin cristal\n--shell-prisma      Identidad Grafito Prisma\n--present-frames=N  Presentacion Vulkan Wayland nativa, 1..8 cuadros (Linux feature)\n--present-hold-ms=N Retener ventana de laboratorio 0..15000 ms\n--stream            Mantener Vulkan activo (con --shell; eventos stdin)\n--stream-pipe       Enviar RGB crudo por stdout, sin archivos (con --stream)\n                     Animacion: animate --key=...; tick=1..240 por stdin\n--click=x,y         Evento de puntero hasta 64\n--move=x,y          Posición de puntero\n--key=super+kpN     Acomodar ventana en posición numérica\n--key=super+N       Cambiar escritorio de muestra\n--key=alt+tab       Ventana siguiente/grupo\n--key=super+w       Gestor de ventanas\n--clock=HH:MM       Hora de vista, opcional\n--desktop           Vista Cristal (predeterminada)\n--desktop-glass     Alias de --desktop\n--desktop-matte     Vista Mate, sin reflejos\n--motion-ms=0..320  Muestra de transición (solo escritorio)\n--reduced-motion    Estado final sin movimiento (con --motion-ms)\n--probe             GPU y capacidades de interoperabilidad\n--interop-probe     Formatos DMA-BUF (consulta; no KMS)\n--smoke             Validación de píxeles Vulkan\n--require-gpu       Rechaza dispositivo software\n--help | --version  Información sin inicializar GPU\n\nLa vista es experimental, no modifica la sesión ni KMS.";
 pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut mode = None;
     let mut require = false;
@@ -45,6 +47,8 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     let mut clock = None;
     let mut stream = false;
     let mut stream_pipe = false;
+    let mut present_frames = None;
+    let mut hold = None;
     for arg in args {
         let next = match arg.as_str() {
             "--desktop" | "--desktop-glass" => Some(Mode::Desktop(Theme::default())),
@@ -83,6 +87,32 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
                     return Err("duplicate --reduced-motion");
                 }
                 reduced = true;
+                None
+            }
+            _ if arg.starts_with("--present-frames=") => {
+                if present_frames.is_some() {
+                    return Err("duplicate present frames");
+                }
+                present_frames = Some(
+                    arg[17..]
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|v| (1..=8).contains(v))
+                        .ok_or("present frames must be 1..8")?,
+                );
+                None
+            }
+            _ if arg.starts_with("--present-hold-ms=") => {
+                if hold.is_some() {
+                    return Err("duplicate hold time");
+                }
+                hold = Some(
+                    arg[18..]
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|v| *v <= 15000)
+                        .ok_or("hold must be 0..15000 ms")?,
+                );
                 None
             }
             _ if arg.starts_with("--click=")
@@ -148,6 +178,18 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
     if (!events.is_empty() || clock.is_some()) && !matches!(mode, Mode::Shell(_)) {
         return Err("events and clock require --shell");
     }
+    if hold.is_some() && present_frames.is_none() {
+        return Err("hold time requires present frames");
+    }
+    if present_frames.is_some()
+        && (!matches!(mode, Mode::Shell(_))
+            || stream
+            || stream_pipe
+            || motion_ms.is_some()
+            || reduced)
+    {
+        return Err("native presentation requires shell without stream or diagnostic motion");
+    }
     if stream_pipe && !stream {
         return Err("--stream-pipe requires --stream");
     }
@@ -169,6 +211,8 @@ pub fn parse(args: &[String]) -> Result<Options, &'static str> {
         clock,
         stream,
         stream_pipe,
+        present_frames,
+        present_hold_ms: hold.unwrap_or(1500),
     })
 }
 #[cfg(test)]
@@ -217,6 +261,20 @@ mod tests {
             .chain(std::iter::repeat("--click=0,0").take(65))
             .collect::<Vec<_>>();
         assert!(p(&a).is_err());
+    }
+    #[test]
+    fn native_present_bounded() {
+        let o = p(&[
+            "--shell-prisma",
+            "--present-frames=3",
+            "--present-hold-ms=0",
+        ])
+        .unwrap();
+        assert_eq!((o.present_frames, o.present_hold_ms), (Some(3), 0));
+        assert!(p(&["--shell", "--present-frames=0"]).is_err());
+        assert!(p(&["--shell", "--present-frames=9"]).is_err());
+        assert!(p(&["--shell", "--present-frames=1", "--stream"]).is_err());
+        assert!(p(&["--shell", "--present-hold-ms=100"]).is_err());
     }
     #[test]
     fn stream_only_shell() {

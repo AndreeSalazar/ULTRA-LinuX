@@ -1,0 +1,111 @@
+ultra:~# > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > GRAFITO_WSI_ICDS
+total 4
+-rw-r--r-- 1 root root 140 dic 31  1969 nvidia_icd.json
+	linux-vdso.so.1 (0x00007f09de9df000)
+	libLLVM.so.23.1 => /usr/lib/libLLVM.so.23.1 (0x00007f09d35ff000)
+	libz.so.1 => /usr/lib/libz.so.1 (0x00007f09d35e4000)
+	libzstd.so.1 => /usr/lib/libzstd.so.1 (0x00007f09d34fe000)
+	libdrm.so.2 => /usr/lib/libdrm.so.2 (0x00007f09d34e7000)
+	libexpat.so.1 => /usr/lib/libexpat.so.1 (0x00007f09d34b6000)
+	libxcb.so.1 => /usr/lib/libxcb.so.1 (0x00007f09d348b000)
+	libxcb-randr.so.0 => /usr/lib/libxcb-randr.so.0 (0x00007f09d3479000)
+	libX11-xcb.so.1 => /usr/lib/libX11-xcb.so.1 (0x00007f09d3474000)
+	libxcb-dri3.so.0 => /usr/lib/libxcb-dri3.so.0 (0x00007f09d346d000)
+	libxcb-present.so.0 => /usr/lib/libxcb-present.so.0 (0x00007f09d3468000)
+	libxcb-xfixes.so.0 => /usr/lib/libxcb-xfixes.so.0 (0x00007f09d345d000)
+	libxcb-sync.so.1 => /usr/lib/libxcb-sync.so.1 (0x00007f09d3454000)
+	libxcb-shm.so.0 => /usr/lib/libxcb-shm.so.0 (0x00007f09d344f000)
+	libxshmfence.so.1 => /usr/lib/libxshmfence.so.1 (0x00007f09d344a000)
+	libxcb-keysyms.so.1 => /usr/lib/libxcb-keysyms.so.1 (0x00007f09d3445000)
+	libwayland-client.so.0 => /usr/lib/libwayland-client.so.0 (0x00007f09d3435000)
+	libdisplay-info.so.3 => /usr/lib/libdisplay-info.so.3 (0x00007f09d33fa000)
+	libudev.so.1 => /usr/lib/libudev.so.1 (0x00007f09d33aa000)
+	libSPIRV-Tools.so => /usr/lib/libSPIRV-Tools.so (0x00007f09d31ca000)
+	libstdc++.so.6 => /usr/lib/libstdc++.so.6 (0x00007f09d2ef7000)
+	libm.so.6 => /usr/lib/libm.so.6 (0x00007f09d2dc0000)
+	libgcc_s.so.1 => /usr/lib/libgcc_s.so.1 (0x00007f09d2d93000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f09d2b6e000)
+	libffi.so.8 => /usr/lib/libffi.so.8 (0x00007f09d2b60000)
+	libedit.so.0 => /usr/lib/libedit.so.0 (0x00007f09d2b24000)
+	libxml2.so.16 => /usr/lib/libxml2.so.16 (0x00007f09d29df000)
+	/usr/lib64/ld-linux-x86-64.so.2 (0x00007f09de9e1000)
+	libXau.so.6 => /usr/lib/libXau.so.6 (0x00007f09d29da000)
+	libXdmcp.so.6 => /usr/lib/libXdmcp.so.6 (0x00007f09d29d0000)
+	libncursesw.so.6 => /usr/lib/libncursesw.so.6 (0x00007f09d295f000)
+	libicuuc.so.78 => /usr/lib/libicuuc.so.78 (0x00007f09d2751000)
+	libicudata.so.78 => /usr/lib/libicudata.so.78 (0x00007f09d07bc000)
+	linux-vdso.so.1 (0x00007f574d384000)
+	libgcc_s.so.1 => /usr/lib/libgcc_s.so.1 (0x00007f574d178000)
+	libm.so.6 => /usr/lib/libm.so.6 (0x00007f574d041000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f574ce1e000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007f574d386000)
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Library, shown: true, maximized: false, placement: None, order: 1, created: 1 }) panel=true volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=0 scope=LAB
+GRAFITO_CAPACITY open=1 stacked=0
+GRAFITO_OVERVIEW open=false entries=[(Window { app: Library, shown: true, maximized: false, placement: None, order: 1, created: 1 }, Focused)]
+GRAFITO_WINDOW Library rect=Rect { x: 42, y: 64, w: 796, h: 552 }
+GRAFITO_WSI_XDG_CONFIGURE size=1270x710
+VULKAN_DEVICE llvmpipe (LLVM 23.1.3, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.354
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=true drm_id=false pci_bus=false
+Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+GRAFITO_WSI_SWAPCHAIN extent=1270x710 images=5 format=B8G8R8A8_UNORM mode=FIFO transfer_dst=true
+GRAFITO_GLYPHS GlyphStats { hits: 417, misses: 218, runs: 18737, rects: 13687 }
+VULKAN_DESKTOP_MESH vertices=125175 bytes=3504900 glass=true
+GRAFITO_WSI_FRAME id=0 callback=true gpu_submit_wait_ms=149.734 total_ms=238.966 cpu_readback=0
+GRAFITO_GLYPHS GlyphStats { hits: 403, misses: 52, runs: 15137, rects: 10968 }
+VULKAN_DESKTOP_MESH vertices=91725 bytes=2568300 glass=true
+GRAFITO_WSI_FRAME id=1 callback=true gpu_submit_wait_ms=25.829 total_ms=27.668 cpu_readback=0
+GRAFITO_GLYPHS GlyphStats { hits: 454, misses: 1, runs: 15239, rects: 11082 }
+VULKAN_DESKTOP_MESH vertices=92409 bytes=2587452 glass=true
+GRAFITO_WSI_FRAME id=2 callback=true gpu_submit_wait_ms=26.554 total_ms=28.207 cpu_readback=0
+GRAFITO_BACKEND pixman
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=1 commits=1
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=2 windows=1 commits=2
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=3 windows=1 commits=3
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=4 windows=1 commits=4
+GRAFITO_WSI_NUMERAL_PIXELS 6904
+CAPTURE:(saved PNG)
+GRAFITO_SHELL_STATE workspace=1 window=Some(Window { app: Library, shown: true, maximized: false, placement: None, order: 1, created: 1 }) panel=true volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=0 scope=LAB
+GRAFITO_CAPACITY open=1 stacked=0
+GRAFITO_OVERVIEW open=false entries=[(Window { app: Library, shown: true, maximized: false, placement: None, order: 1, created: 1 }, Focused)]
+GRAFITO_WINDOW Library rect=Rect { x: 42, y: 64, w: 796, h: 552 }
+GRAFITO_WSI_XDG_CONFIGURE size=1270x710
+VULKAN_DEVICE llvmpipe (LLVM 23.1.3, 256 bits) type=CPU vendor=0x10005 device=0x0000 api=1.4.354
+VULKAN_INTEROP dma_buf=true drm_modifier=false memory_fd=true semaphore_fd=true drm_id=false pci_bus=false
+Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+GRAFITO_WSI_SWAPCHAIN extent=1270x710 images=5 format=B8G8R8A8_UNORM mode=FIFO transfer_dst=true
+GRAFITO_GLYPHS GlyphStats { hits: 417, misses: 218, runs: 18737, rects: 13687 }
+VULKAN_DESKTOP_MESH vertices=125175 bytes=3504900 glass=true
+GRAFITO_WSI_FRAME id=0 callback=true gpu_submit_wait_ms=149.734 total_ms=238.966 cpu_readback=0
+GRAFITO_GLYPHS GlyphStats { hits: 403, misses: 52, runs: 15137, rects: 10968 }
+VULKAN_DESKTOP_MESH vertices=91725 bytes=2568300 glass=true
+GRAFITO_WSI_FRAME id=1 callback=true gpu_submit_wait_ms=25.829 total_ms=27.668 cpu_readback=0
+GRAFITO_GLYPHS GlyphStats { hits: 454, misses: 1, runs: 15239, rects: 11082 }
+VULKAN_DESKTOP_MESH vertices=92409 bytes=2587452 glass=true
+GRAFITO_WSI_FRAME id=2 callback=true gpu_submit_wait_ms=26.554 total_ms=28.207 cpu_readback=0
+GRAFITO_WSI_PRESENT_PASS frames=3 hardware=false pipeline_creations=1 cpu_readback=0 scope=nested_wayland
+GRAFITO_WSI_PRESENT_PASS frames=3 hardware=false pipeline_creations=1 cpu_readback=0 scope=nested_wayland
+GRAFITO_BACKEND pixman
+GRAFITO_READY WAYLAND_DISPLAY=grafito-lab
+GRAFITO_MAP id=1
+GRAFITO_DRAW pixels=921600
+GRAFITO_FRAME count=1 windows=1 commits=1
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=2 windows=1 commits=2
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=3 windows=1 commits=3
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=4 windows=1 commits=4
+GRAFITO_CAPTURE one requested framebuffer
+GRAFITO_UNMAP id=1
+GRAFITO_DRAW pixels=901700
+GRAFITO_FRAME count=5 windows=0 commits=4
+GRAFITO_RENDER_STATS draws=5 damage_pixels=4528400 captures=1 buffers=1
+GRAFITO_DONE frames=5 commits=4
+GRAFITO-VULKAN-WSI-OK
+GRAFITO-WAYLAND-OK

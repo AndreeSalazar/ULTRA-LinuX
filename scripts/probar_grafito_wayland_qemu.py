@@ -31,12 +31,14 @@ ap.add_argument('--gtk',action='store_true',help='Prueba entrada sintética y cl
 ap.add_argument('--latency',action='store_true',help='Mide 24 eventos hasta el render del cliente GTK')
 ap.add_argument('--windows',action='store_true',help='Prueba atajos sobre dos clientes reales')
 ap.add_argument('--desktop',action='store_true',help='Prueba barra layer-shell, cabina y panel audio GTK real')
+ap.add_argument('--vulkan-driver',help='Paquete oficial lavapipe fijado, con .sig, extraido en /tmp de QEMU')
+ap.add_argument('--vulkan',help='Cliente Vulkan WSI nativo para banco QEMU (ELF en build/)')
 ap.add_argument('--audio',help='Binario de mezclador para salida virtual PipeWire en el banco de ventanas')
 args=ap.parse_args()
 if args.x11_input or args.x11_crash: args.xwayland=True
 if args.x11_input and args.x11_crash: ap.error('choose one X11 test')
 if args.latency:args.gtk=True
-if sum((args.windows,args.desktop,args.gtk,args.xwayland))>1:ap.error('choose one mode')
+if sum((args.windows,args.desktop,args.gtk,args.xwayland,bool(args.vulkan)))>1:ap.error('choose one mode')
 if args.desktop and not args.audio:ap.error('--desktop requires virtual audio binary')
 if args.audio and not (args.windows or args.desktop):ap.error('--audio requiere --windows o --desktop')
 def checked(path, name):
@@ -47,6 +49,18 @@ def checked(path, name):
 disk=checked(args.base,'prueba-gpt.img')
 binary=checked(args.binary,'grafito-wayland-lab')
 audio=checked(args.audio,'grafito-audio') if args.audio else None
+vulkan=checked(args.vulkan,'grafito-vivo-vulkan-032') if args.vulkan else None
+driver=checked(args.vulkan_driver,'vulkan-swrast-26.2.5-1-x86_64.pkg.tar.zst') if args.vulkan_driver else None
+signature=checked(str(driver)+'.sig','vulkan-swrast-26.2.5-1-x86_64.pkg.tar.zst.sig') if driver else None
+if driver and not vulkan:ap.error('--vulkan-driver requires --vulkan')
+if driver:
+    # Official Arch archive package verified with GPG VALIDSIG
+    # 83BC8889351B5DEBBB68416EB8AC08600F108CDF; Arch developer fingerprint.
+    # Pin both exact files since the guest has no pacman-key.
+    for path,sha in [(driver,'e14837dfe51c29d8bdb29422b40daaafc2291908c4a6349a0e63addd09fa546b'),(signature,'54a48ed17ffad22d4fe77fede37b235475f4292fca5ef582b7cb71d79e906578')]:
+        with path.open('rb') as f:
+            if hashlib.file_digest(f,'sha256').hexdigest()!=sha:raise ValueError('Driver package or signature mismatch')
+
 with disk.open('rb') as f:
     f.seek(512)
     if f.read(8)!=b'EFI PART':raise ValueError('GPT ausente')
@@ -63,6 +77,8 @@ with tarfile.open(bundle,'x') as tar:
     if args.xwayland: files.append(('tmp/grafito-xauth-probe.py',ROOT/'src/compositor-rust/wayland-lab/xauth_probe.py'))
     if args.xwayland: files.append(('tmp/grafito-x11-probe.py',ROOT/'src/compositor-rust/wayland-lab/x11_probe.py'))
     if audio:files.append(('usr/local/bin/grafito-audio',audio))
+    if vulkan:files.append(('tmp/grafito-vulkan',vulkan))
+    if driver:files.extend([('tmp/grafito-swrast.pkg.tar.zst',driver),('tmp/grafito-swrast.pkg.tar.zst.sig',signature)])
     if args.desktop:files.append(('tmp/grafito-desktop-lab.py',ROOT/'src/compositor-rust/wayland-lab/desktop_lab.py'))
     if args.gtk:files.append(('tmp/grafito-gtk-probe.py',ROOT/'src/compositor-rust/wayland-lab/gtk_probe.py'))
     for dest,src in files:
@@ -123,6 +139,7 @@ try:
     command('ultra-entrar /usr/bin/tar -xf /dev/vdb -C /')
     command("ultra-entrar /usr/bin/bash -c 'install -d -m 700 -o 1000 -g 1000 /tmp/grafito-test; ldd /tmp/grafito-wayland-lab'")
     metal_report=""
+
     if args.metal_preflight:
         metal_report=command("ultra-entrar /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/bash -c "+shlex.quote("python -B /tmp/grafito-metal.py --self-test && (python -B /tmp/grafito-metal.py > /tmp/grafito-test/metal.log 2>&1; test $? -eq 1) && grep -F 'Perfil METAL rechazado: hipervisor detectado' /tmp/grafito-test/metal.log"))
         print(metal_report,flush=True)
@@ -360,6 +377,47 @@ grep 'GRAFITO_SHELL_SWITCH 1' server.log
 grep -E 'GRAFITO_RENDER_STATS .*captures=1 buffers=1' server.log
 grep 'GRAFITO_LAYER_UNMAP' server.log
 echo GRAFITO-DESKTOP-OK
+echo GRAFITO-WAYLAND-OK
+"""
+    if args.vulkan:
+        guest="""set -eu
+cd /tmp/grafito-test
+export XDG_RUNTIME_DIR=$PWD WAYLAND_DISPLAY=grafito-lab
+echo 'GRAFITO_WSI_ICDS'; ls -l /usr/share/vulkan/icd.d || true
+icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)
+if [ -z "$icd" ] && [ -f /tmp/grafito-swrast.pkg.tar.zst ]; then
+    mkdir -p "$PWD/lvp"
+    bsdtar -xf /tmp/grafito-swrast.pkg.tar.zst -C "$PWD/lvp"
+    test -f "$PWD/lvp/usr/lib/libvulkan_lvp.so"
+    export LD_LIBRARY_PATH="$PWD/lvp/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    icd="$PWD/lvp.json"
+    python -c 'import json,pathlib; p=pathlib.Path("lvp/usr/lib/libvulkan_lvp.so").resolve(); pathlib.Path("lvp.json").write_text(json.dumps({"file_format_version":"1.0.0","ICD":{"library_path":str(p),"api_version":"1.3.0"}}))'
+    ldd "$PWD/lvp/usr/lib/libvulkan_lvp.so"
+fi
+test -n "$icd" && test -f "$icd" || { echo GRAFITO_WSI_NO_LAVAPIPE; exit 2; }
+export VK_DRIVER_FILES="$icd"
+ldd /tmp/grafito-vulkan
+/tmp/grafito-wayland-lab "$PWD/frame.ppm" 23 --capture-on-request > server.log 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+for i in $(seq 1 60); do test -S grafito-lab && break; sleep .1; done
+test -S grafito-lab || { cat server.log; exit 1; }
+/tmp/grafito-vulkan --shell-prisma --present-frames=3 --present-hold-ms=5000 --clock=20:12 > vulkan.log 2>&1 &
+client=$!
+for i in $(seq 1 160); do grep -q 'GRAFITO_WSI_FRAME id=2 callback=true' vulkan.log && break; kill -0 "$client" 2>/dev/null || break; sleep .08; done
+cat vulkan.log server.log
+grep -q 'GRAFITO_WSI_FRAME id=2 callback=true' vulkan.log || exit 1
+touch frame.request
+for i in $(seq 1 40); do test -f frame.ppm && break; sleep .05; done
+test -f frame.ppm
+python -c 'import pathlib,base64,zlib; x=pathlib.Path("frame.ppm").read_bytes(); p=x.split(b"\\n",3)[3]; n=sum(p[i:i+3]==bytes.fromhex("e3e7ee") for i in range(0,len(p),3)); print("GRAFITO_WSI_NUMERAL_PIXELS",n); assert n>100; print("CAPTURE:"+base64.b64encode(zlib.compress(x,9)).decode())'
+wait "$client"
+cat vulkan.log
+grep 'GRAFITO_WSI_PRESENT_PASS frames=3.*cpu_readback=0' vulkan.log
+test ! -e grafito-desktop.ppm
+wait "$server"
+cat server.log
+echo GRAFITO-VULKAN-WSI-OK
 echo GRAFITO-WAYLAND-OK
 """
     if args.latency:
