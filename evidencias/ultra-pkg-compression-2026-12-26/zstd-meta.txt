@@ -1,0 +1,34 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# zstd-1.5.7.tar.gz: OK
+cmake-4.5.2-linux-x86_64.tar.gz: OK
+ULTRA_PKG_STAGE_PASS name=make version=4.4.1-u1 entries=3 scope=new_directory_only
+ULTRA_PKG_STAGE_PASS name=zstd version=1.5.7-u2 entries=26 scope=new_directory_only
+cmake version 4.5.2
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+                                                                               /tmp/ultra-zstd-meta/sample :196.15%   (    26 =>     51 bytes, stdout)
+                                                                               /tmp/ultra-zstd-meta/sample.zst: 26 bytes
+ULTRA_PZSTD_ROUNDTRIP_PASS
+-- The C compiler identification is GNU 16.2.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (0.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/ultra-zstd-meta/client-build
+[ 25%] Building C object CMakeFiles/client_static.dir/main.c.o
+[ 50%] Building C object CMakeFiles/client_shared.dir/main.c.o
+[ 75%] Linking C executable client_shared
+[100%] Linking C executable client_static
+[100%] Built target client_shared
+[100%] Built target client_static
+ULTRA_ZSTD_CMAKE_CLIENT_PASS 1.5.7
+ULTRA_ZSTD_CMAKE_CLIENT_PASS 1.5.7
+ 0x000000000000000e (SONAME)             Library soname: [libzstd.so.1]
+c6f35aa6b540243e582f5072418fdf40d5f021a948022f7eaf14b801f5896230  /tmp/ultra-zstd-meta/zstd-payload.tar
+ULTRA_ZSTD_META_PASS

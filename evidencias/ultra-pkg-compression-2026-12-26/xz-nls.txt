@@ -1,0 +1,34 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# xz-5.8.5.tar.gz: OK
+ULTRA_PKG_STAGE_PASS name=make version=4.4.1-u1 entries=3 scope=new_directory_only
+#define ENABLE_NLS 1
+PASS: test_filter_str
+PASS: test_block_header
+PASS: test_index
+PASS: test_index_hash
+PASS: test_bcj_exact_size
+PASS: test_memlimit
+PASS: test_alone_decoder
+PASS: test_lzip_decoder
+PASS: test_vli
+PASS: test_stream_encoder_mt
+PASS: test_suffix.sh
+SKIP: test_linux_cgroup.sh
+PASS: test_compress_generated_abc
+PASS: test_files.sh
+PASS: test_compress_generated_text
+PASS: test_microlzma
+PASS: test_compress_generated_random
+PASS: test_scripts.sh
+# TOTAL: 25
+# PASS:  24
+# SKIP:  1
+# XFAIL: 0
+# FAIL:  0
+# XPASS: 0
+# ERROR: 0
+ULTRA_XZ_SPANISH_CATALOG_PASS 264
+    30: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND dcgettext@GLIBC_2.2.5 (3)
+ULTRA_XZ_NLS_SYMBOLS old=128 new=128 missing=0
+a083d7b79bed4e31299275635fad17e1d9b1f16071f3f38682fd68c02d887709  /tmp/ultra-xz-nls/xz-payload.tar
+ULTRA_XZ_NLS_PASS

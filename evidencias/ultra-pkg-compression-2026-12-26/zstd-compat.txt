@@ -1,0 +1,20 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# zstd-1.5.7.tar.gz: OK
+ULTRA_PKG_COMPOSE_PASS packages=4 entries=150 scope=new_directory_only
+	linux-vdso.so.1 (0x00007fb46df66000)
+	libz.so.1 => /tmp/ultra-zstd/tools/usr/lib/libz.so.1 (0x00007fb46ddcf000)
+	liblzma.so.5 => /tmp/ultra-zstd/tools/usr/lib/liblzma.so.5 (0x00007fb46dd9b000)
+	liblz4.so.1 => /tmp/ultra-zstd/tools/usr/lib/liblz4.so.1 (0x00007fb46dd5b000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007fb46db38000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007fb46df68000)
+	libz.so.1 => /tmp/ultra-zstd/tools/usr/lib/libz.so.1 (0x00007fb46ddcf000)
+	liblz4.so.1 => /tmp/ultra-zstd/tools/usr/lib/liblz4.so.1 (0x00007fb46dd5b000)
+	liblzma.so.5 => /tmp/ultra-zstd/tools/usr/lib/liblzma.so.5 (0x00007fb46dd9b000)
+ULTRA_ZSTD_U2_FORMAT_PASS zstd
+ULTRA_ZSTD_U2_FORMAT_PASS gzip
+ULTRA_ZSTD_U2_FORMAT_PASS xz
+ULTRA_ZSTD_U2_FORMAT_PASS lz4
+ 0x000000000000000e (SONAME)             Library soname: [libzstd.so.1]
+ULTRA_ZSTD_U2_SYMBOLS old=596 new=617 missing=0
+1316c6231f0deb0a98e697e2162704fc6540bb530c73f65a95042de5a7f17605  /tmp/ultra-zstd/zstd-payload.tar
+ULTRA_ZSTD_U2_BUILD_PASS

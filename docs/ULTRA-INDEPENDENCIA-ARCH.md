@@ -120,3 +120,22 @@ En comparación histórica: 23 nombres nuevos y 3 nombres que ya no aparecen. Lo
 - 24 pruebas Rust, Clippy Windows/Linux, ELF SHA 8939e4c724d97764c61f4351a1fa2e620447b659e6a91b47983934fc83faa14b. Evidencia `evidencias/ultra-pkg-family-2026-12-26`.
 
 Siguiente: LZ4, XZ, Zstandard, luego herramientas y libc independientes. Mantener como laboratorio las claves temporales y todos los UPKG; no afirmar que la imagen instalada dejó de usar Arch.
+
+## Familia de compresión completa en el laboratorio (26 dic 2026)
+
+Se añadieron LZ4 1.10.0-u1, XZ 5.8.5-u2 y Zstandard 1.5.7-u3 a Make, zlib y bzip2. [XZ 5.8.5](https://tukaani.org/xz/) corrige fallos de corrupción y seguridad de 5.8.4: fuente oficial SHA-256 7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789 y firma PGP válida con huella 3690C240CE51B4670D30AD1C38EE757D69184620 publicada por upstream. LZ4 pin SHA537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b; Zstd pin SHAeb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3 desde [Meta](https://github.com/meta/zstd/releases/tag/v1.5.7). No se califican firmas PGP de LZ4/Zstd por ausencia de verificación de firma de archivo en este banco.
+
+| Paquete | Rutas originales cubiertas | Símbolos anteriores presentes | Pruebas concretas |
+| --- | ---: | ---: | --- |
+| bzip2 | 18/18 | 35/35 | 12 comparaciones, paquetes recompilados |
+| zlib | 7/8 | 111/111 | Zlib static/shared/64-bit, Python, nueva versión de archivo |
+| LZ4 | 15/15 | 100/100 | compresión/descompresión |
+| XZ | 316/400 | 128/128 | 24/25 oficiales, una omitida; 26 idiomas, español 264 entradas |
+| Zstd | 25/25 | 596/596 | cuatro formatos, pzstd y clientes CMake estático/compartido |
+| Make | nuevo elemento de taller | — | bootstrap shell, objetivo compilado |
+
+Las dos rutas de ejecución que cambian son archivos de biblioteca con versión exacta antigua (liblzma.so.5.8.4 → 5.8.5 y libz.so.1.3.2 → 1.4); se conservan SONAME, enlaces y símbolos. XZ omite 83 archivos de documentación API que no vienen generados en el tar y no son necesarios para ejecutar juegos. Se conservaron los 25 idiomas anteriores y se agregó otro; no se promete que la sesión actualmente instalada ya tenga traducciones. Los 970 símbolos comparados no sustituyen pruebas de ABI dinámica. En la primera construcción de Zstd faltaron 409 símbolos por visibilidad y API heredada; el perfil de compatibilidad documenta el cambio de visibilidad y opciones `ZSTD_LEGACY_SUPPORT=1`, `ZSTD_LIB_DEPRECATED=1` y `ZSTD_LEGACY_MULTITHREADED_API=1`: 617 exportados, ninguno de los 596 antiguos perdido. `pzstd` usa biblioteca estática y depende de libstdc++, libgcc y libc de transición. Los archivos CMake se generaron con el proyecto upstream usando CMake 4.5.2 Linux oficial temporal, SHA 0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a, sin instalarlo en la raíz final. Se compiló un cliente C por cada objetivo exportado y ambos hicieron una compresión/descompresión correcta.
+
+**Composición real:** catálogo Ed25519 de laboratorio generación 3 autenticado, 6 paquetes y 788 entradas en raíz nueva, 1 MiB comprimido/restaurado con Python y los CLI, Zstd enlaza a las bibliotecas de staging, pzstd, pkgconf y Make funcionales. Los hashes de bzip2 y las cinco bibliotecas del sistema instalado en la copia QEMU quedaron iguales. 54 paquetes en el inventario tienen dependencia por nombre/candidato de esta familia (no implica que todos estén probados). **No se instalaron en A ni se cambiaron EFI/EROFS.**
+
+El [catálogo de transición](../src/paquetes-rust/recipes/catalogo-transicion.tsv) declara explícitamente glibc, bash, libgcc y libstdc++ de Arch; `ultra-pkg plan ... zstd` rechaza el plan independiente por glibc sin calificar. Próximo bloque: pkgconf, libffi, expat, binutils y libc/toolchain; esqueleto filesystem/PAM y bootstrap controlado. La migración no consiste en reescribir librerías upstream.

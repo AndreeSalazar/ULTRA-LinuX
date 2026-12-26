@@ -1,0 +1,470 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# lz4-1.10.0.tar.gz: OK
+xz-5.8.5.tar.gz: OK
+zstd-1.5.7.tar.gz: OK
+ULTRA_PKG_COMPOSE_PASS packages=2 entries=13 scope=new_directory_only
+GNU Make 4.4.1
+Built for x86_64-pc-linux-gnu
+Copyright (C) 1988-2023 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+ 0x000000000000000e (SONAME)             Library soname: [liblz4.so.1]
+ULTRA_SYMBOLS lz4 old=100 new=100 missing=0
+afa2e77e267997955cbc8d2a16d5e756bae9d40b2ac2a84ce4417faef37e575c  /tmp/ultra-compress/lz4-payload.tar
+ULTRA_LZ4_PASS
+PASS: test_filter_str
+PASS: test_block_header
+PASS: test_index
+PASS: test_index_hash
+PASS: test_bcj_exact_size
+PASS: test_memlimit
+PASS: test_alone_decoder
+PASS: test_lzip_decoder
+PASS: test_vli
+PASS: test_stream_encoder_mt
+PASS: test_suffix.sh
+SKIP: test_linux_cgroup.sh
+PASS: test_compress_generated_abc
+PASS: test_files.sh
+PASS: test_compress_generated_text
+PASS: test_microlzma
+PASS: test_scripts.sh
+PASS: test_compress_generated_random
+# TOTAL: 25
+# PASS:  24
+# SKIP:  1
+# XFAIL: 0
+# FAIL:  0
+# XPASS: 0
+# ERROR: 0
+ 0x000000000000000e (SONAME)             Library soname: [liblzma.so.5]
+ULTRA_SYMBOLS xz old=128 new=128 missing=0
+711a7d8db0b16e311245158b5d64712bb2b9c5d7eddba507062bce411ff8ea31  /tmp/ultra-compress/xz-payload.tar
+ULTRA_XZ_PASS
+	linux-vdso.so.1 (0x00007f230683f000)
+	libz.so.1 => /tmp/ultra-compress/tools/usr/lib/libz.so.1 (0x00007f23066cb000)
+	liblzma.so.5 => /tmp/ultra-compress/xz-stage/usr/lib/liblzma.so.5 (0x00007f2306697000)
+	liblz4.so.1 => /tmp/ultra-compress/lz4-stage/usr/lib/liblz4.so.1 (0x00007f2306657000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f2306434000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007f2306841000)
+	libz.so.1 => /tmp/ultra-compress/tools/usr/lib/libz.so.1 (0x00007f23066cb000)
+	liblz4.so.1 => /tmp/ultra-compress/lz4-stage/usr/lib/liblz4.so.1 (0x00007f2306657000)
+	liblzma.so.5 => /tmp/ultra-compress/xz-stage/usr/lib/liblzma.so.5 (0x00007f2306697000)
+ULTRA_ZSTD_FORMAT_PASS zstd
+ULTRA_ZSTD_FORMAT_PASS gzip
+ULTRA_ZSTD_FORMAT_PASS xz
+ULTRA_ZSTD_FORMAT_PASS lz4
+ 0x000000000000000e (SONAME)             Library soname: [libzstd.so.1]
+ULTRA_SYMBOLS zstd old=596 new=187 missing=409
+COVER_best_destroy
+COVER_best_finish
+COVER_best_init
+COVER_best_start
+COVER_best_wait
+COVER_checkTotalCompressedSize
+COVER_computeEpochs
+COVER_dictSelectionError
+COVER_dictSelectionFree
+COVER_dictSelectionIsError
+COVER_selectDict
+COVER_sum
+COVER_warnOnSmallCorpus
+ERR_getErrorString
+FSE_NCountWriteBound
+FSE_buildCTable_rle
+FSE_buildCTable_wksp
+FSE_buildDTable_wksp
+FSE_compressBound
+FSE_compress_usingCTable
+FSE_decompress_wksp_bmi2
+FSE_getErrorName
+FSE_isError
+FSE_normalizeCount
+FSE_optimalTableLog
+FSE_optimalTableLog_internal
+FSE_readNCount
+FSE_readNCount_bmi2
+FSE_versionNumber
+FSE_writeNCount
+FSEv05_buildDTable
+FSEv05_buildDTable_raw
+FSEv05_buildDTable_rle
+FSEv05_createDTable
+FSEv05_decompress
+FSEv05_decompress_usingDTable
+FSEv05_freeDTable
+FSEv05_getErrorName
+FSEv05_isError
+FSEv05_readNCount
+FSEv06_buildDTable
+FSEv06_buildDTable_raw
+FSEv06_buildDTable_rle
+FSEv06_createDTable
+FSEv06_decompress
+FSEv06_decompress_usingDTable
+FSEv06_freeDTable
+FSEv06_getErrorName
+FSEv06_isError
+FSEv06_readNCount
+FSEv07_buildDTable
+FSEv07_buildDTable_raw
+FSEv07_buildDTable_rle
+FSEv07_createDTable
+FSEv07_decompress
+FSEv07_decompress_usingDTable
+FSEv07_freeDTable
+FSEv07_getErrorName
+FSEv07_isError
+FSEv07_readNCount
+HIST_add
+HIST_count
+HIST_countFast
+HIST_countFast_wksp
+HIST_count_simple
+HIST_count_wksp
+HIST_isError
+HUF_buildCTable_wksp
+HUF_cardinality
+HUF_compress1X_repeat
+HUF_compress1X_usingCTable
+HUF_compress4X_repeat
+HUF_compress4X_usingCTable
+HUF_compressBound
+HUF_decompress1X1_DCtx_wksp
+HUF_decompress1X2_DCtx_wksp
+HUF_decompress1X_DCtx_wksp
+HUF_decompress1X_usingDTable
+HUF_decompress4X_hufOnly_wksp
+HUF_decompress4X_usingDTable
+HUF_estimateCompressedSize
+HUF_getErrorName
+HUF_getNbBitsFromCTable
+HUF_isError
+HUF_minTableLog
+HUF_optimalTableLog
+HUF_readCTable
+HUF_readCTableHeader
+HUF_readDTableX1_wksp
+HUF_readDTableX2_wksp
+HUF_readStats
+HUF_readStats_wksp
+HUF_selectDecoder
+HUF_validateCTable
+HUF_writeCTable_wksp
+HUFv05_decompress
+HUFv05_decompress1X2
+HUFv05_decompress1X2_usingDTable
+HUFv05_decompress1X4
+HUFv05_decompress1X4_usingDTable
+HUFv05_decompress4X2
+HUFv05_decompress4X2_usingDTable
+HUFv05_decompress4X4
+HUFv05_decompress4X4_usingDTable
+HUFv05_getErrorName
+HUFv05_isError
+HUFv05_readDTableX2
+HUFv05_readDTableX4
+HUFv06_decompress
+HUFv06_decompress1X2
+HUFv06_decompress1X2_usingDTable
+HUFv06_decompress1X4
+HUFv06_decompress1X4_usingDTable
+HUFv06_decompress4X2
+HUFv06_decompress4X2_usingDTable
+HUFv06_decompress4X4
+HUFv06_decompress4X4_usingDTable
+HUFv06_readDTableX2
+HUFv06_readDTableX4
+HUFv07_decompress
+HUFv07_decompress1X2
+HUFv07_decompress1X2_DCtx
+HUFv07_decompress1X2_usingDTable
+HUFv07_decompress1X4
+HUFv07_decompress1X4_DCtx
+HUFv07_decompress1X4_usingDTable
+HUFv07_decompress1X_DCtx
+HUFv07_decompress1X_usingDTable
+HUFv07_decompress4X2
+HUFv07_decompress4X2_DCtx
+HUFv07_decompress4X2_usingDTable
+HUFv07_decompress4X4
+HUFv07_decompress4X4_DCtx
+HUFv07_decompress4X4_usingDTable
+HUFv07_decompress4X_DCtx
+HUFv07_decompress4X_hufOnly
+HUFv07_decompress4X_usingDTable
+HUFv07_getErrorName
+HUFv07_isError
+HUFv07_readDTableX2
+HUFv07_readDTableX4
+HUFv07_readStats
+HUFv07_selectDecoder
+POOL_add
+POOL_create
+POOL_create_advanced
+POOL_free
+POOL_joinJobs
+POOL_resize
+POOL_sizeof
+POOL_tryAdd
+ZBUFFv04_createDCtx
+ZBUFFv04_decompressContinue
+ZBUFFv04_decompressInit
+ZBUFFv04_decompressWithDictionary
+ZBUFFv04_freeDCtx
+ZBUFFv04_getErrorName
+ZBUFFv04_isError
+ZBUFFv04_recommendedDInSize
+ZBUFFv04_recommendedDOutSize
+ZBUFFv05_createDCtx
+ZBUFFv05_decompressContinue
+ZBUFFv05_decompressInit
+ZBUFFv05_decompressInitDictionary
+ZBUFFv05_freeDCtx
+ZBUFFv05_getErrorName
+ZBUFFv05_isError
+ZBUFFv05_recommendedDInSize
+ZBUFFv05_recommendedDOutSize
+ZBUFFv06_createDCtx
+ZBUFFv06_decompressContinue
+ZBUFFv06_decompressInit
+ZBUFFv06_decompressInitDictionary
+ZBUFFv06_freeDCtx
+ZBUFFv06_getErrorName
+ZBUFFv06_isError
+ZBUFFv06_recommendedDInSize
+ZBUFFv06_recommendedDOutSize
+ZBUFFv07_createDCtx
+ZBUFFv07_createDCtx_advanced
+ZBUFFv07_decompressContinue
+ZBUFFv07_decompressInit
+ZBUFFv07_decompressInitDictionary
+ZBUFFv07_freeDCtx
+ZBUFFv07_getErrorName
+ZBUFFv07_isError
+ZBUFFv07_recommendedDInSize
+ZBUFFv07_recommendedDOutSize
+ZSTDMT_compressStream_generic
+ZSTDMT_createCCtx_advanced
+ZSTDMT_freeCCtx
+ZSTDMT_getFrameProgression
+ZSTDMT_initCStream_internal
+ZSTDMT_nextInputSizeHint
+ZSTDMT_sizeof_CCtx
+ZSTDMT_toFlushNow
+ZSTDMT_updateCParams_whileCompressing
+ZSTD_CCtx_trace
+ZSTD_DDict_dictContent
+ZSTD_DDict_dictSize
+ZSTD_XXH32
+ZSTD_XXH32_canonicalFromHash
+ZSTD_XXH32_copyState
+ZSTD_XXH32_createState
+ZSTD_XXH32_digest
+ZSTD_XXH32_freeState
+ZSTD_XXH32_hashFromCanonical
+ZSTD_XXH32_reset
+ZSTD_XXH32_update
+ZSTD_XXH64
+ZSTD_XXH64_canonicalFromHash
+ZSTD_XXH64_copyState
+ZSTD_XXH64_createState
+ZSTD_XXH64_digest
+ZSTD_XXH64_freeState
+ZSTD_XXH64_hashFromCanonical
+ZSTD_XXH64_reset
+ZSTD_XXH64_update
+ZSTD_XXH_versionNumber
+ZSTD_buildBlockEntropyStats
+ZSTD_buildCTable
+ZSTD_buildFSETable
+ZSTD_checkContinuity
+ZSTD_compressBegin_advanced_internal
+ZSTD_compressBegin_usingCDict_deprecated
+ZSTD_compressBlock_btlazy2
+ZSTD_compressBlock_btlazy2_dictMatchState
+ZSTD_compressBlock_btlazy2_extDict
+ZSTD_compressBlock_btopt
+ZSTD_compressBlock_btopt_dictMatchState
+ZSTD_compressBlock_btopt_extDict
+ZSTD_compressBlock_btultra
+ZSTD_compressBlock_btultra2
+ZSTD_compressBlock_btultra_dictMatchState
+ZSTD_compressBlock_btultra_extDict
+ZSTD_compressBlock_deprecated
+ZSTD_compressBlock_doubleFast
+ZSTD_compressBlock_doubleFast_dictMatchState
+ZSTD_compressBlock_doubleFast_extDict
+ZSTD_compressBlock_fast
+ZSTD_compressBlock_fast_dictMatchState
+ZSTD_compressBlock_fast_extDict
+ZSTD_compressBlock_greedy
+ZSTD_compressBlock_greedy_dedicatedDictSearch
+ZSTD_compressBlock_greedy_dedicatedDictSearch_row
+ZSTD_compressBlock_greedy_dictMatchState
+ZSTD_compressBlock_greedy_dictMatchState_row
+ZSTD_compressBlock_greedy_extDict
+ZSTD_compressBlock_greedy_extDict_row
+ZSTD_compressBlock_greedy_row
+ZSTD_compressBlock_lazy
+ZSTD_compressBlock_lazy2
+ZSTD_compressBlock_lazy2_dedicatedDictSearch
+ZSTD_compressBlock_lazy2_dedicatedDictSearch_row
+ZSTD_compressBlock_lazy2_dictMatchState
+ZSTD_compressBlock_lazy2_dictMatchState_row
+ZSTD_compressBlock_lazy2_extDict
+ZSTD_compressBlock_lazy2_extDict_row
+ZSTD_compressBlock_lazy2_row
+ZSTD_compressBlock_lazy_dedicatedDictSearch
+ZSTD_compressBlock_lazy_dedicatedDictSearch_row
+ZSTD_compressBlock_lazy_dictMatchState
+ZSTD_compressBlock_lazy_dictMatchState_row
+ZSTD_compressBlock_lazy_extDict
+ZSTD_compressBlock_lazy_extDict_row
+ZSTD_compressBlock_lazy_row
+ZSTD_compressContinue_public
+ZSTD_compressEnd_public
+ZSTD_compressLiterals
+ZSTD_compressRleLiteralsBlock
+ZSTD_compressSuperBlock
+ZSTD_compress_advanced_internal
+ZSTD_convertBlockSequences
+ZSTD_copyDDictParameters
+ZSTD_crossEntropyCost
+ZSTD_cycleLog
+ZSTD_decodeLiteralsBlock_wrapper
+ZSTD_decodeSeqHeaders
+ZSTD_decompressBlock_deprecated
+ZSTD_decompressBlock_internal
+ZSTD_dedicatedDictSearch_lazy_loadDictionary
+ZSTD_encodeSequences
+ZSTD_fillDoubleHashTable
+ZSTD_fillHashTable
+ZSTD_fseBitCost
+ZSTD_get1BlockSummary
+ZSTD_getCParamsFromCCtxParams
+ZSTD_getCParamsFromCDict
+ZSTD_getSeqStore
+ZSTD_getcBlockSize
+ZSTD_initCStream_internal
+ZSTD_insertAndFindFirstIndex
+ZSTD_invalidateRepCodes
+ZSTD_ldm_adjustParameters
+ZSTD_ldm_blockCompress
+ZSTD_ldm_fillHashTable
+ZSTD_ldm_generateSequences
+ZSTD_ldm_getMaxNbSeq
+ZSTD_ldm_getTableSize
+ZSTD_ldm_skipRawSeqStoreBytes
+ZSTD_ldm_skipSequences
+ZSTD_loadCEntropy
+ZSTD_loadDEntropy
+ZSTD_noCompressLiterals
+ZSTD_referenceExternalSequences
+ZSTD_resetSeqStore
+ZSTD_reset_compressedBlockState
+ZSTD_row_update
+ZSTD_selectBlockCompressor
+ZSTD_selectEncodingType
+ZSTD_seqToCodes
+ZSTD_splitBlock
+ZSTD_updateTree
+ZSTD_writeLastEmptyBlock
+ZSTDv01_createDCtx
+ZSTDv01_decompress
+ZSTDv01_decompressContinue
+ZSTDv01_decompressDCtx
+ZSTDv01_findFrameSizeInfoLegacy
+ZSTDv01_freeDCtx
+ZSTDv01_isError
+ZSTDv01_nextSrcSizeToDecompress
+ZSTDv01_resetDCtx
+ZSTDv02_createDCtx
+ZSTDv02_decompress
+ZSTDv02_decompressContinue
+ZSTDv02_findFrameSizeInfoLegacy
+ZSTDv02_freeDCtx
+ZSTDv02_isError
+ZSTDv02_nextSrcSizeToDecompress
+ZSTDv02_resetDCtx
+ZSTDv03_createDCtx
+ZSTDv03_decompress
+ZSTDv03_decompressContinue
+ZSTDv03_findFrameSizeInfoLegacy
+ZSTDv03_freeDCtx
+ZSTDv03_isError
+ZSTDv03_nextSrcSizeToDecompress
+ZSTDv03_resetDCtx
+ZSTDv04_createDCtx
+ZSTDv04_decompress
+ZSTDv04_decompressContinue
+ZSTDv04_decompressDCtx
+ZSTDv04_findFrameSizeInfoLegacy
+ZSTDv04_freeDCtx
+ZSTDv04_nextSrcSizeToDecompress
+ZSTDv04_resetDCtx
+ZSTDv05_copyDCtx
+ZSTDv05_createDCtx
+ZSTDv05_decompress
+ZSTDv05_decompressBegin
+ZSTDv05_decompressBegin_usingDict
+ZSTDv05_decompressBlock
+ZSTDv05_decompressContinue
+ZSTDv05_decompressDCtx
+ZSTDv05_decompress_usingDict
+ZSTDv05_decompress_usingPreparedDCtx
+ZSTDv05_findFrameSizeInfoLegacy
+ZSTDv05_freeDCtx
+ZSTDv05_getErrorName
+ZSTDv05_getFrameParams
+ZSTDv05_isError
+ZSTDv05_nextSrcSizeToDecompress
+ZSTDv05_sizeofDCtx
+ZSTDv06_copyDCtx
+ZSTDv06_createDCtx
+ZSTDv06_decompress
+ZSTDv06_decompressBegin
+ZSTDv06_decompressBegin_usingDict
+ZSTDv06_decompressBlock
+ZSTDv06_decompressContinue
+ZSTDv06_decompressDCtx
+ZSTDv06_decompress_usingDict
+ZSTDv06_decompress_usingPreparedDCtx
+ZSTDv06_findFrameSizeInfoLegacy
+ZSTDv06_freeDCtx
+ZSTDv06_getErrorName
+ZSTDv06_getFrameParams
+ZSTDv06_isError
+ZSTDv06_nextSrcSizeToDecompress
+ZSTDv06_sizeofDCtx
+ZSTDv07_copyDCtx
+ZSTDv07_createDCtx
+ZSTDv07_createDCtx_advanced
+ZSTDv07_createDDict
+ZSTDv07_decompress
+ZSTDv07_decompressBegin
+ZSTDv07_decompressBegin_usingDict
+ZSTDv07_decompressBlock
+ZSTDv07_decompressContinue
+ZSTDv07_decompressDCtx
+ZSTDv07_decompress_usingDDict
+ZSTDv07_decompress_usingDict
+ZSTDv07_estimateDCtxSize
+ZSTDv07_findFrameSizeInfoLegacy
+ZSTDv07_freeDCtx
+ZSTDv07_freeDDict
+ZSTDv07_getDecompressedSize
+ZSTDv07_getErrorName
+ZSTDv07_getFrameParams
+ZSTDv07_insertBlock
+ZSTDv07_isError
+ZSTDv07_isSkipFrame
+ZSTDv07_nextSrcSizeToDecompress
+ZSTDv07_sizeofDCtx
+divbwt
+divsufsort
+g_ZSTD_threading_useless_symbol
+g_debuglevel
+e3095257e3f2c4ebe3e549201f016392309ced1f406cb05600efb1a42f10e47b  /tmp/ultra-compress/zstd-payload.tar
+ULTRA_ZSTD_PASS

@@ -1,0 +1,108 @@
+{
+  "schema": "ULTRA-INDEX-1",
+  "generation": 3,
+  "expires_utc": "2027-01-02T10:04:04Z",
+  "packages": [
+    {
+      "name": "make",
+      "version": "4.4.1-u1",
+      "architecture": "x86_64",
+      "artifact": "make-4.4.1-u1-x86_64.upkg",
+      "sha256": "74575b4e2b08bccec3e9f13ae62e8ccda80a094a58471ed1ee3b750d8fa8ca9d",
+      "size": 345474,
+      "source_sha256": "dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3",
+      "source_url": "https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz",
+      "license": "GPL-3.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "zlib",
+      "version": "1.4-u1",
+      "architecture": "x86_64",
+      "artifact": "zlib-1.4-u1-x86_64.upkg",
+      "sha256": "a9df9927c023000707fb0de09fb823fa405d8edf8f16cd8fee35b6ba70d1fbf7",
+      "size": 385902,
+      "source_sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+      "source_url": "https://zlib.net/zlib-1.4.tar.gz",
+      "license": "Zlib",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "bzip2",
+      "version": "1.0.8-u2",
+      "architecture": "x86_64",
+      "artifact": "bzip2-1.0.8-u2-x86_64.upkg",
+      "sha256": "d3fc26a2257a96c4e73e68484d62c81478770e2c9e837c12d3cd8cccbc68e320",
+      "size": 281406,
+      "source_sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+      "source_url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+      "license": "bzip2-1.0.6",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "lz4",
+      "version": "1.10.0-u1",
+      "architecture": "x86_64",
+      "artifact": "lz4-1.10.0-u1-x86_64.upkg",
+      "sha256": "29b530e09dc08c4ff58356589a528d2b1598c940d1056ce79e82b6624505019e",
+      "size": 1064623,
+      "source_sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+      "source_url": "https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz",
+      "license": "BSD-2-Clause AND GPL-2.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "xz",
+      "version": "5.8.5-u2",
+      "architecture": "x86_64",
+      "artifact": "xz-5.8.5-u2-x86_64.upkg",
+      "sha256": "fea0bb73752531404bff582da23885c142a87ce4e2190ee80b1ca4825debd074",
+      "size": 4154437,
+      "source_sha256": "7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789",
+      "source_url": "https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz",
+      "license": "0BSD AND GPL/LGPL (see COPYING)",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.7-u3",
+      "architecture": "x86_64",
+      "artifact": "zstd-1.5.7-u3-x86_64.upkg",
+      "sha256": "14861199d680f86bedd0a1187e54a21015647c0982daaf289a4ef0274fcf7fd1",
+      "size": 5930675,
+      "source_sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+      "source_url": "https://github.com/meta/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "license": "BSD-3-Clause OR GPL-2.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2",
+        "libz.so.1",
+        "liblzma.so.5",
+        "liblz4.so.1",
+        "libstdc++.so.6",
+        "libgcc_s.so.1"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    }
+  ]
+}

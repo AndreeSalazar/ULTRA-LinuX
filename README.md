@@ -210,3 +210,7 @@ Construido bzip2 desde la fuente oficial firmada, dos compilaciones reproducible
 ### ULTRA PKG 0.4.0: familia base
 
 Make bootstrap desde fuente sin un Make de Arch, zlib 1.4 (111/111 símbolos antiguos) y bzip2-u2 (18/18 rutas y 35/35 símbolos) se compusieron en una raíz de prueba de 43 entradas. Catálogo firmado de laboratorio generación 2 probado, rechazo de colisiones. Python utilizó ambas bibliotecas nuevas. El sistema instalado no cambió.
+
+### Familia de compresión completa en QEMU
+
+Seis UPKG, 788 entradas en una raíz nueva: Make, bzip2, zlib, LZ4, XZ y Zstd. **970 símbolos antiguos conservados**; zstd 25/25 rutas registradas, pzstd y CMake probados; XZ incluye español y sus 25 idiomas anteriores. Los cinco compresores y Python funcionaron juntos con las bibliotecas nuevas. Catálogo de laboratorio generación 3; [evidencia](evidencias/ultra-pkg-compression-2026-12-26/). La toolchain y glibc todavía son transicionales, el arranque actual no se modificó.

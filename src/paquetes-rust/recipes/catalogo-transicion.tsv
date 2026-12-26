@@ -1,0 +1,11 @@
+# Catálogo experimental de transición: fuentes y relaciones comprobadas; no autoriza instalación.
+glibc	2.44+r50+g1848099f063e-1	arch	-	-	-	-	-
+bash	5.3.20-1	arch	-	-	-	glibc=2.44+r50+g1848099f063e-1	-
+make	4.4.1-u1	upstream	https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz	dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3	GPL-3.0-or-later	glibc=2.44+r50+g1848099f063e-1,bash=5.3.20-1	-
+zlib	1.4-u1	upstream	https://zlib.net/zlib-1.4.tar.gz	02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584	Zlib	glibc=2.44+r50+g1848099f063e-1	-
+bzip2	1.0.8-u2	upstream	https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz	ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269	bzip2-1.0.6	glibc=2.44+r50+g1848099f063e-1,bash=5.3.20-1	-
+lz4	1.10.0-u1	upstream	https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz	537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b	BSD-2-Clause AND GPL-2.0-or-later	glibc=2.44+r50+g1848099f063e-1	-
+xz	5.8.5-u2	upstream	https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz	7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789	0BSD AND GPL/LGPL (see COPYING)	glibc=2.44+r50+g1848099f063e-1,bash=5.3.20-1	-
+zstd	1.5.7-u3	upstream	https://github.com/meta/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz	eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3	BSD-3-Clause OR GPL-2.0-or-later	glibc=2.44+r50+g1848099f063e-1,libgcc=16.2.1+r23+gd564253eb6c8-1,libstdc++=16.2.1+r23+gd564253eb6c8-1,zlib=1.4-u1,xz=5.8.5-u2,lz4=1.10.0-u1	-
+libgcc	16.2.1+r23+gd564253eb6c8-1	arch	-	-	-	-	-
+libstdc++	16.2.1+r23+gd564253eb6c8-1	arch	-	-	-	-	-

@@ -41,7 +41,10 @@ def main():
         name,actual=paths(package);old=own.get(name,set())
         missing=old-actual
         result[name]={"owned_original":len(old),"packaged":len(actual),"exact_covered":len(old&actual),
-            "missing_exact":sorted(missing),"missing_non_documentation":sorted(x for x in missing if not x.startswith("usr/share/man/")),
+            "missing_exact":sorted(missing),"missing_non_documentation":sorted(x for x in missing if not x.startswith(("usr/share/man/","usr/share/doc/","usr/share/info/","usr/share/locale/"))),
+            "missing_runtime_or_devel":sorted(x for x in missing if x.startswith(("usr/bin/","usr/lib/","usr/include/"))),
+            "missing_locale_count":sum(x.startswith("usr/share/locale/") for x in missing),
+            "missing_doc_count":sum(x.startswith(("usr/share/man/","usr/share/doc/","usr/share/info/")) for x in missing),
             "added":sorted(actual-old),"dependent_packages_by_name_candidates":len(used.get(name,set())),
             "scope":"path comparison only; no ABI guarantee or install"}
     print(json.dumps(result,indent=2,sort_keys=True))
