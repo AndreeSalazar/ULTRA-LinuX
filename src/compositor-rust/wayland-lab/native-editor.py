@@ -3,14 +3,14 @@
 """An actual GTK3 Wayland editor, bounded by the native Grafito test session."""
 import os, sys, gi, subprocess, socket
 from gi.repository import GLib
-if len(sys.argv)>1 and sys.argv[1] in ("settings","emoji","monitor","launcher","overview","terminal","browser-unavailable"):
+if len(sys.argv)>1 and sys.argv[1] in ("settings","emoji","monitor","launcher","overview","games","terminal","browser-unavailable"):
     GLib.set_prgname("grafito-"+sys.argv[1])
 else:
     GLib.set_prgname("grafito-editor")
 from pathlib import Path
 import tempfile
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, Gio, Pango
+from gi.repository import Gtk, Gdk, Gio, Pango, GdkPixbuf
 if os.environ.get("WAYLAND_DISPLAY")!="grafito-live" or os.environ.get("GDK_BACKEND")!="wayland":
     raise SystemExit("Grafito isolated session only")
 css=Gtk.CssProvider()
@@ -209,6 +209,54 @@ def settings():
     look_buttons["accent"]=grid_buttons(accent,[(name,str(i)) for i,name in enumerate(["Cian","Azul","Violeta","Ámbar","Coral"])],lambda v:save_appearance("accent",v))
     for key,bs in look_buttons.items():
         for k,b in bs.items():mark(b,k==appearance[key])
+    wallpapers=card(pages["look"],"Fondo de escritorio","Imagen fija en Vulkan. Sin otro proceso residente; los cambios se aplican al iniciar la próxima sesión.")
+    wall_cfg=config/"grafito-wallpaper"
+    wall_custom=config/"grafito-wallpaper-custom.rgba"
+    wall_choice=read_small(wall_cfg,32).strip()
+    if wall_choice not in ("lumen","marea","prisma","custom"):wall_choice="lumen"
+    wall_status=add(wallpapers,text("Fondo elegido: "+wall_choice,"gs-muted"))
+    wall_buttons={}
+    def pick_wall(key):
+        if key=="custom" and (not wall_custom.is_file() or wall_custom.is_symlink() or wall_custom.stat().st_size!=1920*1080*4):
+            wall_status.set_text("Importa primero una imagen PNG o JPEG.");return
+        try:
+            atomic(wall_cfg,key+"\n",".grafito-wall-")
+            for k,b in wall_buttons.items():mark(b,k==key)
+            wall_status.set_text("Fondo guardado: "+key+". Se aplica al volver a Grafito.")
+        except OSError as exc:wall_status.set_text("No se pudo guardar: "+str(exc))
+    wall_buttons.update(grid_buttons(wallpapers,[("Lumen","lumen"),("Marea","marea"),("Prisma","prisma"),("Personal","custom")],pick_wall,2))
+    for k,b in wall_buttons.items():mark(b,k==wall_choice)
+    def import_wall(_):
+        dialog=Gtk.FileChooserDialog(title="Importar fondo",parent=win,action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons("Cancelar",Gtk.ResponseType.CANCEL,"Importar",Gtk.ResponseType.OK)
+        f=Gtk.FileFilter();f.set_name("Imágenes PNG / JPEG");f.add_mime_type("image/png");f.add_mime_type("image/jpeg");dialog.add_filter(f)
+        filename=dialog.get_filename() if dialog.run()==Gtk.ResponseType.OK else None
+        dialog.destroy()
+        if not filename:return
+        temp=None
+        try:
+            source=Path(filename)
+            if not source.is_file() or source.stat().st_size>64*1024*1024:raise ValueError("archivo demasiado grande o no regular")
+            fmt,w,h=GdkPixbuf.Pixbuf.get_file_info(str(source))
+            if not fmt or fmt.get_name() not in ("png","jpeg") or not(0<w<=8192 and 0<h<=8192 and w*h<=36_000_000):
+                raise ValueError("se requiere PNG/JPEG de hasta 8192 píxeles por lado")
+            src=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(source),1920,1080,True)
+            dst=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,True,8,1920,1080);dst.fill(0x000000ff)
+            sw,sh=src.get_width(),src.get_height();x,y=(1920-sw)//2,(1080-sh)//2
+            src.composite(dst,x,y,sw,sh,x,y,1.,1.,GdkPixbuf.InterpType.BILINEAR,255)
+            pixels=dst.get_pixels();stride=dst.get_rowstride()
+            raw=b"".join(pixels[i*stride:i*stride+1920*4] for i in range(1080))
+            if len(raw)!=1920*1080*4:raise ValueError("tamaño inesperado")
+            config.mkdir(mode=0o700,exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode="wb",dir=config,prefix=".grafito-wallimage-",delete=False) as file:
+                temp=file.name;file.write(raw);file.flush();os.fsync(file.fileno())
+            os.replace(temp,wall_custom);temp=None;pick_wall("custom")
+        except (OSError,ValueError,GLib.Error) as exc:wall_status.set_text("No se pudo importar: "+str(exc))
+        finally:
+            if temp:
+                try:os.unlink(temp)
+                except OSError:pass
+    add(wallpapers,button("Importar imagen personal…",import_wall,"gs-primary"))
     pointer=card(pages["pointer"],"Sensibilidad","Ajuste lineal del desplazamiento; conserva la precisión del movimiento.")
     try:gain=max(100,min(200,int(read_small(config/"grafito-pointer-sensitivity",16).strip())))
     except ValueError:gain=150
@@ -411,47 +459,104 @@ APP_ICONS={
   5:(("brave-browser.desktop","com.brave.Browser.desktop"),"web-browser"),
   1:((),"accessories-text-editor"),4:((),"preferences-system"),
   6:((),"utilities-system-monitor"),8:((),"help-browser"),0x40:((),"face-smile"),0x41:(("steam.desktop",),"applications-games"),
+  0x50:(("discord.desktop","discord-arch-electron.desktop"),"internet-chat"),
+  0x51:(("heronite.desktop","org.heronite.Heronite.desktop"),"applications-games"),
+  0x52:((),"system-search"),0x53:(("thunar.desktop","Thunar.desktop"),"system-file-manager"),
+  0x54:((),"folder"),0x55:((),"drive-harddisk"),0x56:((),"drive-removable-media"),
+  0x57:((),"folder-documents"),0x58:(("brave-browser.desktop",),"web-browser"),
+  0x59:((),"edit-paste"),0x5a:((),"system-shutdown"),0x5b:((),"applications-games"),
+  0x5c:((),"utilities-system-monitor"),0x5d:((),"multimedia-volume-control"),
+  0x65:((),"applications-games"),0x66:((),"document-open-recent"),0x67:((),"utilities-system-monitor"),0x68:((),"folder-remote"),
+
 }
 def launcher_icon(code):
     ids,fallback=APP_ICONS.get(code,((),""))
     theme=Gtk.IconTheme.get_default()
     if theme is None:return None
+    # Missing .desktop entries are normal, particularly on the minimal root.
+    # Some PyGObject versions raise TypeError rather than returning None.
+    try:
+        gi.require_version("GioUnix","2.0")
+        from gi.repository import GioUnix
+        desktop_info=GioUnix.DesktopAppInfo
+    except (ImportError,ValueError,AttributeError):
+        desktop_info=Gio.DesktopAppInfo
     for appid in ids:
-        info=Gio.DesktopAppInfo.new(appid)
-        icon=info.get_icon() if info else None
-        if icon and theme.lookup_by_gicon(icon,24,Gtk.IconLookupFlags.FORCE_SIZE):
-            return Gtk.Image.new_from_gicon(icon,Gtk.IconSize.LARGE_TOOLBAR)
+        try:
+            info=desktop_info.new(appid)
+            icon=info.get_icon() if info else None
+            if icon and theme.lookup_by_gicon(icon,24,Gtk.IconLookupFlags.FORCE_SIZE):
+                return Gtk.Image.new_from_gicon(icon,Gtk.IconSize.LARGE_TOOLBAR)
+        except (TypeError,GLib.Error,AttributeError):
+            # An optional icon must never close the application launcher.
+            continue
     if fallback and theme.has_icon(fallback):
         return Gtk.Image.new_from_icon_name(fallback,Gtk.IconSize.LARGE_TOOLBAR)
     return None
 
-def launcher(overview=False):
-    win,box=real_window("Grafito / "+("Escritorios" if overview else "Aplicaciones"))
+def launcher(overview=False,games=False):
+    title="Escritorios" if overview else "Juegos" if games else "Aplicaciones"
+    win,box=real_window("Grafito / "+title)
+    win.set_default_size(810,575 if not overview else 420)
     status=Gtk.Label(label="Elige una ventana o espacio. Se ejecuta en tu sesión Grafito.")
-    box.pack_start(status,False,False,0)
+    status.set_xalign(0);box.pack_start(status,False,False,0)
     def request(_,code):
         try:
             with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as s:
                 s.sendto(bytes([code]),str(Path(os.environ["XDG_RUNTIME_DIR"])/"grafito-actions"))
             win.destroy()
         except (OSError,KeyError) as exc:status.set_text("No disponible: "+str(exc))
-    items=[(f"Espacio {i+1}",0x80+i) for i in range(9)] if overview else [
-        ("Terminal  ·  Super+Enter",3),("Archivos  ·  Super+E",2),("Brave  ·  Super+B",5),
-        ("Editor  ·  Super+N",1),("Ajustes  ·  Super+I",4),("Equipo  ·  Super+Esc",6),("Ayuda  ·  Super+H",8),("Emoji  ·  Super+.",0x40),("Steam (X11)",0x41)]
-    grid=Gtk.Grid(row_spacing=10,column_spacing=10,column_homogeneous=True)
-    for i,(title,code) in enumerate(items):
-        bt=Gtk.Button();bt.set_size_request(145,55)
-        content=Gtk.Box(spacing=7)
-        icon=launcher_icon(code)
-        if icon:content.pack_start(icon,False,False,0)
-        content.pack_start(Gtk.Label(label=title),True,True,0);bt.add(content)
-        bt.connect("clicked",request,code);grid.attach(bt,i%3,i//3,1,1)
-    box.pack_start(grid,True,True,0)
+    if overview:
+        sections=[("Espacios",[(f"Espacio {i+1}",0x80+i) for i in range(9)])]
+    elif games:
+        sections=[("Biblioteca",[
+          ("Steam (X11)",0x41),("Heronite",0x51),("Juegos en vivo",0x5b),
+          ("Almacenamiento",0x55),("Diagnóstico gráfico",0x5c)])]
+        status.set_text("Abre tus lanzadores habituales. Steam requiere compatibilidad XWayland.")
+    else:
+        sections=[
+          ("Aplicaciones", [("Terminal  ·  Super+Enter",3),("Archivos  ·  Super+E",2),
+            ("Brave  ·  Super+B",5),("Editor  ·  Super+N",1),("Discord",0x50),
+            ("Juegos",0x65),("Steam (X11)",0x41),("Heronite",0x51),("Emoji  ·  Super+.",0x40)]),
+          ("Herramientas", [("Ajustes  ·  Super+I",4),("Equipo",6),("Tareas  ·  Super+Esc",0x67),
+            ("Ayuda  ·  Super+H",8),("Buscar archivos",0x52),("Archivos clásico",0x53),
+            ("Carpetas BMO-X",0x54),("Almacenamiento",0x55),("USB",0x56),
+            ("Personal",0x57),("Brave GPU",0x58),("Portapapeles",0x59),("Energía",0x5a),
+            ("Diagnóstico gráfico",0x5c),("Sonido",0x5d),("Historial",0x66),("Archivos Windows",0x68)])
+        ]
+    search=Gtk.SearchEntry();search.set_placeholder_text("Buscar aplicaciones")
+    if not overview:box.pack_start(search,False,False,0)
+    scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    listbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=15)
+    listed=[]
+    for heading,items in sections:
+        section=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7)
+        heading_label=Gtk.Label(label=heading);heading_label.set_xalign(0)
+        section.pack_start(heading_label,False,False,0)
+        grid=Gtk.FlowBox();grid.set_selection_mode(Gtk.SelectionMode.NONE)
+        grid.set_homogeneous(True);grid.set_min_children_per_line(2);grid.set_max_children_per_line(3)
+        grid.set_row_spacing(8);grid.set_column_spacing(8)
+        by_button={}
+        for label,code in items:
+            bt=Gtk.Button();bt.set_size_request(205,54)
+            content=Gtk.Box(spacing=8)
+            icon=launcher_icon(code)
+            if icon:content.pack_start(icon,False,False,0)
+            text=Gtk.Label(label=label);text.set_xalign(0);text.set_line_wrap(True)
+            content.pack_start(text,True,True,0);bt.add(content);bt.set_tooltip_text(label)
+            bt.connect("clicked",request,code);grid.add(bt)
+            by_button[bt]=label.casefold()
+        grid.set_filter_func(lambda row, *_, labels=by_button: search.get_text().casefold().strip() in labels.get(row.get_child(),""))
+        section.pack_start(grid,False,False,0);listbox.pack_start(section,False,False,0)
+        listed.append(grid)
+    search.connect("search-changed",lambda *_:[g.invalidate_filter() for g in listed])
+    scroll.add(listbox);box.pack_start(scroll,True,True,0)
     win.show_all();Gtk.main()
 if len(sys.argv)>1:
     if sys.argv[1]=="settings": settings();sys.exit(0)
     if sys.argv[1]=="launcher":launcher();sys.exit(0)
     if sys.argv[1]=="overview":launcher(True);sys.exit(0)
+    if sys.argv[1]=="games":launcher(games=True);sys.exit(0)
     if sys.argv[1]=="terminal": terminal();sys.exit(0)
     if sys.argv[1]=="monitor": monitor();sys.exit(0)
     if sys.argv[1]=="emoji": emoji_picker();sys.exit(0)

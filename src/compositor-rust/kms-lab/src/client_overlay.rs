@@ -313,6 +313,7 @@ impl Overlay {
         if self.generation == Some(generation) {
             return Ok(());
         }
+        if self.staging==vk::Buffer::null(){return Err("static texture upload already completed".into());}
         if pixels.len() as u64 != self.bytes {
             return Err("client atlas length".into());
         }
@@ -406,12 +407,22 @@ impl Overlay {
             }
         }
     }
-    pub unsafe fn record(&self, cmd: vk::CommandBuffer) {
-        if self.generation.is_none() {
-            return;
+    // Called only after the upload submission fence has signalled.
+    pub unsafe fn release_static_staging(&mut self){
+        if self.staging!=vk::Buffer::null(){
+            self.dev.destroy_buffer(self.staging,None);
+            self.dev.free_memory(self.staging_memory,None);
+            self.staging=vk::Buffer::null();
+            self.staging_memory=vk::DeviceMemory::null();
         }
-        self.dev.cmd_set_viewport(cmd,0,&[vk::Viewport{x:0.,y:0.,width:self.width as f32,height:self.height as f32,min_depth:0.,max_depth:1.}]);
-        self.dev.cmd_set_scissor(cmd,0,&[vk::Rect2D{offset:vk::Offset2D{x:0,y:0},extent:vk::Extent2D{width:self.width,height:self.height}}]);
+    }
+    pub unsafe fn record(&self, cmd: vk::CommandBuffer) {
+        self.record_rect(cmd,0,0,self.width,self.height);
+    }
+    pub unsafe fn record_rect(&self,cmd:vk::CommandBuffer,x:u32,y:u32,w:u32,h:u32){
+        if self.generation.is_none() || w==0 || h==0{return;}
+        self.dev.cmd_set_viewport(cmd,0,&[vk::Viewport{x:x as f32,y:y as f32,width:w as f32,height:h as f32,min_depth:0.,max_depth:1.}]);
+        self.dev.cmd_set_scissor(cmd,0,&[vk::Rect2D{offset:vk::Offset2D{x:x as i32,y:y as i32},extent:vk::Extent2D{width:w,height:h}}]);
         self.dev
             .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
         self.dev.cmd_bind_descriptor_sets(

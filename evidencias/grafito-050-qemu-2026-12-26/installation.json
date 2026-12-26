@@ -1,0 +1,10 @@
+{
+  "active": "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs",
+  "sha256": "8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4",
+  "backup": "A:\\ULTRA\\sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-E-049-20261226-091402",
+  "backup_sha256": "10be7d771c1b7f940cbbf425889deb192b14534575837e97ca7ab7e413b964cd",
+  "daily_sha256": "8e337c183e2550a6f6f304e8120dc74b9935e774d9ab581bfb29682921972d80",
+  "grafito_elf": "78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811",
+  "efi_datos_generic_unchanged": true,
+  "boot_proof": "ULTRA_E_BOOT_050_PASS"
+}

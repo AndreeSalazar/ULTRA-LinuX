@@ -101,6 +101,8 @@ pub struct Scene {
     pub vertices: Vec<Vertex>,
     pub top_range:(u32,u32),
     pub dock_range:(u32,u32),
+    pub background_end:u32,
+    pub empty_range:(u32,u32),
     raster_scale:f32,
     regular: Font,
     bold: Font,
@@ -113,7 +115,7 @@ impl Scene {
     fn new(glass: bool) -> Self {
         Self {
             vertices: Vec::new(),
-            top_range:(0,0),dock_range:(0,0),raster_scale:1.,
+            top_range:(0,0),dock_range:(0,0),background_end:0,empty_range:(0,0),raster_scale:1.,
             glass,
             material: None,
             glyph_cache: BTreeMap::new(),
@@ -136,7 +138,7 @@ impl Scene {
     }
     fn reset(&mut self, glass: bool) {
         self.vertices.clear();
-        self.top_range=(0,0);self.dock_range=(0,0);
+        self.top_range=(0,0);self.dock_range=(0,0);self.background_end=0;self.empty_range=(0,0);
         self.glass = glass;
         self.material = None;
         self.glyph_stats = GlyphStats::default();

@@ -32,13 +32,20 @@ else
     cyan=$'\033[1;36m' violet=$'\033[1;35m' dim=$'\033[2;37m' reset=$'\033[0m' active=$'\033[1;30;46m'
 fi
 /usr/bin/install -d -m 0700 /run/ultra-escritorio || exit 1
+volver_consola() {
+    printf '\n%sULTRA  //  CONSOLA BUSYBOX%s\n' "$cyan" "$reset"
+    printf 'Escribe e (E en minuscula) y pulsa Enter para volver al selector.\n'
+    exit 0
+}
 pause() {
     printf '\nPulsa una tecla para volver al menu...'
     IFS= read -rsn1 _ || return 1
 }
 while :; do
     printf '\033[H\033[2J%sULTRA  //  CENTRO DE ESCRITORIO%s\n' "$cyan" "$reset"
-    printf '%sGrafito %s   |   Kernel %s%s\n\n' "$dim" "$version" "$kernel" "$reset"
+    printf '%sGrafito %s   |   Kernel %s%s\n' "$dim" "$version" "$kernel" "$reset"
+    printf '%s  E  /  Selecciona tu modo de trabajo%s\n' "$violet" "$reset"
+    printf '  1 Grafito principal | 2 Hyprland rescate | 8 GPU automatica\n\n'
     printf '%s SESIONES%s\n' "$violet" "$reset"
     for i in "${!options[@]}"; do
         case "$i" in
@@ -53,6 +60,7 @@ while :; do
     printf '\n%s%s%s\n' "$cyan" "${descriptions[selected]}" "$reset"
     printf 'Flechas arriba/abajo y Enter. 1-8 selecciona; Q/Esc vuelve a consola.\n'
     printf '%sAl cerrar Grafito o Hyprland con Super+Shift+M vuelves al menu. Cage: exit.%s\n' "$dim" "$reset"
+    printf 'Desde BusyBox: escribe e (E en minuscula) y pulsa Enter.\n'
     key=''
     IFS= read -rsn1 key || exit 0
     case "$key" in
@@ -62,11 +70,11 @@ while :; do
             case "$suffix" in
                 '[A'|'OA') selected=$(((selected + 7) % 8)) ;;
                 '[B'|'OB') selected=$(((selected + 1) % 8)) ;;
-                '') exit 0 ;;
+                '') volver_consola ;;
             esac
             continue ;;
         [1-8]) selected=$((key - 1)); continue ;;
-        q|Q) exit 0 ;;
+        q|Q) volver_consola ;;
         '') ;; # Enter: bash read -n consumes its newline delimiter.
         *) continue ;;
     esac
@@ -114,7 +122,7 @@ while :; do
                 printf 'Este perfil no incluye nvidia-smi. Usa el perfil PC para NVIDIA.\n'
             fi
             ;;
-        5) exit 0 ;;
+        5) volver_consola ;;
         6) log=/run/ultra-escritorio/revision-juegos.log
            printf '\n[REVISION DE JUEGOS - OPCION 7] %s\n' "$(date -u +%FT%TZ)" >> "$log"
            /usr/bin/bash /usr/local/libexec/ultra-reparar-juegos

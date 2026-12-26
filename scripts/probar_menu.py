@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the real Bash menu in a Linux PTY, replacing only its backends."""
+import errno
 import os
 from pathlib import Path
 import pty
@@ -34,6 +35,19 @@ def main():
         direct = subprocess.run(['bash', str(menu)], capture_output=True)
         assert direct.returncode == 2 and b'consola' in direct.stdout
 
+        reminder = b'Escribe e (E en minuscula) y pulsa Enter'
+        def drain(master, data):
+            # A terminated Linux PTY can report EIO instead of EOF.
+            while select.select([master], [], [], 0.05)[0]:
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError as e:
+                    if e.errno != errno.EIO:
+                        raise
+                    break
+                if not chunk:
+                    break
+                data.extend(chunk)
         def exercise(keys, expected):
             (root / 'calls').write_text('')
             master, slave = pty.openpty()
@@ -58,6 +72,9 @@ def main():
                     until(marker)
                 os.write(master, b'q')
                 assert process.wait(timeout=5) == 0
+                drain(master, data)
+                assert reminder in data, data
+                assert b'1 Grafito principal | 2 Hyprland rescate' in data, data
                 for marker in expected:
                     assert marker in data + (root / 'calls').read_bytes(), (marker, data)
             finally:
@@ -83,9 +100,11 @@ def main():
             os.close(slave)
             try:
                 assert select.select([master], [], [], 5)[0]
-                os.read(master, 65536)
+                data = bytearray(os.read(master, 65536))
                 os.write(master, key)
                 assert process.wait(timeout=5) == 0
+                drain(master, data)
+                assert reminder in data, data
             finally:
                 if process.poll() is None:
                     process.kill()

@@ -9,6 +9,7 @@ p.add_argument('--binary',required=True); p.add_argument('--base',required=True)
 p.add_argument('--namespace-test',action='store_true'); p.add_argument('--package-menu',action='store_true'); p.add_argument('--menu-boot',action='store_true'); p.add_argument('--native-tests',help='Binary of native Wayland/Vulkan test'); p.add_argument('--seat',action='store_true',help='Seatd mediado sin modeset, solo VM')
 p.add_argument('--font-test',help='Noto Color Emoji TTF verified in build; real Pango/Cairo and icon test')
 p.add_argument('--xwayland-test',action='store_true',help='Native on-demand XWayland real Xlib, auth and cleanup')
+p.add_argument('--wallpaper-test',action='store_true',help='Verify static Vulkan texture, client composition and one-time upload')
 p.add_argument('--transient-test',action='store_true',help='Prueba estricta de diálogos GTK encima de ventana fullscreen y maximizada')
 p.add_argument('--modifiers',action='store_true',help='Consulta de formatos/modificadores sin modificar KMS')
 p.add_argument('--gbm',action='store_true',help='EGL GBM directo, 3 frames, sin readback')
@@ -16,6 +17,7 @@ p.add_argument('--wayland-frame',help='Compositor Wayland ELF verificado; captur
 p.add_argument('--vga',choices=('virtio','std'),default='virtio')
 a=p.parse_args()
 if a.font_test and not (a.native_tests and a.seat):p.error('--font-test requires --native-tests and --seat')
+if a.wallpaper_test and not (a.native_tests and a.seat):p.error('--wallpaper-test requires --native-tests and --seat')
 if a.transient_test and not a.native_tests:p.error('--transient-test requires --native-tests')
 if a.xwayland_test and not (a.native_tests and a.seat and a.transient_test):p.error('--xwayland-test requires --seat --native-tests --transient-test')
 def verify(x,name):
@@ -232,6 +234,8 @@ test "$ok" = 1
             # Legacy procedural cursor had six vertices. The theme path reports its actual
             # vertex count; the Rust test already asserts cursor-only update and exact delta.
             assert m and ((m[2] is None and int(m[1])==168) or (m[2] is not None and 0<int(m[2])<=64*64*6 and int(m[1])==28*int(m[2]))),m
+            if a.wallpaper_test:
+                assert t.count('GRAFITO_WALLPAPER_UPLOAD_PASS uploads=1 staging_released=true cpu_pixels_released=true')==1 and 'GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true' in t
             assert 'GRAFITO_WAYLAND_VULKAN_PASS' in t and 'GRAFITO_GTK_WAYLAND_INPUT_PASS' in t and f'{5 if a.xwayland_test else 4 if a.transient_test else 3} passed; 0 failed' in t and 'GRAFITO_REAL_DECORATION_PASS' in t and 'GRAFITO_REAL_CLIPBOARD_PASS' in t and 'GRAFITO_REAL_SETTINGS_PASS' in t and 'GRAFITO_REAL_DOCK_PASS' in t and 'GRAFITO_CLIENT_VIEWPORT_PASS' in t and 'GRAFITO_NATIVE_1080P_PASS' in t and 'GRAFITO_REAL_GESTURES_PASS' in t and 'GRAFITO_SHM_CACHE_PASS' in t
             if a.transient_test:assert 'GRAFITO_REAL_TRANSIENT_PASS fullscreen=true maximized=true child_centered=true unrelated_hidden=true restored=true' in t
             if a.xwayland_test:

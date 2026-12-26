@@ -6,6 +6,8 @@ use crate::{
     Res,
 };
 use std::{fs::File, io, os::fd::AsRawFd, time::Instant};
+#[path="shortcut_map.rs"]
+pub(crate) mod shortcut_map;
 pub struct Live {
     pub shell: Shell,
     x: i32,
@@ -23,6 +25,7 @@ pub struct Live {
     persistent:bool,
     screenshot_requested:bool,
     pub launches:u16,
+    extra:u32,
     pub dock_clicked:u8,
     scroll:(i32,i32),
     launch_keys:[bool;768],
@@ -51,7 +54,7 @@ impl Live {
             clock: Instant::now(),
             capture: false,
             screenshot_requested:false,
-            persistent:false,launches:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
+            persistent:false,launches:0,extra:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
             events: Vec::with_capacity(1024),
         }
     }
@@ -106,12 +109,18 @@ impl Live {
     }
     pub fn take_screenshot_request(&mut self)->bool{std::mem::take(&mut self.screenshot_requested)}
     pub fn take_scroll(&mut self)->(i32,i32){std::mem::take(&mut self.scroll)}
+    pub fn take_extra(&mut self)->u32{std::mem::take(&mut self.extra)}
+    fn modifiers(&self)->u8{
+        u8::from(self.super_keys!=0)*shortcut_map::SUPER|u8::from(self.shift_keys!=0)*shortcut_map::SHIFT|
+        u8::from(self.alt_keys!=0)*shortcut_map::ALT|u8::from(self.ctrl_keys!=0)*shortcut_map::CTRL
+    }
     fn event(&mut self, i: usize, kind: u16, code: u16, value: i32) {
         if kind == 0 && code == 3 {
             if self.persistent {self.exit=true;return;}
             self.dropped[i] = true;
             self.super_keys = 0;
             self.shift_keys = 0;
+            self.alt_keys=0;self.ctrl_keys=0;self.launch_keys.fill(false);
             return;
         }
         if self.dropped[i] {
@@ -122,24 +131,26 @@ impl Live {
         }
         if self.persistent&&kind==1&&code<768{
             let idx=code as usize;
-            let super_only=self.super_keys!=0&&self.shift_keys==0&&self.alt_keys==0&&self.ctrl_keys==0;
-            // Only physical Print or Super+S launches this one-shot capture.
-            // Consume repeat/release as well so the focused app does not see a dangling key.
-            if value==1&&((matches!(code,99|210)&&self.super_keys==0&&self.shift_keys==0&&self.alt_keys==0&&self.ctrl_keys==0)||(code==31&&super_only)){
-                self.launch_keys[idx]=true;
-                self.screenshot_requested=true;
+            // A captured key is consumed through release, even after modifiers change.
+            if self.launch_keys[idx] {
+                if value==0 {self.launch_keys[idx]=false;}
+                else if value==2&&matches!(code,114|115) {
+                    if let Some(shortcut_map::Action::Launch(flags))=shortcut_map::lookup(code,self.modifiers()){self.launches|=flags;}
+                }
                 return;
             }
-            let flags=if matches!(code,113..=115){match code{113=>2048,114=>1024,_=>512}}
-                else if super_only{match code{18=>2,28=>4,23|25|30=>8,48=>16,49=>1,1=>32,19|50|57=>64,35|59=>128,15=>256,52=>4096,_=>0}}
-                else if code==20&&self.super_keys==0&&self.ctrl_keys!=0&&self.alt_keys!=0&&self.shift_keys==0{4}
-                else if code==60&&self.super_keys==0&&self.alt_keys!=0&&self.ctrl_keys==0&&self.shift_keys==0{64}
-                else if code==1&&self.ctrl_keys!=0&&self.shift_keys!=0&&self.super_keys==0{32}
-                else{0};
-            if flags!=0&&(value==1||(matches!(code,114|115)&&value==2)){
-                self.launch_keys[idx]=true;self.launches|=flags;return;
+            if value==1 {
+                if let Some(action)=shortcut_map::lookup(code,self.modifiers()){
+                    self.launch_keys[idx]=true;
+                    match action {
+                        shortcut_map::Action::Launch(flags)=>self.launches|=flags,
+                        shortcut_map::Action::Extra(code)=>self.extra|=shortcut_map::extra_bit(code),
+                        shortcut_map::Action::Screenshot=>self.screenshot_requested=true,
+                        shortcut_map::Action::Exit=>self.exit=true,
+                    }
+                    return;
+                }
             }
-            if self.launch_keys[idx]{if value==0{self.launch_keys[idx]=false;}return;}
         }
         let mut suppress=false;
         if kind==1&&(272..=279).contains(&code){
@@ -201,13 +212,13 @@ impl Live {
                 }
             }
             (1, 1) if value == 1 && !self.persistent => self.exit = true,
-            (1, 50) if value == 1 && self.super_keys != 0 && self.shift_keys != 0 => {
+            (1, 50) if value == 1 && !self.persistent && self.modifiers()==(shortcut_map::SUPER|shortcut_map::SHIFT) => {
                 self.exit = true
             }
-            (1, 2..=10) if value == 1 && self.super_keys != 0 && self.shift_keys == 0 => {
+            (1, 2..=10) if value == 1 && self.modifiers()==shortcut_map::SUPER => {
                 self.dirty |= self.shell.dispatch(Event::Workspace((code - 2) as u8))
             }
-            (1, 57) if value == 1 && self.super_keys != 0 => {
+            (1, 57) if value == 1 && self.modifiers()==shortcut_map::SUPER => {
                 if self.persistent {self.launches|=64;} else {self.dirty |= self.shell.dispatch(Event::TogglePanel)}
             }
             (1, 272) if value == 1 => {
@@ -377,6 +388,21 @@ mod tests {
             assert_eq!(std::mem::take(&mut l.launches),expected);
         }
         l.event(0,2,8,1);l.event(0,2,6,2);assert_eq!(l.take_scroll(),(2,-1));
+    }
+    #[test]
+    fn global_apps_have_exact_modifiers_and_captured_release() {
+        let mut l=Live::new();l.persistent();l.capture_events();
+        l.event(0,1,125,1);l.event(0,1,47,1);l.event(0,1,125,0);l.event(0,1,47,0);
+        assert_eq!(l.take_extra(),shortcut_map::extra_bit(0x59)); // clipboard
+        assert!(!l.drain_events().any(|e|matches!(e,ultra_compositor_core::input::InputEvent::Key{code:47,..})));
+        l.event(0,1,125,1);l.event(0,1,97,1);l.event(0,1,4,1);
+        assert_eq!(l.shell.active,0);
+        l.event(0,1,4,0);l.event(0,1,97,0);
+        l.event(0,1,36,1);l.event(0,1,36,2);l.event(0,1,36,0);
+        assert_eq!(l.take_extra(),shortcut_map::extra_bit(0x65)); // games
+        assert_eq!(l.take_extra(),0);
+        l.event(0,1,49,1);l.event(0,1,49,0);
+        assert_eq!(l.launches,1); // real editor
     }
     #[test]
     fn screenshot_is_one_shot_and_consumed(){

@@ -322,10 +322,17 @@ impl Draw {
             &0.0f32.to_le_bytes(),
         );
     }
-    pub unsafe fn record_base(&self, cmd: vk::CommandBuffer) {
+    pub unsafe fn record_base(&self, cmd: vk::CommandBuffer, external_wallpaper:bool) {
         self.bind(cmd);
-        self.dev
-            .cmd_draw(cmd, self.base_count, 1, 0, 0);
+        let start=if external_wallpaper{self.scene.background_end}else{0};
+        let (skip,count)=self.scene.empty_range;
+        if external_wallpaper && count>0 && skip>=start && skip+count<=self.base_count {
+            if skip>start{self.dev.cmd_draw(cmd,skip-start,1,start,0);}
+            let after=skip+count;
+            if self.base_count>after{self.dev.cmd_draw(cmd,self.base_count-after,1,after,0);}
+        } else if self.base_count>start {
+            self.dev.cmd_draw(cmd,self.base_count-start,1,start,0);
+        }
     }
     pub unsafe fn record_decorations(&self,cmd:vk::CommandBuffer){
         if self.decor_ranges.is_empty(){return;}

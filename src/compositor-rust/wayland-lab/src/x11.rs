@@ -162,6 +162,10 @@ pub(super) fn start_at(dh: &DisplayHandle, state: &mut X11State, runtime: &Path,
                             return;
                         }
                     }
+                    if let Err(e) = state.x11.auth.as_mut().ok_or("X11 auth missing").and_then(|a| a.publish_ready().map_err(|_| "X11 ready marker failed")) {
+                        state.x11.start_error = Some(e.into());
+                        return;
+                    }
                     eprintln!("GRAFITO_X11_READY DISPLAY=:{display_number}");
                     eprintln!("GRAFITO_X11_AUTH_PRIVATE");
                 }

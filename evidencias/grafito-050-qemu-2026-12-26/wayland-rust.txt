@@ -1,0 +1,14 @@
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running unittests src/lib.rs (/workspace/scratch/5d7a9f2ad346/buildenv/target/release/build/grafito-wayland-lab/1326ef7971be183a/out/grafito_wayland_lab-1326ef7971be183a)
+
+running 8 tests
+test xauth::tests::auth_file_private_unique_and_cleanup ... ok
+test xauth::tests::authority_is_display_specific_and_big_endian ... ok
+test xauth::tests::launch_arguments_are_bounded ... ok
+test close_worker::tests::committed_request_ignores_cancel_but_not_deadline ... ok
+test close_worker::tests::cancellation_interrupts_wait ... ok
+test close_worker::tests::deadline_on_silent_socket ... ok
+test close_worker::tests::x11_protocol_handshake_has_real_deadline ... ok
+test close_worker::tests::queue_bounded_and_deduplicated_while_peer_stalls ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s

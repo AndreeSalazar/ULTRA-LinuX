@@ -14,6 +14,58 @@ if [[ $(id -u) == 1000 ]]; then
         exit 1
     fi
 fi
+# Grafito has no global DISPLAY. A Steam request from the terminal or a
+# steam:// handler starts only the private X server, then uses the current
+# per-session Xauthority. Do not forward arguments through the compositor.
+if [[ ${XDG_CURRENT_DESKTOP:-} == Grafito ]]; then
+    if ! grafito_auth=$(/usr/bin/python - <<'PY_X11'
+import os, pathlib, socket, stat, time, sys
+def owned(path, kind, private=True):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return kind(info.st_mode) and info.st_uid == os.getuid() and (not private or info.st_mode & 0o077 == 0)
+runtime = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+if not runtime.is_absolute() or not owned(runtime, stat.S_ISDIR):
+    sys.exit("Grafito: directorio de sesion privado no disponible.")
+actions = runtime / "grafito-actions"
+if not owned(actions, stat.S_ISSOCK, private=False):
+    sys.exit("Grafito: socket de acciones no disponible.")
+with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+    client.settimeout(0.5)
+    try:
+        client.sendto(b"\x42", str(actions))
+    except OSError as error:
+        sys.exit(f"Grafito: no se pudo solicitar XWayland ({error}).")
+authdir = runtime / "grafito-xauth"
+marker = authdir / "ready"
+auth = authdir / "Xauthority"
+display = pathlib.Path("/tmp/.X11-unix/X90")
+deadline = time.monotonic() + 10
+while time.monotonic() < deadline:
+    if owned(authdir, stat.S_ISDIR) and owned(marker, stat.S_ISREG) and owned(auth, stat.S_ISREG) and owned(display, stat.S_ISSOCK, private=False):
+        try:
+            if marker.read_bytes() == b":90\n" and auth.stat().st_size == 28 + len(b"MIT-MAGIC-COOKIE-1"):
+                print(auth)
+                break
+        except FileNotFoundError:
+            pass
+    time.sleep(0.05)
+else:
+    sys.exit("Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.")
+PY_X11
+    ); then
+        msg='Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.'
+        echo "$msg" >&2
+        notify-send --urgency=critical 'Steam: XWayland no disponible' "$msg" || true
+        exit 1
+    fi
+    export DISPLAY=:90 XAUTHORITY="$grafito_auth"
+    # The desktop defaults GTK to native Wayland. Let the Steam runtime
+    # select its own display backend; do not force software on its games.
+    if [[ ${GDK_BACKEND:-} == wayland ]]; then unset GDK_BACKEND; fi
+fi
 if [[ $(id -u) == 1000 && $HOME == /juegos/usuarios/ultra && -r /run/ultra-bibliotecas.json ]]; then
     mkdir -p "$HOME/.cache/ultra"
     registro_rc=0

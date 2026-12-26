@@ -1,12 +1,43 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Colour only on the screen's terminals; the serial console stays plain for the tests.
-case $(tty) in
-    /dev/tty[0-9]*) export PS1='\[\033[1;36m\]ultra:\w#\[\033[0m\] ' ;;
-    *) export PS1='ultra:\w# ' ;;
+# BusyBox login console. Keep the boot log visible and serial/NO_COLOR plain.
+ultra_cyan= ultra_violet= ultra_dim= ultra_reset=
+case $(tty 2>/dev/null) in
+    /dev/tty[0-9]*)
+        if [ -z "${NO_COLOR:-}" ] && [ "${TERM:-linux}" != dumb ]; then
+            ultra_cyan=$(printf '\033[1;36m')
+            ultra_violet=$(printf '\033[1;35m')
+            ultra_dim=$(printf '\033[2;37m')
+            ultra_reset=$(printf '\033[0m')
+        fi ;;
 esac
-echo "ULTRA LinuX 0.1 - shell BusyBox supervisada por init C (PID 1)."
-echo "Prueba: uname -a, cat /etc/os-release, ps, free, ls /proc. Apagar: poweroff"
-if [ -x /arch/usr/bin/bash ]; then
-    echo "Recomendacion: ultra-entrar  (entra en el sistema Arch: bash, coreutils, grep, sed, less; exit para volver)"
-    [ -x /arch/usr/bin/cage ] && echo "Escritorio: e  (menu con flechas y Enter; GPU, recuperacion y diagnostico)"
+if [ -n "$ultra_cyan" ]; then
+    export PS1='\[\033[1;36m\]ultra:\w#\[\033[0m\] '
+else
+    export PS1='ultra:\w# '
 fi
+# Accept the uppercase E shown in the welcome alongside the real /bin/e.
+E() { /bin/e "$@"; }
+printf '\n%s+------------------------------------------------------+%s\n' "$ultra_cyan" "$ultra_reset"
+printf '%s|  ULTRA LinuX  //  CONSOLA DE CONTROL                  |%s\n' "$ultra_cyan" "$ultra_reset"
+printf '%s+------------------------------------------------------+%s\n' "$ultra_cyan" "$ultra_reset"
+printf '%sBusyBox | PID 1 propio en C | Kernel %s%s\n\n' "$ultra_dim" "$(uname -r)" "$ultra_reset"
+if [ -x /arch/usr/bin/bash ] && [ -r /arch/usr/local/libexec/ultra-menu ] && [ -x /bin/e ]; then
+    printf '%s  [ E ]  Escribe E (o e) y pulsa Enter%s\n' "$ultra_cyan" "$ultra_reset"
+    printf '         Abre el centro de escritorio:\n'
+    printf '         1. Grafito Vulkan / Wayland (principal)\n'
+    printf '         2. Hyprland NVIDIA (rescate y juegos)\n'
+    printf '         3. Cage software (emergencia)\n'
+    printf '         8. Hyprland automatico (rescate)\n'
+else
+    printf '%s  ESCRITORIO NO DISPONIBLE%s\n' "$ultra_violet" "$ultra_reset"
+    printf '  La consola BusyBox sigue disponible para recuperacion.\n'
+fi
+printf '\n%s  HERRAMIENTAS DE CONSOLA%s\n' "$ultra_violet" "$ultra_reset"
+printf '  uname -a | free | ps | ls /proc | cat /etc/os-release\n'
+if [ -x /arch/usr/bin/bash ]; then
+    printf '  ultra-entrar  : entrar en el sistema (bash y utilidades)\n'
+    printf '  exit          : volver desde el sistema a BusyBox\n'
+fi
+printf '  poweroff      : apagar el equipo de forma segura\n'
+printf '\n%sTu consola sigue disponible aunque el escritorio falle.%s\n\n' "$ultra_dim" "$ultra_reset"
+unset ultra_cyan ultra_violet ultra_dim ultra_reset

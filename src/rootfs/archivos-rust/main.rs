@@ -63,15 +63,43 @@ fn run_checked(cmd:&str,args:&[&OsStr])->io::Result<()>{
     let o=Command::new(cmd).args(args).output()?;
     if o.status.success(){Ok(())}else{Err(io::Error::other(String::from_utf8_lossy(&o.stderr).trim().to_owned()))}
 }
-fn transfer(src:&Path,dst:&Path,moving:bool)->io::Result<()>{
+fn move_no_clobber(src:&Path,dst:&Path)->io::Result<()>{
     checked_target(src,dst)?;
-    let cmd=if moving{"/usr/bin/mv"}else{"/usr/bin/cp"};
-    let mut args=vec![OsStr::new("--no-clobber"),OsStr::new("--no-target-directory")];
-    if !moving{args.push(OsStr::new("--archive"));}
-    args.extend([OsStr::new("--"),src.as_os_str(),dst.as_os_str()]);
-    run_checked(cmd,&args)?;
-    if !present(dst)?||moving&&present(src)?{return Err(io::Error::other("operación no completada; el origen se conserva si hay conflicto"))}
+    run_checked("/usr/bin/mv",&[OsStr::new("--no-clobber"),OsStr::new("--no-target-directory"),OsStr::new("--"),src.as_os_str(),dst.as_os_str()])?;
+    if !present(dst)?||present(src)?{return Err(io::Error::other("movimiento no completado; el origen se conserva si hay conflicto"))}
     Ok(())
+}
+fn copy_stage(parent:&Path)->io::Result<PathBuf>{
+    let seed=std::time::SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+    for n in 0..128{
+        let p=parent.join(format!(".ultra-copy-{}-{seed}-{n}",std::process::id()));
+        let mut builder=fs::DirBuilder::new();
+        #[cfg(unix)] {use std::os::unix::fs::DirBuilderExt;builder.mode(0o700);}
+        match builder.create(&p){
+            Ok(())=>return Ok(p),
+            Err(e) if e.kind()==io::ErrorKind::AlreadyExists=>continue,
+            Err(e)=>return Err(e)
+        }
+    }
+    Err(io::Error::other("no se pudo preparar la copia"))
+}
+fn transfer(src:&Path,dst:&Path,moving:bool)->io::Result<()>{
+    if moving{return move_no_clobber(src,dst)}
+    checked_target(src,dst)?;
+    // Copy onto a private staging name on the destination filesystem.
+    // GNU mv's no-clobber install never merges an existing destination.
+    // No partial destination is exposed if cp fails.
+    let parent=dst.parent().ok_or_else(||err("destino sin carpeta"))?;
+    let stage=copy_stage(parent)?;
+    let item=stage.join("item");
+    let result=(||{
+        run_checked("/usr/bin/cp",&[OsStr::new("--archive"),OsStr::new("--no-target-directory"),OsStr::new("--"),src.as_os_str(),item.as_os_str()])?;
+        move_no_clobber(&item,dst)
+    })();
+    // The stage belongs to this invocation, not the user's destination.
+    // Preserve a failed copy's source and never remove the destination.
+    let cleanup=fs::remove_dir_all(&stage);
+    match (result,cleanup){(Err(e),_)=>Err(e),(Ok(()),Err(e))=>Err(e),(Ok(()),Ok(()))=>Ok(())}
 }
 fn logic(a:&[OsString])->io::Result<()>{
     let op=a.first().and_then(|s|s.to_str()).ok_or_else(||err("operación ausente"))?;
@@ -99,5 +127,17 @@ fn main(){let a:Vec<_>=env::args_os().skip(1).collect();if let Err(e)=logic(&a){
     #[test] fn rejects_existing_destination(){let p=fixture();let s=p.join("source");let d=p.join("target");fs::write(&s,b"source").unwrap();fs::write(&d,b"keep").unwrap();assert!(checked_target(&s,&d).is_err());assert_eq!(fs::read(&d).unwrap(),b"keep");fs::remove_dir_all(p).unwrap()}
     #[test] fn rejects_descendant(){let p=fixture();let s=p.join("source");fs::create_dir(&s).unwrap();assert!(checked_target(&s,&s.join("nested")).is_err());fs::remove_dir_all(p).unwrap()}
     #[test] fn raw_names(){assert_eq!(hex(OsStr::new("a\tb\n")),"6109620a")}
+    #[cfg(unix)]#[test]fn folder_copy_move_symlink_no_merge(){
+        let p=fixture();let s=p.join("origen con espacios");let d=p.join("destino");let e=p.join("movida");
+        fs::create_dir_all(s.join("nested")).unwrap();fs::write(s.join("nested/datos"),b"exacto").unwrap();
+        std::os::unix::fs::symlink("nested/datos",s.join("link")).unwrap();
+        transfer(&s,&d,false).unwrap();assert_eq!(fs::read(d.join("nested/datos")).unwrap(),b"exacto");
+        assert!(fs::symlink_metadata(d.join("link")).unwrap().is_symlink());assert!(s.exists());
+        assert!(transfer(&s,&d,false).is_err());assert!(transfer(&s,&d,true).is_err());
+        assert!(transfer(&s,&s.join("nested/descendiente"),false).is_err());
+        transfer(&d,&e,true).unwrap();assert!(!d.exists());assert!(e.join("nested/datos").is_file());
+        assert!(!fs::read_dir(&p).unwrap().any(|x|x.unwrap().file_name().to_string_lossy().starts_with(".ultra-copy-")));
+        fs::remove_dir_all(p).unwrap()
+    }
     #[cfg(unix)]#[test]fn copy_move_and_rename(){let p=fixture();let s=p.join("source");let d=p.join("dest");let e=p.join("renamed");fs::write(&s,b"datos").unwrap();transfer(&s,&d,false).unwrap();assert_eq!(fs::read(&d).unwrap(),b"datos");assert!(transfer(&s,&d,false).is_err());transfer(&d,&e,true).unwrap();assert!(!d.exists());assert_eq!(fs::read(&e).unwrap(),b"datos");fs::remove_dir_all(p).unwrap()}
 }

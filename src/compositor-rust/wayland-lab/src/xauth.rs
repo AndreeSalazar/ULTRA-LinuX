@@ -16,6 +16,7 @@ pub const DISPLAY: u32 = 90;
 pub const PROTOCOL: &[u8] = b"MIT-MAGIC-COOKIE-1";
 const DIR: &str = "grafito-xauth";
 const FILE: &str = "Xauthority";
+const READY: &str = "ready";
 const LAUNCHER: &str = "Xwayland";
 
 pub struct AuthSession {
@@ -23,6 +24,7 @@ pub struct AuthSession {
     cookie: [u8; 16],
     file_created: bool,
     launcher_created: bool,
+    ready_created: bool,
 }
 fn private_dir(path: &Path) -> io::Result<()> {
     let m = fs::symlink_metadata(path)?;
@@ -75,6 +77,7 @@ impl AuthSession {
             cookie: [0; 16],
             file_created: false,
             launcher_created: false,
+            ready_created: false,
         };
         getrandom::fill(&mut auth.cookie)
             .map_err(|e| io::Error::other(format!("Xauthority randomness: {e}")))?;
@@ -103,6 +106,16 @@ impl AuthSession {
             Path::new("/bin"),
         ])?)
     }
+    /// Publish availability only after the authenticated XWM and close worker are ready.
+    pub fn publish_ready(&mut self) -> Result<()> {
+        let path = self.dir.join(READY);
+        let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+        self.ready_created = true;
+        writeln!(file, ":{}", DISPLAY)?;
+        file.sync_all()?;
+        private_file(&path)?;
+        Ok(())
+    }
     pub fn cookie(&self) -> [u8; 16] {
         self.cookie
     }
@@ -110,6 +123,9 @@ impl AuthSession {
 impl Drop for AuthSession {
     fn drop(&mut self) {
         // Exact filenames created by this instance; never recursively delete.
+        if self.ready_created {
+            let _ = fs::remove_file(self.dir.join(READY));
+        }
         if self.launcher_created {
             let _ = fs::remove_file(self.dir.join(LAUNCHER));
         }
@@ -244,7 +260,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("grafito-auth-test-{}", std::process::id()));
         DirBuilder::new().mode(0o700).create(&root).unwrap();
         {
-            let auth = AuthSession::prepare(&root, None).unwrap();
+            let mut auth = AuthSession::prepare(&root, None).unwrap();
+            assert!(!auth.dir.join(READY).exists());
+            auth.publish_ready().unwrap();
+            assert_eq!(fs::read_to_string(auth.dir.join(READY)).unwrap(), ":90\n");
+            assert_eq!(fs::symlink_metadata(auth.dir.join(READY)).unwrap().mode() & 0o777, 0o600);
             let mode = fs::symlink_metadata(auth.file()).unwrap().mode() & 0o777;
             assert_eq!(mode, 0o600);
             assert!(AuthSession::prepare(&root, None).is_err());

@@ -1,0 +1,16 @@
+{
+  "usr/local/libexec/ultra-menu": "e799c15edf41f74e5536d52576dd69586e51ca1214bca4bd4da254497eb02ecc",
+  "usr/local/libexec/ultra-grafito-sesion": "f512d22e481988c7ddf7096b2ab86e45af4ca12dea8ba9017832e51096f4b6bd",
+  "usr/local/bin/steam": "e6c783a1145902ba6cc77fed9842898b41d9c549ed748a6e294f455436d7855d",
+  "usr/local/bin/ultra-archivos": "4eee9c25d6983ab0d8926aac56b4364cdf585e0f2915feaf2f2dd0ac628ccafa",
+  "usr/local/bin/ultra-archivos-motor": "91345ec6ea98c6423f19d0303a2f57141fa54fb7ab8ebcfa767d6c7ffe400e75",
+  "usr/local/libexec/grafito/grafito-kms-lab": "78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811",
+  "usr/local/libexec/grafito/seat-supervisor.sh": "a931c431349909e350582d6eabcb706c9c317cffb66906da0800a03fee0a11c5",
+  "usr/local/libexec/grafito/native-editor.py": "30d8494b641500970c0933b6a346473e26a2b8c19fc4d9e6f391e7232f8d6b2c",
+  "usr/local/libexec/grafito/lumen.rgba": "1d1c9fc648d6e2b8130dc96467736606b9a23b4909f881c2b71abab9942a2993",
+  "usr/local/libexec/grafito/marea.rgba": "cadf532c76742b6fd8870d785bf1b1cda9215aafde315ff016124aa8c317c2eb",
+  "usr/local/libexec/grafito/fonts/NotoColorEmoji.ttf": "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44",
+  "usr/local/libexec/grafito/fonts/NotoColorEmoji-LICENSE.txt": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+  "usr/local/libexec/grafito/version": "d927324996eb46bf56a6c05c066a8d867e7fbe35921ab148ad357630fffcf281",
+  "usr/local/libexec/grafito/grafito-fonts.conf": "759b659d290ecd14a83089766d463aeb064c850bd8cd1dc27c005d3b30c34f67"
+}

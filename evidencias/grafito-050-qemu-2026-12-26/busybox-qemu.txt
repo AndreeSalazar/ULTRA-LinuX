@@ -1,0 +1,131 @@
+ stty -echo; printf '\nBUSYBOX_WELCOME_1:%s\n' "$?"
+
+BUSYBOX_WELCOME_1:0
+
+ultra:~#
+BUSYBOX_WELCOME_2:0
+
+ultra:~#
+BUSYBOX_WELCOME_3:0
+
+ultra:~#
++------------------------------------------------------+
+|  ULTRA LinuX  //  CONSOLA DE CONTROL                  |
++------------------------------------------------------+
+BusyBox | PID 1 propio en C | Kernel 7.3.0-rc7-pc-g32c52ec87d62
+
+  [ E ]  Escribe E (o e) y pulsa Enter
+         Abre el centro de escritorio:
+         1. Grafito Vulkan / Wayland (principal)
+         2. Hyprland NVIDIA (rescate y juegos)
+         3. Cage software (emergencia)
+         8. Hyprland automatico (rescate)
+
+  HERRAMIENTAS DE CONSOLA
+  uname -a | free | ps | ls /proc | cat /etc/os-release
+  ultra-entrar  : entrar en el sistema (bash y utilidades)
+  exit          : volver desde el sistema a BusyBox
+  poweroff      : apagar el equipo de forma segura
+
+Tu consola sigue disponible aunque el escritorio falle.
+
+
+BUSYBOX_WELCOME_4:0
+
+ultra:~#
++------------------------------------------------------+
+|  ULTRA LinuX  //  CONSOLA DE CONTROL                  |
++------------------------------------------------------+
+BusyBox | PID 1 propio en C | Kernel 7.3.0-rc7-pc-g32c52ec87d62
+
+  [ E ]  Escribe E (o e) y pulsa Enter
+         Abre el centro de escritorio:
+         1. Grafito Vulkan / Wayland (principal)
+         2. Hyprland NVIDIA (rescate y juegos)
+         3. Cage software (emergencia)
+         8. Hyprland automatico (rescate)
+
+  HERRAMIENTAS DE CONSOLA
+  uname -a | free | ps | ls /proc | cat /etc/os-release
+  ultra-entrar  : entrar en el sistema (bash y utilidades)
+  exit          : volver desde el sistema a BusyBox
+  poweroff      : apagar el equipo de forma segura
+
+Tu consola sigue disponible aunque el escritorio falle.
+
+
+BUSYBOX_WELCOME_5:0
+
+ultra:~#
++------------------------------------------------------+
+|  ULTRA LinuX  //  CONSOLA DE CONTROL                  |
++------------------------------------------------------+
+BusyBox | PID 1 propio en C | Kernel 7.3.0-rc7-pc-g32c52ec87d62
+
+  [ E ]  Escribe E (o e) y pulsa Enter
+         Abre el centro de escritorio:
+         1. Grafito Vulkan / Wayland (principal)
+         2. Hyprland NVIDIA (rescate y juegos)
+         3. Cage software (emergencia)
+         8. Hyprland automatico (rescate)
+
+  HERRAMIENTAS DE CONSOLA
+  uname -a | free | ps | ls /proc | cat /etc/os-release
+  ultra-entrar  : entrar en el sistema (bash y utilidades)
+  exit          : volver desde el sistema a BusyBox
+  poweroff      : apagar el equipo de forma segura
+
+Tu consola sigue disponible aunque el escritorio falle.
+
+
+BUSYBOX_WELCOME_6:0
+
+ultra:~#
++------------------------------------------------------+
+|  ULTRA LinuX  //  CONSOLA DE CONTROL                  |
++------------------------------------------------------+
+BusyBox | PID 1 propio en C | Kernel 7.3.0-rc7-pc-g32c52ec87d62
+
+  ESCRITORIO NO DISPONIBLE
+  La consola BusyBox sigue disponible para recuperacion.
+
+  HERRAMIENTAS DE CONSOLA
+  uname -a | free | ps | ls /proc | cat /etc/os-release
+  ultra-entrar  : entrar en el sistema (bash y utilidades)
+  exit          : volver desde el sistema a BusyBox
+  poweroff      : apagar el equipo de forma segura
+
+Tu consola sigue disponible aunque el escritorio falle.
+
+
+BUSYBOX_WELCOME_7:0
+
+ultra:~#
++------------------------------------------------------+
+|  ULTRA LinuX  //  CONSOLA DE CONTROL                  |
++------------------------------------------------------+
+BusyBox | PID 1 propio en C | Kernel 7.3.0-rc7-pc-g32c52ec87d62
+
+  [ E ]  Escribe E (o e) y pulsa Enter
+         Abre el centro de escritorio:
+         1. Grafito Vulkan / Wayland (principal)
+         2. Hyprland NVIDIA (rescate y juegos)
+         3. Cage software (emergencia)
+         8. Hyprland automatico (rescate)
+
+  HERRAMIENTAS DE CONSOLA
+  uname -a | free | ps | ls /proc | cat /etc/os-release
+  ultra-entrar  : entrar en el sistema (bash y utilidades)
+  exit          : volver desde el sistema a BusyBox
+  poweroff      : apagar el equipo de forma segura
+
+Tu consola sigue disponible aunque el escritorio falle.
+
+
+BUSYBOX_WELCOME_8:0
+
+ VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos.
+
+BUSYBOX_WELCOME_9:0
+
+BUSYBOX_WELCOME_QEMU_PASS (perfil fuente y menu PTY; EFI y EROFS no modificados)

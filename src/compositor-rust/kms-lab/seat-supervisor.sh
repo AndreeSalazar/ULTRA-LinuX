@@ -6,7 +6,7 @@ set -euo pipefail
 [[ $# == 2 ]] || exit 2
 bin=$1; profile=$2
 [[ -x $bin ]] || exit 2
-[[ $(sha256sum "$bin" | cut -d' ' -f1) == 58d35cc5ffc6cd0938342f883860779a1c8565cc61aa6dc16e4dcd75e220c189 ]] || { echo 'SHA incorrecto'; exit 2; }
+[[ $(sha256sum "$bin" | cut -d' ' -f1) == 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811 ]] || { echo 'SHA incorrecto'; exit 2; }
 for f in /proc/[0-9]*/comm; do
     read -r name < "$f" 2>/dev/null || continue
     case "$name" in Hyprland|start-hyprland|cage|grafito-wayland*) echo "Sesion activa: $name"; exit 2;; esac
@@ -58,7 +58,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.48 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.50 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -151,7 +151,17 @@ else
     else
         echo 'AMARILLO [FUENTES]: configuracion de sesion no incluida; se usan fuentes del sistema'
     fi
-    command=(/usr/bin/bash -c 'if [[ -w /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs ]]; then printf "%s\n" "$$" > /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs || exit 1; fi; exec "$@"' grafito-limites /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito XCURSOR_THEME=ULTRA-Nucleo XCURSOR_SIZE=28 GTK_THEME=Adwaita:dark "${font_env[@]}" WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
+    wall_env=()
+    for name in lumen marea; do
+        asset="$fontroot/$name.rgba"
+        [[ -f $asset && ! -L $asset ]] || continue
+        case $name in
+          lumen) hash=1d1c9fc648d6e2b8130dc96467736606b9a23b4909f881c2b71abab9942a2993; key=GRAFITO_WALLPAPER_LUMEN;;
+          marea) hash=cadf532c76742b6fd8870d785bf1b1cda9215aafde315ff016124aa8c317c2eb; key=GRAFITO_WALLPAPER_MAREA;;
+        esac
+        if [[ $(sha256sum "$asset" | cut -d' ' -f1) == "$hash" ]]; then wall_env+=("$key=$asset"); else echo "GRAFITO_WALLPAPER_ASSET_INVALID $name"; fi
+    done
+    command=(/usr/bin/bash -c 'if [[ -w /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs ]]; then printf "%s\n" "$$" > /sys/fs/cgroup/ultra-usuario/escritorio/cgroup.procs || exit 1; fi; exec "$@"' grafito-limites /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito XCURSOR_THEME=ULTRA-Nucleo XCURSOR_SIZE=28 GTK_THEME=Adwaita:dark "${font_env[@]}" "${wall_env[@]}" WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
     if [[ $profile == metal-session ]]; then
         "${command[@]}" --seat-vulkan-session "$card" 9>&-
     else

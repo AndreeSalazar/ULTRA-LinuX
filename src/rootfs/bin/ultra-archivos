@@ -7,6 +7,56 @@ import os, sys, subprocess, urllib.parse, datetime
 from concurrent.futures import ThreadPoolExecutor
 MOTOR='/usr/local/bin/ultra-archivos-motor'
 PAGE=200
+GNOME_FILES='x-special/gnome-copied-files'
+URI_LIST='text/uri-list'
+CLIP_MAX=1024*1024
+CLIP_ITEMS=500
+
+def encode_clipboard(action,items):
+    if action not in ('copy','cut') or not items or len(items)>CLIP_ITEMS:
+        raise ValueError('Selección de archivos inválida')
+    return (action+'\n'+'\n'.join(map(uri,items))+'\n').encode('ascii')
+def decode_clipboard(mime,data):
+    if len(data)>CLIP_MAX: raise ValueError('Portapapeles de archivos demasiado grande')
+    lines=data.decode('utf-8','strict').splitlines()
+    action='copy'
+    if mime==GNOME_FILES:
+        if not lines or lines[0] not in ('copy','cut'):
+            raise ValueError('Acción de archivos inválida')
+        action=lines.pop(0)
+    elif mime!=URI_LIST: raise ValueError('Formato de archivos no compatible')
+    items=list(dict.fromkeys(from_uri(line) for line in lines if line and not line.startswith('#')))
+    if len(items)>CLIP_ITEMS: raise ValueError('Demasiados archivos en portapapeles')
+    return action,items
+def read_clipboard():
+    r=subprocess.run(['/usr/bin/wl-paste','--list-types'],capture_output=True,timeout=2)
+    if r.returncode: return None
+    types=r.stdout.decode('ascii','replace').splitlines()
+    for mime in (GNOME_FILES,URI_LIST):
+        if mime not in types:continue
+        r=subprocess.run(['/usr/bin/wl-paste','--no-newline','--type',mime],capture_output=True,timeout=3,check=True)
+        return mime,r.stdout,decode_clipboard(mime,r.stdout)
+    return (None,b'',('copy',[]))
+def write_clipboard(action,items):
+    data=encode_clipboard(action,items)
+    if len(data)>CLIP_MAX: raise ValueError('Selección demasiado grande')
+    subprocess.run(['/usr/bin/wl-copy','--type',GNOME_FILES],input=data,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=3,check=True)
+    return data
+def choose_file_clipboard(snapshot,local):
+    # A failed global copy is valid within this window only while the old
+    # system selection is unchanged (or unavailable). Never paste an unrelated
+    # previous selection just because exporting our new selection failed.
+    using_local=local is not None and (snapshot is None or snapshot[:2]==local[2])
+    if using_local:return local[0],local[1],True
+    if snapshot is None:return 'copy',[],False
+    return snapshot[2][0],snapshot[2][1],False
+def perform_transfers(action,items,destination):
+    errors=[];remaining=[]
+    for item in items:
+        try: engine(['mover' if action=='cut' else 'copiar',item,destination])
+        except Exception as e:
+            errors.append(label(item)+': '+str(e));remaining.append(item)
+    return errors,remaining
 def label(raw):
     return raw.decode('utf-8','replace')
 def uri(path):
@@ -83,7 +133,7 @@ def main():
     class Files(Gtk.Window):
         def __init__(self):
             super().__init__(title='ULTRA Archivos');self.set_default_size(1050,650);self.set_position(Gtk.WindowPosition.CENTER)
-            self.get_style_context().add_class('ultra-files');self.pages=[];self.busy=False;self.cut=False;self.clip=[];self.clip_exported=False;self.query_timer=0;self.updating=False;self.dead=False
+            self.get_style_context().add_class('ultra-files');self.pages=[];self.busy=False;self.local_clip=None;self.query_timer=0;self.updating=False;self.dead=False
             self.connect('delete-event',self.closing);self.connect('destroy',self.destroyed);self.connect('key-press-event',self.key)
             provider=Gtk.CssProvider();provider.load_from_path('/etc/ultra/archivos.css')
             Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_USER+1)
@@ -247,21 +297,67 @@ def main():
             if errors:self.error('\n'.join(errors[:8]))
             return False
         def copy(self,cut):
+            if self.busy:return
             items=self.page.selected()
             if not items:return
-            self.cut=cut;self.clip=items;self.clip_exported=False
-            try:subprocess.run(['/usr/bin/wl-copy','--type','text/uri-list'],input=('\r\n'.join(map(uri,items))+'\r\n').encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=2,check=True);self.clip_exported=True
-            except Exception:pass
-            self.set_status(f'{len(items)} elemento(s) preparado(s) para '+('mover' if cut else 'copiar'))
+            action='cut' if cut else 'copy'
+            self.busy=True;self.local_clip=None
+            def job():
+                try:write_clipboard(action,items);return True,None
+                except Exception:
+                    try:
+                        old=read_clipboard()
+                        return False,old[:2] if old is not None else None
+                    except Exception:return False,None
+            f=pool.submit(job)
+            def done(f):
+                self.busy=False
+                if self.dead:return False
+                exported,old=f.result()
+                if not exported:self.local_clip=(action,items,old)
+                self.set_status(f'{len(items)} elemento(s) para '+('mover' if cut else 'copiar')+('' if exported else ' — solo esta ventana'))
+                return False
+            f.add_done_callback(lambda r:GLib.idle_add(done,r))
         def paste(self):
-            try:
-                r=subprocess.run(['/usr/bin/wl-paste','--type','text/uri-list'],capture_output=True,timeout=2)
-                items=[from_uri(s) for s in r.stdout.decode('utf-8').splitlines() if s and not s.startswith('#')] if r.returncode==0 else []
-            except Exception:items=[]
-            if not items and not self.clip_exported:items=self.clip
-            if not items:self.set_status("El portapapeles no contiene archivos");return
-            move=self.cut and items==self.clip;self.operate([['mover' if move else 'copiar',p,self.page.path] for p in items])
-            if move:self.cut=False;self.clip=[];self.clip_exported=True
+            if self.busy:return
+            destination=self.page.path;local=self.local_clip
+            self.busy=True;self.set_status('Leyendo portapapeles…')
+            def job():
+                try:snapshot=read_clipboard()
+                except (OSError,subprocess.SubprocessError) as e:
+                    if local is None:return None,[],[str(e)],None
+                    snapshot=None
+                except Exception as e:return None,[],[str(e)],None
+                action,items,using_local=choose_file_clipboard(snapshot,local)
+                if not items:return None,[],[],local if using_local else None
+                errors,remaining=perform_transfers(action,items,destination)
+                next_local=local if using_local and action=='copy' else None
+                if action=='cut':
+                    if using_local:
+                        next_local=('cut',remaining,local[2]) if remaining else None
+                    elif len(remaining)!=len(items):
+                        # Do not extinguish another application's selection. If this
+                        # cut is still current, publish failures only or clear it.
+                        try:
+                            current=read_clipboard()
+                            if current is not None and current[:2]==snapshot[:2]:
+                                if remaining:write_clipboard('cut',remaining)
+                                else:subprocess.run(['/usr/bin/wl-copy','--clear'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=3,check=True)
+                        except Exception:
+                            # The transfer is already complete; no source may be
+                            # retried blindly. Retain failed items only locally.
+                            next_local=('cut',remaining,snapshot[:2])
+                return action,items,errors,next_local
+            def done(f):
+                self.busy=False
+                if self.dead:return False
+                action,items,errors,self.local_clip=f.result()
+                self.refresh()
+                if errors:self.error('\n'.join(errors[:8]))
+                elif not items:self.set_status('El portapapeles no contiene archivos locales')
+                else:self.set_status(f'{len(items)} elemento(s) '+('movido(s)' if action=='cut' else 'copiado(s)'))
+                return False
+            f=pool.submit(job);f.add_done_callback(lambda r:GLib.idle_add(done,r))
         def mkdir(self):
             name=self.prompt('Nueva carpeta')
             if name:self.operate([['mkdir',self.page.path,name]])
@@ -282,7 +378,7 @@ def main():
             return False
         def destroyed(self,*_):self.dead=True;pool.shutdown(wait=False,cancel_futures=True);Gtk.main_quit()
         def key(self,_,e):
-            k=Gdk.keyval_name(e.keyval);ctrl=bool(e.state&Gdk.ModifierType.CONTROL_MASK);alt=bool(e.state&Gdk.ModifierType.MOD1_MASK);shift=bool(e.state&Gdk.ModifierType.SHIFT_MASK)
+            k=Gdk.keyval_name(e.keyval) or '';ctrl=bool(e.state&Gdk.ModifierType.CONTROL_MASK);alt=bool(e.state&Gdk.ModifierType.MOD1_MASK);shift=bool(e.state&Gdk.ModifierType.SHIFT_MASK)
             if ctrl and isinstance(self.get_focus(),Gtk.Entry) and k.lower() in ('c','x','v','a'):return False
             fn=None
             if ctrl:

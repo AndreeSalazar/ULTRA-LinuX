@@ -338,19 +338,20 @@ unsafe fn pattern(
         &[],
         &first,
     );
-    record_pattern(gpu, cmd, w, h, None,&[])
+    record_pattern(gpu, cmd, w, h, None,None,&[])
 }
 unsafe fn record_pattern(
     gpu: &Gpu<'_>,
     cmd: vk::CommandBuffer,
     w: u32,
     h: u32,
+    wallpaper:Option<&crate::wallpaper::Wallpaper>,
     overlay: Option<&crate::client_overlay::Overlay>,
     clients:&[crate::dma_client::DrawClient],
 ) -> Res<()> {
     let clear = [vk::ClearValue {
         color: vk::ClearColorValue {
-            float32: [0.026, 0.032, 0.050, 1.],
+            float32: if wallpaper.is_some(){[0.,0.,0.,1.]}else{[0.026, 0.032, 0.050, 1.]},
         },
     }];
     gpu.dev.cmd_begin_render_pass(
@@ -369,7 +370,8 @@ unsafe fn record_pattern(
         vk::SubpassContents::INLINE,
     );
     if let Some(ui) = &gpu.ui {
-        ui.record_base(cmd);
+        if let Some(wall)=wallpaper{wall.record(cmd);}
+        ui.record_base(cmd,wallpaper.is_some());
         if let Some(overlay) = overlay {
             overlay.record(cmd);
             overlay.record_clients(cmd,clients);
@@ -654,6 +656,11 @@ pub fn test(
         } else {
             None
         };
+        let mut wallpaper=if persistent{
+            match unsafe{crate::wallpaper::Wallpaper::load(&owner.0,&mem,first.gpu.pass,w,h)}{
+                Ok(value)=>value,Err(e)=>{eprintln!("GRAFITO_WALLPAPER_FALLBACK {e}");None}
+            }
+        }else{None};
         let importer=if persistent {
             if let (Some(s),Some(o))=(server.as_mut(),overlay.as_ref()){
                 let renderer=crate::dma_client::Importer::new(inst,&owner.0,physical,o.descriptor_layout(),o.sampler())?;
@@ -675,8 +682,6 @@ pub fn test(
         }else{None};
         #[cfg(feature="xwayland")]
         let mut pending_steam=false;
-        #[cfg(feature="xwayland")]
-        let mut x11_idle:Option<std::time::Instant>=None;
         let mut apps = if server.is_some() {
             Some(crate::native_app::AppSet::new(
                 crate::mode_label(mode),
@@ -770,27 +775,25 @@ pub fn test(
                         }}
                     }
                     apps.update(flags);
+                    let extras=input.take_extra()|apps.take_extra();
+                    apps.update_extra(extras);
                     #[cfg(feature="xwayland")]
                     if persistent {
                         if let Some(s)=server.as_mut(){
-                            if flags&8192!=0&&!apps.steam_running(){
+                            // Steam/URI launch requests the authenticated X server on demand.
+                            // Retain it for this session: tray/update windows may temporarily disappear.
+                            if flags&16384!=0 || (flags&8192!=0&&!apps.steam_running()){
                                 match s.start_xwayland(None){
-                                    Ok(_)=>{pending_steam=true;x11_idle=None;}
+                                    Ok(_)=>{pending_steam|=flags&8192!=0&&!apps.steam_running();}
                                     Err(e)=>eprintln!("GRAFITO_NATIVE_X11_START_FAIL {e}"),
                                 }
                             }
                             if pending_steam {
                                 if let Some((display,auth))=s.xwayland_connection(){
                                     pending_steam=false;
-                                    if let Err(e)=apps.launch_steam(&display,&auth){eprintln!("GRAFITO_STEAM_LAUNCH_FAIL {e}");s.stop_xwayland();}
+                                    if let Err(e)=apps.launch_steam(&display,&auth){eprintln!("GRAFITO_STEAM_LAUNCH_FAIL {e}");}
                                 }else if !s.xwayland_running(){pending_steam=false;}
                             }
-                            if s.xwayland_running()&&!pending_steam&&!apps.steam_running()&&s.xwayland_windows()==0{
-                                let since=x11_idle.get_or_insert_with(std::time::Instant::now);
-                                if since.elapsed()>=std::time::Duration::from_secs(30){
-                                    s.stop_xwayland();x11_idle=None;scene_dirty=true;
-                                }
-                            }else{x11_idle=None;}
                         }
                     }
                 }
@@ -828,7 +831,7 @@ pub fn test(
                         Err(e)=>{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason={e}");None}
                     }
                 }else{None};
-                redraw(back, q, w, h, &input.shell, texture,&clients, capture.as_mut())?;
+                redraw(back, q, w, h, &input.shell, if input.shell.gaming{None}else{wallpaper.as_mut()},texture,&clients, capture.as_mut())?;
                 if let Some(cap)=capture.as_ref(){
                     screenshot_copies=screenshot_copies.saturating_add(1);
                     if cap.saved{screenshot_files=screenshot_files.saturating_add(1);}
@@ -1156,6 +1159,7 @@ fn redraw(
     w: u32,
     h: u32,
     shell: &crate::shell_state::Shell,
+    mut wallpaper:Option<&mut crate::wallpaper::Wallpaper>,
     texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64)>,
     clients:&[crate::dma_client::DrawClient],
     mut capture:Option<&mut crate::capture::Capture>,
@@ -1199,8 +1203,9 @@ fn redraw(
         } else {
             None
         };
+        if let Some(wall)=wallpaper.as_deref_mut(){wall.upload(cmd)?;}
         crate::dma_client::barriers(&gpu.dev,cmd,q,clients,true);
-        record_pattern(gpu, cmd, w, h, overlay,clients)?;
+        record_pattern(gpu, cmd, w, h, wallpaper.as_deref(),overlay,clients)?;
         crate::dma_client::barriers(&gpu.dev,cmd,q,clients,false);
         if let Some(cap)=capture.as_ref(){cap.record(cmd,gpu.img,range);}
         let (old_layout,src_access,src_stage)=if capture.is_some(){
@@ -1233,6 +1238,7 @@ fn redraw(
         if let Some(cap)=capture.as_deref_mut(){cap.in_flight=true;}
         gpu.dev.wait_for_fences(&[gpu.fence], true, 2_000_000_000)?;
         gpu.submitted = false;
+        if let Some(wall)=wallpaper.as_deref_mut(){wall.finish_upload();}
         if let Some(cap)=capture{
             cap.in_flight=false;
             match cap.save(){
@@ -1487,7 +1493,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &[],
             &acquire,
         );
-        record_pattern(&gpu, cmd, w, h, None,&[])?;
+        record_pattern(&gpu, cmd, w, h, None,None,&[])?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1590,7 +1596,9 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &acquire,
         );
         overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.atlas_generation))?;
-        record_pattern(&gpu, cmd, w, h, Some(&overlay),&[])?;
+        let mut wallpaper=crate::wallpaper::Wallpaper::fixture(&gpu.dev,&mem,gpu.pass,w,h)?;
+        wallpaper.upload(cmd)?;
+        record_pattern(&gpu, cmd, w, h, Some(&wallpaper),Some(&overlay),&[])?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
             vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
@@ -1623,7 +1631,12 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             .count();
         let expected_at = (100 * 1920 + 80) * 4;
         let sample = pixels[expected_at..expected_at + 4].to_vec();
+        let wallpaper_at=(500*1920+1500)*4;let backdrop=pixels[wallpaper_at..wallpaper_at+4].to_vec();
+        let chrome=pixels[(10*1920+5)*4..(10*1920+5)*4+4].to_vec();
         gpu.dev.unmap_memory(readback.memory);
+        assert_eq!(chrome,[29,21,16,255],"wallpaper must not cover panel");
+        wallpaper.finish_upload();
+        assert_eq!(backdrop,[101,61,31,255],"wallpaper below actual window");
         assert!(real > 40_000, "actual client pixels missing: {real}");
         assert_eq!(sample, [0x6f, 0xb9, 0x23, 255], "actual client position");
         gpu.dev.reset_fences(&[gpu.fence])?;
@@ -1631,7 +1644,8 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.dev.begin_command_buffer(cmd,&vk::CommandBufferBeginInfo::default())?;
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::DependencyFlags::empty(),&[],&[],&acquire);
         let client=crate::dma_client::DrawClient::fixture(overlay.fixture_set());
-        record_pattern(&gpu,cmd,w,h,Some(&overlay),&[client])?;
+        wallpaper.upload(cmd)?;
+        record_pattern(&gpu,cmd,w,h,Some(&wallpaper),Some(&overlay),&[client])?;
         gpu.dev.cmd_pipeline_barrier(cmd,vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,vk::PipelineStageFlags::TRANSFER,vk::DependencyFlags::empty(),&[],&[],&b);
         gpu.dev.cmd_copy_image_to_buffer(cmd,gpu.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,readback.buffer,&region);
         gpu.dev.end_command_buffer(cmd)?;
@@ -1639,7 +1653,10 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.submitted=true;gpu.dev.wait_for_fences(&[gpu.fence],true,5_000_000_000)?;gpu.submitted=false;
         let data=gpu.dev.map_memory(readback.memory,0,bytes,vk::MemoryMapFlags::empty())?;
         let pixels=std::slice::from_raw_parts(data.cast::<u8>(),bytes as usize);
-        let at=(50*1920+1000)*4;let sample=pixels[at..at+4].to_vec();gpu.dev.unmap_memory(readback.memory);
+        let at=(50*1920+1000)*4;let sample=pixels[at..at+4].to_vec();
+        let backdrop=pixels[wallpaper_at..wallpaper_at+4].to_vec();gpu.dev.unmap_memory(readback.memory);
+        assert_eq!(backdrop,[101,61,31,255],"wallpaper remains after second draw");
+        println!("GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true");
         assert_eq!(sample,[0x6f,0xb9,0x23,255],"client viewport");
         println!("GRAFITO_CLIENT_VIEWPORT_PASS scope=software_descriptor_fixture");
         if let (Some(s), Some(test)) = (server.as_mut(), fixture.as_ref()) {

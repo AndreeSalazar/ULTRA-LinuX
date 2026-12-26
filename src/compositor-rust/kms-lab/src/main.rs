@@ -25,6 +25,8 @@ mod cursor;
 mod seat;
 #[allow(unsafe_code)]
 mod vulkan_bridge;
+#[allow(unsafe_code)]
+mod wallpaper;
 // Share the existing logical scene, window policy, fonts and shader sources.
 #[allow(dead_code, unused_imports)]
 #[path = "../../vulkan-lab/src/desktop_scene.rs"]

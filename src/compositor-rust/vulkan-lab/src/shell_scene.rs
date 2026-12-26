@@ -689,6 +689,7 @@ pub fn render_shell_into(
         );
         s.line([0., 640.], [890., 330.], 1., a(accent, 0.24));
     }
+    s.background_end=s.vertices.len() as u32;
     if !state.full() {
         let start=s.vertices.len() as u32;
         s.round(0., 0., W, 40., 0., c(0x10151d));
@@ -883,8 +884,11 @@ pub fn render_shell_into(
             }
         }
     } else if state.prisma {
+        let start=s.vertices.len() as u32;
         super::prisma::empty(s, state, accent);
+        s.empty_range=(start,s.vertices.len() as u32-start);
     } else {
+        let start=s.vertices.len() as u32;
         s.center(
             640.,
             310.,
@@ -901,6 +905,7 @@ pub fn render_shell_into(
             false,
             muted,
         );
+        s.empty_range=(start,s.vertices.len() as u32-start);
     }
     if state.panel {
         center_panel(

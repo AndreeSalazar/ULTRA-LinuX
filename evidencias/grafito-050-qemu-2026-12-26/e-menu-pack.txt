@@ -1,0 +1,75 @@
+ stty -echo; printf '\nULTRA_E_1:%s\n' "$?"
+
+ULTRA_E_1:0
+
+ultra:~#
+ULTRA_E_2:0
+
+ultra:~# 10be7d771c1b7f940cbbf425889deb192b14534575837e97ca7ab7e413b964cd  /dev/vda1
+echo "GRAFITO KMS 0.49 | $profile | $card | BOUNDED"
+
+ULTRA_E_3:0
+
+ultra:~#
+running 7 tests
+test tests::copy_move_and_rename ... ok
+test tests::folder_copy_move_symlink_no_merge ... ok
+test tests::listing_is_bounded_and_filtered ... ok
+test tests::only_single_component ... ok
+test tests::raw_names ... ok
+test tests::rejects_descendant ... ok
+test tests::rejects_existing_destination ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.
+Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.
+Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.
+Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.
+GRAFITO_STEAM_WRAPPER_PASS demand=private auth=validated args=preserved hyprland=unchanged reject_wrong_marker=true reject_symlink=true no_real_steam=true
+
+ULTRA_E_4:0
+
+ultra:~# usr/local/libexec/ultra-menu: OK
+usr/local/libexec/ultra-grafito-sesion: OK
+usr/local/bin/steam: OK
+usr/local/bin/ultra-archivos: OK
+usr/local/bin/ultra-archivos-motor: OK
+usr/local/libexec/grafito/grafito-kms-lab: OK
+usr/local/libexec/grafito/seat-supervisor.sh: OK
+usr/local/libexec/grafito/native-editor.py: OK
+usr/local/libexec/grafito/lumen.rgba: OK
+usr/local/libexec/grafito/marea.rgba: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji.ttf: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji-LICENSE.txt: OK
+usr/local/libexec/grafito/version: OK
+usr/local/libexec/grafito/grafito-fonts.conf: OK
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos.
+
+ULTRA_E_5:0
+
+ultra:~# Paquetes de archivo requeridos: erofs-utils
+Disponible: erofs-utils-1.9.4-1-x86_64.pkg.tar.zst
+/usr/bin/mkfs.erofs
+/usr/bin/fsck.erofs
+
+ULTRA_E_6:0
+
+ultra:~# > > > > > > > > > > > > > > > > > > > > > usr/local/libexec/ultra-menu: OK
+usr/local/libexec/ultra-grafito-sesion: OK
+usr/local/bin/steam: OK
+usr/local/bin/ultra-archivos: OK
+usr/local/bin/ultra-archivos-motor: OK
+usr/local/libexec/grafito/grafito-kms-lab: OK
+usr/local/libexec/grafito/seat-supervisor.sh: OK
+usr/local/libexec/grafito/native-editor.py: OK
+usr/local/libexec/grafito/lumen.rgba: OK
+usr/local/libexec/grafito/marea.rgba: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji.ttf: OK
+usr/local/libexec/grafito/fonts/NotoColorEmoji-LICENSE.txt: OK
+usr/local/libexec/grafito/version: OK
+usr/local/libexec/grafito/grafito-fonts.conf: OK
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos.
+IMAGEN-PC 2940633088 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4
+
+ULTRA_E_7:0

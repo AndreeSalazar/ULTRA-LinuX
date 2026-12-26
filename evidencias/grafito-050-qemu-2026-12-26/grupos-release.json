@@ -1,0 +1,243 @@
+{
+  "ultra-grafito-050-steam": {
+    "origenes": [
+      "src/compositor-rust/kms-lab/src/native_app.rs",
+      "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+      "src/compositor-rust/wayland-lab/src/x11.rs",
+      "src/compositor-rust/wayland-lab/src/xauth.rs",
+      "src/rootfs/bin/steam"
+    ],
+    "estados": {
+      "aplicado": 3,
+      "pendiente": 4
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+        "huella": "46e704e94fe6d73dba1a928d12258e588638184186af27db2a08d88ca15d0c45",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/kms-lab/src",
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/wayland-lab/src",
+        "huella": "102b1b1c4f4e0a7c62d75425f6065aa1a7ccf4fb69ee0a1b9022ff630f03f188",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/wayland-lab/src",
+          "referencia:src/compositor-rust/wayland-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 2,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/compositor-rust/kms-lab/src",
+        "huella": "21a463e8da7f9439c7ae9c790d9bc9d98889831dbe37d4ee4b646c22bd3b16e8",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 2,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/compositor-rust/wayland-lab/src",
+        "huella": "cd23be46a88eea5df7c6746a9e32ab0ba3e2e2b1dd600c639de41e55581a8cae",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/wayland-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 1,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/rootfs/bin",
+        "huella": "a21f1d9f430aa7aa8a487bbc1f556eb873a193828cd9c14a2b0f9205dc084525",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 6,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/kms-lab/src",
+        "huella": "d2c6b66d005ca629c1abc62a8d0875c369002bf2e22ced34210348de99cbcd86",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/wayland-lab/src",
+        "huella": "17c0a2f2a3950f750359bc72a7f3ba8cbfeb19e7d9d9665e97a0810687714921",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  },
+  "ultra-grafito-050-atajos": {
+    "origenes": [
+      "src/compositor-rust/kms-lab/src/native_app.rs",
+      "src/compositor-rust/kms-lab/src/native_input.rs",
+      "src/compositor-rust/kms-lab/src/shortcut_map.rs",
+      "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+      "src/compositor-rust/wayland-lab/native-editor.py"
+    ],
+    "estados": {
+      "aplicado": 2,
+      "pendiente": 2
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+        "huella": "0504505e16538f48066a8a362fbfcd54ac4ecb45e7c94c0ed9f799fbfecbabca",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/kms-lab/src",
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 4,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/compositor-rust/kms-lab/src",
+        "huella": "9d38a95ef7caf1233a2da6da31ad54137448ff85d52a3a199ae2bf2fe6cc728c",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 1,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/compositor-rust/wayland-lab",
+        "huella": "293034bc99aa1006e3cc3e20c142cbe32e28d2929cb1c6b5e3526b7d71038b44",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 4,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/kms-lab/src",
+        "huella": "89025c0302f97bc0dc1c8fb5134e1714cd9632c857e405c0176dc57ec998d722",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  },
+  "ultra-grafito-050-archivos": {
+    "origenes": [
+      "src/rootfs/archivos-rust/main.rs",
+      "src/rootfs/bin/ultra-archivos"
+    ],
+    "estados": {
+      "aplicado": 2
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/rootfs/archivos-rust",
+        "huella": "c7c630c027b168a11418610484f7d9be192544b913b9de075f0af019f9c24f1a",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 1,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/rootfs/bin",
+        "huella": "0e66da33779bf3ba736317883fe1f81662851d6611dc5cb89eba899245e68c16",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  },
+  "ultra-grafito-050-menu": {
+    "origenes": [
+      "src/rootfs/bin/ultra-menu"
+    ],
+    "estados": {
+      "aplicado": 1
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "aplicado",
+        "evidencia": "Instalacion EROFS 8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4; ELF 78b6bc162ddb200bd05fcab07b7183653c596140c5adc79712475763e84b3811; QEMU aprobado; comportamiento METAL pendiente.",
+        "fecha_marca": 1798294685,
+        "grupo": "origen:src/rootfs/bin",
+        "huella": "080bd8ac909d32dc9d52775fd643a7a60d1889f333cda708f3d2b09dfeb765d2",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  },
+  "ultra-grafito-050-busybox-pendiente-efi": {
+    "origenes": [
+      "src/rootfs/etc/profile"
+    ],
+    "estados": {
+      "pendiente": 1
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/rootfs/etc",
+        "huella": "1468a68e5bb788edd5305bccc5aa3a646aa8d72553374a683b916ce89a0d270a",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  }
+}

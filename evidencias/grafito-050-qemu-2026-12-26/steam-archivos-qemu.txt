@@ -1,0 +1,31 @@
+ stty -echo; printf '\nBUSYBOX_WELCOME_1:%s\n' "$?"
+
+BUSYBOX_WELCOME_1:0
+
+ultra:~#
+BUSYBOX_WELCOME_2:0
+
+ultra:~# Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.
+Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.
+Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.
+Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.
+GRAFITO_STEAM_WRAPPER_PASS demand=private auth=validated args=preserved hyprland=unchanged reject_wrong_marker=true reject_symlink=true no_real_steam=true
+
+BUSYBOX_WELCOME_3:0
+
+ultra:~#
+running 7 tests
+test tests::copy_move_and_rename ... ok
+test tests::folder_copy_move_symlink_no_merge ... ok
+test tests::listing_is_bounded_and_filtered ... ok
+test tests::only_single_component ... ok
+test tests::raw_names ... ok
+test tests::rejects_descendant ... ok
+test tests::rejects_existing_destination ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+BUSYBOX_WELCOME_4:0
+
+REGRESIONES_051 {"steam": "PASS", "archivos": "PASS"}
