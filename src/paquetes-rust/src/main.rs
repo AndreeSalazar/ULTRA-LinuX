@@ -35,6 +35,23 @@ fn run(args: &[String]) -> Result<()> {
             for p in a.missing {println!("DIRECT_ABSENT\t{p}");}
             for p in a.other {println!("OTHER_MANIFEST\t{p}");}
         }
+        [cmd,file,sha] if cmd=="verificar-fuente" => {
+            let size=ultra_pkg::package::verify_source(std::path::Path::new(file),sha)?;
+            println!("ULTRA_PKG_SOURCE_SHA256_PASS bytes={size}");
+        }
+        [cmd,file] if cmd=="verificar-paquete" => {
+            let mut f=File::open(file).map_err(|e|e.to_string())?;
+            if !f.metadata().map_err(|e|e.to_string())?.is_file(){return Err("not a regular package".into())}
+            let m=ultra_pkg::package::verify(&mut f)?;
+            println!("ULTRA_PKG_PACKAGE_PASS name={} version={} arch={} entries={} source_sha256={} scope=integrity_only_not_signature",m.name,m.version,m.architecture,m.entries.len(),m.source_hash);
+        }
+
+        #[cfg(unix)]
+        [cmd,file,output,sha] if cmd=="preparar" => {
+            let m=ultra_pkg::package::stage(std::path::Path::new(file),std::path::Path::new(output),sha)?;
+            println!("ULTRA_PKG_STAGE_PASS name={} version={} entries={} scope=new_directory_only",m.name,m.version,m.entries.len());
+        }
+
         [cmd,dir] if cmd=="importar-db" => {
             use ultra_pkg::arch_db::{load_desc,name_candidates,requirement_name};
             let records=load_desc(std::path::Path::new(dir))?;
@@ -69,7 +86,7 @@ fn run(args: &[String]) -> Result<()> {
             for p in &order {println!("PLAN\t{}\t{}\t{:?}\t{}",p.name,p.version,p.origin,p.sha256);}
             println!("ULTRA_PKG_PLAN packages={} mode=read_only hashes_not_verified",order.len());
         }
-        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | importar-db DESC_DIR | plan CATALOGO NOMBRE...".into()),
+        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | verificar-fuente ARCHIVO SHA256 | verificar-paquete ARCHIVO | preparar ARCHIVO NUEVO_DIR SHA256 (Linux) | importar-db DESC_DIR | plan CATALOGO NOMBRE...".into()),
     }
     Ok(())
 }

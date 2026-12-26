@@ -1,0 +1,6 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# ULTRA_PKG_PACKAGE_PASS name=bzip2 version=1.0.8-u1 arch=x86_64 entries=21 source_sha256=ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269 scope=integrity_only_not_signature
+ULTRA_PKG_STAGE_PASS name=bzip2 version=1.0.8-u1 entries=21 scope=new_directory_only
+ULTRA_PKG_REJECT stage must be new: File exists (os error 17)
+ULTRA_PKG_REJECT package SHA mismatch
+ULTRA_PKG_STAGE_LINUX_PASS

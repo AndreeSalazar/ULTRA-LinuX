@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 pub mod arch_db;
+pub mod package;
 
 pub const MAX_INPUT: usize = 4 * 1024 * 1024;
 const MAX_PACKAGES: usize = 4096;

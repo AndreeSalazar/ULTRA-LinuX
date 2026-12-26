@@ -1,0 +1,29 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# /tmp/ultra-upstream/bzip2-1.0.8.tar.gz: OK
+gcc (GCC) 16.2.1 20260810
+bzip2.c: In function 'applySavedFileAttrToOutputFile':
+bzip2.c:1073:11: warning: ignoring return value of 'fchown' declared with attribute 'warn_unused_result' [-Wunused-result]
+ 1073 |    (void) fchown ( fd, fileMetaInfo.st_uid, fileMetaInfo.st_gid );
+      |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+BZIP2_SIX_COMPARISONS_PASS
+ 0x000000000000000e (SONAME)             Library soname: [libbz2.so.1.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libbz2.so.1.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+	linux-vdso.so.1 (0x00007faf870cd000)
+	libbz2.so.1.0 => /tmp/ultra-upstream/first/bzip2-1.0.8/libbz2.so.1.0 (0x00007faf8708a000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007faf86e67000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007faf870cf000)
+bzip2.c: In function 'applySavedFileAttrToOutputFile':
+bzip2.c:1073:11: warning: ignoring return value of 'fchown' declared with attribute 'warn_unused_result' [-Wunused-result]
+ 1073 |    (void) fchown ( fd, fileMetaInfo.st_uid, fileMetaInfo.st_gid );
+      |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+BZIP2_SIX_COMPARISONS_PASS
+ 0x000000000000000e (SONAME)             Library soname: [libbz2.so.1.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libbz2.so.1.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+	linux-vdso.so.1 (0x00007f81f07f5000)
+	libbz2.so.1.0 => /tmp/ultra-upstream/second/bzip2-1.0.8/libbz2.so.1.0 (0x00007f81f07b2000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f81f058f000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007f81f07f7000)
+627588a06d6d58487a31c1e42a7a63fde5948e8bb3e6a542ab7dc0fa9e9a3a61  /tmp/ultra-upstream/first/payload.tar
+ULTRA_UPSTREAM_BZIP2_BUILD_PASS

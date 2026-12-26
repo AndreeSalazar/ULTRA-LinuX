@@ -1,0 +1,16 @@
+{
+  "source": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+  "source_sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+  "source_sha512": "083f5e675d73f3233c7930ebe20425a533feedeaaa9d8cc86831312a6581cefbe6ed0d08d2fa89be81082f2a5abdabca8b3c080bf97218a1bd59dc118a30b9f3",
+  "pgp_primary": "EC3CFE88F6CA0788774F5C1D1AA44BE649DE760A",
+  "pgp_subkey": "12768A96795990107A0D2FDFFC57E3CCACD99A78",
+  "payload_sha256": "627588a06d6d58487a31c1e42a7a63fde5948e8bb3e6a542ab7dc0fa9e9a3a61",
+  "package_sha256": "3b1bbf8942041d8ab12d486be7173a02d3cc5713d34b561942fd67dbd8535ecd",
+  "package_bytes": 270895,
+  "entries": 21,
+  "elf_sha256": "e430a62a0f04e52ca782871085a89ff5edfec32e19f2eb6c86a28dc985000bb5",
+  "elf_bytes": 628832,
+  "rust_tests": 24,
+  "index_tests": "signature PASS; wrong pin, rollback, bad signature, expiry, changed artifact, wrong identity rejected",
+  "scope": "transitional toolchain; no production trust, no install"
+}

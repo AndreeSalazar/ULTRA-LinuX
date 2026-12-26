@@ -1,6 +1,6 @@
-# ULTRA PKG 0.1.0 (experimental)
+# ULTRA PKG 0.3.0 (experimental)
 
-Motor Rust std-only sin dependencias externas y sin unsafe. No llama a pacman, no descarga, no instala ni extrae paquetes. No modifica ULTRA en ejecución.
+Motor Rust con SHA-256 de sha2, sin unsafe en el código ULTRA. No llama a pacman ni modifica el sistema activo. El staging únicamente crea un directorio nuevo.
 
 ## Uso desde el taller
 
@@ -25,3 +25,15 @@ ultra-pkg importar-db DESC_DIR
 ```
 
 Lee archivos `.desc` regulares de un directorio de metadatos plano y acotado, preserva dependencias, restricciones, opcionales, proveedores, conflictos, reemplazos, licencia, URL declarada y tamaño cuando existe. Candidatos por nombre **no** equivalen a resolución de versiones; no se habilita instalación. La captura real del 26 de diciembre usa los dos scripts del taller `inventario_ultra_qemu.py` y `preparar_desc_ultra.py`. Evidencia: 582 registros, 2.852 dependencias obligatorias, 430 con proveedor por nombre y cero nombres sin candidato. 20 pruebas Rust y Clippy sin advertencias.
+
+## Versión 0.3.0
+
+```sh
+ultra-pkg verificar-fuente fuente.tar.gz SHA256
+ultra-pkg verificar-paquete archivo.upkg
+ultra-pkg preparar archivo.upkg NUEVO_DIRECTORIO SHA256
+```
+
+`preparar` existe solo en Linux. Exige SHA completo proporcionado por un catálogo previamente autenticado, no escribe sobre directorios existentes, no activa el sistema y deja una marca de completitud al final. Un fallo de E/S puede dejar staging incompleto, nunca autoriza instalación. No ofrece garantía de apagón ni transacción A/B todavía. Se utiliza la biblioteca Rust sha2 0.10.9 fijada en Cargo.lock en lugar de implementar criptografía propia; el código ULTRA mantiene forbid(unsafe_code). Python se usa para coordinación QEMU, transformación de TAR sin extraer y OpenSSL Ed25519 en el índice.
+
+Primer UPKG: bzip2 1.0.8-u1 generado desde la fuente oficial, 21 entradas, dos construcciones idénticas. `scripts/construir_upstream_qemu.py`, `scripts/empaquetar_ultra.py`, `scripts/verificar_indice_ultra.py` y `scripts/probar_staging_upkg_qemu.py` documentan y prueban el piloto. No sustituye aún la base de Arch.
