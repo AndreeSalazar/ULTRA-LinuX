@@ -1,0 +1,16 @@
+%NAME%
+foo
+
+%VERSION%
+1.0-1
+
+%ARCH%
+x86_64
+
+%REASON%
+0
+
+%DEPENDS%
+api>=5
+
+%OPTIONAL%

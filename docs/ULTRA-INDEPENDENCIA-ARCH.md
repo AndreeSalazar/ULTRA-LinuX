@@ -76,3 +76,23 @@ Referencias: [LFS](https://www.linuxfromscratch.org/lfs/), [pacman](https://man.
 ## Avance 0.1.0 (26 de diciembre UTC)
 
 El [motor Rust](../src/paquetes-rust/README.md) permite auditar el manifiesto real y calcular planes sintéticos de dependencias exactas sin ejecutar pacman. 13 pruebas unitarias + 3 de CLI, Clippy sin advertencias. Comparación histórica: 86 coincidencias, 14 nombres no presentes en octubre y 476 adicionales; no se interpretan como candidatos a borrado. Los hashes del catálogo son declaraciones aún no verificadas contra artefactos. Pendientes: inventario actual con dependencias, formato de paquete y constructor. A: intacto.
+
+## Avance 0.2.0: inventario de la imagen de diciembre (26 dic. 2026)
+
+El banco `scripts/inventario_ultra_qemu.py` verifica SHA-256 de la partición EROFS de la copia GPT que arrancó el menú Grafito, igual al hash de la imagen instalada, y extrae únicamente los archivos de metadatos `desc` en una VM WHPX de 2 hilos/2 GiB, sin red ni discos físicos. `scripts/preparar_desc_ultra.py` valida el SHA del archivo, sus límites y entradas regulares, sin ejecutar scripts ni extraer rutas arbitrarias. El comando Rust `importar-db DESC_DIR` interpreta estos metadatos sin Pacman.
+
+| Elemento | Resultado |
+| --- | ---: |
+| Paquetes registrados en la EROFS actual | 582 |
+| Solicitudes directas de receta presentes | 90 de 100 |
+| Otros registros (no implica eliminación) | 492 |
+| Dependencias obligatorias declaradas | 2.852 |
+| Dependencias con candidatos por nombre virtual | 430 |
+| Nombres sin candidato | 0 |
+| Dependencias opcionales | 316 |
+| Proveedores declarados | 719 |
+| Conflictos / reemplazos | 59 / 69 |
+
+En comparación histórica: 23 nombres nuevos y 3 nombres que ya no aparecen. Los 10 nombres directos ausentes son alacritty, gvfs, obs-studio, pipewire-jack, pragha, python-gobject, qt6-wayland, ristretto, swh-plugins, xdg-desktop-portal-hyprland. Algunos pueden estar instalados fuera del registro, renombrados o retirados; esto no demuestra ausencia del ejecutable. El campo REASON tiene 494 registros con valor 1 y 88 sin campo: se conservan como desconocidos, no se inventa su intención.
+
+**Alcance:** coincidencias por nombre, no resolución de versiones, ABI, firmas ni orígenes verificados; las URLs son declaraciones de metadatos, no recetas calificadas. No se ejecutó ningún instalador ni se alteraron A:, EFI, Grafito o la EROFS. [Inventario completo](../evidencias/ultra-pkg-2026-12-26/inventario.tsv), [proveniencia](../evidencias/ultra-pkg-2026-12-26/provenance.json). 20 pruebas Rust aprobadas, Clippy limpio. Próximo: catálogo de fuentes independientes con versiones/licencias y SHA verificados, resolver proveedores y versiones de forma explícita, constructor aislado.

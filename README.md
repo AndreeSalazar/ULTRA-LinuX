@@ -198,3 +198,7 @@ El código original de este laboratorio se ofrece bajo [GPL-2.0-only](COPYING). 
 **Fuentes:** [Linux upstream](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git), [Arch Linux](https://archlinux.org/), [Hyprland](https://github.com/hyprwm/Hyprland), [Smithay](https://github.com/Smithay/smithay), [Ash](https://github.com/ash-rs/ash), [drm-rs](https://github.com/Smithay/drm-rs).
 
 **Referencias visuales:** [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/), [GNOME HIG](https://developer.gnome.org/hig/), [KDE HIG](https://develop.kde.org/hig/), [COSMIC UX](https://system76.com/cosmic/ux) y [Fluent Motion](https://learn.microsoft.com/en-us/windows/apps/design/motion/). No se incluyen assets propietarios de esos escritorios ni el código privado de SUPER GRAFO.
+
+### ULTRA PKG 0.2.0: auditoría actual
+
+La copia verificada de la imagen de diciembre registra **582 paquetes, 2.852 dependencias obligatorias y 430 relaciones con proveedores por nombre**. 90 de los 100 nombres de receta están presentes; 492 registros son adicionales, no candidatos automáticos a borrado. La lectura se realizó en QEMU aislado y el parser Rust conservó versiones, restricciones, opcionales, proveedores, conflictos y reemplazos. No verifica todavía la satisfacción de versiones ni valida recetas upstream. **20 pruebas Rust, Clippy limpio.** [Inventario completo](evidencias/ultra-pkg-2026-12-26/inventario.tsv). Sin cambios de arranque.

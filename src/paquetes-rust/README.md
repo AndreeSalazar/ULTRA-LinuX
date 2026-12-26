@@ -17,3 +17,11 @@ El plan es determinista, rechaza ciclos, conflictos, versiones inconsistentes, d
 El manifiesto histórico contiene 562 paquetes. El snapshot direct-pc contiene los 100 nombres de la receta PC actual; 86 coinciden, 14 no aparecen en el manifiesto antiguo, y 476 entradas históricas no están en la lista directa. Esta comparación NO mide la imagen instalada de diciembre ni permite eliminar automáticamente las 476 entradas.
 
 Próximos contratos: importar inventario con dependencias reales, validar procedencia upstream y recetas, construir en sandbox, verificar hashes/firma y producir imagen EROFS nueva. No ejecutar cambios de administración hasta implementar transacciones y rollback.
+
+## Importación 0.2.0 (solo lectura)
+
+```sh
+ultra-pkg importar-db DESC_DIR
+```
+
+Lee archivos `.desc` regulares de un directorio de metadatos plano y acotado, preserva dependencias, restricciones, opcionales, proveedores, conflictos, reemplazos, licencia, URL declarada y tamaño cuando existe. Candidatos por nombre **no** equivalen a resolución de versiones; no se habilita instalación. La captura real del 26 de diciembre usa los dos scripts del taller `inventario_ultra_qemu.py` y `preparar_desc_ultra.py`. Evidencia: 582 registros, 2.852 dependencias obligatorias, 430 con proveedor por nombre y cero nombres sin candidato. 20 pruebas Rust y Clippy sin advertencias.

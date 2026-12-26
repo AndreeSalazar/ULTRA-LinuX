@@ -35,13 +35,41 @@ fn run(args: &[String]) -> Result<()> {
             for p in a.missing {println!("DIRECT_ABSENT\t{p}");}
             for p in a.other {println!("OTHER_MANIFEST\t{p}");}
         }
+        [cmd,dir] if cmd=="importar-db" => {
+            use ultra_pkg::arch_db::{load_desc,name_candidates,requirement_name};
+            let records=load_desc(std::path::Path::new(dir))?;
+            let index=name_candidates(&records)?;
+            let mut edges=0usize;
+            let mut unresolved=0usize;
+            let mut provided=0usize;
+            let mut explicit=0usize;
+            let mut dependency=0usize;
+            let mut unspecified=0usize;
+            for r in records.values(){
+                match r.reason.as_str() {"0"=>explicit+=1,"1"=>dependency+=1,_=>unspecified+=1}
+                println!("PACKAGE\t{}\t{}\t{}\t{}\t{}\t{}\t{}",r.name,r.version,r.base,r.architecture,r.reason,r.size.map(|s|s.to_string()).unwrap_or_default(),r.url);
+                for (kind,items) in [("LICENSE",&r.licenses),("OPTIONAL",&r.optdepends),("PROVIDES",&r.provides),("CONFLICTS",&r.conflicts),("REPLACES",&r.replaces)] {
+                    for item in items {println!("{kind}\t{}\t{item}",r.name);}
+                }
+                for raw in &r.depends{
+                    edges+=1;
+                    let name=requirement_name(raw)?;
+                    let candidates=index.get(name);
+                    let kind=if records.contains_key(name) {"NAME"} else if candidates.is_some(){provided+=1;"PROVIDER_NAME"} else {unresolved+=1;"UNRESOLVED_NAME"};
+                    let targets=candidates.map(|c|c.iter().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default();
+                    println!("DEPENDS\t{}\t{raw}\t{kind}\t{targets}",r.name);
+                }
+            }
+            println!("ULTRA_PKG_DB packages={} edges={edges} provider_edges={provided} unresolved_names={unresolved} explicit={explicit} dependency={dependency} unspecified={unspecified} scope=metadata_only versions_not_resolved",records.len());
+        }
+
         [cmd,file,roots @ ..] if cmd=="plan" => {
             let cat=catalog(&read(file)?)?;
             let order=plan(&cat,roots)?;
             for p in &order {println!("PLAN\t{}\t{}\t{:?}\t{}",p.name,p.version,p.origin,p.sha256);}
             println!("ULTRA_PKG_PLAN packages={} mode=read_only hashes_not_verified",order.len());
         }
-        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | plan CATALOGO NOMBRE...".into()),
+        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | importar-db DESC_DIR | plan CATALOGO NOMBRE...".into()),
     }
     Ok(())
 }

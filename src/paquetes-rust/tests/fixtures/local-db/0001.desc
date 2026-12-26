@@ -1,0 +1,14 @@
+%NAME%
+bar
+
+%VERSION%
+2.0-1
+
+%ARCH%
+x86_64
+
+%PROVIDES%
+api=1
+
+%REASON%
+1

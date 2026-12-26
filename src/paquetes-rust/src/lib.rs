@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod arch_db;
+
 pub const MAX_INPUT: usize = 4 * 1024 * 1024;
 const MAX_PACKAGES: usize = 4096;
 const MAX_EDGES: usize = 128;

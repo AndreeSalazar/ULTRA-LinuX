@@ -1,0 +1,6 @@
+{
+  "erofs_sha256": "140bce5c629cc208109a703fe49329e7d4fd2452a76fb5b94fb223f6ec1332bf",
+  "archive_sha256": "f5eac2cb194fdafdc7a1303ee3e0666e9914d9804188b377719303a85b2f2615",
+  "bytes": 82538,
+  "scope": "verified installed image snapshot, metadata only, network none"
+}

@@ -47,3 +47,13 @@ fn plan_cli_is_deterministic_and_refuses_arch() {
         .unwrap()
         .contains("unqualified source legacy"));
 }
+
+#[test]
+fn actual_db_cli_preserves_provider_and_constraint_without_claiming_resolution() {
+    let result = run(&["importar-db", "src/paquetes-rust/tests/fixtures/local-db"]);
+    assert!(result.status.success(), "{:?}", result);
+    let out = String::from_utf8(result.stdout).unwrap();
+    assert!(out.contains("DEPENDS\tfoo\tapi>=5\tPROVIDER_NAME\tbar"));
+    assert!(out.contains("packages=2 edges=1 provider_edges=1 unresolved_names=0"));
+    assert!(out.contains("versions_not_resolved"));
+}
