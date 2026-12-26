@@ -5,7 +5,7 @@ use crate::motion::MotionFrame;
 #[path = "shell_scene.rs"]
 mod shell_scene;
 use fontdue::{Font, FontSettings};
-pub use shell_scene::build_shell;
+pub use shell_scene::build_shell_transition;
 use std::f32::consts::PI;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]

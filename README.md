@@ -33,7 +33,7 @@ Grafito es un compositor modular de ULTRA-LinuX, diseñado en Rust para controla
 
 La composición Vulkan de esta escena se realizó con Ash, Naga (WGSL → SPIR-V) y geometría independiente del backend. La captura y el vídeo provienen del renderizador, no de un generador de imágenes. La prueba de animación codificada a 60 Hz no demuestra rendimiento físico a 60 FPS.
 
-### Grafito Vivo (0.26 · laboratorio reactivo)
+### Grafito Vivo (0.27 · laboratorio reactivo)
 
 <p align="center">
   <img src="evidencias/compositor-rust-2026-12-25/grafito-vivo-gestor.png" alt="Interfaz reactiva Grafito Vivo renderizada con Vulkan en RTX 3060" width="1000">

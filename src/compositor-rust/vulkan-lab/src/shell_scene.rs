@@ -221,16 +221,24 @@ fn center_panel(s: &mut Scene, state: &Shell, accent: Col, motion: Option<Motion
         }
     }
 }
-fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col, focused: bool) {
+fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col, focus: f32) {
     let (x, y, w, h) = xy(r);
     s.card(x, y, w, h);
-    if focused {
-        s.round(x + 1., y + 1., w - 2., h - 2., 14., accent);
+    let blend = |a: Col, b: Col| -> Col { core::array::from_fn(|i| a[i] + (b[i] - a[i]) * focus) };
+    if focus > 0. {
+        s.round(
+            x + 1.,
+            y + 1.,
+            w - 2.,
+            h - 2.,
+            14.,
+            blend(c(0x53616b), accent),
+        );
         s.glass_round(x + 3., y + 3., w - 6., h - 6., 12., c(0x202832));
     }
 
-    let inset = if focused { 3. } else { 1. };
-    let title = c(if focused { 0x294047 } else { 0x252e39 });
+    let inset = if focus > 0. { 3. } else { 1. };
+    let title = blend(c(0x252e39), c(0x294047));
     s.glass_round(
         x + inset,
         y + inset,
@@ -260,8 +268,8 @@ fn window_frame(s: &mut Scene, r: Rect, app: App, accent: Col, focused: bool) {
     s.text(x + 90., y + 31., app.label(), 15., true, c(0xecf0f4));
     s.round(x + w - 160., y + 12., 42., 26., 6., c(0x1c252d));
     s.center(x + w - 139., y + 30., "LAB", 10., true, accent);
-    if focused {
-        s.circle(x + w - 24., y + 25., 4., accent);
+    if focus > 0. {
+        s.circle(x + w - 24., y + 25., 4., a(accent, focus));
     }
 }
 fn library(s: &mut Scene, r: Rect, state: &Shell, accent: Col) {
@@ -615,7 +623,38 @@ fn overview(s: &mut Scene, state: &Shell, accent: Col) {
         muted,
     );
 }
-pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> Scene {
+// Transform only affected surface geometry. Hit regions remain in the final
+// state; this is an event-time diagnostic, not a live input scheduler.
+fn transform_window(vertices: &mut [Vertex], final_rect: Rect, old_rect: Option<Rect>, t: f32) {
+    if t >= 1. {
+        return;
+    }
+    let (x, y, w, h) = xy(final_rect);
+    let (ox, oy, ow, oh) = old_rect.map_or((x + w * 0.025, y + h * 0.025, w * 0.95, h * 0.95), xy);
+    let mix = |a: f32, b: f32| a + (b - a) * t;
+    let (nx, ny, nw, nh) = (mix(ox, x), mix(oy, y), mix(ow, w), mix(oh, h));
+    for v in vertices {
+        let px = (v.pos[0] + 1.) * W / 2.;
+        let py = (v.pos[1] + 1.) * H / 2.;
+        v.pos = [
+            (nx + (px - x) * nw / w) * 2. / W - 1.,
+            (ny + (py - y) * nh / h) * 2. / H - 1.,
+        ];
+        if old_rect.is_none() {
+            v.color[3] *= 0.25 + 0.75 * t;
+        }
+    }
+}
+#[cfg(test)]
+fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> Scene {
+    build_shell_transition(state, None, motion, clock)
+}
+pub fn build_shell_transition(
+    state: &Shell,
+    previous: Option<&Shell>,
+    motion: Option<MotionFrame>,
+    clock: &str,
+) -> Scene {
     let glass = state.effective_glass();
     let mut s = Scene::new(glass);
     let accent = c(u::ACCENTS[state.accent]);
@@ -723,27 +762,45 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
         );
     }
     let visible = state.layout_view();
+    let transition = motion.filter(|f| f.opacity < 1. && !state.reduced && !state.gaming);
+    let old_view = previous
+        .filter(|p| p.active == state.active)
+        .map(|p| p.layout_view())
+        .unwrap_or_default();
     if !visible.is_empty() {
         for (win, r) in visible {
             let start = s.vertices.len();
-            window_frame(
-                &mut s,
-                r,
-                win.app,
-                accent,
-                state.focused(win.app) && !win.maximized,
-            );
+            let current_focus = if state.focused(win.app) && !win.maximized {
+                1.
+            } else {
+                0.
+            };
+            let focus = transition
+                .and_then(|f| {
+                    previous.map(|p| {
+                        let old_focus =
+                            if p.active == state.active && p.focused(win.app) && !p.full() {
+                                1.
+                            } else {
+                                0.
+                            };
+                        old_focus + (current_focus - old_focus) * f.opacity
+                    })
+                })
+                .unwrap_or(current_focus);
+            window_frame(&mut s, r, win.app, accent, focus);
             if r.w >= 740 && r.h >= 500 {
                 app_preview(&mut s, r, win.app, state, accent);
             } else {
                 compact(&mut s, r, win.app, accent);
             }
-            if let Some(f) = motion {
-                if !win.maximized {
-                    for v in &mut s.vertices[start..] {
-                        v.pos[1] += f.panel_y / H;
-                        v.color[3] *= 0.6 + 0.4 * f.opacity;
-                    }
+            if let Some(f) = transition.filter(|_| previous.is_some()) {
+                let old = old_view
+                    .iter()
+                    .find(|(w, _)| w.app == win.app)
+                    .map(|(_, r)| *r);
+                if old != Some(r) {
+                    transform_window(&mut s.vertices[start..], r, old, f.opacity);
                 }
             }
         }
@@ -766,7 +823,12 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
         );
     }
     if state.panel {
-        center_panel(&mut s, state, accent, motion);
+        center_panel(
+            &mut s,
+            state,
+            accent,
+            motion.filter(|_| previous.is_some_and(|p| !p.panel)),
+        );
     }
     if !state.full() {
         let (dx, dy, dw, dh) = xy(u::DOCK);
@@ -833,13 +895,73 @@ pub fn build_shell(state: &Shell, motion: Option<MotionFrame>, clock: &str) -> S
         s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
     }
     if state.window_menu && !state.full() {
+        let start = s.vertices.len();
         overview(&mut s, state, accent);
+        if let Some(f) = transition.filter(|_| previous.is_some_and(|p| !p.window_menu)) {
+            for v in &mut s.vertices[start..] {
+                v.pos[1] -= f.panel_y * 2. / H;
+                v.color[3] *= f.opacity;
+            }
+        }
     }
     s
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn same(a: &Scene, b: &Scene) -> bool {
+        a.vertices.len() == b.vertices.len()
+            && a.vertices
+                .iter()
+                .zip(&b.vertices)
+                .all(|(x, y)| x.pos == y.pos && x.color == y.color && x.uv == y.uv)
+    }
+    #[test]
+    fn targeted_transition_final_exact_and_reduced() {
+        let old = Shell::default();
+        let mut s = old.clone();
+        s.dispatch(u::Event::Snap(5));
+        let final_scene = build_shell(&s, None, "19:31");
+        let start = build_shell_transition(
+            &s,
+            Some(&old),
+            Some(crate::motion::sample(0, false)),
+            "19:31",
+        );
+        assert!(!same(&start, &final_scene));
+        assert!(same(
+            &build_shell_transition(
+                &s,
+                Some(&old),
+                Some(crate::motion::sample(240, false)),
+                "19:31"
+            ),
+            &final_scene
+        ));
+        assert!(same(
+            &build_shell_transition(
+                &s,
+                Some(&old),
+                Some(crate::motion::sample(0, true)),
+                "19:31"
+            ),
+            &final_scene
+        ));
+        let mut next = old.clone();
+        next.dispatch(u::Event::ToggleWindows);
+        let settled = build_shell(&next, None, "19:31");
+        let mid = build_shell_transition(
+            &next,
+            Some(&old),
+            Some(crate::motion::sample(100, false)),
+            "19:31",
+        );
+        assert!(!same(&mid, &settled));
+        assert_eq!(mid.vertices.len(), settled.vertices.len());
+        let plain = build_shell(&old, None, "19:31");
+        // Wallpaper and unchanged window geometry stay in place.
+        assert_eq!(mid.vertices[0].pos, plain.vertices[0].pos);
+    }
     #[test]
     fn rendered_state_changes_and_mesh_bounded() {
         let mut st = Shell::default();

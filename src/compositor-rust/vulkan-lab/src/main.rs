@@ -143,14 +143,18 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.26");
+        println!("Grafito Vulkan lab 0.27");
         return Ok(());
     }
+    let mut previous_shell = None;
     let shell = if let options::Mode::Shell(theme) = opts.mode {
         let mut state = shell_state::Shell::default();
         state.glass = theme == options::Theme::Cristal;
         for &event in &opts.events {
-            state.dispatch(event);
+            let previous = state.clone();
+            if state.dispatch(event) && !matches!(event, shell_state::Event::Move(..)) {
+                previous_shell = Some(previous);
+            }
         }
         println!("GRAFITO_SHELL_STATE workspace={} window={:?} panel={} volume={} muted={} brightness={} gaming={} reduced={} glass={} accent={} list={} section={} changes={} scope=LAB",state.active+1,state.window(),state.panel,state.volume,state.muted,state.brightness,state.gaming,state.reduced,state.effective_glass(),state.accent,state.list,state.section,state.changes);
         println!(
@@ -408,7 +412,12 @@ fn main() -> Res<()> {
         )?;
         let vertex_count = if desktop {
             let scene = if let Some(state) = shell.as_ref() {
-                desktop_scene::build_shell(state, frame, opts.clock.as_deref().unwrap_or("--:--"))
+                desktop_scene::build_shell_transition(
+                    state,
+                    previous_shell.as_ref(),
+                    frame,
+                    opts.clock.as_deref().unwrap_or("--:--"),
+                )
             } else {
                 desktop_scene::build_frame(glass, frame)
             };
@@ -597,7 +606,11 @@ fn main() -> Res<()> {
             l.dev
                 .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, l.pipeline);
             l.dev.cmd_bind_vertex_buffers(cmd, 0, &[l.vertices], &[0]);
-            let sheen = frame.map_or(0., |f| f.sheen);
+            let sheen = if shell.is_some() {
+                0.
+            } else {
+                frame.map_or(0., |f| f.sheen)
+            };
             l.dev.cmd_push_constants(
                 cmd,
                 l.pipeline_layout,

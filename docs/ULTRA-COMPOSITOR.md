@@ -1076,3 +1076,26 @@ Binario Linux SHA256 52e9544fc8e5d80b295b8c4569a7c5e9fd4708334ecdb462a56d4279e0f
 Preview portable: python /windows/Users/Salazar/Grafito-METAL/vivo.py --captura --demo=gestor
 Sin --captura vista GTK (W abre gestor); 0.25 queda respaldado.
 KMS, A:, EFI y Hyprland no se modificaron. GUI fisica Linux pendiente.
+
+### Grafito Vivo 0.27: transiciones especifícas por evento
+
+Se conserva el estado previo al ultimo evento significativo (el
+movimiento de cursor no lo sustituye). Interpolacion cubica de
+geometria de ventanas que cambian de rectangulo/entran, intensidad
+de foco y apertura del gestor. El brillo global de demostracion
+no se activa en esta escena; se mantiene en --desktop anterior.
+Fin a 240 ms, sin bucle ni temporizador permanente; modo reducido
+y juego terminan inmediatamente. No se anima la salida de ventanas
+ni existe todavia planificador Vulkan en vivo dentro de GTK.
+
+22/22 pruebas Rust Vulkan en Windows y Linux. RTX 3060: 3 series
+(maximizar, foco, gestor), 7 estados de pixel distintos por serie;
+hash PPM final a 240 y 320 ms identico al estado sin transicion,
+tambien al modo reducido a 0ms. Linux lavapipe: apertura intermedia
+distinta y final/reducido exactos. GIF de capturas reales, no FPS.
+
+Binario Linux SHA256 62b9678a62723c62d9642867fd900c9cfbf4426a8de9a9f942088bf480792fa2.
+Prueba portable: python /windows/Users/Salazar/Grafito-METAL/vivo.py --captura --demo=gestor --motion-ms=80
+La vista GTK mantiene render por evento final; no inicia animacion
+en vivo con procesos por fotograma. Version 0.26 respaldada.
+Sin modificar A:, EFI, Hyprland, KMS ni publicar cambios.
