@@ -1,0 +1,173 @@
+Starting systemd-udevd version 262.1-1-arch
+VERDE [GPU]: nodos GPU, control y modeset preparados
+GRAFITO_NVIDIA_PREP_PASS
+GRAFITO KMS 0.37 | metal | /dev/dri/card1 | BOUNDED
+00:00:00.000 [INFO] [seatd/seat.c:48] Created VT-bound seat seat0
+00:00:00.000 [INFO] [seatd/seatd.c:194] seatd started
+00:00:00.008 [INFO] [seatd/server.c:145] New client connected (pid: 347, uid: 1000, gid: 1000)
+00:00:00.008 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.008 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+KMS_ROUTE connector=828 crtc=205 mode=1920x1080 refresh=60 scope=query_only
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0000000000000000 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606010 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606011 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606012 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606013 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606014 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XB24 modifier=0x0300000000606015 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0000000000000000 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606010 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606011 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606012 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606013 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606014 mode=1920x1080
+KMS_MODIFIER plane=59 crtc=205 fourcc=XR24 modifier=0x0300000000606015 mode=1920x1080
+KMS_MODIFIERS count=14 scope=query_only
+GRAFITO_SEAT_RELEASE_PASS
+00:00:00.443 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:00.447 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:00.447 [INFO] [seatd/client.c:480] Client disconnected
+00:00:00.450 [INFO] [seatd/server.c:145] New client connected (pid: 349, uid: 1000, gid: 1000)
+00:00:00.450 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.450 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+KMS_ATOMIC_TEST_PASS 1920x1080 pitch=7680 fb=framebuffer::Handle(849); no display changed
+KMS_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:00.460 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:00.463 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:00.463 [INFO] [seatd/client.c:480] Client disconnected
+GRAFITO_KMS_TEST_ONLY_PASS
+00:00:00.466 [INFO] [seatd/server.c:145] New client connected (pid: 351, uid: 1000, gid: 1000)
+00:00:00.466 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:00.466 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+GRAFITO_VULKAN_DRM_MATCH NVIDIA GeForce RTX 3060 primary=226:1
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606015 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606015 1920x1080
+GRAFITO_FOREIGN_QUEUE supported=true
+GRAFITO_VULKAN_CLEAR_PASS 1920x1080 fence=true readback=0 foreign_release=false
+GRAFITO_VULKAN_DMA_KMS_TEST_PASS 1920x1080 pitch=7680 offset=0 modifier=0x0300000000606010 no_modeset=true
+GRAFITO_VULKAN_DMA_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:00:01.107 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:00:01.110 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:00:01.110 [INFO] [seatd/client.c:480] Client disconnected
+GRAFITO_DMA_BRIDGE_PASS
+00:00:01.161 [INFO] [seatd/server.c:145] New client connected (pid: 371, uid: 1000, gid: 1000)
+00:00:01.162 [INFO] [seatd/seat.c:248] Added client 1 to seat0
+00:00:01.162 [INFO] [seatd/seat.c:584] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+GRAFITO_INPUT_SEAT_PASS keyboards=3 pointers=1 key_logging=false
+KMS_CARD /dev/dri/card1 DRIVER "nvidia-drm" DUMB=Ok(1)
+CONNECTOR connector::Handle(828) Connected modes=27
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 75Hz
+MODE connector::Handle(828) 1920x1080 60Hz
+MODE connector::Handle(828) 1920x1080 50Hz
+MODE connector::Handle(828) 1680x1050 60Hz
+MODE connector::Handle(828) 1600x900 60Hz
+MODE connector::Handle(828) 1280x1024 75Hz
+MODE connector::Handle(828) 1280x1024 60Hz
+MODE connector::Handle(828) 1440x900 60Hz
+MODE connector::Handle(828) 1280x960 60Hz
+MODE connector::Handle(828) 1366x768 75Hz
+MODE connector::Handle(828) 1366x768 60Hz
+CONNECTOR connector::Handle(833) Disconnected modes=0
+CONNECTOR connector::Handle(837) Disconnected modes=0
+CONNECTOR connector::Handle(841) Disconnected modes=0
+GRAFITO_VULKAN_DRM_MATCH NVIDIA GeForce RTX 3060 primary=226:1
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34325258 modifier=0x0300000000606015 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606010 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606011 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606012 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606013 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606014 1920x1080
+GRAFITO_DMA_CANDIDATE fourcc=0x34324258 modifier=0x0300000000606015 1920x1080
+GRAFITO_FOREIGN_QUEUE supported=true
+GRAFITO_PRISMA_NATIVE vertices=92217 vertex_bytes=2582076 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+GRAFITO_VULKAN_CLEAR_PASS 1920x1080 fence=true readback=0 foreign_release=true
+GRAFITO_VULKAN_DMA_KMS_TEST_PASS 1920x1080 pitch=7680 offset=0 modifier=0x0300000000606010 no_modeset=true
+GRAFITO_PRISMA_NATIVE vertices=92217 vertex_bytes=2582076 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+GRAFITO_VULKAN_CLEAR_PASS 1920x1080 fence=true readback=0 foreign_release=true
+GRAFITO_VULKAN_DMA_KMS_TEST_PASS 1920x1080 pitch=7680 offset=0 modifier=0x0300000000606010 no_modeset=true
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1920x1080 hold_ms=60000
+GRAFITO_LIVE_FLIPS count=977 buffers=2 readback=0
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_NATIVE_LIVE_PASS frames=977 readback=0 pipelines=2 actual_apps=false
+GRAFITO_VULKAN_DMA_CLEANUP_PASS
+GRAFITO_SEAT_RELEASE_PASS
+00:01:01.961 [INFO] [seatd/seat.c:158] No clients on seat0 to activate
+00:01:01.968 [INFO] [seatd/seat.c:297] Removed client 1 from seat0
+00:01:01.968 [INFO] [seatd/client.c:480] Client disconnected
+GRAFITO_METAL_LIVE_PASS
+00:01:01.973 [INFO] [seatd/seatd.c:218] seatd stopped
+GRAFITO_SEAT_SUPERVISOR_RELEASE_PASS
