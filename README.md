@@ -221,4 +221,4 @@ Seis UPKG, 788 entradas en una raíz nueva: Make, bzip2, zlib, LZ4, XZ y Zstd. *
 
 ### Grafito Obsidiana 0.48 (candidata visual)
 
-Material oscuro, reflejo contenido, dock y tipografía más sobrios. [Diseño, referencias y validación](docs/GRAFITO-OBSIDIANA-048.md). Render real Vulkan LAB en RTX 3060; sesión Linux pendiente.
+Material oscuro, reflejo contenido, dock y tipografía más sobrios. [Diseño, referencias y validación](docs/GRAFITO-OBSIDIANA-048.md). Render real Vulkan LAB en RTX 3060, regresión Linux QEMU aprobada y perfil 0.48 activo en ULTRA; prueba física pendiente.
