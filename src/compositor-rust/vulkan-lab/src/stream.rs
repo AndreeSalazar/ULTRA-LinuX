@@ -7,6 +7,8 @@ pub const MAX_EVENTS: usize = 4096;
 #[derive(Debug, PartialEq, Eq)]
 pub enum Request {
     Event(Event),
+    Animate(Event),
+    Tick(u32),
     Quit,
     Invalid,
 }
@@ -29,6 +31,17 @@ pub fn read_request(reader: &mut impl BufRead) -> io::Result<Request> {
     if line == "quit" {
         return Ok(Request::Quit);
     }
+    if let Some(v) = line.strip_prefix("tick=") {
+        return Ok(v
+            .parse::<u32>()
+            .ok()
+            .filter(|n| *n <= crate::motion::PANEL_MS)
+            .map(Request::Tick)
+            .unwrap_or(Request::Invalid));
+    }
+    let (animate, line) = line
+        .strip_prefix("animate ")
+        .map_or((false, line), |v| (true, v));
     let event = if let Some(v) = line.strip_prefix("--click=") {
         parse_point(v).map(|(x, y)| Event::Click(x, y))
     } else if let Some(v) = line.strip_prefix("--move=") {
@@ -38,7 +51,15 @@ pub fn read_request(reader: &mut impl BufRead) -> io::Result<Request> {
     } else {
         Err("unknown request")
     };
-    Ok(event.map(Request::Event).unwrap_or(Request::Invalid))
+    Ok(event
+        .map(|e| {
+            if animate {
+                Request::Animate(e)
+            } else {
+                Request::Event(e)
+            }
+        })
+        .unwrap_or(Request::Invalid))
 }
 #[cfg(test)]
 mod tests {
@@ -52,6 +73,18 @@ mod tests {
         assert_eq!(
             read_request(&mut &b"--key=super+kp5\r\n"[..]).unwrap(),
             Request::Event(Event::Snap(5))
+        );
+        assert_eq!(
+            read_request(&mut &b"animate --key=super+w\n"[..]).unwrap(),
+            Request::Animate(Event::ToggleWindows)
+        );
+        assert_eq!(
+            read_request(&mut &b"tick=80\n"[..]).unwrap(),
+            Request::Tick(80)
+        );
+        assert_eq!(
+            read_request(&mut &b"tick=241\n"[..]).unwrap(),
+            Request::Invalid
         );
         assert_eq!(read_request(&mut &b"quit\n"[..]).unwrap(), Request::Quit);
         assert_eq!(

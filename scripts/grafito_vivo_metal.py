@@ -18,7 +18,7 @@ import queue
 import re
 import time
 
-SHA="c32a9ce4a6c4b8ba0fab4ed3fbe1b67b3d4cef2a98eb37746426b35c52a30601"
+SHA="4e643d0f542bd8d15d5579f2479cb038a13d2732f53301a0d9eb3ddb81cc08b5"
 W,H=1280,720
 MAX_EVENTS=63
 
@@ -94,7 +94,7 @@ class PipeRenderer:
         args=[str(exe),"--shell","--stream","--stream-pipe",f"--clock={clock}"]
         if not software:args.append("--require-gpu")
         self.software=software;self.responses=queue.Queue(maxsize=2)
-        self.stop=threading.Event();self.hardware=False;self.frames=0
+        self.stop=threading.Event();self.hardware=False;self.frames=0;self.animating=False;self.motion_ms=0
         self.proc=subprocess.Popen(args,cwd=out,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         self.reader=threading.Thread(target=self._read,daemon=True);self.reader.start()
     def _push(self,value):
@@ -117,7 +117,9 @@ class PipeRenderer:
                     if not(self.software or self.hardware):raise RuntimeError("physical GPU not verified")
                     data=self.proc.stdout.read(W*H*3)
                     if len(data)!=W*H*3:raise RuntimeError("truncated RGB packet")
-                    self.frames+=1;self._push(("frame",data))
+                    motion=re.search(r"animating=(true|false) motion_ms=(\d+)",text)
+                    if not motion or int(motion[2])>240:raise RuntimeError("invalid motion header")
+                    self.frames+=1;self._push(("frame",(data,motion[1]=="true",int(motion[2]))))
                 elif text=="GRAFITO_STREAM_IDLE":self._push(("idle",None))
                 elif text=="GRAFITO_STREAM_INVALID":self._push(("error","invalid request"))
                 elif text.startswith("GRAFITO_STREAM_DONE "):break
@@ -127,11 +129,29 @@ class PipeRenderer:
         try:kind,data=self.responses.get(timeout=15)
         except queue.Empty:raise RuntimeError("Vulkan response timeout")
         if kind=="error":raise RuntimeError(data)
+        if kind=="frame":data,self.animating,self.motion_ms=data
         return data
     def request(self,arg):
         if self.proc.poll() is not None:raise RuntimeError("Vulkan stream not running")
         self.proc.stdin.write((arg+"\n").encode("ascii"));self.proc.stdin.flush()
         return self.receive()
+    def animate(self,arg,on_frame):
+        # One request at a time; a slow renderer misses samples rather than
+        # accumulating stale frames. Final sample is always exactly 240 ms.
+        start=time.perf_counter()
+        data=self.request("animate "+arg)
+        while self.animating:
+            if self.stop.is_set():return
+            on_frame(data,False)
+            elapsed=int((time.perf_counter()-start)*1000)
+            target=min(240,max(self.motion_ms+1,((elapsed//16)+1)*16))
+            if elapsed>=240:target=240
+            delay=target/1000-(time.perf_counter()-start)
+            if delay>0:time.sleep(delay)
+            tick=min(240,max(target,int((time.perf_counter()-start)*1000)))
+            data=self.request(f"tick={tick}")
+        on_frame(data,True)
+
     def close(self):
         if self.stop.is_set():return
         self.stop.set()
@@ -169,6 +189,29 @@ def test_stream(exe,out,software):
         print(f"GRAFITO_PIPE_PREVIEW_PASS event_rgb_ms={elapsed:.3f} frames={renderer.frames}",flush=True)
     finally:renderer.close()
 
+def test_animation(exe,out,software):
+    r=PipeRenderer(exe,out,software,clock="19:42")
+    try:
+        initial=r.receive()
+        history=[];t=time.perf_counter()
+        r.animate("--key=super+w",lambda data,final:history.append((data,final,r.motion_ms)))
+        assert 2<=len(history)<=17 and history[-1][1] and history[-1][2]==240
+        assert len({hashlib.sha256(x[0]).digest() for x in history})>=2
+        assert r.request("tick=240") is None
+        elapsed=(time.perf_counter()-t)*1000
+        args=[str(exe),"--shell","--clock=19:42","--key=super+w"]
+        if not software:args.append("--require-gpu")
+        with tempfile.TemporaryDirectory(dir=out) as tmp:
+            subprocess.run(args,cwd=tmp,check=True,capture_output=True,timeout=20)
+            assert history[-1][0]==(pathlib.Path(tmp)/"grafito-desktop.ppm").read_bytes().split(b"\n",3)[3]
+        r.animate("--key=escape",lambda data,final:None)
+        assert r.request("--click=1100,230") is not None # reduced motion
+        history=[]
+        r.animate("--key=super+w",lambda data,final:history.append((data,final)))
+        assert len(history)==1 and history[0][1] and not r.animating
+        print(f"GRAFITO_LIVE_ANIMATION_PASS elapsed_ms={elapsed:.3f} reduced_frames=1")
+    finally:r.close()
+
 def live(exe,out,software):
     import gi
     gi.require_version("Gtk","3.0")
@@ -179,7 +222,8 @@ def live(exe,out,software):
     area=Gtk.DrawingArea();window.add(area)
     area.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.POINTER_MOTION_MASK|Gdk.EventMask.LEAVE_NOTIFY_MASK)
     window.add_events(Gdk.EventMask.KEY_PRESS_MASK)
-    model=Replay();state={"pix":None,"busy":False,"closed":False,"worker":None,"renderer":None}
+    model=Replay();state={"pix":None,"busy":False,"closed":False,"worker":None,"renderer":None,"pending":None}
+    mailbox={"frame":None,"scheduled":False};mail_lock=threading.Lock()
     def draw(widget,ctx):
         w,h=widget.get_allocated_width(),widget.get_allocated_height()
         ctx.set_source_rgb(0.04,0.05,0.07);ctx.paint()
@@ -188,18 +232,30 @@ def live(exe,out,software):
             ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale)
             Gdk.cairo_set_source_pixbuf(ctx,state["pix"],0,0);ctx.paint();ctx.restore()
         return False
-    def done(data,error):
-        try:
-            if state["closed"]:return False
-            if error:
-                window.set_title("Grafito Vivo - ERROR (R para recuperar)")
-                print(error,flush=True)
-            elif data is not None:
-                state["pix"]=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(data),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
-                window.set_title("Grafito Vivo - Vulkan persistente | W: ventanas | KP: acomodar | R: reiniciar")
-                area.queue_draw()
-        finally:state["busy"]=False
+    def drain():
+        with mail_lock:
+            item=mailbox["frame"];mailbox["frame"]=None;mailbox["scheduled"]=False
+        if item is None or state["closed"]:return False
+        data,error,final=item
+        if error:
+            window.set_title("Grafito Vivo - ERROR (R para recuperar)")
+            print(error,flush=True)
+        elif data is not None:
+            state["pix"]=GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(data),GdkPixbuf.Colorspace.RGB,False,8,W,H,W*3)
+            window.set_title("Grafito Vivo - Vulkan persistente | W: ventanas | KP: acomodar | R: reiniciar")
+            area.queue_draw()
+        if final:
+            state["busy"]=False
+            pending=state["pending"];state["pending"]=None
+            if pending is not None:refresh(pending)
         return False
+    def post(data,error=None,final=True):
+        if state["closed"]:return
+        with mail_lock:
+            mailbox["frame"]=(data,error,final)
+            if mailbox["scheduled"]:return
+            mailbox["scheduled"]=True
+        GLib.idle_add(drain)
     def refresh(arg=None,reset=False):
         if state["busy"] or state["closed"]:return
         state["busy"]=True
@@ -210,14 +266,16 @@ def live(exe,out,software):
                 if state["renderer"] is None:
                     state["renderer"]=PipeRenderer(exe,out,software)
                     data=state["renderer"].receive()
-                    if arg is not None:data=state["renderer"].request(arg)
-                else:data=state["renderer"].request(arg) if arg is not None else None
-                if not state["closed"]:GLib.idle_add(done,data,None)
-            except Exception as exc:
-                if not state["closed"]:GLib.idle_add(done,None,str(exc))
+                    if arg is None:post(data);return
+                r=state["renderer"]
+                if arg is None:post(None)
+                elif arg.startswith("--move="):post(r.request(arg))
+                else:r.animate(arg,lambda data,final:post(data,final=final))
+            except Exception as exc:post(None,str(exc))
         thread=threading.Thread(target=worker,daemon=True);state["worker"]=thread;thread.start()
     def act(arg):
-        if not state["busy"]:refresh(arg)
+        if state["busy"]:state["pending"]=arg
+        else:refresh(arg)
     def point(event):
         return coords(event.x,event.y,area.get_allocated_width(),area.get_allocated_height())
     def click(_,e):
@@ -256,6 +314,7 @@ def live(exe,out,software):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--self-test",action="store_true")
+    p.add_argument("--animation-test",action="store_true",help="Verificar transiciones en vivo sin abrir GTK")
     p.add_argument("--stream-test",action="store_true",help="Verificar canal RGB persistente sin abrir GTK")
     p.add_argument("--captura",action="store_true",help="Guardar una imagen sin abrir ventana")
     p.add_argument("--demo",choices=["inicio","maximo","mitades","lleno","gestor"],default="inicio")
@@ -266,10 +325,11 @@ def main():
     if a.self_test:self_test();return
     if platform.system()!="Linux" or os.geteuid()==0:raise SystemExit("Ejecutar en ULTRA como usuario normal")
     root=pathlib.Path(__file__).resolve().parent
-    source=root/"grafito-vivo-vulkan-029"
+    source=root/"grafito-vivo-vulkan-030"
     if hashlib.sha256(source.read_bytes()).hexdigest()!=SHA:raise SystemExit("SHA256 incorrecto")
     with tempfile.TemporaryDirectory(prefix="grafito-vivo-",dir="/tmp") as tmp:
         folder=pathlib.Path(tmp);exe=folder/"grafito-vivo-vulkan";shutil.copyfile(source,exe);exe.chmod(0o700)
+        if a.animation_test:test_animation(exe,folder,a.software);return
         if a.stream_test:test_stream(exe,folder,a.software);return
         if a.captura:
             events={"inicio":[],"maximo":["--key=super+kp5"],"mitades":["--key=super+kp4","--click=539,670","--key=super+kp6"],"lleno":["--click=539,670","--click=639,670","--click=689,670","--click=755,670","--click=469,670"],"gestor":["--click=539,670","--click=639,670","--click=689,670","--click=755,670","--click=469,670","--click=680,362","--key=super+w"]}[a.demo]

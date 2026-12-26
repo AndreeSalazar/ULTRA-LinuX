@@ -197,7 +197,7 @@ fn main() -> Res<()> {
         return Ok(());
     }
     if opts.mode == options::Mode::Version {
-        println!("Grafito Vulkan lab 0.29");
+        println!("Grafito Vulkan lab 0.30");
         return Ok(());
     }
     let mut previous_shell = None;
@@ -229,7 +229,7 @@ fn main() -> Res<()> {
         None
     };
     let mut track = motion::Track::default();
-    let frame = opts.motion_ms.and_then(|ms| {
+    let mut frame = opts.motion_ms.and_then(|ms| {
         let reduced = opts.reduced_motion || shell.as_ref().is_some_and(|s| s.reduced || s.gaming);
         track.start(reduced);
         track.tick(ms)
@@ -615,6 +615,7 @@ fn main() -> Res<()> {
         let mut reallocations = 0usize;
         let mut skipped = 0usize;
         let mut requests = 0usize;
+        let mut live_track = motion::LiveTrack::default();
         let mut input = std::io::stdin().lock();
         let setup_ms = t.elapsed().as_secs_f64() * 1000.;
         if opts.stream {
@@ -806,13 +807,15 @@ fn main() -> Res<()> {
             if !opts.stream {
                 break;
             }
+            let animating = live_track.active();
+            let motion_ms = live_track.elapsed();
             if opts.stream_pipe {
                 let mut out = std::io::stdout().lock();
-                writeln!(out,"GRAFITO_FRAME id={frame_id} path=pipe bytes={} render_ms={:.3} scene_ms={scene_ms:.3} gpu_ms={gpu_ms:.3} readback_ms={readback_ms:.3} capacity={capacity} reallocations={reallocations}",ppm_rgb.len(),frame_start.elapsed().as_secs_f64()*1000.)?;
+                writeln!(out,"GRAFITO_FRAME id={frame_id} path=pipe bytes={} render_ms={:.3} scene_ms={scene_ms:.3} gpu_ms={gpu_ms:.3} readback_ms={readback_ms:.3} capacity={capacity} reallocations={reallocations} animating={animating} motion_ms={motion_ms}",ppm_rgb.len(),frame_start.elapsed().as_secs_f64()*1000.)?;
                 out.write_all(&ppm_rgb)?;
                 out.flush()?;
             } else {
-                println!("GRAFITO_FRAME id={frame_id} path={filename} render_ms={:.3} scene_ms={scene_ms:.3} gpu_ms={gpu_ms:.3} readback_ms={readback_ms:.3} capacity={capacity} reallocations={reallocations}",frame_start.elapsed().as_secs_f64()*1000.);
+                println!("GRAFITO_FRAME id={frame_id} path={filename} render_ms={:.3} scene_ms={scene_ms:.3} gpu_ms={gpu_ms:.3} readback_ms={readback_ms:.3} capacity={capacity} reallocations={reallocations} animating={animating} motion_ms={motion_ms}",frame_start.elapsed().as_secs_f64()*1000.);
                 std::io::stdout().flush()?;
             }
             let state = shell.as_mut().ok_or("stream requires shell")?;
@@ -822,10 +825,30 @@ fn main() -> Res<()> {
                 match stream::read_request(&mut input)? {
                     stream::Request::Quit => break,
                     stream::Request::Invalid => println!("GRAFITO_STREAM_INVALID"),
-                    stream::Request::Event(ev) => {
+                    req @ (stream::Request::Event(_) | stream::Request::Animate(_)) => {
+                        let (ev, animate) = match req {
+                            stream::Request::Animate(ev) => (ev, true),
+                            stream::Request::Event(ev) => (ev, false),
+                            _ => unreachable!(),
+                        };
                         let old = state.clone();
                         if state.dispatch(ev) {
+                            frame = if animate && !matches!(ev, shell_state::Event::Move(..)) {
+                                live_track.start(&old, state)
+                            } else {
+                                live_track.cancel();
+                                None
+                            };
                             previous_shell = Some(old);
+                            changed = true;
+                            break;
+                        }
+                        skipped += 1;
+                        println!("GRAFITO_STREAM_IDLE");
+                    }
+                    stream::Request::Tick(ms) => {
+                        if let Some(next) = live_track.tick(ms) {
+                            frame = next;
                             changed = true;
                             break;
                         }

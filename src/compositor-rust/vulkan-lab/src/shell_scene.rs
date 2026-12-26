@@ -777,6 +777,47 @@ pub fn render_shell_into(
         .filter(|p| p.active == state.active)
         .map(|p| p.layout_view())
         .unwrap_or_default();
+    // Departing windows remain visual during the transition only. They no
+    // longer receive hit tests, and are never part of the final scene.
+    if let Some((f, old_state)) = transition.zip(previous.filter(|p| p.active == state.active)) {
+        let entries = state.window_entries();
+        for (win, r) in &old_view {
+            let status = entries
+                .iter()
+                .find(|(w, _)| w.app == win.app)
+                .map(|(_, status)| *status);
+            if status.is_some() && status != Some(u::WindowStatus::Minimized) {
+                continue;
+            }
+            let start = s.vertices.len();
+            window_frame(
+                s,
+                *r,
+                win.app,
+                accent,
+                if old_state.focused(win.app) && !win.maximized {
+                    1.
+                } else {
+                    0.
+                },
+            );
+            if r.w >= 740 && r.h >= 500 {
+                app_preview(s, *r, win.app, old_state, accent);
+            } else {
+                compact(s, *r, win.app, accent);
+            }
+            let dest = if status == Some(u::WindowStatus::Minimized) {
+                let index = u::APPS.iter().position(|app| *app == win.app).unwrap();
+                u::dock_rect(index)
+            } else {
+                Rect::new(r.x + r.w / 16, r.y + r.h / 16, r.w * 7 / 8, r.h * 7 / 8)
+            };
+            transform_window(&mut s.vertices[start..], *r, Some(dest), 1. - f.opacity);
+            for v in &mut s.vertices[start..] {
+                v.color[3] *= 1. - f.opacity;
+            }
+        }
+    }
     if !visible.is_empty() {
         for (win, r) in visible {
             let start = s.vertices.len();
@@ -852,7 +893,7 @@ pub fn render_shell_into(
                 if state.reduced || state.gaming {
                     0.
                 } else {
-                    motion.map_or(5., |f| f.dock_lift)
+                    transition.map_or(5., |f| f.dock_lift)
                 }
             } else {
                 0.
@@ -904,6 +945,16 @@ pub fn render_shell_into(
         s.rect(dx + 69., dy + 15., 1., 33., c(0x52606b));
         s.rect(dx + 287., dy + 15., 1., 33., c(0x52606b));
     }
+    if let Some((f, old)) = transition.zip(previous.filter(|p| p.active == state.active)) {
+        if old.window_menu && !state.window_menu && !state.full() {
+            let start = s.vertices.len();
+            overview(s, old, accent);
+            for v in &mut s.vertices[start..] {
+                v.pos[1] -= 12. * f.opacity * 2. / H;
+                v.color[3] *= 1. - f.opacity;
+            }
+        }
+    }
     if state.window_menu && !state.full() {
         let start = s.vertices.len();
         overview(s, state, accent);
@@ -940,6 +991,53 @@ mod tests {
         render_shell_into(&mut retained, &state, None, None, "19:31");
         assert_eq!(retained.glyph_stats.misses, 0);
         assert!(same(&retained, &cold));
+    }
+    #[test]
+    fn minimize_and_menu_exit_settle_exactly() {
+        let mut old = Shell::default();
+        old.dispatch(u::Event::TogglePanel);
+        let r = old.rect();
+        let mut state = old.clone();
+        state.dispatch(u::Event::Click(r.x + 40, r.y + 20));
+        assert!(state.window().is_none());
+        let final_scene = build_shell(&state, None, "19:31");
+        let mid = build_shell_transition(
+            &state,
+            Some(&old),
+            Some(crate::motion::sample(80, false)),
+            "19:31",
+        );
+        assert!(mid.vertices.len() > final_scene.vertices.len() && mid.vertices.len() < 300000);
+        assert!(same(
+            &build_shell_transition(
+                &state,
+                Some(&old),
+                Some(crate::motion::sample(240, false)),
+                "19:31"
+            ),
+            &final_scene
+        ));
+        let mut next = old.clone();
+        next.dispatch(u::Event::ToggleWindows);
+        let mut closed = next.clone();
+        closed.dispatch(u::Event::Escape);
+        let final_scene = build_shell(&closed, None, "19:31");
+        let mid = build_shell_transition(
+            &closed,
+            Some(&next),
+            Some(crate::motion::sample(80, false)),
+            "19:31",
+        );
+        assert!(mid.vertices.len() > final_scene.vertices.len());
+        assert!(same(
+            &build_shell_transition(
+                &closed,
+                Some(&next),
+                Some(crate::motion::sample(240, false)),
+                "19:31"
+            ),
+            &final_scene
+        ));
     }
     #[test]
     fn targeted_transition_final_exact_and_reduced() {

@@ -72,9 +72,85 @@ impl Track {
         Some(sample(t, self.reduced))
     }
 }
+/// Client-driven shell animation. No internal ticker, at most 240 ms.
+/// Duplicate/backwards samples are ignored; final state renders with no effect.
+#[derive(Default)]
+pub struct LiveTrack {
+    active: bool,
+    elapsed: u32,
+}
+impl LiveTrack {
+    pub fn active(&self) -> bool {
+        self.active
+    }
+    pub fn elapsed(&self) -> u32 {
+        self.elapsed
+    }
+    pub fn cancel(&mut self) {
+        self.active = false;
+        self.elapsed = 0;
+    }
+    pub fn start(
+        &mut self,
+        before: &crate::shell_state::Shell,
+        after: &crate::shell_state::Shell,
+    ) -> Option<MotionFrame> {
+        self.cancel();
+        if after.reduced || after.gaming {
+            return None;
+        }
+        let geometry = |s: &crate::shell_state::Shell| {
+            s.layout_view()
+                .into_iter()
+                .map(|(w, r)| (w.app, r))
+                .collect::<Vec<_>>()
+        };
+        let focus = |s: &crate::shell_state::Shell| s.window().filter(|w| w.shown).map(|w| w.app);
+        self.active = before.active != after.active
+            || before.panel != after.panel
+            || before.window_menu != after.window_menu
+            || focus(before) != focus(after)
+            || geometry(before) != geometry(after);
+        self.active.then(|| sample(0, false))
+    }
+    pub fn tick(&mut self, elapsed: u32) -> Option<Option<MotionFrame>> {
+        if !self.active || elapsed <= self.elapsed || elapsed > PANEL_MS {
+            return None;
+        }
+        self.elapsed = elapsed;
+        if elapsed == PANEL_MS {
+            self.active = false;
+            return Some(None);
+        }
+        Some(Some(sample(elapsed, false)))
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn live_track_is_bounded_and_reduced() {
+        use crate::shell_state::{Event, Shell};
+        let old = Shell::default();
+        let mut new = old.clone();
+        new.dispatch(Event::ToggleWindows);
+        let mut t = LiveTrack::default();
+        assert!(t.start(&old, &new).is_some() && t.active());
+        assert!(t.tick(0).is_none());
+        assert!(t.tick(80).unwrap().is_some());
+        assert!(t.tick(70).is_none());
+        assert!(t.tick(241).is_none());
+        assert!(t.tick(240).unwrap().is_none());
+        assert!(!t.active() && t.tick(240).is_none());
+        new.reduced = true;
+        assert!(t.start(&old, &new).is_none());
+        new.reduced = false;
+        new.gaming = true;
+        assert!(t.start(&old, &new).is_none());
+        let mut slider = old.clone();
+        slider.volume = 90;
+        assert!(t.start(&old, &slider).is_none());
+    }
     #[test]
     fn bounded_and_idle() {
         let mut t = Track::default();

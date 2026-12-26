@@ -1159,3 +1159,25 @@ Linux ELF SHA256 c32a9ce4a6c4b8ba0fab4ed3fbe1b67b3d4cef2a98eb37746426b35c52a3060
 Comando: python /windows/Users/Salazar/Grafito-METAL/vivo.py --stream-test
 Sin --stream-test abre visor. 0.28 respaldado, A:, EFI, KMS y
 Hyprland intactos. No push.
+
+### Grafito Vivo 0.30: animaciones interactivas reales en el stream
+
+Protocolo animate + tick=1..240, monotono, no bucle permanente.
+El cliente muestrea cada 16 ms y omite cuadros vencidos; el final
+siempre es exacto a 240 ms, sin mas solicitudes. Reduced/game
+aplican un solo cuadro. Minimizacion hacia icono del dock, cierre
+con contraccion, fade del gestor al cerrar. Estado logico definitivo
+no responde al hit test de salida. GTK usa mailbox de un cuadro
+pendiente y un evento pendiente, sin acumular fotogramas.
+
+RTX Windows: minimizar, restaurar y maximizar 16 cuadros cada uno,
+244.020/244.860/244.059ms de evento a ultimo RGB, PPM final identico
+al render frio, reposo sin fotogramas. 35 cuadros incl apertura/cierre
+ del gestor y reduced: 1 pipeline, 2 reservas; reducido = 1 cuadro.
+28/28 Rust tests ambas plataformas, Linux lavapipe cliente de
+animacion PASS (omite muestras cuando GPU software tarda),
+escritorio historico hash exacto. GIF capturado del stream RTX real,
+no mide la presentacion en pantalla ni FPS. GUI fisica pendiente.
+ELF Linux SHA256 4e643d0f542bd8d15d5579f2479cb038a13d2732f53301a0d9eb3ddb81cc08b5.
+Portable vivo.py --animation-test o sin flags para GTK. 0.29 respaldo.
+Sin cambios A:, EFI, KMS, Hyprland ni publicacion.
