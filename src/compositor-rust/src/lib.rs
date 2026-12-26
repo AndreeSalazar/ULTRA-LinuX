@@ -366,6 +366,12 @@ impl Desktop {
     pub fn is_empty(&self) -> bool {
         self.windows.is_empty()
     }
+    pub fn occupied_workspaces(&self)->u16 {
+        self.windows.iter().fold(0,|mask,w|mask|(1u16<<w.workspace.index()))
+    }
+    pub fn active_minimized_count(&self)->usize {
+        self.windows.iter().filter(|w|w.workspace==self.active&&w.minimized).count()
+    }
     pub fn active_window_count(&self) -> usize {
         self.windows
             .iter()
@@ -529,6 +535,11 @@ impl Desktop {
             }
         }
         Ok(())
+    }
+    pub fn toggle_floating(&mut self,id:WindowId,rect:Rect)->Result<(),Error>{
+        let i=self.lookup(id)?;
+        let mode=if matches!(self.windows[i].mode,Mode::Floating(_)){Mode::Tiled}else{Mode::Floating(rect)};
+        self.set_mode(id,mode)
     }
     /// Hide a client without destroying its surface or losing its placement.
     pub fn minimize(&mut self, id: WindowId) -> Result<(), Error> {
@@ -725,7 +736,9 @@ impl Desktop {
                 })?;
             }
         }
+        for pass in 0..2 {
         for w in self.windows.iter().filter(|w| w.workspace == ws && !w.minimized) {
+            if (pass==1)!=(focused==Some(w.id)){continue;}
             if let Mode::Floating(r) = w.mode {
                 let width = r.width.min(output.width);
                 let height = r.height.min(output.height);
@@ -738,6 +751,7 @@ impl Desktop {
                     fullscreen: false,
                 })?;
             }
+        }
         }
         Ok(())
     }

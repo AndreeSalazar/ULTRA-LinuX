@@ -3,7 +3,7 @@
 //! Implicit-sync protocol only: export a read fence and wait before sampling;
 //! the compositor completes its submission before releasing a client buffer.
 use ash::vk;
-use grafito_wayland_lab::native::{AllocatorBuffer,DmaFormat,DmaFourcc,DmaModifier,DmaWindow,Dmabuf,WeakDmabuf,WIDTH,HEIGHT};
+use grafito_wayland_lab::native::{AllocatorBuffer,DmaFormat,DmaFourcc,DmaModifier,DmaWindow,Dmabuf,WeakDmabuf};
 use std::{collections::HashMap,os::fd::{AsRawFd,FromRawFd,IntoRawFd,OwnedFd}};
 use crate::Res;
 const DMA:vk::ExternalMemoryHandleTypeFlags=vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
@@ -168,8 +168,8 @@ pub unsafe fn barriers(dev:&ash::Device,cmd:vk::CommandBuffer,q:u32,draws:&[Draw
 impl DrawClient{
     #[cfg(test)]
     pub fn fixture(set:vk::DescriptorSet)->Self{Self{image:vk::Image::null(),set,origin:(640,0),size:(640,360),clip:(640,0,640,360)}}
-    pub fn bounds(&self,w:u32,h:u32)->Option<(vk::Viewport,vk::Rect2D)>{
-        let sx=w as f32/WIDTH as f32;let sy=h as f32/HEIGHT as f32;
+    pub fn bounds(&self,w:u32,h:u32,logical_w:u32,logical_h:u32)->Option<(vk::Viewport,vk::Rect2D)>{
+        if logical_w==0||logical_h==0{return None;} let sx=w as f32/logical_w as f32;let sy=h as f32/logical_h as f32;
         let (x,y,cw,ch)=self.clip;
         let l=(x as f32*sx).floor().max(0.) as u32;let t=(y as f32*sy).floor().max(0.) as u32;
         let r=(((x+cw) as f32*sx).ceil() as u32).min(w);let b=(((y+ch) as f32*sy).ceil() as u32).min(h);
@@ -188,4 +188,4 @@ mod tests{use super::*;#[test]fn input_bounds(){assert!(valid_size(1920,1080,768
     assert!(b.add_plane(fd,0,0,256));let buffer=b.build().unwrap();
     assert!(dma_fence(&buffer).is_err());
 }
-#[test]fn clip_physical(){let d=DrawClient{image:vk::Image::null(),set:vk::DescriptorSet::null(),origin:(30,54),size:(1220,568),clip:(30,54,1220,568)};let(v,s)=d.bounds(1920,1080).unwrap();assert_eq!(v.x,45.);assert_eq!(s.extent.width,1830);assert_eq!(s.offset.y,81);}}
+#[test]fn clip_physical(){let d=DrawClient{image:vk::Image::null(),set:vk::DescriptorSet::null(),origin:(30,54),size:(1220,568),clip:(30,54,1220,568)};let(v,s)=d.bounds(1920,1080,1280,720).unwrap();assert_eq!(v.x,45.);assert_eq!(s.extent.width,1830);assert_eq!(s.offset.y,81);}}

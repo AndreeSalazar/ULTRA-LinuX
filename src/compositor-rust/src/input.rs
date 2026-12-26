@@ -134,6 +134,44 @@ impl InputRouter {
     }
 }
 
+/// Portable geometry for a compositor-owned move/resize gesture. The OS
+/// adapter owns the button grab and never forwards the captured click.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowDrag {
+    pub id: WindowId,
+    pub button:u16,
+    start:(i32,i32),
+    initial:Rect,
+    left:bool,
+    top:bool,
+}
+impl WindowDrag{
+    pub fn new(id:WindowId,button:u16,start:(i32,i32),rect:Rect)->Option<Self>{
+        if !matches!(button,272|273)||id==0{return None;}
+        let left=i64::from(start.0)<i64::from(rect.x())+i64::from(rect.width()/2);
+        let top=i64::from(start.1)<i64::from(rect.y())+i64::from(rect.height()/2);
+        Some(Self{id,button,start,initial:rect,left,top})
+    }
+    pub fn geometry(self,p:(i32,i32),area:Rect)->Result<Rect,crate::Error>{
+        let dx=i64::from(p.0)-i64::from(self.start.0);
+        let dy=i64::from(p.1)-i64::from(self.start.1);
+        let l=i64::from(area.x());let t=i64::from(area.y());
+        let r=l+i64::from(area.width());let b=t+i64::from(area.height());
+        let w=i64::from(self.initial.width()).min(r-l);let h=i64::from(self.initial.height()).min(b-t);
+        let mut x=i64::from(self.initial.x()).clamp(l,r-w);
+        let mut y=i64::from(self.initial.y()).clamp(t,b-h);
+        if self.button==272 {
+            x=(x+dx).clamp(l,r-w);y=(y+dy).clamp(t,b-h);
+            return Rect::new(x as u32,y as u32,w as u32,h as u32);
+        }
+        let mut right=x+w;let mut bottom=y+h;
+        let minw=160i64.min(w);let minh=100i64.min(h);
+        if self.left{x=(x+dx).clamp(l,right-minw);}else{right=(right+dx).clamp(x+minw,r);}
+        if self.top{y=(y+dy).clamp(t,bottom-minh);}else{bottom=(bottom+dy).clamp(y+minh,b);}
+        Rect::new(x as u32,y as u32,(right-x) as u32,(bottom-y) as u32)
+    }
+}
+
 fn transition(previous: &mut bool, next: bool) -> Result<(), InputError> {
     if *previous == next {
         return Err(InputError::DuplicateTransition);
@@ -306,5 +344,22 @@ mod tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod drag_tests{
+    use super::*;
+    #[test]fn move_and_resize_stay_in_work_area(){
+        let area=Rect::new(30,54,1220,568).unwrap();
+        let orig=Rect::new(100,100,600,400).unwrap();
+        let m=WindowDrag::new(1,272,(200,200),orig).unwrap();
+        assert_eq!(m.geometry((300,250),area).unwrap(),Rect::new(200,150,600,400).unwrap());
+        assert_eq!(m.geometry((i32::MAX,i32::MIN),area).unwrap(),Rect::new(650,54,600,400).unwrap());
+        let d=WindowDrag::new(1,273,(650,450),orig).unwrap();
+        assert_eq!(d.geometry((550,400),area).unwrap(),Rect::new(100,100,500,350).unwrap());
+        assert_eq!(d.geometry((i32::MIN,i32::MIN),area).unwrap(),Rect::new(100,100,160,100).unwrap());
+        let left=WindowDrag::new(1,273,(110,110),orig).unwrap();
+        assert_eq!(left.geometry((210,210),area).unwrap(),Rect::new(200,200,500,300).unwrap());
     }
 }

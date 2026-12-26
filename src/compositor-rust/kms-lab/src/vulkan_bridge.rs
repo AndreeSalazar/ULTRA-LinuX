@@ -602,14 +602,13 @@ pub fn test(
         let mut input = crate::native_input::Live::new();
         if persistent{input.persistent(); input.shell.physical_mode=Some((w as u16,h as u16,mode.vrefresh()));}
         let mut frames = 0u64;
-        let mut tick = std::time::Instant::now();
-        let frame_time=std::time::Duration::from_nanos(1_000_000_000/u64::from(mode.vrefresh().max(1)));
-        println!("GRAFITO_DISPLAY_ACTIVE {} logical=1280x720",crate::mode_label(mode));
+        input.set_display_size(w,h);
+        println!("GRAFITO_DISPLAY_ACTIVE {} client_resolution={}x{} chrome_design=1280x720",crate::mode_label(mode),w,h);
         let mut server = if native_wayland {
             let runtime =
                 std::env::var_os("XDG_RUNTIME_DIR").ok_or("private Wayland runtime missing")?;
             input.capture_events();
-            Some(grafito_wayland_lab::native::NativeSession::new_with_refresh(Path::new(&runtime), (mode.vrefresh()*1000) as i32)?)
+            Some(grafito_wayland_lab::native::NativeSession::new_with_mode(Path::new(&runtime),w,h,(mode.vrefresh()*1000) as i32)?)
         } else {
             None
         };
@@ -617,7 +616,7 @@ pub fn test(
         let mem = unsafe { inst.get_physical_device_memory_properties(physical) };
         let mut overlay = if server.is_some() {
             Some(unsafe {
-                crate::client_overlay::Overlay::new(&owner.0, &mem, first.gpu.pass, w, h)
+                crate::client_overlay::Overlay::new_with_atlas(&owner.0,&mem,first.gpu.pass,w,h,w,h)
             }?)
         } else {
             None
@@ -656,6 +655,7 @@ pub fn test(
         let mut native_generations = 0u64;
         let mut saw_surface = false;
         let mut scene_dirty = true;
+        let mut telemetry=crate::telemetry::Sampler::new();
         crate::direct_present::loop_frames(
             card,
             con,
@@ -699,13 +699,22 @@ pub fn test(
                         // Physical workspace short-cut and chrome agree; input has priority for this event.
                         s.switch(input.shell.active);
                     }
-                    if s.surfaces > 0 {
-                        input.shell.panel = false;
+                    if s.surfaces > 0 {input.shell.panel = false;}
+                    if persistent{
+                        telemetry.poll();
+                        if let Some((glass,accent))=telemetry.appearance{if input.shell.glass!=glass||input.shell.accent!=accent{input.shell.glass=glass;input.shell.accent=accent;scene_dirty=true;}}
+                        let (occupied,total,visible,minimized)=s.workspace_status();
+                        let real=crate::shell_state::RealStatus{occupied,windows:total as u8,visible:visible as u8,minimized:minimized as u8,cpu:telemetry.cpu_percent,ram_mib:telemetry.used_mib};
+                        if input.shell.real_status!=Some(real){input.shell.real_status=Some(real);scene_dirty=true;}
                     }
                 }
-                if let Some(apps)=apps.as_mut(){apps.update(std::mem::take(&mut input.launches));}
+                if let Some(apps)=apps.as_mut(){
+                    let (flags,workspace)=apps.requests();
+                    if let Some(n)=workspace{input.shell.active=n;if let Some(s)=server.as_mut(){s.switch(n);}scene_dirty=true;}
+                    apps.update(std::mem::take(&mut input.launches)|flags);
+                }
                 scene_dirty |= input.take_dirty();
-                if tick.elapsed() < frame_time || !scene_dirty {
+                if !scene_dirty {
                     if persistent&&!scene_dirty{if let Some(s)=server.as_ref(){s.wait_for_activity(inputs)?;}}
                     return Ok(Step::Idle);
                 }
@@ -713,14 +722,13 @@ pub fn test(
                 let texture = overlay
                     .as_mut()
                     .zip(server.as_ref())
-                    .map(|(o, s)| (o, s.atlas(), s.generation));
+                    .map(|(o, s)| (o, s.atlas(), s.atlas_generation));
                 let clients=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){d.borrow_mut().prepare(s.dma_windows())}else{Vec::new()};
                 let retry=server.as_ref().is_some_and(|s|s.dma_windows().len()>clients.len());
                 redraw(back, q, w, h, &input.shell, texture,&clients)?;
 
                 scene_dirty = retry;
                 frames += 1;
-                tick = std::time::Instant::now();
                 waiting_for_flip = server.is_some();
                 pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
                 pending_dma=clients.len();
@@ -728,9 +736,10 @@ pub fn test(
             },
         )?;
         if let Some(s) = server.as_ref() {
-            if !saw_surface {
+            if !persistent&&!saw_surface {
                 return Err("no real wl_shm application reached scanout".into());
             }
+            println!("GRAFITO_SHM_CACHE_STATS rebuilds={} skipped={} texture_generation={}",s.atlas_rebuilds,s.atlas_skips,s.atlas_generation);
             println!("GRAFITO_NATIVE_WAYLAND_PASS frames={frames} commits={native_generations} presented={} copied_client_pixels={} readback=0 dma_presented={dma_presented} scope=actual_wayland",s.presented,s.copied);
         } else {
             println!(
@@ -739,6 +748,7 @@ pub fn test(
         }
         let a=first.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
+        if persistent{println!("GRAFITO_TELEMETRY compositor_pss_kib={:?} system_used_mib={:?} cpu_percent={:?}",telemetry.pss_kib,telemetry.used_mib,telemetry.cpu_percent);}
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
         if let Some(d)=importer.as_ref(){let d=d.borrow();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0",d.imports,d.draws);}
         drop(apps);drop(server);drop(importer);drop(overlay);
@@ -1410,10 +1420,11 @@ fn prisma_native_shader_offscreen() -> Res<()> {
                 server.pump()?;
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            assert!(
-                server.surfaces == 1 && server.copied > 0,
-                "no real client buffer"
-            );
+            assert!(server.surfaces == 1 && server.copied > 0,"no real client buffer");
+            let cached=(server.atlas_generation,server.copied);
+            server.request_frame();assert!(server.pump()?);
+            assert_eq!(cached,(server.atlas_generation,server.copied),"unmodified SHM atlas must be reused");
+            println!("GRAFITO_SHM_CACHE_PASS generation={} copied_pixels={}",cached.0,cached.1);
             Some(server)
         } else {
             None
@@ -1450,7 +1461,7 @@ fn prisma_native_shader_offscreen() -> Res<()> {
             &[],
             &acquire,
         );
-        overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.generation))?;
+        overlay.upload(cmd, atlas, server.as_ref().map_or(1, |s| s.atlas_generation))?;
         record_pattern(&gpu, cmd, w, h, Some(&overlay),&[])?;
         gpu.dev.cmd_pipeline_barrier(
             cmd,
@@ -1580,7 +1591,7 @@ impl Drop for NativeFixture {
 fn native_gtk_editor_input() -> Res<()> {
     use ultra_compositor_core::input::InputEvent as I;
     let mut test = NativeFixture::new()?;
-    let mut server = grafito_wayland_lab::native::NativeSession::new(&test.path)?;
+    let mut server = grafito_wayland_lab::native::NativeSession::new_with_mode(&test.path,1920,1080,75000)?;
     test.spawn("native-editor.py", &[])?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
     while server.surfaces == 0 && std::time::Instant::now() < deadline {
@@ -1595,7 +1606,9 @@ fn native_gtk_editor_input() -> Res<()> {
         "GTK did not map: {}",
         std::fs::read_to_string(test.path.join("client.log")).unwrap_or_default()
     );
-    assert!(server.route(I::Move { x: 300, y: 280 }));
+    assert_eq!(server.atlas().len(),1920*1080*4);
+    println!("GRAFITO_NATIVE_1080P_PASS atlas_bytes={} refresh=75000",server.atlas().len());
+    assert!(server.route(I::Move { x: 450, y: 420 }));
     assert!(server.route(I::Button {
         code: 272,
         pressed: true
@@ -1637,6 +1650,27 @@ fn native_gtk_editor_input() -> Res<()> {
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    // Real GTK gesture and close lifecycle, not just preview geometry.
+    let before=server.focused_rect().ok_or("GTK focus missing")?;
+    assert!(server.route(I::Key{code:125,pressed:true}));
+    assert!(server.route(I::Move{x:1350,y:720}));
+    assert!(server.route(I::Button{code:273,pressed:true}));
+    assert!(server.route(I::Move{x:1125,y:570}));
+    assert!(server.route(I::Button{code:273,pressed:false}));
+    let resized=server.focused_rect().ok_or("resize lost window")?;
+    assert!(resized.width()<before.width()&&resized.height()<before.height(),"real resize {before:?} -> {resized:?}");
+    assert!(server.route(I::Move{x:450,y:300}));
+    assert!(server.route(I::Button{code:272,pressed:true}));
+    assert!(server.route(I::Move{x:525,y:345}));
+    assert!(server.route(I::Button{code:272,pressed:false}));
+    let moved=server.focused_rect().ok_or("move lost window")?;
+    assert!(moved.x()>resized.x()&&moved.y()>resized.y(),"real move {resized:?} -> {moved:?}");
+    assert!(server.route(I::Key{code:16,pressed:true}));assert!(server.route(I::Key{code:16,pressed:false}));
+    assert!(server.route(I::Key{code:125,pressed:false}));
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+    while server.windows>0&&std::time::Instant::now()<deadline{if server.pump()?{server.presented()?;}std::thread::sleep(std::time::Duration::from_millis(10));}
+    assert_eq!(server.windows,0,"Super+Q should close real GTK client");
+    println!("GRAFITO_REAL_GESTURES_PASS resize={}x{} move={},{} close=true",resized.width(),resized.height(),moved.x(),moved.y());
     Ok(())
 }
 #[cfg(test)]

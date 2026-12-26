@@ -105,6 +105,10 @@ struct State {
     input: InputRouter,
     layout: LayoutBuffer,
     shortcuts: Shortcuts,
+    drag:Option<(ultra_compositor_core::input::WindowDrag,ultra_compositor_core::Workspace)>,
+    shm_epoch:u64,
+    output_size:(i32,i32),
+    suppressed_buttons:u8,
     audio: Option<std::sync::mpsc::SyncSender<AudioAction>>,
     compositor: CompositorState,
     shm: ShmState,
@@ -149,7 +153,7 @@ impl State {
             })
     }
     fn route_input(&mut self, event: InputEvent, time: u32) -> bool {
-        let Ok(output) = Rect::new(0, 0, W as u32, H as u32) else {
+        let Ok(output) = Rect::new(0, 0, self.output_size.0 as u32, self.output_size.1 as u32) else {
             return false;
         };
         let Ok(routed) =
@@ -162,6 +166,16 @@ impl State {
         let serial = SERIAL_COUNTER.next_serial();
         match routed.event {
             InputEvent::Move { .. } => {
+                if let Some((drag,space))=self.drag{
+                    if self.policy.active()==space {
+                        if let Some(area)=self.area(){if let Ok(r)=drag.geometry(routed.pointer,area){
+                            if !self.layout.iter().any(|p|p.id==drag.id&&p.rect==r){
+                                if self.policy.set_mode(drag.id,ultra_compositor_core::Mode::Floating(r)).is_ok(){self.reflow();}
+                            }
+                        }}
+                    }
+                    return true;
+                }
                 let Some(pointer) = self.seat.get_pointer() else {
                     return false;
                 };
@@ -181,6 +195,34 @@ impl State {
                 let Some(pointer) = self.seat.get_pointer() else {
                     return false;
                 };
+                if self.drag.is_some_and(|(d,_)|d.button==code)&&!pressed{
+                    self.drag=None;
+                    let focus=self.surface_under(pos);
+                    pointer.motion(self,focus,&MotionEvent{location:pos,serial,time});pointer.frame(self);
+                    return true;
+                }
+                let mask=1u8<<(code-272);
+                if !pressed&&self.suppressed_buttons&mask!=0{self.suppressed_buttons&=!mask;return true;}
+                if self.drag.is_some(){if pressed{self.suppressed_buttons|=mask;}return true;}
+                if pressed&&!pointer.is_grabbed()&&self.shortcuts.super_only()&&matches!(code,272|273){
+                    let actual=self.space.element_under(pos).map(|(w,_)|w.clone());
+                    if let Some(w)=actual{
+                        let id=self.windows.iter().find(|s|s.window==w).map(|s|s.id);
+                        if let Some(id)=id.filter(|id|Some(*id)==routed.target){
+                            if let Some(placement)=self.layout.iter().find(|p|p.id==id&&!p.fullscreen).copied(){
+                                if let Some(drag)=ultra_compositor_core::input::WindowDrag::new(id,code,routed.pointer,placement.rect){
+                                    let _=self.policy.focus(id);
+                                    if self.policy.set_mode(id,ultra_compositor_core::Mode::Floating(placement.rect)).is_ok(){
+                                        self.drag=Some((drag,self.policy.active()));self.reflow();
+                                        if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,KeyboardFocus::for_window(&w),serial);}
+                                        eprintln!("GRAFITO_DRAG_START id={id} button={code}");
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if pressed && !pointer.is_grabbed() {
                     let actual = self.space.element_under(pos).map(|(w, _)| w.clone());
                     if let Some(actual) = actual {
@@ -252,6 +294,23 @@ impl State {
     }
     fn action(&mut self, action: DesktopAction, serial: Serial) -> bool {
         match action {
+            DesktopAction::FocusDirection(dx,dy)=>{
+                let Some(current)=self.policy.focused().and_then(|id|self.layout.iter().find(|p|p.id==id))else{return false;};
+                let center=|r:Rect|(i64::from(r.x())*2+i64::from(r.width()),i64::from(r.y())*2+i64::from(r.height()));
+                let (x,y)=center(current.rect);
+                let target=self.layout.iter().filter(|p|p.id!=current.id).filter_map(|p|{
+                    let(a,b)=center(p.rect);let forward=(a-x)*i64::from(dx)+(b-y)*i64::from(dy);
+                    if forward<=0{return None;}
+                    let cross=((a-x)*i64::from(dy)-(b-y)*i64::from(dx)).abs();
+                    Some((forward+cross*2,p.id))
+                }).min().map(|(_,id)|id);
+                if let Some(id)=target{if self.policy.focus(id).is_ok(){self.reflow();let focus=self.windows.iter().find(|w|w.id==id).and_then(|w|KeyboardFocus::for_window(&w.window));if let Some(kbd)=self.seat.get_keyboard(){kbd.set_focus(self,focus,serial);}}}
+                true
+            }
+            DesktopAction::ToggleFloating=>{
+                if let Some(p)=self.policy.focused().and_then(|id|self.layout.iter().find(|p|p.id==id&&!p.fullscreen)).copied(){let _=self.policy.toggle_floating(p.id,p.rect);self.reflow();}
+                true
+            }
             DesktopAction::Window(command) => match apply_window(&mut self.policy, command) {
                 Ok(WindowEffect::Changed) => {
                     self.reflow();
@@ -307,12 +366,13 @@ impl State {
         }
     }
     fn area(&self) -> Option<Rect> {
-        let full = Rect::new(0, 0, W as u32, H as u32).ok()?;
+        let full = Rect::new(0, 0, self.output_size.0 as u32, self.output_size.1 as u32).ok()?;
         if self.policy.is_fullscreen() {
             return Some(full);
         }
         if self.native_chrome {
-            return Rect::new(30, 54, 1220, 568).ok();
+            let w=self.output_size.0 as u32;let h=self.output_size.1 as u32;
+            return Rect::new(30*w/1280,54*h/720,1220*w/1280,568*h/720).ok();
         }
         if let Some(output) = self.space.outputs().next() {
             let zone = layer_map_for_output(output).non_exclusive_zone();
@@ -346,7 +406,7 @@ impl State {
                 active.saturating_sub(self.layout.len())
             };
             let json=format!("{{\"workspace\":{},\"windows\":{},\"active_windows\":{},\"visible\":{},\"stacked\":{},\"layers\":{},\"width\":{},\"height\":{}}}\n",
-                self.policy.active().number(),self.windows.len(),active,self.layout.len(),stacked,layers,W,H);
+                self.policy.active().number(),self.windows.len(),active,self.layout.len(),stacked,layers,self.output_size.0,self.output_size.1);
             let tmp = path.with_extension("tmp");
             if std::fs::write(&tmp, json)
                 .and_then(|_| std::fs::rename(tmp, path))
@@ -452,6 +512,9 @@ impl CompositorHandler for State {
         let mut root = surface.clone();
         while let Some(parent) = get_parent(&root) {
             root = parent;
+        }
+        if smithay::backend::renderer::utils::with_renderer_surface_state(&root,|s|s.buffer().is_some_and(|b|smithay::wayland::dmabuf::get_dmabuf(b).is_err())).unwrap_or(false){
+            self.shm_epoch=self.shm_epoch.saturating_add(1);
         }
         let out = self.space.outputs().next().cloned();
         if let Some(output) = out {
@@ -863,6 +926,7 @@ pub fn run() -> Result<()> {
         input: InputRouter::default(),
         layout: LayoutBuffer::default(),
         shortcuts: Shortcuts::default(),
+        drag:None,shm_epoch:0,suppressed_buttons:0,output_size:(W,H),
         audio,
         compositor: CompositorState::new::<State>(&dh),
         shm: ShmState::new::<State>(&dh, vec![]),

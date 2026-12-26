@@ -706,7 +706,7 @@ pub fn render_shell_into(
         s.text(
             226.,
             26.,
-            "Ventanas",
+            &state.real_status.map(|r|format!("Ventanas {}",r.windows)).unwrap_or_else(||"Ventanas".into()),
             13.,
             state.window_menu,
             if state.window_menu { accent } else { muted },
@@ -744,7 +744,14 @@ pub fn render_shell_into(
             }
         }
         s.text(335., 26., clock, 14., true, white);
-        if state.stacked_count() > 0 {
+        if let Some(r)=state.real_status{
+            let text=match(r.cpu,r.ram_mib){
+                (Some(cpu),Some(ram))=>format!("{}% · {}M",cpu,ram),
+                (None,Some(ram))=>format!("CPU -- · {}M",ram),
+                _=>"CPU/RAM --".into(),
+            };
+            s.center(833.,24.,&text,10.,true,muted);
+        } else if state.stacked_count() > 0 {
             s.round(780., 7., 106., 26., 7., c(0x483a26));
             s.center(
                 833.,

@@ -122,7 +122,7 @@ pub fn loop_frames(
     pump: &dyn Fn(i32) -> Res<()>,
     step: &mut dyn FnMut(usize) -> Res<Step>,
 ) -> Res<()> {
-    if (!(1000..=60000).contains(&hold_ms) && !(hold_ms == 0 && fbs.len() == 2))
+    if (!(1000..=60000).contains(&hold_ms) && !(hold_ms==0 && fbs.len()==2))
         || !(1..=2).contains(&fbs.len())
         || (fbs.len() == 2 && fbs[0] == fbs[1])
     {
@@ -183,19 +183,22 @@ pub fn loop_frames(
         mode.size().0,
         mode.size().1
     );
-    let deadline = (hold_ms != 0).then(|| Instant::now() + Duration::from_millis(hold_ms));
-    if deadline.is_none() {
-        println!("GRAFITO_SESSION_UNTIMED exit=super_shift_m");
-    }
+    let deadline = (hold_ms!=0).then(||Instant::now()+Duration::from_millis(hold_ms));
+    if deadline.is_none(){println!("GRAFITO_SESSION_UNTIMED exit=super_shift_m");}
     let mut front = 0usize;
     let mut flips = 0usize;
-    while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d| Instant::now() < d) {
-        pump(8)?;
+    let started=Instant::now();let mut last_flip=None;
+    let mut interval_count=0u64;let mut interval_sum_us=0u64;let mut intervals=[0u64;101];let mut idle_gaps=0u64;
+    let period_us=1_000_000/u64::from(mode.vrefresh().max(1));
+    while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d|Instant::now()<d) {
+        // No fixed 8ms sleep before a ready double-buffer frame; blocking
+        // KMS atomic commit is the physical vblank governor. Idle path yields.
+        pump(if fbs.len()==2{0}else{8})?;
         if STOP.load(Ordering::Relaxed) {
             break;
         }
         match step(front)? {
-            Step::Idle => {}
+            Step::Idle => {if fbs.len()==2{pump(1)?;}}
             Step::Stop => break,
             Step::Flip if fbs.len() == 2 => {
                 let back = 1 - front;
@@ -211,12 +214,24 @@ pub fn loop_frames(
                 }
                 front = back;
                 flips += 1;
+                let now=Instant::now();
+                if let Some(previous)=last_flip {
+                    let us=now.duration_since(previous).as_micros().min(u64::MAX as u128) as u64;
+                    if us>3*period_us{idle_gaps+=1;}else{
+                        interval_count+=1;interval_sum_us=interval_sum_us.saturating_add(us);
+                        intervals[(us/1000).min(100) as usize]+=1;
+                    }
+                }
+                last_flip=Some(now);
             }
             Step::Flip => return Err("flip requires two framebuffers".into()),
         }
     }
     if fbs.len() == 2 {
         println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
+        let active_fps=if interval_sum_us>0{1_000_000.0*interval_count as f64/interval_sum_us as f64}else{0.};
+        let percentile=|pct:u64|{let target=(interval_count*pct).div_ceil(100);let mut sum=0;intervals.iter().position(|n|{sum+=*n;sum>=target}).unwrap_or(0)};
+        println!("GRAFITO_FRAME_TIMING measured_hz={} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={}",mode.vrefresh(),interval_count,percentile(50),percentile(95),started.elapsed().as_millis());
     }
     pump(0)?;
     card.atomic_commit(FLAGS | AtomicCommitFlags::TEST_ONLY, saved.restore.clone())?;

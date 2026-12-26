@@ -22,7 +22,14 @@ pub struct NativeSession {
     listener: ListeningSocket,
     started: Instant,
     atlas: Vec<u8>,
+    width:usize,height:usize,
     pub generation: u64,
+    pub atlas_generation:u64,
+    pub atlas_rebuilds:u64,
+    pub atlas_skips:u64,
+    shm_cache:Vec<(WlSurface,Rect,(i32,i32))>,
+    shm_epoch:u64,
+    cached_shm_surfaces:usize,
     pub copied: u64,
     pub presented: u64,
     pub windows: usize,
@@ -32,7 +39,9 @@ pub struct NativeSession {
 }
 impl NativeSession {
     pub fn new(runtime: &Path) -> Result<Self> { Self::new_with_refresh(runtime,60_000) }
-    pub fn new_with_refresh(runtime: &Path, refresh:i32) -> Result<Self> {
+    pub fn new_with_refresh(runtime: &Path, refresh:i32) -> Result<Self> { Self::new_with_mode(runtime,WIDTH as u32,HEIGHT as u32,refresh) }
+    pub fn new_with_mode(runtime:&Path,width:u32,height:u32,refresh:i32)->Result<Self>{
+        if width<640||height<360||width>3840||height>2160{return Err("invalid native display dimensions".into());}
         if !(30_000..=240_000).contains(&refresh){return Err("invalid output refresh".into());}
         let md = std::fs::symlink_metadata(runtime)?;
         // Caller provides a private runtime owned by the actual session uid.
@@ -53,6 +62,7 @@ impl NativeSession {
             input: InputRouter::default(),
             layout: LayoutBuffer::default(),
             shortcuts: Shortcuts::default(),
+            drag:None,shm_epoch:0,suppressed_buttons:0,output_size:(width as i32,height as i32),
             audio: None,
             compositor: CompositorState::new::<State>(&dh),
             shm: ShmState::new::<State>(&dh, vec![]),
@@ -82,7 +92,7 @@ impl NativeSession {
         );
         output.create_global::<State>(&dh);
         let mode = Mode {
-            size: (W, H).into(),
+            size: (width as i32,height as i32).into(),
             refresh,
         };
         output.change_current_state(
@@ -105,8 +115,11 @@ impl NativeSession {
             output,
             listener,
             started: Instant::now(),
-            atlas: vec![0; WIDTH * HEIGHT * 4],
+            atlas: vec![0; width as usize * height as usize * 4],
+            width:width as usize,height:height as usize,
             generation: 0,
+            atlas_generation:0,atlas_rebuilds:0,atlas_skips:0,
+            shm_cache:Vec::new(),shm_epoch:0,cached_shm_surfaces:0,
             copied: 0,
             presented: 0,
             windows: 0,
@@ -157,6 +170,14 @@ impl NativeSession {
             }
         }
     }
+    pub fn focused_rect(&self)->Option<Rect>{
+        let id=self.state.policy.focused()?;
+        self.state.layout.iter().find(|p|p.id==id).map(|p|p.rect)
+    }
+    pub fn request_frame(&mut self){self.state.policy.invalidate_output();}
+    pub fn workspace_status(&self)->(u16,usize,usize,usize){
+        (self.state.policy.occupied_workspaces(),self.state.policy.active_window_count(),self.state.layout.len(),self.state.policy.active_minimized_count())
+    }
     pub fn fullscreen(&self)->bool{self.state.policy.is_fullscreen()}
     pub fn workspace(&self) -> u8 {
         self.state.policy.active().number() - 1
@@ -195,8 +216,8 @@ impl NativeSession {
         }
         self.dirty = false;
         self.generation = self.generation.saturating_add(1);
-        self.atlas.fill(0);
         self.dma_windows.clear();
+        let mut shm=Vec::new();
         self.windows = self.state.windows.len();
         self.surfaces = 0;
         for w in self.state.space.elements() {
@@ -230,7 +251,25 @@ impl NativeSession {
                 self.dma_windows.push(dma);
                 continue;
             }
-            let copied = with_renderer_surface_state(&root, |state| {
+            let supported=with_renderer_surface_state(&root,|state|state.buffer().is_some()&&state.buffer_scale()==1&&state.buffer_transform()==Transform::Normal).unwrap_or(false);
+            if supported{shm.push((root,clip,offset));}
+        }
+        // An accelerated client may commit at display frequency while GTK
+        // windows are unchanged. Reuse their cached pixels/texture instead of
+        // copying and uploading a full 3.5 MiB atlas for every GPU commit.
+        let cache_dirty=shm!=self.shm_cache||(!shm.is_empty()&&self.shm_epoch!=self.state.shm_epoch);
+        if !cache_dirty {
+            self.atlas_skips=self.atlas_skips.saturating_add(1);
+            self.surfaces+=self.cached_shm_surfaces;
+            return Ok(true);
+        }
+        self.shm_epoch=self.state.shm_epoch;
+        self.atlas.fill(0);
+        self.atlas_generation=self.atlas_generation.saturating_add(1);
+        self.atlas_rebuilds=self.atlas_rebuilds.saturating_add(1);
+        self.cached_shm_surfaces=0;
+        for (root,clip,offset) in &shm {
+            let copied = with_renderer_surface_state(root, |state| {
                 let Some(buffer) = state.buffer() else {
                     return 0;
                 };
@@ -274,7 +313,7 @@ impl NativeSession {
                         if dy < clip.y() as i32
                             || dy >= (clip.y() + clip.height()) as i32
                             || dy < 0
-                            || dy >= HEIGHT as i32
+                            || dy >= self.height as i32
                         {
                             continue;
                         }
@@ -290,12 +329,12 @@ impl NativeSession {
                             if dx < clip.x() as i32
                                 || dx >= (clip.x() + clip.width()) as i32
                                 || dx < 0
-                                || dx >= WIDTH as i32
+                                || dx >= self.width as i32
                             {
                                 continue;
                             }
                             let a = if format { src[3] } else { 255 };
-                            let i = (dy as usize * WIDTH + dx as usize) * 4;
+                            let i = (dy as usize * self.width + dx as usize) * 4;
                             let dst = &mut self.atlas[i..i + 4];
                             let inv = 255 - u32::from(a);
                             for (k, v) in [src[2], src[1], src[0]].into_iter().enumerate() {
@@ -313,9 +352,11 @@ impl NativeSession {
             .unwrap_or(0);
             if copied > 0 {
                 self.surfaces += 1;
+                self.cached_shm_surfaces+=1;
                 self.copied = self.copied.saturating_add(copied as u64);
             }
         }
+        self.shm_cache=shm;
         Ok(true)
     }
     // Called only after the compositor's frame is presented (or explicitly in isolated tests).

@@ -10,6 +10,7 @@ pub struct Live {
     pub shell: Shell,
     x: i32,
     y: i32,
+    width:i32,height:i32,
     super_keys: u8,
     shift_keys: u8,
     dirty: bool,
@@ -18,9 +19,10 @@ pub struct Live {
     clock: Instant,
     capture: bool,
     persistent:bool,
-    pub launches:u8,
+    pub launches:u16,
     scroll:(i32,i32),
-    launch_keys:u8,
+    launch_keys:[bool;768],
+    alt_keys:u8,ctrl_keys:u8,
     pub fullscreen:bool,
     events: Vec<ultra_compositor_core::input::InputEvent>,
 }
@@ -32,6 +34,7 @@ impl Live {
             shell,
             x: 640,
             y: 360,
+            width:1280,height:720,
             super_keys: 0,
             shift_keys: 0,
             dirty: true,
@@ -39,9 +42,15 @@ impl Live {
             dropped: [false; 32],
             clock: Instant::now(),
             capture: false,
-            persistent:false,launches:0,scroll:(0,0),launch_keys:0,fullscreen:false,
+            persistent:false,launches:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,
             events: Vec::with_capacity(1024),
         }
+    }
+    pub fn set_display_size(&mut self,w:u32,h:u32){
+        self.width=w as i32;self.height=h as i32;self.x=self.width/2;self.y=self.height/2;self.dirty=true;
+    }
+    fn chrome_pos(&self)->(u16,u16){
+        ((i64::from(self.x)*1280/i64::from(self.width)) as u16,(i64::from(self.y)*720/i64::from(self.height)) as u16)
     }
     pub fn persistent(&mut self){self.persistent=true;self.shell.active=0;self.shell.panel=false;self.dirty=true;}
     pub fn capture_events(&mut self) {
@@ -67,12 +76,19 @@ impl Live {
             }
             return;
         }
-        if self.persistent&&kind==1&&matches!(code,18|28){
-            let bit=if code==18{1}else{2};
-            if value==1&&self.super_keys!=0&&self.shift_keys==0{
-                self.launch_keys|=bit;self.launches|=if code==18{2}else{4};return;
+        if self.persistent&&kind==1&&code<768{
+            let idx=code as usize;
+            let super_only=self.super_keys!=0&&self.shift_keys==0&&self.alt_keys==0&&self.ctrl_keys==0;
+            let flags=if matches!(code,113..=115){match code{113=>2048,114=>1024,_=>512}}
+                else if super_only{match code{18=>2,28=>4,23|25|30=>8,48=>16,49=>1,1=>32,19|50|57=>64,35|59=>128,15=>256,_=>0}}
+                else if code==20&&self.super_keys==0&&self.ctrl_keys!=0&&self.alt_keys!=0&&self.shift_keys==0{4}
+                else if code==60&&self.super_keys==0&&self.alt_keys!=0&&self.ctrl_keys==0&&self.shift_keys==0{64}
+                else if code==1&&self.ctrl_keys!=0&&self.shift_keys!=0&&self.super_keys==0{32}
+                else{0};
+            if flags!=0&&(value==1||(matches!(code,114|115)&&value==2)){
+                self.launch_keys[idx]=true;self.launches|=flags;return;
             }
-            if self.launch_keys&bit!=0 {if value==0{self.launch_keys&=!bit;}return;}
+            if self.launch_keys[idx]{if value==0{self.launch_keys[idx]=false;}return;}
         }
         if self.capture {
             use ultra_compositor_core::input::InputEvent as I;
@@ -99,15 +115,13 @@ impl Live {
             (2, 6) => {self.scroll.0=self.scroll.0.saturating_add(value).clamp(-120,120);}
             (2, 8) => {self.scroll.1=self.scroll.1.saturating_sub(value).clamp(-120,120);}
             (2, 0) => {
-                self.x = self.x.saturating_add(value).clamp(0, 1279);
+                self.x = self.x.saturating_add(value).clamp(0, self.width-1);
             }
             (2, 1) => {
-                self.y = self.y.saturating_add(value).clamp(0, 719);
+                self.y = self.y.saturating_add(value).clamp(0, self.height-1);
             }
             (0, 0) => {
-                self.dirty |= self
-                    .shell
-                    .dispatch(Event::Move(self.x as u16, self.y as u16));
+                let(x,y)=self.chrome_pos(); self.dirty|=self.shell.dispatch(Event::Move(x,y));
             }
             (1, 125 | 126) => {
                 let bit = 1 << (code - 125);
@@ -117,6 +131,8 @@ impl Live {
                     self.super_keys |= bit
                 }
             }
+            (1,56|100)=>{let bit=if code==56{1}else{2};if value==0{self.alt_keys&=!bit}else if value==1{self.alt_keys|=bit}}
+            (1,29|97)=>{let bit=if code==29{1}else{2};if value==0{self.ctrl_keys&=!bit}else if value==1{self.ctrl_keys|=bit}}
             (1, 42 | 54) => {
                 let bit = if code == 42 { 1 } else { 2 };
                 if value == 0 {
@@ -133,13 +149,14 @@ impl Live {
                 self.dirty |= self.shell.dispatch(Event::Workspace((code - 2) as u8))
             }
             (1, 57) if value == 1 && self.super_keys != 0 => {
-                if self.persistent {self.launches|=8;} else {self.dirty |= self.shell.dispatch(Event::TogglePanel)}
+                if self.persistent {self.launches|=64;} else {self.dirty |= self.shell.dispatch(Event::TogglePanel)}
             }
             (1, 272) if value == 1 => {
-                let (x, y) = (self.x as u16, self.y as u16);
+                let (x,y)=self.chrome_pos();
                 if self.persistent {
-                    if self.fullscreen{return;}
-                    if shell_state::dock_rect(0).contains(x,y){self.launches|=1;}
+                    if self.fullscreen||self.super_keys!=0{return;}
+                    if shell_state::dock_rect(0).contains(x,y){self.launches|=64;}
+                    if shell_state::WINDOWS_MENU.contains(x,y){self.launches|=256;return;}
                     if shell_state::dock_rect(2).contains(x,y){self.launches|=2;}
                     if shell_state::dock_rect(1).contains(x,y){self.launches|=4;}
                     if shell_state::dock_rect(3).contains(x,y){self.launches|=16;}
@@ -229,7 +246,7 @@ mod tests {
     fn persistent_exit_and_real_launch(){
         let mut s=Live::new();s.persistent();s.capture_events();
         s.event(0,1,1,1);assert!(!s.exit);assert_eq!(s.shell.active,0);
-        s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.launches,1);
+        s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.launches,64);
         s.event(0,1,125,1);s.event(0,1,42,1);s.event(0,1,50,1);assert!(s.exit);
     }
     #[test]
@@ -244,6 +261,10 @@ mod tests {
         l.event(0,1,125,1);l.event(0,1,28,1);l.event(0,1,28,0);
         assert_eq!(std::mem::take(&mut l.launches),4);
         l.event(0,1,18,1);l.event(0,1,18,0);assert_eq!(std::mem::take(&mut l.launches),2);
+        for (code,expected) in [(48,16),(23,8),(19,64),(15,256),(35,128)]{
+            l.event(0,1,code,1);l.event(0,1,code,0);
+            assert_eq!(std::mem::take(&mut l.launches),expected);
+        }
         l.event(0,2,8,1);l.event(0,2,6,2);assert_eq!(l.take_scroll(),(2,-1));
     }
     #[test]

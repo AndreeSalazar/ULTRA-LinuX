@@ -109,6 +109,11 @@ pub enum Event {
     ToggleWindows,
     Cycle,
 }
+#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
+pub struct RealStatus{
+    pub occupied:u16,pub windows:u8,pub visible:u8,pub minimized:u8,
+    pub cpu:Option<u8>,pub ram_mib:Option<u32>
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shell {
     pub active: u8,
@@ -131,6 +136,7 @@ pub struct Shell {
     pub pointer: Option<(u16, u16)>,
     pub changes: u32,
     pub physical_mode: Option<(u16,u16,u32)>,
+    pub real_status:Option<RealStatus>,
 }
 impl Default for Shell {
     fn default() -> Self {
@@ -164,6 +170,7 @@ impl Default for Shell {
             pointer: None,
             changes: 0,
             physical_mode: None,
+            real_status:None,
         }
     }
 }
@@ -186,7 +193,7 @@ impl Shell {
         self.window().is_some_and(|w| w.shown && w.maximized)
     }
     pub fn occupied(&self, n: usize) -> bool {
-        self.windows[n].iter().any(Option::is_some)
+        self.real_status.map_or_else(||self.windows[n].iter().any(Option::is_some),|r|r.occupied&(1u16<<n)!=0)
     }
     #[cfg(test)]
     pub fn app_open(&self, app: App) -> bool {
@@ -300,6 +307,7 @@ impl Shell {
         self.layout_view().into_iter().map(|(w, _)| w).collect()
     }
     pub fn stacked_count(&self) -> usize {
+        if let Some(s)=self.real_status{return usize::from(s.windows.saturating_sub(s.visible).saturating_sub(s.minimized));}
         if self.full() {
             0
         } else {

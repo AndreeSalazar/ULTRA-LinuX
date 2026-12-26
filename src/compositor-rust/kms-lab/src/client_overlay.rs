@@ -3,8 +3,9 @@
 //! No display readback, no external compositor and no per-frame allocation.
 use crate::Res;
 use ash::vk;
+#[cfg(test)]
 use grafito_wayland_lab::native::{HEIGHT, WIDTH};
-const BYTES: u64 = (WIDTH * HEIGHT * 4) as u64;
+
 pub struct Overlay {
     dev: ash::Device,
     image: vk::Image,
@@ -20,6 +21,7 @@ pub struct Overlay {
     pipeline: vk::Pipeline,
     generation: Option<u64>,
     width:u32,height:u32,
+    atlas_w:u32,atlas_h:u32,bytes:u64,
 }
 impl Drop for Overlay {
     fn drop(&mut self) {
@@ -46,13 +48,17 @@ fn module(dev: &ash::Device, b: &[u8]) -> Res<vk::ShaderModule> {
     }?)
 }
 impl Overlay {
+    #[cfg(test)]
     pub unsafe fn new(
         dev: &ash::Device,
         memory: &vk::PhysicalDeviceMemoryProperties,
         pass: vk::RenderPass,
         w: u32,
         h: u32,
-    ) -> Res<Self> {
+    ) -> Res<Self> { Self::new_with_atlas(dev,memory,pass,w,h,WIDTH as u32,HEIGHT as u32) }
+    pub unsafe fn new_with_atlas(dev:&ash::Device,memory:&vk::PhysicalDeviceMemoryProperties,pass:vk::RenderPass,w:u32,h:u32,atlas_w:u32,atlas_h:u32)->Res<Self>{
+        if atlas_w==0||atlas_h==0||atlas_w>3840||atlas_h>2160{return Err("atlas dimensions".into());}
+        let bytes=u64::from(atlas_w)*u64::from(atlas_h)*4;
         let mut s = Self {
             dev: dev.clone(),
             image: vk::Image::null(),
@@ -67,7 +73,7 @@ impl Overlay {
             layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
             generation: None,
-            width:w,height:h,
+            width:w,height:h,atlas_w,atlas_h,bytes,
         };
         let memory_type = |bits: u32, flags: vk::MemoryPropertyFlags| -> Res<u32> {
             (0..memory.memory_type_count)
@@ -85,8 +91,8 @@ impl Overlay {
                 .image_type(vk::ImageType::TYPE_2D)
                 .format(format)
                 .extent(vk::Extent3D {
-                    width: WIDTH as u32,
-                    height: HEIGHT as u32,
+                    width: atlas_w,
+                    height: atlas_h,
                     depth: 1,
                 })
                 .mip_levels(1)
@@ -128,7 +134,7 @@ impl Overlay {
         )?;
         s.staging = dev.create_buffer(
             &vk::BufferCreateInfo::default()
-                .size(BYTES)
+                .size(bytes)
                 .usage(vk::BufferUsageFlags::TRANSFER_SRC)
                 .sharing_mode(vk::SharingMode::EXCLUSIVE),
             None,
@@ -307,12 +313,12 @@ impl Overlay {
         if self.generation == Some(generation) {
             return Ok(());
         }
-        if pixels.len() as u64 != BYTES {
+        if pixels.len() as u64 != self.bytes {
             return Err("client atlas length".into());
         }
         let ptr =
             self.dev
-                .map_memory(self.staging_memory, 0, BYTES, vk::MemoryMapFlags::empty())?;
+                .map_memory(self.staging_memory, 0, self.bytes, vk::MemoryMapFlags::empty())?;
         std::ptr::copy_nonoverlapping(pixels.as_ptr(), ptr.cast::<u8>(), pixels.len());
         self.dev.unmap_memory(self.staging_memory);
         let initialized = self.generation.is_some();
@@ -354,8 +360,8 @@ impl Overlay {
                     .layer_count(1),
             )
             .image_extent(vk::Extent3D {
-                width: WIDTH as u32,
-                height: HEIGHT as u32,
+                width: self.atlas_w,
+                height: self.atlas_h,
                 depth: 1,
             })];
         self.dev.cmd_copy_buffer_to_image(
@@ -393,7 +399,7 @@ impl Overlay {
     pub unsafe fn record_clients(&self,cmd:vk::CommandBuffer,clients:&[crate::dma_client::DrawClient]){
         self.dev.cmd_bind_pipeline(cmd,vk::PipelineBindPoint::GRAPHICS,self.pipeline);
         for d in clients{
-            if let Some((v,s))=d.bounds(self.width,self.height){
+            if let Some((v,s))=d.bounds(self.width,self.height,self.atlas_w,self.atlas_h){
                 self.dev.cmd_set_viewport(cmd,0,&[v]);self.dev.cmd_set_scissor(cmd,0,&[s]);
                 self.dev.cmd_bind_descriptor_sets(cmd,vk::PipelineBindPoint::GRAPHICS,self.layout,0,&[d.set],&[]);
                 self.dev.cmd_draw(cmd,3,1,0,0);

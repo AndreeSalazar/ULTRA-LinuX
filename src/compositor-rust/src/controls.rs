@@ -82,6 +82,8 @@ pub enum DesktopAction {
     Window(WindowAction),
     Audio(AudioAction),
     OpenAudioPanel,
+    FocusDirection(i8,i8),
+    ToggleFloating,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShortcutDecision {
@@ -113,6 +115,9 @@ impl Default for Shortcuts {
     }
 }
 impl Shortcuts {
+    pub fn super_only(&self)->bool{
+        (self.held[125]||self.held[126])&&!self.held[42]&&!self.held[54]&&!self.held[56]&&!self.held[100]&&!self.held[29]&&!self.held[97]
+    }
     pub fn feed(&mut self, code: u16, pressed: bool) -> ShortcutDecision {
         if code == 0 || code > KEY_MAX {
             return ShortcutDecision::Reject;
@@ -171,6 +176,12 @@ impl Shortcuts {
             15 if alt && !super_key && !ctrl => Some(DesktopAction::Window(WindowAction::Cycle {
                 backward: shift,
             })),
+            105 if super_key&&!alt&&!ctrl&&!shift=>Some(DesktopAction::FocusDirection(-1,0)),
+            106 if super_key&&!alt&&!ctrl&&!shift=>Some(DesktopAction::FocusDirection(1,0)),
+            103 if super_key&&!alt&&!ctrl&&!shift=>Some(DesktopAction::FocusDirection(0,-1)),
+            108 if super_key&&!alt&&!ctrl&&!shift=>Some(DesktopAction::FocusDirection(0,1)),
+            47 if super_key&&ctrl&&!alt&&!shift=>Some(DesktopAction::ToggleFloating),
+            16 if super_key && !alt && !ctrl && !shift => Some(DesktopAction::Window(WindowAction::Close)),
             62 if alt && !super_key && !ctrl && !shift => {
                 Some(DesktopAction::Window(WindowAction::Close))
             }
@@ -369,5 +380,18 @@ mod tests {
             Ok(WindowEffect::CloseClient(2))
         );
         assert_eq!(d.len(), 2); // close request, not killing application.
+    }
+}
+
+#[cfg(test)]
+mod desktop_standard_tests{
+    use super::*;
+    #[test]fn super_q_consumes_both_transitions(){
+        let mut s=Shortcuts::default();
+        assert_eq!(s.feed(16,true),ShortcutDecision::Forward);
+        assert_eq!(s.feed(16,false),ShortcutDecision::Forward);
+        s.feed(125,true);assert!(s.super_only());
+        assert_eq!(s.feed(16,true),ShortcutDecision::Invoke(DesktopAction::Window(WindowAction::Close)));
+        s.feed(125,false);assert_eq!(s.feed(16,false),ShortcutDecision::Consume);
     }
 }

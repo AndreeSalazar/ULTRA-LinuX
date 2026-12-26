@@ -13,6 +13,7 @@ mod gbm_path;
 mod modifier_blob;
 #[allow(unsafe_code)]
 mod native_app;
+mod telemetry;
 #[allow(unsafe_code)]
 mod native_input;
 #[allow(unsafe_code)]
@@ -258,7 +259,7 @@ fn preferred_daily_mode(con:&control::connector::Info,current:control::Mode)->co
             if let Ok(s)=fs::read_to_string(&p){if let Some(mode)=choose_daily_mode(con.modes(),s.trim()){return mode;}}
         }}
     }
-    if daily_mode(current){current}
+    if daily_mode(current){con.modes().iter().copied().filter(|m|daily_mode(*m)&&m.size()==current.size()).max_by_key(|m|m.vrefresh()).unwrap_or(current)}
     else {con.modes().iter().copied().find(|m|daily_mode(*m)&&m.mode_type().contains(control::ModeTypeFlags::PREFERRED)).unwrap_or(current)}
 }
 fn choose_route(
