@@ -57,7 +57,7 @@ case "$profile" in
         card=/dev/dri/card0;;
     *) exit 2;;
 esac
-echo "GRAFITO KMS 0.41.1 | $profile | $card | BOUNDED"
+echo "GRAFITO KMS 0.41.2 | $profile | $card | BOUNDED"
 seatd -u ultra -g ultra -l info 9>&- &
 pid=$!
 runtime=''
@@ -94,7 +94,11 @@ if [[ $profile == qemu ]]; then
     probe --seat-vm-present
     # SIGTERM must unwind the scanout and restore in the same process.
     probe --seat-vm-present 1s
-    probe --seat-vm-flip
+    # D-Bus activation sees the *future* Wayland display; the compositor
+    # itself must never inherit an existing graphics display. Exercise the
+    # same env split with the real guarded compositor entry point.
+    /usr/bin/timeout --preserve-status -k 3s 20s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock WAYLAND_DISPLAY=grafito-live DISPLAY=:99 /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin" --seat-vm-flip "$card" 9>&-
+    echo 'GRAFITO_DBUS_ENV_SPLIT_PASS'
     echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
 else
     runtime=$(mktemp -d /tmp/grafito-live.XXXXXX)
@@ -118,7 +122,7 @@ else
     fi
     client=$(dirname "$bin")/native-editor.py
     [[ -f "$client" && -d "$home" ]] || exit 2
-    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- "$bin")
+    command=(/usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/local/bin:/usr/bin HOME="$home" USER=ultra LOGNAME=ultra LANG=C.UTF-8 LC_TIME=es_PE.UTF-8 TZ=America/Lima XDG_CONFIG_HOME="$home/.config" XDG_CACHE_HOME="$home/.cache" XDG_DATA_HOME="$home/.local/share" XDG_RUNTIME_DIR="$runtime" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Grafito XDG_SESSION_DESKTOP=Grafito WAYLAND_DISPLAY=grafito-live GDK_BACKEND=wayland GRAFITO_CLIENT="$client" LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin")
     if [[ $profile == metal-session ]]; then
         "${command[@]}" --seat-vulkan-session "$card" 9>&-
     else

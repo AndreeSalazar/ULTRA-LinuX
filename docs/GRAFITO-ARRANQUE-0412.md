@@ -1,0 +1,4 @@
+# Grafito 0.41.2 — aislamiento del entorno
+0.41.1 confirmado en METAL: GPU PASS, audio RT 88/200000 PASS, USERNS_SANDBOX_PASS. Arranque abortado por guardia existente de DISPLAY/WAYLAND_DISPLAY; la variable WAYLAND_DISPLAY=grafito-live era para la activación de servicios, no para el compositor.
+Solución: D-Bus conserva ambas variables cuando sea necesario, pero exec del compositor pasa por env -u WAYLAND_DISPLAY -u DISPLAY. No se cambia la guardia Rust. La prueba QEMU pasa ambas variables al daemon y ejecuta el compositor real: ocho flips, restauración y GRAFITO_DBUS_ENV_SPLIT_PASS; cliente GTK y Vulkan software pasan. GPU física y Brave gráfico quedan pendientes de comprobar.
+daily.sh actualizado en A:, daily-0411.sh conserva el original verificado. EROFS/EFI/datos/Hyprland sin modificar.
