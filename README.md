@@ -71,6 +71,61 @@ La conexión continua Vulkan → DMA-BUF → KMS, el control de sesión/VT, las 
 
 ULTRA-LinuX no es BMO-X2-Remastered: comparte ideas de diseño, pero se apoya en Linux y su ecosistema. BMO-X2-R es un proyecto independiente de orquestación de sistemas.
 
+## Independencia de Arch: ULTRA PKG
+
+**Objetivo:** retirar Arch como proveedor de paquetes y taller de construcción, no sustituir Linux, Vulkan, Steam ni reescribir sus bibliotecas. La infraestructura de empaquetado será propia en Rust. Se conservan el init C de ULTRA, Grafito y las aplicaciones upstream.
+
+| Inventario comprobado | Cantidad |
+| :--- | ---: |
+| Paquetes explícitos de la receta general | 98 |
+| Paquetes específicos del perfil NVIDIA PC | 2 |
+| Total explícito PC (sin extras opcionales) | 100 |
+| Paquetes y dependencias del manifiesto histórico del 25 de octubre de 2026 | 562 |
+| Archivos con referencias textuales directas a pacman/Arch | 10 |
+
+No es un porcentaje de código propio ni el inventario actual del EROFS de diciembre.
+
+### Retirada por etapas (pendiente)
+
+- [ ] Motor ULTRA PKG en Rust: catálogo, dependencias, firmas, staging y transacciones, sin alias a pacman.
+- [ ] Constructor propio: recetas upstream fijadas, compilación en entorno aislado y artefactos reproducibles.
+- [ ] Repositorio propio: metadatos firmados, canales estable y experimental, historial y correcciones de seguridad.
+- [ ] Sustituir filesystem, pambase y configuraciones específicas de Arch con contratos equivalentes de ULTRA.
+- [ ] Migrar paquetes por familias: consola, red, audio, gráficos y bibliotecas de 32/64 bits sin cambiar de lenguaje por obligación.
+- [ ] Reconstruir e instalar imagen sin mirrors, paquetes compilados por Arch ni pacman. Verificar QEMU, METAL, juegos y rollback.
+
+<details>
+<summary>Los 100 paquetes explícitos del perfil PC actual</summary>
+
+```text
+filesystem  glibc  bash  coreutils  grep
+sed  less  cage  alacritty  seatd
+systemd  ttf-dejavu  ttf-jetbrains-mono  util-linux  shadow
+perf  hyprland=SERIE  fuzzel  waybar  thunar
+mousepad  dbus  tzdata  chrony  swaybg
+librsvg  nss  alsa-lib  libcups  libxcomposite
+libxdamage  libxrandr  ca-certificates  curl  openssl
+python  iproute2  dhcpcd  ethtool  linux-firmware-realtek
+papirus-icon-theme  otf-font-awesome  mako  libnotify  pipewire
+pipewire-audio  pipewire-alsa  pipewire-pulse  wireplumber  alsa-utils
+pavucontrol  swh-plugins  kmod  steam  umu-launcher
+lib32-libpulse  lib32-alsa-plugins  lib32-libxtst  lib32-libxrandr  gawk
+procps-ng  vulkan-tools  e2fsprogs  mesa-utils  vulkan-validation-layers
+xdg-desktop-portal-gtk  gnome-keyring  libsecret  xdg-utils  desktop-file-utils
+zenity  gvfs  xdg-user-dirs  ristretto  pragha
+obs-studio  xdg-desktop-portal-hyprland  qt6-wayland  pipewire-jack  mangohud=0.8.4-1
+lib32-mangohud=0.8.4-1  rustup  gcc  clang  bubblewrap
+git  pkgconf  grim  slurp  wl-clipboard
+cliphist  python-pillow  python-gobject  gtk3  gtk-layer-shell
+libdbusmenu-gtk3  webkit2gtk-4.1  libxkbcommon-x11  nvidia-utils=$nv_ver  lib32-nvidia-utils=$nv_ver
+```
+
+Los selectores de versión se conservan literalmente. El fondo vivo awww/swww es opcional y el perfil genérico usa alternativas Mesa.
+
+</details>
+
+[Plan detallado, inventario histórico y puntos de retirada](docs/ULTRA-INDEPENDENCIA-ARCH.md).
+
 ## Evidencia y estado
 
 | Unidad | Validación comprobada | Límite |
