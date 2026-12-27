@@ -259,6 +259,13 @@ pub fn test(
         } else {
             None
         };
+        // Only explicit diagnostic opt-in adds two timestamp commands per frame.
+        let timer=if persistent&&super::frame_render::GpuTimer::requested(){
+            match super::frame_render::GpuTimer::new(&owner.0,queues[q as usize].timestamp_valid_bits,props.limits.timestamp_period){
+                Ok(t)=>{println!("GRAFITO_VULKAN_GPU_TIMESTAMPS enabled=true scope=compositor_only");Some(t)}
+                Err(e)=>{eprintln!("GRAFITO_VULKAN_GPU_TIMESTAMPS_UNAVAILABLE {e}");None}
+            }
+        }else{None};
         let own_handles=[first.imported.handle,second.imported.handle];
         let mut preflight_attempts=0u32;let mut preflight_pass=0u32;
         let mut probed_fullscreen=false;
@@ -268,6 +275,8 @@ pub fn test(
         let mut candidate_without_transaction=0u64;
         let mut redraw_wall=crate::direct_present::Timing::default();
         let mut fence_wall=crate::direct_present::Timing::default();
+        let mut gpu_wall=crate::direct_present::Timing::default();let mut gpu_unavailable=0u64;
+        let(mut fence_timeouts,mut fence_seat_services,mut fence_early_timeouts)=(0u64,0u64,0u64);
         // Fixed-size host timing bins only, no per-frame logs or disk writes.
         // Frame phases are recorded for completed non-screenshot draws;
         // retries and blocking idle waits belong to their own populations.
@@ -539,11 +548,17 @@ pub fn test(
                 let draw_begin=std::time::Instant::now();
                 let tx=ownership.begin(1-front).map_err(|e|format!("frame begin: {e:?}"))?;
                 crate::guardian::mark(crate::guardian::Stage::Vulkan);
-                let fence_wait=redraw(back, q, w, h, &input.shell, if input.shell.gaming||opaque_cover{None}else{wallpaper.as_mut()},texture,&clients,opaque_cover,top_texture,capture.as_mut())?;
+                let fence=redraw(back, q, w, h, &input.shell, if input.shell.gaming||opaque_cover{None}else{wallpaper.as_mut()},texture,&clients,opaque_cover,top_texture,capture.as_mut(),pump,timer.as_ref())?;
+                let fence_wait=fence.elapsed;
+                fence_timeouts=fence_timeouts.saturating_add(fence.timeouts);
+                fence_seat_services=fence_seat_services.saturating_add(fence.seat_services);
+                fence_early_timeouts=fence_early_timeouts.saturating_add(fence.early_timeouts);
                 // redraw returns only after this GPU fence succeeded.
                 ownership.gpu_ready(tx).map_err(|e|format!("frame GPU ready: {e:?}"))?;
                 if opaque_cover{hidden_base_skips+=1;}
                 if capture.is_none(){
+                    if let Some(elapsed)=fence.gpu_elapsed{gpu_wall.record(elapsed);}
+                    else if timer.is_some(){gpu_unavailable=gpu_unavailable.saturating_add(1);}
                     let draw_elapsed=draw_begin.elapsed();
                     redraw_wall.record(draw_elapsed);fence_wall.record(fence_wait);
                     dispatch_wall.record(dispatch_elapsed);input_control_wall.record(control_elapsed);
@@ -557,6 +572,8 @@ pub fn test(
                 if persistent&&last_report.elapsed()>=std::time::Duration::from_secs(5){
                     let shm_bytes=server.as_ref().map_or(0,|s|s.copied.saturating_mul(4));
                     println!("GRAFITO_RENDER_WINDOW hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} shm_visible_pixel_bytes={shm_bytes} redraw_wall_mean_us={} fence_wait_mean_us={} dma_readback=0 client_scanout_active=false scope=cumulative_composite_host_timing",redraw_wall.mean_us(),fence_wall.mean_us());
+                    println!("GRAFITO_VULKAN_GPU_WINDOW enabled={} samples={} unavailable={gpu_unavailable} mean_us={} p95_ms={:?} scope=compositor_gpu_commands_excluding_capture",timer.is_some(),gpu_wall.count,gpu_wall.mean_us(),gpu_wall.percentile_ms(95));
+                    println!("GRAFITO_VULKAN_WAIT_WINDOW driver_wait_timeouts={fence_timeouts} seat_services={fence_seat_services} early_timeouts={fence_early_timeouts} scope=cumulative");
                     println!("GRAFITO_SCANOUT_ROUTE mode=composite reason={} candidate_without_transaction={candidate_without_transaction} active=false scope=current_frame",blocker.label());
                     last_report=std::time::Instant::now();
                 }
@@ -586,6 +603,8 @@ pub fn test(
             input_control_wall.mean_us(),input_control_wall.percentile_ms(95),dma_prepare_wall.mean_us(),dma_prepare_wall.percentile_ms(95),
             scene_setup_wall.mean_us(),scene_setup_wall.percentile_ms(95),command_wall.mean_us(),command_wall.percentile_ms(95),
             event_wait_wall.count,event_wait_wall.mean_us(),dma_retry_wall.count,dma_retry_wall.mean_us());
+        println!("GRAFITO_VULKAN_GPU_STATS enabled={} samples={} unavailable={gpu_unavailable} mean_us={} p95_ms={:?} scope=compositor_gpu_commands_excluding_capture",timer.is_some(),gpu_wall.count,gpu_wall.mean_us(),gpu_wall.percentile_ms(95));
+        println!("GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts={fence_timeouts} seat_services={fence_seat_services} early_timeouts={fence_early_timeouts} quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=false");
         println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_bytes);
         if let Some(s) = server.as_ref() {
             if !persistent&&!saw_surface {
