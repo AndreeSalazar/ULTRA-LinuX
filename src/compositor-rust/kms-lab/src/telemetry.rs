@@ -16,11 +16,9 @@ pub fn startup_mark(stage:&str) {
 }
 pub struct Sampler{
     next:Instant,
-    next_pss:Instant,
     cpu:Option<(u64,u64)>,
     pub cpu_percent:Option<u8>,
     pub used_mib:Option<u32>,
-    pub pss_kib:Option<u64>,
     pub appearance:Option<(bool,usize)>,
     pub sensitivity:u16,
 }
@@ -36,8 +34,14 @@ fn kb(text:&str,key:&str)->Option<u64>{
         if k==key {v.split_whitespace().next()?.parse().ok()}else{None}
     })
 }
+/// PSS walks process mappings and can stall on kernel memory accounting.
+/// Never request it from the presentation loop: only explicit diagnostics
+/// or the final session snapshot use it. Equipment has its own on-demand reader.
+pub fn snapshot_pss()->Option<u64>{
+    fs::read_to_string("/proc/self/smaps_rollup").ok().and_then(|s|kb(&s,"Pss"))
+}
 impl Sampler{
-    pub fn new()->Self{Self{next:Instant::now(),next_pss:Instant::now(),cpu:None,cpu_percent:None,used_mib:None,pss_kib:None,appearance:None,sensitivity:150}}
+    pub fn new()->Self{Self{next:Instant::now(),cpu:None,cpu_percent:None,used_mib:None,appearance:None,sensitivity:150}}
     pub fn poll(&mut self)->bool{
         if Instant::now()<self.next{return false;}
         self.next=Instant::now()+Duration::from_secs(2);
@@ -51,9 +55,6 @@ impl Sampler{
             self.cpu=Some((total,idle));
         }else{self.cpu_percent=None;}
         self.used_mib=fs::read_to_string("/proc/meminfo").ok().and_then(|s|Some(kb(&s,"MemTotal")?.saturating_sub(kb(&s,"MemAvailable")?)/1024)).and_then(|x|x.try_into().ok());
-        // smaps_rollup is considerably cheaper than summing every mapping;
-        // sample compositor only, never pretend this includes other clients.
-        if Instant::now()>=self.next_pss{self.next_pss=Instant::now()+Duration::from_secs(10);self.pss_kib=fs::read_to_string("/proc/self/smaps_rollup").ok().and_then(|s|kb(&s,"Pss"));}
         if let Some(home)=std::env::var_os("HOME"){
             let config=std::path::Path::new(&home).join(".config");
             let gain=config.join("grafito-pointer-sensitivity");

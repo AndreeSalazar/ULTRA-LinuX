@@ -29,7 +29,7 @@ pub struct Draw {
     output:(u32,u32),
     edges:(bool,bool),
     key:Option<(Shell,String)>,
-    rebuilds:u64,cursor_updates:u64,upload_bytes:u64,
+    rebuilds:u64,cursor_updates:u64,upload_bytes:u64,hidden_mesh_rounds:u64,
     scene: desktop_scene::Scene,
 }
 impl Drop for Draw {
@@ -98,7 +98,7 @@ impl Draw {
             cursor_theme:crate::cursor::Theme::new(),
             cursor_frame:Default::default(),cursor_pixels:None,uploaded_cursor:None,output:(w,h),
             edges:(false,false),
-            key:None,rebuilds:0,cursor_updates:0,upload_bytes:0,
+            key:None,rebuilds:0,cursor_updates:0,upload_bytes:0,hidden_mesh_rounds:0,
             scene: s,
         };
         me.vertices = dev.create_buffer(
@@ -267,10 +267,23 @@ impl Draw {
     pub fn set_decorations(&mut self,decorations:&[grafito_wayland_lab::native::Decoration]){
         if self.decorations!=decorations{self.decorations=decorations.to_vec();self.decor_changed=true;}
     }
-    pub unsafe fn update(&mut self, shell: &Shell) -> Res<()> {
-        let wall_clock=clock();
-        let key=mesh_key(shell);
-        let rebuild=self.decor_changed||self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
+    pub fn hidden_mesh_rounds(&self)->u64 {self.hidden_mesh_rounds}
+    #[cfg(test)]
+    pub unsafe fn update(&mut self,shell:&Shell)->Res<()>{self.update_for_frame(shell,false)}
+    pub unsafe fn update_for_frame(&mut self, shell:&Shell, opaque_cover:bool)->Res<()> {
+        // A game covering every pixel still needs its software cursor. Do not
+        // rebuild the invisible desktop or allocate its key/time string. Keep
+        // the last uploaded base on this buffer; its key stays stale so the
+        // first exposed desktop frame rebuilds before use.
+        let hidden=opaque_cover && self.decorations.is_empty() && self.edges==(false,false);
+        let (key_time,rebuild)=if hidden {
+            self.hidden_mesh_rounds=self.hidden_mesh_rounds.saturating_add(1);
+            (None,false)
+        }else{
+            let key=mesh_key(shell);let wall_clock=clock();
+            let rebuild=self.decor_changed||self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
+            (Some((key,wall_clock)),rebuild)
+        };
         let cursor_pos=shell.pointer.map(|(x,y)|self.cursor_pixels.unwrap_or(((u64::from(x)*u64::from(self.output.0)/1280) as i32,(u64::from(y)*u64::from(self.output.1)/720) as i32)));
         if !rebuild && self.uploaded_cursor.as_ref().is_some_and(|(pos,frame)|*pos==cursor_pos&&frame==&self.cursor_frame){
             // Existing base and cursor vertices are immutable and this GPU
@@ -278,6 +291,7 @@ impl Draw {
             return Ok(());
         }
         if rebuild {
+            let (key,wall_clock)=key_time.expect("visible mesh key");
             desktop_scene::render_shell_into(&mut self.scene,shell,None,None,&wall_clock);
             self.base_count=self.scene.vertices.len() as u32;
             self.decor_ranges.clear();
@@ -344,7 +358,7 @@ impl Draw {
         }
     }
     pub unsafe fn record_decorations(&self,cmd:vk::CommandBuffer){
-        if self.decor_ranges.is_empty(){return;}
+        if self.decorations.is_empty()||self.decor_ranges.is_empty(){return;}
         self.bind(cmd);
         for ((start,count),visible) in &self.decor_ranges{
             if *count==0{continue;}

@@ -122,7 +122,8 @@ fn exact_geometry(origin:(i32,i32),size:(i32,i32),width:u32,height:u32,
 pub fn scanout_candidate(window:&DmaWindow,width:u32,height:u32)->Option<(u32,u64,u32,u32)>{
     let d=&window.buffer;let size=d.size();let fmt=d.format();
     let clip=(window.clip.x(),window.clip.y(),window.clip.width(),window.clip.height());
-    let visible:Vec<_>=window.visible.iter().map(|x|(x.x(),x.y(),x.width(),x.height())).collect();
+    let [only]=window.visible.as_slice() else{return None};
+    let visible=[(only.x(),only.y(),only.width(),only.height())];
     if !matches!(fmt.code,DmaFourcc::Xrgb8888|DmaFourcc::Xbgr8888)
         ||d.num_planes()!=1||d.y_inverted()||size.w!=width as i32||size.h!=height as i32
         ||!exact_geometry(window.origin,window.size,width,height,clip,&visible){return None}

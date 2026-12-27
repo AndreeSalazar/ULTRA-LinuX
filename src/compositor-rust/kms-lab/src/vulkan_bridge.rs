@@ -751,6 +751,7 @@ pub fn test(
         let mut no_shm_frames=0u64;let mut atlas_uploads=0u64;let mut atlas_bytes=0u64;
         let mut fullscreen_frames=0u64;let mut dma_frames=0u64;
         let mut hidden_base_skips=0u64;
+        let mut candidate_without_transaction=0u64;
         let mut redraw_wall=crate::direct_present::Timing::default();
         let mut fence_wall=crate::direct_present::Timing::default();
         // Fixed-size host timing bins only, no per-frame logs or disk writes.
@@ -962,10 +963,27 @@ pub fn test(
                 // A notification, dialog, alpha format, partial viewport or
                 // scaled client disables the optimisation. Keep the same DRM
                 // presentation, cursor, screenshots and fence ownership path.
-                let opaque_cover=server.as_ref().is_some_and(|s|
-                    s.fullscreen()&&s.surfaces==1&&!show_shm&&s.top_layer_atlas().is_none()&&s.dma_windows().len()==1
-                    &&clients.len()==1&&ready_dma==1&&s.decorations().is_empty()
-                    &&crate::dma_client::scanout_candidate(&s.dma_windows()[0],w,h).is_some());
+                use ultra_compositor_core::render_policy::{Scene,ScanoutBlocker};
+                let cursor=if input.cursor_shell_owned(){Default::default()}else{server.as_ref().map(|s|s.cursor_frame()).unwrap_or_default()};
+                let mut scene=Scene::default();
+                if let Some(s)=server.as_ref(){
+                    let desc=if s.dma_windows().len()==1&&clients.len()==1&&ready_dma==1{
+                        crate::dma_client::scanout_candidate(&s.dma_windows()[0],w,h)
+                    }else{None};
+                    scene=Scene{fullscreen:s.fullscreen(),single_surface:s.surfaces==1,shm:show_shm,
+                        top_layer:s.top_layer_atlas().is_some(),decorations:!s.decorations().is_empty(),
+                        edges:input.edges()!=(false,false),capture:screenshot_pending.is_some(),
+                        software_cursor:!matches!(&cursor,grafito_wayland_lab::native::CursorFrame::Hidden),
+                        exact_opaque_dma:desc.is_some(),
+                        compatible_plane_format:desc.is_some_and(|(fmt,modif,_,_)|pairs.contains(&(fmt,modif)))};
+                }
+                // Edges were always composited even when wallpaper was hidden.
+                // Conservative admission: no skipped mesh unless all shell content is obscured.
+                let opaque_cover=scene.desktop_mesh_hidden();
+                let blocker=scene.blocker();
+                if blocker==ScanoutBlocker::TransactionUnavailable{
+                    candidate_without_transaction=candidate_without_transaction.saturating_add(1);
+                }
                 let top_data=server.as_ref().and_then(|s|s.top_layer_atlas());
                 if let Some((_,_,r))=top_data{
                     if top_overlay.as_ref().is_none_or(|(_,aw,ah)|(*aw,*ah)!=(r.width(),r.height())){
@@ -980,7 +998,7 @@ pub fn test(
                 if let Some(ui)=back.gpu.ui.as_mut(){
                     ui.set_edges(input.edges());
                     ui.set_decorations(server.as_ref().map(|s|s.decorations()).unwrap_or(&[]));
-                    ui.set_cursor(if input.cursor_shell_owned(){Default::default()}else{server.as_ref().map(|s|s.cursor_frame()).unwrap_or_default()},input.position_pixels());
+                    ui.set_cursor(cursor,input.position_pixels());
                 }
                 let mut capture=if let Some(rect)=screenshot_pending.take(){
                     match crate::capture::Capture::new_region(&owner.0,&mem,w,h,c.format,rect){
@@ -1010,6 +1028,7 @@ pub fn test(
                 if persistent&&last_report.elapsed()>=std::time::Duration::from_secs(5){
                     let shm_bytes=server.as_ref().map_or(0,|s|s.copied.saturating_mul(4));
                     println!("GRAFITO_RENDER_WINDOW hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} shm_visible_pixel_bytes={shm_bytes} redraw_wall_mean_us={} fence_wait_mean_us={} dma_readback=0 client_scanout_active=false scope=cumulative_composite_host_timing",redraw_wall.mean_us(),fence_wall.mean_us());
+                    println!("GRAFITO_SCANOUT_ROUTE mode=composite reason={} candidate_without_transaction={candidate_without_transaction} active=false scope=current_frame",blocker.label());
                     last_report=std::time::Instant::now();
                 }
                 if let Some(cap)=capture.as_mut(){
@@ -1050,8 +1069,10 @@ pub fn test(
         }
         let a=first.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
-        if persistent{println!("GRAFITO_TELEMETRY compositor_pss_kib={:?} system_used_mib={:?} cpu_percent={:?}",telemetry.pss_kib,telemetry.used_mib,telemetry.cpu_percent);}
+        if persistent{println!("GRAFITO_TELEMETRY compositor_pss_kib={:?} system_used_mib={:?} cpu_percent={:?}",crate::telemetry::snapshot_pss(),telemetry.used_mib,telemetry.cpu_percent);}
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
+        let hidden_rounds=first.gpu.ui.as_ref().map_or(0,|x|x.hidden_mesh_rounds())+second.gpu.ui.as_ref().map_or(0,|x|x.hidden_mesh_rounds());
+        println!("GRAFITO_HIDDEN_MESH_STATS rounds={hidden_rounds} candidate_without_transaction={candidate_without_transaction} bypass_active=false");
         if let Some(d)=importer.as_ref(){let d=d.borrow();let c=d.cache_stats();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0 live={} referenced_bytes={} peak_live={} peak_referenced_bytes={} pruned={} pruned_bytes={} fence_exports={} fence_reuses={} quarantines={}",d.imports,d.draws,c.live,c.referenced_bytes,c.peak_live,c.peak_referenced_bytes,c.pruned,c.pruned_bytes,d.fence_exports,d.fence_reuses,d.quarantines);}
         drop(apps);drop(server);drop(importer);drop(overlay);
         second.cleanup()?;
@@ -1364,7 +1385,7 @@ fn redraw(
         gpu.ui
             .as_mut()
             .ok_or("live pipeline missing")?
-            .update(shell)?;
+            .update_for_frame(shell,opaque_cover)?;
         gpu.dev.reset_fences(&[gpu.fence])?;
         gpu.dev
             .reset_command_pool(gpu.pool, vk::CommandPoolResetFlags::empty())?;
@@ -1757,6 +1778,24 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         gpu.ui.as_mut().unwrap().update(&shell)?;
         assert_eq!(gpu.ui.as_ref().unwrap().stats(),after,"identical cursor/base must not re-upload");
         println!("GRAFITO_CURSOR_STABLE_PASS uploaded_bytes=0 scope=per_framebuffer");
+        // Real software Vulkan mesh: mutate hidden desktop 100 times; the
+        // cursor is unchanged and no hidden base upload is permitted.
+        let original=shell.clone();
+        let before_hidden=gpu.ui.as_ref().unwrap().stats();
+        for i in 0..100{
+            shell.active=(i%9) as u8;
+            shell.glass=i%2==0;
+            gpu.ui.as_mut().unwrap().update_for_frame(&shell,true)?;
+        }
+        assert_eq!(gpu.ui.as_ref().unwrap().stats(),before_hidden);
+        assert_eq!(gpu.ui.as_ref().unwrap().hidden_mesh_rounds(),100);
+        // Uncover after changing the desktop; stale base must rebuild.
+        shell=original; shell.active=1;
+        gpu.ui.as_mut().unwrap().update_for_frame(&shell,false)?;
+        let restored=gpu.ui.as_ref().unwrap().stats();
+        assert_eq!(restored.0,before_hidden.0+1);
+        assert!(restored.2>before_hidden.2);
+        println!("GRAFITO_HIDDEN_MESH_PASS rounds=100 hidden_upload_bytes=0 restored_rebuilds=1 scope=software_vulkan");
         // Real external Wayland in QEMU or another environment permitting private Unix sockets.
         // Otherwise exercise the exact texture pipeline with a bounded synthetic fixture only.
         let real_test = std::env::var_os("GRAFITO_REAL_CLIENT_TEST").is_some();

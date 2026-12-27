@@ -18,6 +18,7 @@ pub mod input;
 pub mod invoke_wait;
 pub mod frame_transaction;
 pub mod shm_blit;
+pub mod render_policy;
 
 pub const WORKSPACES: usize = 9;
 pub const MAX_WINDOWS: usize = 256;

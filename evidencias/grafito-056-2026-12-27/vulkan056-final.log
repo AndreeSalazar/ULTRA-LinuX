@@ -1,0 +1,48 @@
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> /workspace/scratch/5d7a9f2ad346/grafito056/wayland-lab/src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+warning: associated function `new` is never used
+  --> src/capture.rs:48:12
+   |
+47 | impl Capture {
+   | ------------ associated function in this implementation
+48 |     pub fn new(
+   |            ^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `grafito-kms-lab` (bin "grafito-kms-lab" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/main.rs (target056/debug/build/grafito-kms-lab/4a913280c7a4d574/out/grafito_kms_lab-4a913280c7a4d574)
+
+running 1 test
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+GRAFITO_PRISMA_NATIVE vertices=119235 vertex_bytes=3338580 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+PRISMA_OFFSCREEN_PASS 1920x1080 unique=5818 nonblack=2070102 cyan=19295 opaque=2073600 scope=software_test_only
+GRAFITO_CURSOR_THEME theme=breeze_cursors shape=default pixels=32x32
+PRISMA_REUSE_PASS changed_pixels=990145 pipelines=1 scope=software_test_only
+GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=29736 vertices=1062
+GRAFITO_CURSOR_STABLE_PASS uploaded_bytes=0 scope=per_framebuffer
+GRAFITO_HIDDEN_MESH_PASS rounds=100 hidden_upload_bytes=0 restored_rebuilds=1 scope=software_vulkan
+GRAFITO_WALLPAPER_UPLOAD_PASS uploads=1 staging_released=true cpu_pixels_released=true bytes=8294400
+GRAFITO_SHM_DAMAGE_PASS partial_bytes=884 full_bytes=3686400 exact_pixels=true scope=software_test_only
+GRAFITO_CAPTURE_WINDOW_PASS width=21 height=15 bytes=1260 exact=true scope=software_test_only
+GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true
+GRAFITO_CLIENT_VIEWPORT_PASS scope=software_descriptor_fixture
+GRAFITO_OPAQUE_COVER_PASS pixels=2073600 scope=software_descriptor_fixture
+GRAFITO_OVERLAY_SOFTWARE_PASS fixture_pixels=70924 scope=synthetic_texture_only
+test vulkan_bridge::prisma_native_shader_offscreen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 1.46s
