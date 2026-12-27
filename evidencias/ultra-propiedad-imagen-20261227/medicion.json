@@ -1,0 +1,195 @@
+{
+  "packages": 582,
+  "empty_manifests": 3,
+  "regular_unique_files": 105590,
+  "symlinks": 55386,
+  "logical_bytes": 5481058848,
+  "categories": {
+    "ultra_namespace": {
+      "files": 267,
+      "bytes": 101067080,
+      "percent_bytes": 1.844,
+      "percent_files": 0.253
+    },
+    "other_unclassified": {
+      "files": 4797,
+      "bytes": 148972685,
+      "percent_bytes": 2.718,
+      "percent_files": 4.543
+    },
+    "arch_package_owned": {
+      "files": 98257,
+      "bytes": 4569920173,
+      "percent_bytes": 83.377,
+      "percent_files": 93.055
+    },
+    "external_or_unclassified_apps": {
+      "files": 388,
+      "bytes": 593157927,
+      "percent_bytes": 10.822,
+      "percent_files": 0.367
+    },
+    "linux_kernel_modules_firmware": {
+      "files": 107,
+      "bytes": 40675744,
+      "percent_bytes": 0.742,
+      "percent_files": 0.101
+    },
+    "arch_package_metadata": {
+      "files": 1774,
+      "bytes": 27265239,
+      "percent_bytes": 0.497,
+      "percent_files": 1.68
+    }
+  },
+  "largest_unclassified_groups": [
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/brave",
+      "files": 1,
+      "bytes": 339688768
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/locales",
+      "files": 272,
+      "bytes": 83256501
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "usr/local/libexec",
+      "files": 14,
+      "bytes": 54839185
+    },
+    {
+      "class": "ultra_namespace",
+      "prefix": "usr/local/bin",
+      "files": 61,
+      "bytes": 53637804
+    },
+    {
+      "class": "ultra_namespace",
+      "prefix": "usr/share/ultra",
+      "files": 45,
+      "bytes": 29177381
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/brave_resources.pak",
+      "files": 1,
+      "bytes": 27764619
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/resources.pak",
+      "files": 1,
+      "bytes": 27746810
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "usr/local/bin",
+      "files": 2,
+      "bytes": 25880727
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/lib/heronite-tools",
+      "files": 3,
+      "bytes": 15770642
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/locale",
+      "files": 652,
+      "bytes": 15276088
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/lib/udev",
+      "files": 172,
+      "bytes": 14246118
+    },
+    {
+      "class": "ultra_namespace",
+      "prefix": "usr/local/libexec",
+      "files": 41,
+      "bytes": 13103746
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/chrome-management-service",
+      "files": 1,
+      "bytes": 10950720
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/doc",
+      "files": 696,
+      "bytes": 10717188
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/icudtl.dat",
+      "files": 1,
+      "bytes": 10686384
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/icons",
+      "files": 68,
+      "bytes": 10066358
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/bin/alacritty",
+      "files": 1,
+      "bytes": 8630080
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/lib/gstreamer-1.0",
+      "files": 81,
+      "bytes": 7935896
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/gir-1.0",
+      "files": 6,
+      "bytes": 5507196
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/discord",
+      "files": 2,
+      "bytes": 4739421
+    },
+    {
+      "class": "external_or_unclassified_apps",
+      "prefix": "opt/brave/libvk_swiftshader.so",
+      "files": 1,
+      "bytes": 4582632
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/gtk-doc",
+      "files": 121,
+      "bytes": 3850507
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/share/mime",
+      "files": 1069,
+      "bytes": 3511210
+    },
+    {
+      "class": "other_unclassified",
+      "prefix": "usr/lib/libvpx.so.12.1.0",
+      "files": 1,
+      "bytes": 3323984
+    }
+  ],
+  "image_sha256": "3b2d90ea6e203f072ea26c2813814c91c278986f535329de26988cce48b0196d",
+  "image_compressed_bytes": 2960867328,
+  "scope": "EROFS logical size of unique regular inodes; symlinks counted separately; excludes EFI, personal data and host disks",
+  "arch_package_plus_metadata_percent_bytes": 83.874
+}
