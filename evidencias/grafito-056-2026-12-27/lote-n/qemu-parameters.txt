@@ -1,0 +1,1 @@
+Debian 6.12.117, QEMU TCG q35 virtio-vga, 2 vCPU 1024 MiB, isolated initramfs, no NIC, no disks, seatd UID1000 capabilities zero. Wire fixture is SHM, simulated output transactions; KMS tested independently.

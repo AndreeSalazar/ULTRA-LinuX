@@ -44,7 +44,7 @@ def req(sock, obj, op, args=b"", fd=None):
         n = sock.sendmsg([data], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
         sock.sendall(data[n:])
 
-def frame_lease_probe(sock, out, initial_color, check_release):
+def frame_lease_probe(sock, out, initial_color, check_release, mailbox=False, supersede=False):
     """Two real commits while the first transaction awaits confirmation."""
     w,h=200,160
     size=w*h*4
@@ -57,6 +57,7 @@ def frame_lease_probe(sock, out, initial_color, check_release):
         if obj==1 and op==1:deleted.add(struct.unpack("=I",b)[0])
         if obj==6 and op==0:req(sock,6,3,b)
         if obj==8 and op==0:req(sock,8,4,b)
+        if supersede and (obj,op)==(14,0):assert (12,0) in seen,"new callback before old callback"
         if (obj,op) in [(11,0),(12,0),(14,0),(15,0),(16,0),(17,0),(18,0)]:
             if (obj,op) in seen:raise AssertionError("callback/release duplicated")
             seen.add((obj,op))
@@ -85,8 +86,22 @@ def frame_lease_probe(sock, out, initial_color, check_release):
         req(sock,1,0,u(15))
         wait_until(lambda:(15,0) in seen,forbidden)
         marker("lease-committed")
+        if supersede:
+            wait_until(lambda:(12,0) in seen and (14,0) in seen and (11,0) in seen)
+            marker(out)
+            req(sock,11,0);req(sock,13,0);req(sock,10,1)
+            return
         wait_until(lambda:(12,0) in seen and (not check_release or (11,0) in seen),[(14,0)])
         marker("lease-first-done")
+        if mailbox:
+            wait_until(lambda:os.path.exists("lease-third"),[(14,0)])
+            req(sock,7,3,u(16));req(sock,7,6);req(sock,1,0,u(17))
+            wait_until(lambda:(17,0) in seen,[(14,0),(16,0)])
+            marker("lease-third-committed")
+            wait_until(lambda:(14,0) in seen and (16,0) in seen)
+            marker(out)
+            req(sock,11,0);req(sock,13,0);req(sock,10,1)
+            return
         wait_until(lambda:(14,0) in seen)
         marker("lease-second-done")
         wait_until(lambda:os.path.exists("lease-third"))
@@ -107,7 +122,7 @@ def main():
     color = int(sys.argv[1], 16)
     out = sys.argv[2]
     decorate=len(sys.argv)>3 and sys.argv[3]=="decorate"
-    lease_mode=len(sys.argv)>3 and sys.argv[3] in ("lease","callback-only")
+    lease_mode=len(sys.argv)>3 and sys.argv[3] in ("lease","callback-only","mailbox","supersede")
     manager_id,deco_id=10,11
     pool_id,buffer_id,frame_id=(12,13,14) if decorate else (10,11,12)
     socket_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("WAYLAND_DISPLAY","grafito-lab"))
@@ -156,7 +171,7 @@ def main():
         if decorate:
             assert decorated,"expected server-side decoration configure"
         if lease_mode:
-            frame_lease_probe(sock,out,color,sys.argv[3]=="lease")
+            frame_lease_probe(sock,out,color,sys.argv[3] in ("lease","mailbox","supersede"),sys.argv[3]=="mailbox",sys.argv[3]=="supersede")
             return
         w,h=200,160
         fd=os.memfd_create("grafito-probe",os.MFD_CLOEXEC)

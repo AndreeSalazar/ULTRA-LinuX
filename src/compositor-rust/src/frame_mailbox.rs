@@ -5,6 +5,7 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Ticket { epoch:u64, serial:u64, slot:usize }
 impl Ticket {
+    pub const fn epoch(self)->u64 {self.epoch}
     pub const fn slot(self)->usize {self.slot}
     pub const fn serial(self)->u64 {self.serial}
 }
