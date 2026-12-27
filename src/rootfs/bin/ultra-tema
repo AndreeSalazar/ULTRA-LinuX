@@ -35,13 +35,40 @@ def migrate_visual(config,backup):
     state.update(fondo='grafito',acento='hielo',borde='quieto',desenfoque='no',letra='clasica',esquinas='suaves')
     atomic(target,(json.dumps(state,ensure_ascii=False)+'\n').encode('utf-8'))
 
+def migrate_esmeralda(config):
+    """One requested Hyprland-only migration; preserve nonvisual choices."""
+    backup=config/'ultra'/'tema-respaldo-esmeralda-r1'
+    if backup.resolve()!=backup: raise ValueError('respaldo visual redirigido')
+    backup.mkdir(parents=True,exist_ok=True,mode=0o700)
+    marker=backup/'aplicado.json'
+    if marker.exists(): return
+    target=config/'ultra/personal.json'
+    if target.resolve()!=target: raise ValueError('perfil visual redirigido')
+    state={}
+    raw=None
+    if target.exists():
+        if target.stat().st_uid!=os.getuid(): raise ValueError('perfil visual ajeno')
+        with target.open('rb') as f: raw=f.read(65537)
+        if len(raw)>65536: raise ValueError('perfil visual demasiado grande')
+        state=json.loads(raw)
+        if not isinstance(state,dict): raise ValueError('perfil visual no valido')
+        old=backup/'personal.json.bak'
+        if not old.exists(): atomic(old,raw)
+    state.update(acento='esmeralda',fondo='esmeralda',borde='quieto',desenfoque='no')
+    nuevo=(json.dumps(state,ensure_ascii=False)+'\n').encode()
+    if raw!=nuevo: atomic(target,nuevo)
+    atomic(marker,b'{"version":"esmeralda-r1"}\n')
+
+
 def apply():
     if os.geteuid()!=1000: raise ValueError('se requiere usuario ultra')
     config=HOME/'.config'; backup=config/'ultra'/('tema-respaldo-'+VERSION)
     if config.resolve()!=config or backup.resolve()!=backup: raise ValueError('configuracion redirigida')
     backup.mkdir(parents=True,exist_ok=True,mode=0o700)
     marker=backup/'aplicado.json'
-    if marker.exists(): return
+    if marker.exists():
+        migrate_esmeralda(config)
+        return
     saved=[]
     for relative,source in FILES.items():
         target=config/relative
@@ -55,6 +82,7 @@ def apply():
         atomic(target,(Path('/etc/ultra')/source).read_bytes()); saved.append(relative)
     migrate_visual(config,backup)
     atomic(marker,(json.dumps(dict(version=VERSION,files=saved))+'\n').encode())
+    migrate_esmeralda(config)
 
 if __name__=='__main__':
     try: apply()

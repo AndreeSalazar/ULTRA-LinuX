@@ -30,10 +30,10 @@ CREAR_FONDO = Path('/usr/local/libexec/ultra-crear-fondo')
 # Colores del tema base que se sustituyen por el acento elegido.
 BASE, CLARO, OSCURO, BRILLO = '#5ad8ff', '#bff3ff', '#2b9fd0', 'rgba(90, 216, 255,'
 ACENTOS = {'hielo': '#5ad8ff', 'amarillo': '#fcee0a', 'cyan': '#00f0ff', 'rojo': '#ff2a4f',
-           'verde': '#3dff9a', 'violeta': '#c03bff', 'coral': '#ff7a90', 'blanco': '#ece9dc'}
+           'verde': '#3dff9a', 'esmeralda': '#58f5a4', 'violeta': '#c03bff', 'coral': '#ff7a90', 'blanco': '#ece9dc'}
 OPCIONES = {
     'acento': list(ACENTOS) + ['propio'],
-    'fondo': ['grafito', 'neon', 'ciudad-cyan', 'ciudad-violeta', 'ciudad-verde', 'demonio', 'vivo', 'vivo-demonio', 'ciudad-3d', 'auto', 'nucleo', 'imagen', 'imagen-viva', 'liso'],
+    'fondo': ['grafito', 'esmeralda', 'neon', 'ciudad-cyan', 'ciudad-violeta', 'ciudad-verde', 'demonio', 'vivo', 'vivo-demonio', 'ciudad-3d', 'auto', 'nucleo', 'imagen', 'imagen-viva', 'liso'],
     'efectos': ['vivos', 'reducidos'],
     'borde': ['gira', 'quieto'],
     'huecos': ['compacto', 'normal', 'amplio'],
@@ -67,6 +67,8 @@ TITULOS = dict(acento='Acento', fondo='Fondo', efectos='Efectos', borde='Borde d
 # Perfiles de un toque: se parte del defecto y se cambian solo estas claves.
 PERFILES = {
     'grafito': {},
+    'esmeralda': dict(acento='esmeralda', fondo='esmeralda', borde='quieto', desenfoque='no',
+                      tarjetas='ocultas', inactivas='100', esquinas='suaves'),
     'neon-hielo': dict(fondo='neon', letra='neon', sonidos='si', tarjetas='visibles', desenfoque='ligero'),
     'neon-cyan': dict(acento='cyan', fondo='ciudad-cyan', efectos='reducidos', borde='quieto'),
     'neon-violeta': dict(acento='violeta', fondo='ciudad-violeta', efectos='reducidos', borde='quieto'),
@@ -217,6 +219,23 @@ def recolorear(texto, acento):
     for viejo, nuevo in ((BASE, acento), (CLARO, claro), (OSCURO, oscuro), (BRILLO, f'rgba({r}, {g}, {b},'),
                          (BASE[1:] + 'ff', acento[1:] + 'ff'), (BASE[1:].upper(), acento[1:])):
         texto = texto.replace(viejo, nuevo)
+    if acento == ACENTOS['esmeralda']:
+        # Muted jade surfaces. Preserve semantic amber focus and red warnings.
+        tonos = {
+            '353b48':'27433a', '494259':'285444', '414855':'365b4c',
+            '191c24':'101d19', '222b39':'172d25', '343e4c':'2c4b3d',
+            '223d47':'1c4232', '20232b':'15241f', '323743':'2a4237',
+            'a5cfe3':'a7d5bd', 'c7b5ed':'a5c9b7', '3d4350':'2d4b3e',
+            '22262f':'182822', '303640':'284236', '243642':'1c4935',
+            '253a46':'204b37', '242b36':'1d3027', '283440':'1b382b',
+            '314655':'2c5944', '202933':'19362a', '1c2a32':'173328',
+            'b7dce8':'b0dec6', '232a31':'1b3127',
+        }
+        for viejo,nuevo in tonos.items():
+            texto = re.sub(r'(?<![0-9a-fA-F])'+viejo+r'(?![0-9a-fA-F])',nuevo,texto)
+            texto = texto.replace(viejo+'ff',nuevo+'ff')
+        texto = texto.replace('rgba(16, 18, 23, .99)', 'rgba(10, 19, 16, .99)')
+        texto = texto.replace('rgba(17, 20, 26, .99)', 'rgba(12, 22, 18, .99)')
     return texto
 
 
@@ -247,6 +266,13 @@ def generar(estado, cambios=None):
         # Efectos reducidos: la barra queda quieta; solo parpadean las alertas.
         if estado['efectos'] == 'reducidos': linea = re.sub(r' animation: (latido|aura|linea|dock-[a-z]+) [^;]*;', '', linea)
         lineas.append(linea)
+    if estado['acento'] == 'esmeralda':
+        lineas += [
+            '#custom-apps { letter-spacing: 1px; color: #58f5a4; }',
+            '#clock { color: #d2f1df; }',
+            '#custom-avisos { color: #a7d5bd; }',
+            '#custom-super { background: #18382a; border-color: #34624b; }',
+        ]
     emitir(TEMA / 'waybar.css', '\n'.join(lineas) + '\n')
     barras = json.loads(recolorear((ETC / 'waybar.jsonc').read_text(encoding='utf-8'), acento))
     hud = next(b for b in barras if b.get('name') == 'hud')
@@ -278,6 +304,8 @@ def generar(estado, cambios=None):
         emitir(TEMA / 'eww/eww.yuck', (ETC / 'eww.yuck').read_text(encoding='utf-8'))
     emitir(TEMA / 'fuzzel.ini', recolorear((ETC / 'fuzzel.ini').read_text(encoding='utf-8'), acento)
              .replace('font=JetBrains Mono:size=12', f'font={lanzador_familia}:size=12'))
+    if (ETC / 'centro.css').is_file():
+        emitir(TEMA / 'centro.css', recolorear((ETC/'centro.css').read_text(encoding='utf-8'), acento))
     rutas = dict(WAYBAR_CSS=TEMA / 'waybar.css', WAYBAR_JSON=TEMA / 'waybar.jsonc', MAKO_CONF=TEMA / 'mako.conf',
                  FUZZEL_INI=TEMA / 'fuzzel.ini')
     rutas.update(rutas_fondo(estado))
@@ -291,11 +319,39 @@ def fondo_efectivo(estado, hora=None):
     return 'neon' if hora in DIA else 'demonio'
 
 
+def fondo_esmeralda():
+    return """<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<title>ULTRA / Onix Esmeralda</title>
+<defs>
+ <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07100d"/><stop offset=".55" stop-color="#101b17"/><stop offset="1" stop-color="#050907"/></linearGradient>
+ <radialGradient id="luz"><stop stop-color="#2b654b" stop-opacity=".6"/><stop offset="1" stop-color="#07100d" stop-opacity="0"/></radialGradient>
+ <linearGradient id="banda" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d1b15"/><stop offset=".55" stop-color="#294a39"/><stop offset=".81" stop-color="#12281d"/><stop offset="1" stop-color="#060c09"/></linearGradient>
+ <linearGradient id="filo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#28543d" stop-opacity=".1"/><stop offset=".55" stop-color="#79ffba" stop-opacity=".72"/><stop offset="1" stop-color="#246041" stop-opacity=".17"/></linearGradient>
+ <pattern id="grano" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1H5" stroke="#c3ffe0" stroke-opacity=".019"/></pattern>
+</defs>
+<rect width="1920" height="1080" fill="url(#base)"/>
+<ellipse cx="1300" cy="480" rx="940" ry="610" fill="url(#luz)"/>
+<path d="M860 -160 C1500 30 1670 240 1430 585 C1240 860 540 969 280 1250 H540 C780 1030 1500 970 1680 616 C1860 260 1650 10 1100 -160 Z" fill="#0a130e"/>
+<path d="M990 -160 C1480 46 1570 245 1370 553 C1160 880 545 952 310 1240 L385 1240 C650 1010 1250 943 1455 584 C1650 232 1550 38 1080 -160 Z" fill="url(#banda)"/>
+<path d="M990 -160 C1480 46 1570 245 1370 553 C1160 880 545 952 310 1240" stroke="url(#filo)" stroke-width="2.5" fill="none"/>
+<path d="M1450 -180 C1948 82 1940 389 1750 681 C1590 932 1420 980 1240 1140" stroke="#244535" stroke-width="72" stroke-opacity=".24" fill="none"/>
+<path d="M1450 -180 C1948 82 1940 389 1750 681 C1590 932 1420 980 1240 1140" stroke="#55ef9a" stroke-opacity=".22" fill="none"/>
+<path d="M-70 784 C260 720 580 770 814 654" stroke="#2b5741" stroke-opacity=".21" fill="none"/>
+<rect width="1920" height="1080" fill="url(#grano)"/>
+<g transform="translate(110 865)" font-family="DejaVu Sans, sans-serif">
+ <path d="M0 0h38v4H0z" fill="#58f5a4"/><text x="0" y="40" fill="#d6eee0" font-size="30" font-weight="700" letter-spacing="7">ULTRA</text>
+ <text x="2" y="65" fill="#719c86" font-size="11" letter-spacing="4">HYPRLAND / ESMERALDA</text>
+</g></svg>"""
+
+
 def rutas_fondo(estado, hora=None):
     acento = color_acento(estado)
     fondo = fondo_efectivo(estado, hora)
     base = ETC / 'wallpaper.png'
     rutas = dict(FONDO=base if base.is_file() else ETC / 'wallpaper.svg', FONDO_MODO='fill')
+    if fondo == 'esmeralda':
+        rutas['FONDO'] = fondo_png(fondo_esmeralda())
+        return rutas
     if fondo == 'grafito':
         grafito=ETC/'wallpaper-grafito.png'
         rutas['FONDO']=grafito if grafito.is_file() else rutas['FONDO']
@@ -362,6 +418,7 @@ def rutas_sesion():
     """Lineas CLAVE=valor para ultra-iniciar-escritorio; vacio si no hay personalizacion."""
     estado, existe = leer_estado()
     if not existe: return {}
+    terminal_acento(color_acento(estado))
     return generar(estado)
 
 
@@ -484,7 +541,7 @@ def aplicar(estado, reiniciar=True, anterior=None):
 
 
 def restablecer():
-    for nombre in ('waybar.css', 'waybar.jsonc', 'mako.conf', 'fuzzel.ini', 'fondo.svg', 'fondo.png', 'fondo.png.sha256', 'eww/eww.yuck', 'eww/eww.scss'):
+    for nombre in ('waybar.css', 'waybar.jsonc', 'mako.conf', 'fuzzel.ini', 'centro.css', 'fondo.svg', 'fondo.png', 'fondo.png.sha256', 'eww/eww.yuck', 'eww/eww.scss'):
         try: (TEMA / nombre).unlink()
         except FileNotFoundError: pass
     try: ESTADO.unlink()

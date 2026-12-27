@@ -97,8 +97,17 @@ def main():
     if not Gtk.init_check()[0]: fallback(page)
     css=Gtk.CssProvider()
     style=Path('/etc/ultra/centro.css').read_text()
+    hyprland=os.environ.get('XDG_CURRENT_DESKTOP','').lower() == 'hyprland'
+    # Hyprland's generated palette must not leak into frozen Grafito.
+    if hyprland:
+        try:
+            custom=Path.home()/'.config/ultra/tema-personal/centro.css'
+            if custom.is_file() and not custom.is_symlink() and custom.stat().st_size <= 65536:
+                style=custom.read_text(encoding='utf-8')
+        except (OSError,ValueError): pass
     try:
-        accent=subprocess.run(['ultra-personalizar','acento'],capture_output=True,text=True,timeout=1).stdout.strip()
+        accent=(subprocess.run(['ultra-personalizar','acento'],capture_output=True,text=True,timeout=1).stdout.strip()
+                if hyprland else '')
         if len(accent)==8 and all(c in '0123456789abcdefABCDEF' for c in accent):
             style=style.replace('#5ad8ff','#'+accent[:6])
     except (OSError,subprocess.SubprocessError): pass
@@ -113,7 +122,7 @@ def main():
             self.connect('destroy',Gtk.main_quit)
             self.connect('key-press-event',self.keys)
             header=Gtk.HeaderBar(); header.set_show_close_button(True)
-            header.set_title('ULTRA Desktop'); header.set_subtitle('Centro de control')
+            header.set_title('ULTRA Desktop'); header.set_subtitle('Hyprland / Onix r1' if hyprland else 'Centro de control')
             header.get_style_context().add_class('ultra-header')
             self.set_titlebar(header)
             self.search=Gtk.SearchEntry(); self.search.set_placeholder_text('Buscar aplicaciones, ajustes o atajos…')
@@ -126,7 +135,7 @@ def main():
             side=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8); side.set_size_request(196,-1)
             side.get_style_context().add_class('ultra-side'); main.pack_start(side,False,False,0)
             logo=self.label('ULTRA', 'ultra-brand'); side.pack_start(logo,False,False,0)
-            caption=self.label('DESKTOP  /  GRAFITO','ultra-kicker'); side.pack_start(caption,False,False,0)
+            caption=self.label('DESKTOP  /  HYPRLAND' if hyprland else 'DESKTOP  /  GRAFITO','ultra-kicker'); side.pack_start(caption,False,False,0)
             self.nav={}
             for name,icon in zip(PAGES,('view-grid-symbolic','emblem-system-symbolic','view-paged-symbolic','help-browser-symbolic')):
                 btn=Gtk.Button(); btn.set_relief(Gtk.ReliefStyle.NONE)
