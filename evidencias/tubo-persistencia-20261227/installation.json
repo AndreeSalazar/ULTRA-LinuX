@@ -1,0 +1,18 @@
+{
+  "stable": "0.50",
+  "experimental": "0.57",
+  "sha256": "3b2d90ea6e203f072ea26c2813814c91c278986f535329de26988cce48b0196d",
+  "backup_c": "C:\\Users\\Salazar\\Documents\\ULTRA-Linux\\ULTRA-LinuX\\build\\ultra-e-menu-057-20261227-110459\\sistema-pc.erofs",
+  "backup_sha256": "289bf54e267721e5e7c902b7ec4f87430869fb4516b5cd0fe4c2764c3ad97df9",
+  "health": "Healthy/OK",
+  "protected_sha256": {
+    "ULTRA-PC.EFI": "11a498d929c181a1843125d1e4511052e59eba68b1852eb5d04021c1e2657a12",
+    "ULTRA.EFI": "a3c966ba95eecf1156918940caa68c0abeb386ced0af587fd3bf9e32ac8483e4",
+    "daily.sh": "8e337c183e2550a6f6f304e8120dc74b9935e774d9ab581bfb29682921972d80",
+    "sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-E-050-20261226-101711": "8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4",
+    "datos.ext4": "8c5d252bf927baf7844b728482d53a62c7742523e915f8dd3050f2173e8e7619",
+    "sistema-7.3.0-rc7-g32c52ec87d62.erofs": "e5ca6cc97d3d1caaf6dab5498c8b8aafe30cd8bb6be729b74e611f6e58ebae54"
+  },
+  "tubo_default_unchanged": true,
+  "installed_at": "2026-12-27T12:27:25"
+}
