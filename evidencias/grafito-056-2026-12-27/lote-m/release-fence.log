@@ -1,0 +1,7 @@
+
+running 1 test
+GRAFITO_VULKAN_FENCE_RETIRE_PASS delayed_timeouts=3 seat_services=3 actual_driver=software active_route_retired=true
+GRAFITO_VULKAN_GPU_TIMESTAMP_PASS duration_ns=66391 bits=64 scope=software_queue_commands wait_flag=false
+test vulkan_bridge::frame_render::tests::actual_vulkan_fence_retirement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.05s

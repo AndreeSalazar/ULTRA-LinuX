@@ -1,0 +1,3 @@
+Debian 6.12.117+deb13-amd64, QEMU 10.0.13 TCG, 2 vCPU, 1024 MiB, virtio-vga, no network, no disks; disposable initramfs. Guest binary SHA matches release below.
+KMS flags tested: --seat-vm-flip (8) and --seat-vm-flip-event (128 strict).
+UAPI checked against libdrm headers: atomic=c03864bc size=56 token=48 event=32 token_ev=8 type=2.

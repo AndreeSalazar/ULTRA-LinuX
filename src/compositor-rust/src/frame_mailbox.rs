@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Bounded latest-ready mailbox for a future asynchronous output adapter.
+//! Bounded latest-ready mailbox used by the strict KMS laboratory adapter.
 //! A producer completion must be proved by its caller. This model never
 //! performs DRM, Vulkan, waits, FD operations, or wl_buffer.release.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -33,6 +33,14 @@ impl Mailbox {
         Ok(Self{slots:[Stage::Visible(None),Stage::Free,Stage::Free],epoch,serial:0,displayed_serial:0,front:0,pending:None})
     }
     pub const fn states(&self)->&[Stage;3]{&self.slots}
+    pub const fn visible(&self)->usize{self.front}
+    pub const fn pending(&self)->Option<Ticket>{self.pending}
+    /// Stop/cancel only a producer-completed frame that was never submitted.
+    /// Never use this to reclaim an unresolved GPU or kernel transaction.
+    pub fn cancel_ready(&mut self,t:Ticket)->Result<(),Error>{
+        self.require(t,Stage::Ready(t))?;
+        self.slots[t.slot]=Stage::Free;Ok(())
+    }
     pub fn begin(&mut self)->Result<Ticket,Error>{
         let slot=self.slots.iter().position(|s|*s==Stage::Free).ok_or(Error::Capacity)?;
         let serial=self.serial.checked_add(1).ok_or(Error::Overflow)?;
@@ -104,10 +112,66 @@ impl Mailbox {
         Ok(old)
     }
 }
+/// Advisory policy driven by continuous, validated fixed-refresh observations.
+/// A third buffer is not automatically better: it can add work and latency.
+/// The caller must separately validate allocation/driver/output capabilities.
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub enum Advice{Double,Triple}
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub struct Evidence{
+    pub fixed_clock_valid:bool,
+    pub continuous:bool,
+    pub period_ns:u64,
+    pub work_ns:u64,
+    pub missed_refresh:bool,
+}
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub struct Advisor{advice:Advice,slow:u8,fast:u16}
+impl Default for Advisor{fn default()->Self{Self{advice:Advice::Double,slow:0,fast:0}}}
+impl Advisor{
+    pub const fn advice(&self)->Advice{self.advice}
+    pub const fn streaks(&self)->(u8,u16){(self.slow,self.fast)}
+    pub fn observe(&mut self,e:Evidence)->Advice{
+        if !e.fixed_clock_valid||!e.continuous||e.period_ns==0{
+            *self=Self::default();return self.advice;
+        }
+        // Four consecutive measured work-over-period AND missed vblanks.
+        // A 60fps client on 75Hz alone must not trigger triple buffering.
+        if e.work_ns>e.period_ns&&e.missed_refresh{
+            self.slow=self.slow.saturating_add(1);self.fast=0;
+            if self.slow>=4{self.advice=Advice::Triple;}
+        }else if e.work_ns<=e.period_ns.saturating_mul(3)/4&&!e.missed_refresh{
+            self.slow=0;self.fast=self.fast.saturating_add(1);
+            if self.fast>=120{self.advice=Advice::Double;}
+        }else{self.slow=0;self.fast=0;}
+        self.advice
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
     fn q()->Mailbox{Mailbox::new(2).unwrap()}
+    #[test]fn cancellation_only_reclaims_ready(){
+        let mut m=q();let a=m.begin().unwrap();assert_eq!(m.cancel_ready(a),Err(Error::WrongStage));
+        m.producer_ready(a).unwrap();m.submit(a).unwrap();assert_eq!(m.cancel_ready(a),Err(Error::WrongStage));
+        let b=m.begin().unwrap();m.producer_ready(b).unwrap();m.cancel_ready(b).unwrap();
+        assert_eq!(m.pending(),Some(a));assert_eq!(m.visible(),0);assert_eq!(m.states()[b.slot()],Stage::Free);
+    }
+    #[test]fn adaptive_hysteresis_does_not_react_to_content_cadence(){
+        let mut a=Advisor::default();
+        let fast_miss=Evidence{fixed_clock_valid:true,continuous:true,period_ns:13_338_000,work_ns:4_000_000,missed_refresh:true};
+        for _ in 0..500{assert_eq!(a.observe(fast_miss),Advice::Double);}
+        let slow=Evidence{work_ns:14_000_000,..fast_miss};
+        for _ in 0..3{assert_eq!(a.observe(slow),Advice::Double);}
+        assert_eq!(a.observe(slow),Advice::Triple);
+        let fast=Evidence{work_ns:5_000_000,missed_refresh:false,..slow};
+        for _ in 0..119{assert_eq!(a.observe(fast),Advice::Triple);}
+        assert_eq!(a.observe(fast),Advice::Double);
+        for _ in 0..4{a.observe(slow);}
+        assert_eq!(a.observe(Evidence{fixed_clock_valid:false,..slow}),Advice::Double);
+        for _ in 0..3{a.observe(slow);}
+        assert_eq!(a.observe(Evidence{continuous:false,..slow}),Advice::Double);
+    }
     #[test]fn later_ready_discards_only_resolved_old_image(){
         let mut m=q();let older=m.begin().unwrap();let newer=m.begin().unwrap();
         m.producer_ready(newer).unwrap();

@@ -175,7 +175,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-live"
                 | "--seat-vulkan-wayland" | "--seat-vulkan-session"
                 | "--seat-vm-present"
-                | "--seat-vm-flip" | "--seat-vm-flip-event"
+                | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -193,13 +193,13 @@ fn run() -> Res<()> {
             | "--seat-vulkan-live"
             | "--seat-vulkan-wayland" | "--seat-vulkan-session"
             | "--seat-vm-present"
-            | "--seat-vm-flip" | "--seat-vm-flip-event"
+            | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(
         a[1].as_str(),
-        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event"
+        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox"
     );
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
@@ -507,9 +507,9 @@ fn run_card(
             a[1]=="--seat-vulkan-session",
         );
     }
-    if matches!(a[1].as_str(),"--seat-vm-flip"|"--seat-vm-flip-event") {
+    if matches!(a[1].as_str(),"--seat-vm-flip"|"--seat-vm-flip-event"|"--seat-vm-mailbox") {
         direct_present::install_signals()?;
-        return vm_flip(&card, con.handle(), crtc, plane, mode, pump,a[1]=="--seat-vm-flip-event");
+        return vm_flip(&card, con.handle(), crtc, plane, mode, pump,a[1]=="--seat-vm-flip-event",a[1]=="--seat-vm-mailbox");
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
@@ -653,6 +653,7 @@ fn vm_flip(
     mode: control::Mode,
     pump: &dyn Fn(i32) -> Res<()>,
     event:bool,
+    mailbox:bool,
 ) -> Res<()> {
     struct Dumb<'a> {
         card: &'a Card,
@@ -671,7 +672,8 @@ fn vm_flip(
     }
     let (w, h) = mode.size();
     let mut buffers = Vec::new();
-    for col in [0x30, 0x90] {
+    let colors:&[u8]=if mailbox{&[0x30,0x90,0xc0]}else{&[0x30,0x90]};
+    for &col in colors {
         let mut b = Dumb {
             card,
             buf: Some(card.create_dumb_buffer((w.into(), h.into()), DrmFourcc::Xrgb8888, 32)?),
@@ -684,6 +686,19 @@ fn vm_flip(
         buffers.push(b);
     }
     let blob: u64 = card.create_property_blob(&mode)?.into();
+    if mailbox{
+        let fbs=[buffers[0].fb.unwrap(),buffers[1].fb.unwrap(),buffers[2].fb.unwrap()];
+        let result=direct_present::mailbox_probe(card,con,crtc,plane,mode,fbs,blob,pump,&mut|slot,serial|{
+            // This CPU producer runs only in disposable QEMU. New content is
+            // written only after the real output mailbox granted a free slot.
+            let buf=buffers.get_mut(slot).and_then(|b|b.buf.as_mut()).ok_or("mailbox producer slot missing")?;
+            let mut map=card.map_dumb_buffer(buf)?;
+            let shade=(serial%211+16) as u8;map.as_mut().fill(shade);
+            Ok(())
+        });
+        let clean=card.destroy_property_blob(blob);
+        result?;clean?;return Ok(());
+    }
     let fbs = [buffers[0].fb.unwrap(), buffers[1].fb.unwrap()];
     // Keep the original 8-frame blocking probe. Strict event mode exercises
     // token matching and framebuffer retirement across a longer bounded run.

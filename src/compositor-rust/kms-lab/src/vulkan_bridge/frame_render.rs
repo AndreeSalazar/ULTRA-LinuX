@@ -387,4 +387,145 @@ mod tests{
         println!("GRAFITO_VULKAN_GPU_TIMESTAMP_PASS duration_ns={} bits={} scope=software_queue_commands wait_flag=false",elapsed.as_nanos(),timer.bits);
         Ok(())
     }
+    #[test]
+    #[ignore="requires software Vulkan driver"]
+    fn actual_vulkan_mailbox_slots()->Res<()>{
+        use ultra_compositor_core::frame_mailbox::{Mailbox,Stage,Error as MailError};
+        const W:u32=64;const H:u32=64;const BYTES:u64=W as u64*H as u64*4;
+        struct Slot<'a>{
+            dev:&'a ash::Device,img:vk::Image,mem:vk::DeviceMemory,read:vk::Buffer,read_mem:vk::DeviceMemory,
+            pool:vk::CommandPool,cmd:vk::CommandBuffer,fence:vk::Fence,timer:GpuTimer,submitted:bool,
+        }
+        impl Drop for Slot<'_>{
+            fn drop(&mut self){unsafe{
+                if self.submitted{let _=self.dev.device_wait_idle();}
+                if self.fence!=vk::Fence::null(){self.dev.destroy_fence(self.fence,None);}
+                if self.pool!=vk::CommandPool::null(){self.dev.destroy_command_pool(self.pool,None);}
+                if self.read!=vk::Buffer::null(){self.dev.destroy_buffer(self.read,None);}
+                if self.read_mem!=vk::DeviceMemory::null(){self.dev.free_memory(self.read_mem,None);}
+                if self.img!=vk::Image::null(){self.dev.destroy_image(self.img,None);}
+                if self.mem!=vk::DeviceMemory::null(){self.dev.free_memory(self.mem,None);}
+            }}
+        }
+        impl<'a> Slot<'a>{
+            fn new(dev:&'a ash::Device,mem:&vk::PhysicalDeviceMemoryProperties,q:u32,bits:u32,period:f32)->Res<Self>{
+                let mut s=Self{dev,img:vk::Image::null(),mem:vk::DeviceMemory::null(),read:vk::Buffer::null(),read_mem:vk::DeviceMemory::null(),
+                    pool:vk::CommandPool::null(),cmd:vk::CommandBuffer::null(),fence:vk::Fence::null(),timer:GpuTimer::new(dev,bits,period)?,submitted:false};
+                let index=|req:vk::MemoryRequirements,flags:vk::MemoryPropertyFlags|->Res<u32>{
+                    (0..mem.memory_type_count).find(|i|req.memory_type_bits&(1<<i)!=0&&mem.memory_types[*i as usize].property_flags.contains(flags)).ok_or("fixture memory type".into())
+                };
+                unsafe{
+                    s.img=dev.create_image(&vk::ImageCreateInfo::default().image_type(vk::ImageType::TYPE_2D).format(vk::Format::R8G8B8A8_UNORM)
+                        .extent(vk::Extent3D{width:W,height:H,depth:1}).mip_levels(1).array_layers(1).samples(vk::SampleCountFlags::TYPE_1)
+                        .tiling(vk::ImageTiling::OPTIMAL).usage(vk::ImageUsageFlags::TRANSFER_DST|vk::ImageUsageFlags::TRANSFER_SRC)
+                        .sharing_mode(vk::SharingMode::EXCLUSIVE),None)?;
+                    let req=dev.get_image_memory_requirements(s.img);
+                    s.mem=dev.allocate_memory(&vk::MemoryAllocateInfo::default().allocation_size(req.size).memory_type_index(index(req,vk::MemoryPropertyFlags::DEVICE_LOCAL)?),None)?;
+                    dev.bind_image_memory(s.img,s.mem,0)?;
+                    s.read=dev.create_buffer(&vk::BufferCreateInfo::default().size(BYTES).usage(vk::BufferUsageFlags::TRANSFER_DST),None)?;
+                    let req=dev.get_buffer_memory_requirements(s.read);
+                    s.read_mem=dev.allocate_memory(&vk::MemoryAllocateInfo::default().allocation_size(req.size)
+                        .memory_type_index(index(req,vk::MemoryPropertyFlags::HOST_VISIBLE|vk::MemoryPropertyFlags::HOST_COHERENT)?),None)?;
+                    dev.bind_buffer_memory(s.read,s.read_mem,0)?;
+                    s.pool=dev.create_command_pool(&vk::CommandPoolCreateInfo::default().queue_family_index(q),None)?;
+                    s.cmd=dev.allocate_command_buffers(&vk::CommandBufferAllocateInfo::default().command_pool(s.pool)
+                        .level(vk::CommandBufferLevel::PRIMARY).command_buffer_count(1))?[0];
+                    s.fence=dev.create_fence(&vk::FenceCreateInfo::default(),None)?;
+                }
+                Ok(s)
+            }
+            fn submit(&mut self,q:u32,color:[f32;4])->Res<()>{
+                if self.submitted{return Err("slot reused before producer fence".into());}
+                let range=vk::ImageSubresourceRange::default().aspect_mask(vk::ImageAspectFlags::COLOR).level_count(1).layer_count(1);
+                unsafe{
+                    self.dev.reset_fences(&[self.fence])?;
+                    self.dev.reset_command_pool(self.pool,vk::CommandPoolResetFlags::empty())?;
+                    self.dev.begin_command_buffer(self.cmd,&vk::CommandBufferBeginInfo::default())?;
+                    self.timer.begin(self.cmd);
+                    let b=vk::ImageMemoryBarrier::default().image(self.img).subresource_range(range)
+                        .old_layout(vk::ImageLayout::UNDEFINED).new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+                        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED).dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                        .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE);
+                    self.dev.cmd_pipeline_barrier(self.cmd,vk::PipelineStageFlags::TOP_OF_PIPE,vk::PipelineStageFlags::TRANSFER,
+                        vk::DependencyFlags::empty(),&[],&[],&[b]);
+                    self.dev.cmd_clear_color_image(self.cmd,self.img,vk::ImageLayout::TRANSFER_DST_OPTIMAL,&vk::ClearColorValue{float32:color},&[range]);
+                    let b=b.old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL).new_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)
+                        .src_access_mask(vk::AccessFlags::TRANSFER_WRITE).dst_access_mask(vk::AccessFlags::TRANSFER_READ);
+                    self.dev.cmd_pipeline_barrier(self.cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::TRANSFER,
+                        vk::DependencyFlags::empty(),&[],&[],&[b]);
+                    let region=vk::BufferImageCopy::default().image_subresource(vk::ImageSubresourceLayers::default()
+                        .aspect_mask(vk::ImageAspectFlags::COLOR).layer_count(1)).image_extent(vk::Extent3D{width:W,height:H,depth:1});
+                    self.dev.cmd_copy_image_to_buffer(self.cmd,self.img,vk::ImageLayout::TRANSFER_SRC_OPTIMAL,self.read,&[region]);
+                    let host=vk::BufferMemoryBarrier::default().buffer(self.read).size(BYTES)
+                        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED).dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                        .src_access_mask(vk::AccessFlags::TRANSFER_WRITE).dst_access_mask(vk::AccessFlags::HOST_READ);
+                    self.dev.cmd_pipeline_barrier(self.cmd,vk::PipelineStageFlags::TRANSFER,vk::PipelineStageFlags::HOST,
+                        vk::DependencyFlags::empty(),&[],&[host],&[]);
+                    self.timer.end(self.cmd);
+                    self.dev.end_command_buffer(self.cmd)?;
+                    self.dev.queue_submit(self.dev.get_device_queue(q,0),&[vk::SubmitInfo::default().command_buffers(&[self.cmd])],self.fence)?;
+                }
+                self.submitted=true;Ok(())
+            }
+            fn retire(&mut self)->Res<()>{
+                if !self.submitted{return Err("slot has no pending submission".into());}
+                unsafe{self.dev.wait_for_fences(&[self.fence],true,2_000_000_000)?;}
+                self.submitted=false;
+                if self.timer.read()?.is_none(){return Err("per-slot query unavailable".into());}
+                Ok(())
+            }
+            fn verify(&self,color:[u8;4])->Res<()>{
+                if self.submitted{return Err("unretired slot readback forbidden".into());}
+                let raw=unsafe{self.dev.map_memory(self.read_mem,0,BYTES,vk::MemoryMapFlags::empty())?};
+                let valid=unsafe{std::slice::from_raw_parts(raw.cast::<u8>(),BYTES as usize)}.chunks_exact(4).all(|p|p==color);
+                unsafe{self.dev.unmap_memory(self.read_mem);}
+                if !valid{return Err("independent slot pixel mismatch".into());}
+                Ok(())
+            }
+        }
+        let entry=unsafe{ash::Entry::load()}?;
+        let instance=unsafe{entry.create_instance(&vk::InstanceCreateInfo::default(),None)}?;
+        let ctx=super::super::Instance{_entry:entry,instance};
+        let p=unsafe{ctx.instance.enumerate_physical_devices()}?.into_iter().find(|p|unsafe{
+            ctx.instance.get_physical_device_properties(*p).device_type==vk::PhysicalDeviceType::CPU
+        }).ok_or("software GPU required")?;
+        let caps=unsafe{ctx.instance.get_physical_device_queue_family_properties(p)};
+        let q=caps.iter().position(|q|q.queue_count>0&&q.queue_flags.contains(vk::QueueFlags::GRAPHICS)).ok_or("graphics queue")? as u32;
+        let qi=[vk::DeviceQueueCreateInfo::default().queue_family_index(q).queue_priorities(&[1.0])];
+        let owner=super::super::DeviceOwner(unsafe{ctx.instance.create_device(p,&vk::DeviceCreateInfo::default().queue_create_infos(&qi),None)}?);
+        let props=unsafe{ctx.instance.get_physical_device_properties(p)};
+        let mem=unsafe{ctx.instance.get_physical_device_memory_properties(p)};
+        let mut slots=[Slot::new(&owner.0,&mem,q,caps[q as usize].timestamp_valid_bits,props.limits.timestamp_period)?,
+            Slot::new(&owner.0,&mem,q,caps[q as usize].timestamp_valid_bits,props.limits.timestamp_period)?,
+            Slot::new(&owner.0,&mem,q,caps[q as usize].timestamp_valid_bits,props.limits.timestamp_period)?];
+        for i in 0..3{for j in 0..i{assert_ne!(slots[i].img,slots[j].img);assert_ne!(slots[i].pool,slots[j].pool);
+            assert_ne!(slots[i].fence,slots[j].fence);assert_ne!(slots[i].read,slots[j].read);assert_ne!(slots[i].timer.pool,slots[j].timer.pool);}}
+        let mut m=Mailbox::new(5).unwrap();
+        let a=m.begin().unwrap();let b=m.begin().unwrap();
+        slots[a.slot()].submit(q,[1.,0.,0.,1.])?;
+        slots[b.slot()].submit(q,[0.,1.,0.,1.])?;
+        assert_eq!(m.begin(),Err(MailError::Capacity));
+        assert!(slots[a.slot()].verify([255,0,0,255]).is_err());
+        assert!(slots[a.slot()].submit(q,[0.,0.,1.,1.]).is_err());
+        // Observe B's real Vulkan fence before A's, independent of execution
+        // ordering in the one queue. A remains Rendering until its own proof.
+        slots[b.slot()].retire()?;m.producer_ready(b).unwrap();
+        slots[b.slot()].verify([0,255,0,255])?;
+        assert_eq!(m.states()[a.slot()],Stage::Rendering(a));assert_eq!(m.discard_obsolete(),None);
+        m.submit(b).unwrap(); // pure model only, not a KMS commit here
+        slots[a.slot()].retire()?;m.producer_ready(a).unwrap();slots[a.slot()].verify([255,0,0,255])?;
+        assert_eq!(m.discard_obsolete(),Some(a));
+        let c=m.begin().unwrap();assert_eq!(c.slot(),a.slot());assert_ne!(c.serial(),a.serial());
+        slots[c.slot()].submit(q,[0.,0.,1.,1.])?;slots[c.slot()].retire()?;m.producer_ready(c).unwrap();
+        slots[c.slot()].verify([0,0,255,255])?;slots[b.slot()].verify([0,255,0,255])?;
+        assert_eq!(m.submit(c),Err(MailError::Busy));m.presented(b,b.slot()).unwrap();
+        m.submit(c).unwrap();m.presented(c,c.slot()).unwrap();
+        let d=m.begin().unwrap();assert_eq!(d.slot(),0);
+        slots[d.slot()].submit(q,[1.,1.,1.,1.])?;slots[d.slot()].retire()?;m.producer_ready(d).unwrap();
+        slots[d.slot()].verify([255,255,255,255])?;m.cancel_ready(d).unwrap();
+        assert_eq!(m.states().iter().filter(|s|matches!(s,Stage::Free)).count(),2);
+        println!("GRAFITO_VULKAN_MAILBOX_SLOTS_PASS images=3 command_pools=3 fences=3 query_pools=3 staging=3 submissions=4 exact_pixels=true producer_retire=true scope=software_gpu_model_output_no_kms");
+        Ok(())
+    }
+
 }

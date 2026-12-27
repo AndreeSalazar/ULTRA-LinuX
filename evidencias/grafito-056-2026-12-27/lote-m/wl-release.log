@@ -1,0 +1,9 @@
+   Compiling syn v2.0.119
+   Compiling thiserror-impl v1.0.69
+   Compiling profiling-procmacros v1.0.18
+   Compiling profiling v1.0.18
+   Compiling thiserror v1.0.69
+   Compiling pixman v0.2.1
+   Compiling smithay v0.7.0
+   Compiling grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/grafito056d/wayland-lab)
+    Finished `release` profile [optimized] target(s) in 18.59s

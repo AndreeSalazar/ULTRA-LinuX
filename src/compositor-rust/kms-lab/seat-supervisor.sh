@@ -129,6 +129,10 @@ if [[ $profile == qemu ]]; then
     # Strict asynchronous test cannot silently fall back. It runs only in QEMU.
     /usr/bin/timeout --preserve-status -k 3s 20s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" --seat-vm-flip-event "$card" 9>&-
     echo 'GRAFITO_VM_EVENT_RECOVERY_PASS'
+    # Three physical dumb framebuffers in the virtual guest. The producer can
+    # prepare the free third slot before retiring the accepted flip event.
+    /usr/bin/timeout --preserve-status -k 3s 30s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" --seat-vm-mailbox "$card" 9>&-
+    echo 'GRAFITO_VM_MAILBOX_RECOVERY_PASS'
     echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
 else
     runtime=$(mktemp -d /tmp/grafito-live.XXXXXX)

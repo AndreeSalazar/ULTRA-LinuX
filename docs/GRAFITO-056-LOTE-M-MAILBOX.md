@@ -1,0 +1,30 @@
+# Grafito 0.56 · Lote M · mailbox de tres slots en banco real KMS
+
+Base: L, f263257. Cinco fuentes editadas, 116 archivos clasificados. No se activa triple buffering en escritorio o juegos, no se instala A:, no se cambia driver, potencia, clocks, caps ni frecuencia.
+
+## Referencias y decisión
+- [KWin: explicación del desarrollador Xaver Hugl, junio de 2024](https://zamundaaa.github.io/wayland/2024/06/25/fixing-kwin-perf-on-old-hardware.html): predicción de deadline y triple buffering condicional cuando no alcanza el refresh; riesgo de latencia y oscilaciones. La política de Grafito es original, no copia del código de KWin.
+- [Gamescope DRMBackend](https://github.com/ValveSoftware/gamescope/blob/master/src/Backends/DRMBackend.cpp): distingue buffers en cola y visibles y los intercambia al completar. [Gamescope WSI](https://github.com/ValveSoftware/gamescope/blob/master/layer/VkLayer_FROG_gamescope_wsi.cpp) implementa una política mailbox en su capa WSI; no equivale a sobrescribir un commit KMS ya aceptado.
+- [Khronos VkPresentModeKHR](https://docs.vulkan.org/refpages/latest/refpages/source/VkPresentModeKHR.html) y [Choosing the right number of swapchain images](https://docs.vulkan.org/samples/latest/samples/performance/swapchain_images/README.html): sustituir una propuesta lista previa puede reducir acumulación, pero producir sin límite gasta CPU/GPU. [Linux DRM/KMS](https://docs.kernel.org/gpu/drm-kms.html): evento de page flip antes de reciclar el framebuffer anterior. Estos contratos son diferentes de una swapchain WSI.
+- Para 74.973 Hz, periodo nominal ~13.338 ms. No forzar 3 buffers en RTX si el trabajo ya cabe; primero medir. El asesor sólo diagnostica después de 4 muestras continuas consecutivas con trabajo > periodo y refresh perdido; vuelve a doble tras 120 muestras rápidas (<=75% de periodo), y se desarma si no hay evidencia fija/continua. Umbrales iniciales, no ajustados a metal. No se interpreta por sí solo un contenido de 60 FPS sobre 75 Hz como cuello de botella. Sólo se predice con VRR_ENABLED=0 observado y secuencia/timestamp compatibles con el intervalo nominal (tolerancia de 1/4 periodo); si no, se reancla y no extrapola. No se programa un deadline ni activa triple por el asesor.
+
+## Contratos P0/P1
+- Propietario de salida compartido para camino bloqueante, eventos y banco mailbox: roster único de 1–3 framebuffers, TEST_ONLY de todos y restore, comprobación inicial de modo y FB en CRTC/plano, recuperación y verificación de estado previo. Se conserva rescate de dos buffers.
+- La ruta de eventos ahora separa begin, collect y retire. Una sola aceptación NONBLOCK por CRTC, token único que se conserva hasta evento coincidente y framebuffer verificado. Reintentar tras aceptación, retirar antes del evento, usar FB incorrecto o recoger dos veces son errores, no reutilización. Sólo rechazo explícito no soportado permite la ruta de rescate anterior. No ASYNC/tearing.
+- Mailbox con tres slots: Visible, Pending, Rendering/Ready; nunca producir en Visible o Pending. Sólo reemplazar READY viejo cuyo productor terminó y que no fue entregado al kernel. Al finalizar se cancela únicamente READY sin submit; no Rendering/Pending. Un productor puede trabajar en el tercer slot después de que el kernel aceptó el commit previo y antes de que el usuario lea/verifique su evento. Sin segundo ioctl pendiente. La producción física Vulkan+KMS aún no usa este adaptador.
+- Banco Vulkan independiente: tres imágenes, tres memorias, buffers de staging separados, pools/comandos/fences/query pools independientes. Dos submits reales en una cola; observación de fences por identidad, sin reutilizar antes de la confirmación de GPU. Reutilización DISCARD+READY y pixel exacto como prueba de propiedad; no se finge scanout físico Vulkan.
+
+## Evidencia
+- 69 core Rust + 89 KMS + 10 Wayland; core no_std/noalloc y KMS sin XWayland. Tres pruebas Vulkan Lavapipe: fence/timestamps, shader 1920x1080, 3 slots / 4 submits / todos los pixels exactos.
+- QEMU TCG Linux Debian 6.12.117 virtio_gpu, 2 vCPU/1 GiB, sin red ni discos, seatd UID1000 capacidades cero: 8/8 bloqueantes y 128/128 eventos de dos buffers, restauración; **3 dumb framebuffers reales**: 192 producidos, 128 presentados, 64 READY obsoletos descartados; 127 preparaciones antes de recoger el evento previo; 127 dobles submit rechazados por modelo y ruta sin ioctl; 128 retiros prematuros, 128 FB equivocados, 128 eventos duplicados rechazados; writes [64,64,64], pending=false, restore y seat release. La GPU virtual puede completar el flip antes de que el host lo observe; no es prueba de concurrencia física ni FPS/latencia. Secuencia virtual 0 repetida, asesor no activa nada.
+- Regresiones K/L: 3 transacciones Wayland reales de leases/callback, lock/confine input antes de confirmar, dispositivo uinput virtual reloj monotónico 3 informes. No hay prueba del kernel ULTRA ni RTX 3060 física para esta ruta.
+- El supervisor sólo incluye el nuevo argumento --seat-vm-mailbox en perfil QEMU, DMI y seatd restringidos. Sesión física permanece doble, modo KMS por eventos opt-in; no activación automática.
+
+## Siguiente P0
+Integrar en el coordinador físico las dos cohortes Wayland por ticket, cancelación/reasignación de callbacks de READY descartado, reconstrucción de escena segura mientras KMS posee un slot, y recursos/pools propios por slot con presupuesto de VRAM. Sólo entonces validar el adaptador Vulkan + mailbox + KMS con feedback nativo, mantener doble por defecto y comparar misma escena RTX. Sync explícita e importación/retención de buffer de juego hasta flip real para bypass; cursor, overlays y captura aún necesitan su gate.
+
+ELF SHA256 17476cee0bcd09f7a022d5e6ab97aa80cb9e38aca1b4c7c3e792083df1ac8674.
+Native tests 58173ca7e9607e1120ed432d8084bd7e55b1d4e143eb6d23448745c9668afae6.
+Wayland tests e16fbaefc56cbdc94c8e0def374455eae4b93f0bb7de995f4178a843c38a0b83.
+Bundle fa3b5e0ef0e4fd8cd494e59b536a72ecd0aa6d0f5886788b1cd845363751f15f.
+Windows: 47 pruebas Python, 23 recursos, 116/116 fuentes; 5 planes SUPER GRAFO revisados.

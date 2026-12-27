@@ -1,0 +1,42 @@
+   Compiling rustix v1.1.7
+    Checking linux-raw-sys v0.12.1
+   Compiling smithay v0.7.0
+   Compiling grafito-kms-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/grafito056d/kms-lab)
+    Checking wayland-backend v0.3.17
+    Checking polling v3.12.0
+    Checking drm-ffi v0.9.1
+    Checking tempfile v3.27.0
+    Checking calloop v0.14.5
+    Checking drm v0.14.1
+    Checking wayland-server v0.31.14
+    Checking gbm v0.18.0
+    Checking wayland-protocols v0.32.13
+    Checking wayland-protocols-wlr v0.3.12
+    Checking wayland-protocols-misc v0.3.12
+    Checking grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/grafito056d/wayland-lab)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> /workspace/scratch/5d7a9f2ad346/grafito056d/wayland-lab/src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+warning: associated function `new` is never used
+  --> src/capture.rs:48:12
+   |
+47 | impl Capture {
+   | ------------ associated function in this implementation
+48 |     pub fn new(
+   |            ^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `grafito-kms-lab` (bin "grafito-kms-lab") generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.01s
