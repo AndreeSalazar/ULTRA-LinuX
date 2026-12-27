@@ -97,3 +97,11 @@ aún no están desplegados, tampoco se ha decidido un default.
 Referencias: https://docs.kernel.org/block/kyber-iosched.html y
 https://docs.kernel.org/admin-guide/abi-stable.html (max_sectors_kb,
 max_hw_sectors_kb). El planificador preserva la protección de escrituras.
+
+### Verificación física adicional desde Windows (11:54 Lima)
+Kingston SA400S37480G: Healthy/OK, 38 °C, 16.087 horas, latencias máximas
+reportadas por el proveedor 4 ms lectura y 41 ms escritura en esta consulta;
+contadores de errores no disponibles (no equivale a cero). A: FAT32 Healthy/OK,
+26,65 GB libres. Filtro reciente de eventos de disco no devolvió registros.
+No es un ensayo equivalente a la instalación de Steam bajo Linux, ni descarta
+GC/caché del dispositivo. No se ejecutó CHKDSK, TRIM, ni prueba de escritura.
