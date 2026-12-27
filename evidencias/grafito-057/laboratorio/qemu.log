@@ -1,0 +1,54 @@
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(41) Connected modes=26
+MODE connector::Handle(41) 1280x800 75Hz
+MODE connector::Handle(41) 5120x2160 50Hz
+MODE connector::Handle(41) 4096x2160 50Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 60Hz
+MODE connector::Handle(41) 3840x2160 50Hz
+MODE connector::Handle(41) 1920x1440 60Hz
+MODE connector::Handle(41) 2560x1080 50Hz
+MODE connector::Handle(41) 1856x1392 60Hz
+MODE connector::Handle(41) 1792x1344 60Hz
+MODE connector::Handle(41) 2048x1152 60Hz
+MODE connector::Handle(41) 1920x1200 60Hz
+KMS_INSPECT_OK connected=1
+TESTING /tmp/grafito-kms-lab-tests
+RC=0
+test result: ok. 101 passed; 0 failed; 14 ignored; 0 measured; 0 filtered out; finished in 1.37s
+TESTING /tmp/grafito-wayland-lab-tests
+RC=0
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+TESTING /tmp/grafito_wayland_lab-tests
+RC=0
+test result: ok. 10 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 1.23s
+INTEGRATION_RC=0
+GRAFITO_REAL_DOCK_PASS workspace=true minimize_restore=true duplicate=false
+GRAFITO_REAL_TRANSIENT_PASS fullscreen=true maximized=true child_centered=true unrelated_hidden=true restored=true
+GRAFITO_GAMES_FOCUS_PASS workspace=0 count=1
+GRAFITO_NATIVE_1080P_PASS atlas_bytes=8294400 refresh=75000
+GRAFITO_GTK_WAYLAND_INPUT_PASS surfaces=1 copied_pixels=6129760
+GRAFITO_REAL_GESTURES_PASS resize=1595x692 move=125,131 close=true
+GRAFITO_REAL_DECORATION_PASS maximize_restore=true minimize_restore=true close=true protocol=zxdg_decoration_v1
+GRAFITO_REAL_CLIPBOARD_PASS bytes=21 scope=synthetic_text
+GRAFITO_SETTINGS_ATLAS_PASS width=1024 height=744 source=real_gtk_shm
+GRAFITO_REAL_SETTINGS_PASS centered=1024x744 at=448,135 singleton_focus=true
+GRAFITO_PENDING_INPUT_WIRE_PASS mode=lock delivery_before_confirm=true dirty_scene_deferred=true relative_lock_preserved=true
+GRAFITO_RELATIVE_POINTER_PASS mode=lock raw_before_clamp=true focus_release=true
+GRAFITO_PENDING_INPUT_WIRE_PASS mode=confine delivery_before_confirm=true dirty_scene_deferred=true relative_lock_preserved=true
+GRAFITO_RELATIVE_POINTER_PASS mode=confine raw_before_clamp=true focus_release=true
+GRAFITO_SCREENSHOT_CLIPBOARD_PASS replaced_two_images=true exact_png=true repeated_paste=true file_unlinked=true app_copy_restored=true scope=private_wayland
+GRAFITO_X11_CLIPBOARD_PASS two_way_utf8=true background_denied=true owner_clear=true native_survives_restart=true scope=synthetic
+GRAFITO_EXPLORER_GAME_PASS fullscreen_preserved=true visible_after_release=true cleanup=true scope=isolated_real_explorer_x11_fixture
+GRAFITO_NATIVE_X11_FULLSCREEN_PASS game_visible=true steam_hidden=true inactive_workspace=true focus_restored=true
+GRAFITO_NATIVE_X11_DEMAND_PASS pixels=675180 authenticated=true wrong_cookie_denied=true tcp_absent=true x_unmap=true cleanup=true restart=true wayland_survives=true scope=software
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 107 filtered out; finished in 9.53s
+LEASE_RC=0
+GRAFITO_MAP id=1
+GRAFITO_UNMAP id=1
+GRAFITO_REAL_FRAME_LEASE_PASS old_buffer_held_until_confirmation=true callbacks_generation_exact=true stale_rejected=true destroyed_callback_cancelled=true pending_dispatches=2 actual_wire=true scope=shm_lease_fixture
+GRAFITO_MAP id=1
+GRAFITO_REAL_MAILBOX_COHORTS_PASS admitted=3 presented=2 discarded=1 requeued=1 callbacks=3 lease_held=true stale_rejected=true unresolved_rejected=true actual_wire=true scope=shm_fixture_not_live_kms
+GRAFITO_MAP id=1
+GRAFITO_REAL_MAILBOX_SUPERSEDE_PASS admitted=2 presented=1 discarded=1 transferred=1 ordered_callbacks=2 actual_wire=true scope=shm_fixture
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.16s

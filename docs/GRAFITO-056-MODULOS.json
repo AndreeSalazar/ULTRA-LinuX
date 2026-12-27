@@ -75,6 +75,10 @@
           "Importación DMA-BUF, readiness, descriptores y caché"
         ],
         [
+          "vulkan-lab/src/vertex_map.rs",
+          "Mapeo y carga acotada de vértices Vulkan por búfer"
+        ],
+        [
           "kms-lab/src/client_overlay.rs",
           "Texturas/capas, atlas, subidas parciales y dibujo"
         ],

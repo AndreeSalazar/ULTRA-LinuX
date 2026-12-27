@@ -28,7 +28,7 @@ class TestSettings(unittest.TestCase):
     def env(self,boost=False,response=0):
         calls=[];removed=[];status=[]
         e=dict(state=dict(busy=False,timer=6,mix_timer=7,actual=68.,mix_actual=26.,updating=False,mix_available=True,mix_target=('aplicacion','22','122')),boost=Switch(boost),scale=Slider(68),mix_scale=Slider(26),win=None,info=SimpleNamespace(set_text=status.append),request=lambda args:calls.append(args),GLib=SimpleNamespace(source_remove=removed.append),Gtk=SimpleNamespace(MessageDialog=lambda **_:Dialog(response),MessageType=SimpleNamespace(WARNING=1),ButtonsType=SimpleNamespace(NONE=0),ResponseType=SimpleNamespace(CANCEL=0,OK=1)))
-        for name in ['boost_changed','set_volume','set_mix_volume','rate_selected','apply_style']:
+        for name in ['boost_changed','set_volume','set_mix_volume','rate_selected','apply_style','game_tool']:
             f=next(n for n in SETTINGS.body if isinstance(n,ast.FunctionDef) and n.name==name)
             exec(compile(ast.Module(body=[f],type_ignores=[]),'<settings callback>','exec'),e)
         return e,calls,removed,status
@@ -52,9 +52,25 @@ class TestSettings(unittest.TestCase):
         e,c,*_=self.env();classes=set();labels=[];writes=[];status=[];refresh=[]
         context=SimpleNamespace(remove_class=lambda k:classes.discard(k),add_class=classes.add)
         label=SimpleNamespace(set_text=labels.append);outer=SimpleNamespace(get_children=lambda:[SimpleNamespace(get_children=lambda:[label])])
-        e.update(win=SimpleNamespace(get_style_context=lambda:context),outer=outer,brand_name=label,style_buttons={},style_result=[SimpleNamespace(set_text=status.append)],style_refreshers=[refresh.append],style_state=['onix'],style_path='fixture-style',atomic=lambda *args:writes.append(args),mark=lambda *args:None)
+        e.update(win=SimpleNamespace(get_style_context=lambda:context),outer=outer,brand_style=label,style_buttons={},style_result=[SimpleNamespace(set_text=status.append)],style_refreshers=[refresh.append],style_state=['onix'],style_path='fixture-style',atomic=lambda *args:writes.append(args),mark=lambda *args:None)
         e['apply_style']('eclipse');self.assertEqual(e['style_state'],['eclipse']);self.assertEqual(classes,{'grafito-eclipse'});self.assertEqual(writes,[('fixture-style','eclipse\n','.grafito-style-')]);self.assertEqual(refresh,['eclipse'])
         e['apply_style']('bad');self.assertEqual(len(writes),1);e['apply_style']('onix',False);self.assertFalse(classes);self.assertEqual(len(writes),1)
+    def test_game_tools_only_send_allowed_codes_and_handle_missing_session(self):
+        from contextlib import nullcontext
+        e,*_=self.env()
+        events=[];messages=[];timeouts=[]
+        sock=SimpleNamespace(sendto=lambda data,path:events.append((data,path)),settimeout=timeouts.append)
+        runtime={"XDG_RUNTIME_DIR":"test-runtime"}
+        e.update(Path=Path,os=SimpleNamespace(environ=runtime),play_status=SimpleNamespace(set_text=messages.append),
+                 socket=SimpleNamespace(AF_UNIX=1,SOCK_DGRAM=2,socket=lambda *_:nullcontext(sock)))
+        codes=(0x65,0x5b,0x62,0x63)
+        for code in (*codes,0x41,0xff):e["game_tool"](None,code)
+        self.assertEqual(events,[(bytes([code]),str(Path("test-runtime")/"grafito-actions")) for code in codes])
+        self.assertEqual(timeouts,[.15]*4)
+        runtime.clear()
+        e["game_tool"](None,0x62)
+        self.assertIn("no está disponible",messages[-1])
+        self.assertEqual(len(events),4)
     def test_no_audio_write_while_busy(self):
         e,c,*_=self.env(True,1);e['state']['busy']=True;self.assertTrue(e['set_volume']());self.assertTrue(e['set_mix_volume']());self.assertFalse(c)
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -7,11 +7,14 @@ use crate::{
     Res,
 };
 use ash::vk;
+#[path="../../vulkan-lab/src/vertex_map.rs"]
+mod vertex_map;
 const MAX_VERTICES: usize = 300_000;
 pub struct Draw {
     dev: ash::Device,
     vertices: vk::Buffer,
     mem: vk::DeviceMemory,
+    upload: Option<vertex_map::VertexMap>,
     pipeline: vk::Pipeline,
     layout: vk::PipelineLayout,
     count: u32,
@@ -37,6 +40,7 @@ impl Drop for Draw {
         unsafe {
             self.dev.destroy_pipeline(self.pipeline, None);
             self.dev.destroy_pipeline_layout(self.layout, None);
+            if let Some(map) = self.upload.take() { map.close(&self.dev); }
             self.dev.destroy_buffer(self.vertices, None);
             self.dev.free_memory(self.mem, None);
         }
@@ -86,11 +90,11 @@ impl Draw {
         if n == 0 || n > MAX_VERTICES || std::mem::size_of::<Vertex>() != 28 {
             return Err("Prisma geometry out of bounds".into());
         }
-        let bytes = n as u64 * 28;
         let mut me = Self {
             dev: dev.clone(),
             vertices: vk::Buffer::null(),
             mem: vk::DeviceMemory::null(),
+            upload: None,
             pipeline: vk::Pipeline::null(),
             layout: vk::PipelineLayout::null(),
             count: n as u32,base_count:n as u32,decorations:Vec::new(),decor_ranges:Vec::new(),decor_changed:false,
@@ -125,13 +129,8 @@ impl Draw {
             None,
         )?;
         dev.bind_buffer_memory(me.vertices, me.mem, 0)?;
-        let ptr = dev.map_memory(me.mem, 0, bytes, vk::MemoryMapFlags::empty())?;
-        std::ptr::copy_nonoverlapping(
-            me.scene.vertices.as_ptr().cast::<u8>(),
-            ptr.cast::<u8>(),
-            bytes as usize,
-        );
-        dev.unmap_memory(me.mem);
+        me.upload = Some(vertex_map::VertexMap::open(dev, me.mem, MAX_VERTICES)?);
+        let bytes = me.upload.as_mut().ok_or("missing vertex mapping")?.write(dev, &me.scene.vertices, 0)?;
         let v = shader(
             dev,
             include_bytes!(concat!(env!("OUT_DIR"), "/vs_main.spv")),
@@ -284,7 +283,7 @@ impl Draw {
             let rebuild=self.decor_changed||self.key.as_ref().is_none_or(|(old,t)|*old!=key||*t!=wall_clock);
             (Some((key,wall_clock)),rebuild)
         };
-        let cursor_pos=shell.pointer.map(|(x,y)|self.cursor_pixels.unwrap_or(((u64::from(x)*u64::from(self.output.0)/1280) as i32,(u64::from(y)*u64::from(self.output.1)/720) as i32)));
+        let cursor_pos=shell.pointer.filter(|_| !matches!(self.cursor_frame, grafito_wayland_lab::native::CursorFrame::Hidden)).map(|(x,y)|self.cursor_pixels.unwrap_or(((u64::from(x)*u64::from(self.output.0)/1280) as i32,(u64::from(y)*u64::from(self.output.1)/720) as i32)));
         if !rebuild && self.uploaded_cursor.as_ref().is_some_and(|(pos,frame)|*pos==cursor_pos&&frame==&self.cursor_frame){
             // Existing base and cursor vertices are immutable and this GPU
             // buffer's previous submit already completed before update().
@@ -318,14 +317,9 @@ impl Draw {
         if n == 0 || n > MAX_VERTICES {
             return Err("live vertex limit".into());
         }
-        let bytes = n as u64 * 28;
-        let ptr = self
-            .dev
-            .map_memory(self.mem, 0, bytes, vk::MemoryMapFlags::empty())?;
-        let start=if rebuild{0}else{base*28};
-        let copied=bytes as usize-start;
-        if copied!=0{std::ptr::copy_nonoverlapping(self.scene.vertices.as_ptr().cast::<u8>().add(start),ptr.cast::<u8>().add(start),copied);}
-        self.dev.unmap_memory(self.mem);
+        let first = if rebuild { 0 } else { base };
+        let copied = self.upload.as_mut().ok_or("missing vertex mapping")?
+            .write(&self.dev, &self.scene.vertices, first)?;
         self.upload_bytes=self.upload_bytes.saturating_add(copied as u64);
         self.count=n as u32;
         self.uploaded_cursor=Some((cursor_pos,self.cursor_frame.clone()));

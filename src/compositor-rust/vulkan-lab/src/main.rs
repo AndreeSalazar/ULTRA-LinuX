@@ -4,6 +4,7 @@
 use ash::{vk, Entry};
 use std::{ffi::CStr, io::Write, time::Instant};
 mod desktop_scene;
+mod vertex_map;
 mod host_window;
 mod interop;
 mod motion;
@@ -37,6 +38,7 @@ struct Lab {
     fence: vk::Fence,
     vertices: vk::Buffer,
     vertices_mem: vk::DeviceMemory,
+    upload: Option<vertex_map::VertexMap>,
     pipeline: vk::Pipeline,
     pipeline_layout: vk::PipelineLayout,
 }
@@ -55,6 +57,7 @@ impl Lab {
             fence: vk::Fence::null(),
             vertices: vk::Buffer::null(),
             vertices_mem: vk::DeviceMemory::null(),
+            upload: None,
             pipeline: vk::Pipeline::null(),
             pipeline_layout: vk::PipelineLayout::null(),
         }
@@ -69,6 +72,7 @@ impl Drop for Lab {
             self.dev.destroy_command_pool(self.pool, None);
             self.dev.destroy_pipeline(self.pipeline, None);
             self.dev.destroy_pipeline_layout(self.pipeline_layout, None);
+            if let Some(map) = self.upload.take() { map.close(&self.dev); }
             self.dev.destroy_buffer(self.vertices, None);
             self.dev.free_memory(self.vertices_mem, None);
             self.dev.destroy_framebuffer(self.fb, None);
@@ -107,9 +111,9 @@ unsafe fn upload_vertices(
         return Err("scene exceeds vertex budget".into());
     }
     let stride = std::mem::size_of::<desktop_scene::Vertex>() as u64;
-    let bytes = n as u64 * stride;
     let grew = n > *capacity;
     if grew {
+        if let Some(map) = l.upload.take() { map.close(&l.dev); }
         l.dev.destroy_buffer(l.vertices, None);
         l.vertices = vk::Buffer::null();
         l.dev.free_memory(l.vertices_mem, None);
@@ -134,16 +138,9 @@ unsafe fn upload_vertices(
             None,
         )?;
         l.dev.bind_buffer_memory(l.vertices, l.vertices_mem, 0)?;
+        l.upload = Some(vertex_map::VertexMap::open(&l.dev, l.vertices_mem, *capacity)?);
     }
-    let ptr = l
-        .dev
-        .map_memory(l.vertices_mem, 0, bytes, vk::MemoryMapFlags::empty())?;
-    std::ptr::copy_nonoverlapping(
-        scene.vertices.as_ptr().cast::<u8>(),
-        ptr.cast::<u8>(),
-        bytes as usize,
-    );
-    l.dev.unmap_memory(l.vertices_mem);
+    l.upload.as_mut().ok_or("missing vertex mapping")?.write(&l.dev, &scene.vertices, 0)?;
     Ok(grew)
 }
 fn pixel_counts(p: &[u8]) -> Res<[usize; 3]> {

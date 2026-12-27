@@ -5,11 +5,11 @@ use super::*;
 // Initial geometry only: matching a title never grants protocol or input privileges.
 fn compact_panel_size(title:&str)->Option<(u32,u32)>{
     Some(match title{
-        "Grafito / Configuración"=>(1220,810),
+        "Grafito / Configuración"=>(1024,744),
         "Grafito / Equipo"=>(1020,680),
         "Grafito / Controles"=>(860,510),
         "Grafito / Aplicaciones"=>(980,690),
-        "Grafito / Juegos"=>(820,450),
+        "Grafito / Juegos"=>(860,580),
         "Grafito / Escritorios"=>(780,550),
         "Grafito / Emoji y simbolos"=>(760,640),
         _=>return None,
@@ -18,6 +18,8 @@ fn compact_panel_size(title:&str)->Option<(u32,u32)>{
 #[cfg(test)]
 #[test]
 fn compact_native_panels_not_ordinary_apps(){
+    assert_eq!(compact_panel_size("Grafito / Configuración"),Some((1024,744)));
+    assert_eq!(compact_panel_size("Grafito / Juegos"),Some((860,580)));
     assert_eq!(compact_panel_size("Grafito / Equipo"),Some((1020,680)));
     assert_eq!(compact_panel_size("Grafito / Controles"),Some((860,510)));
     assert_eq!(compact_panel_size("Grafito / Escritorios"),Some((780,550)));

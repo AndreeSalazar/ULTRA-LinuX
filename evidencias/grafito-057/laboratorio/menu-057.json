@@ -1,0 +1,12 @@
+{
+  "scope": "laboratory_overlay_only",
+  "base_erofs_sha256": "688eab4dd7b96aec0b429730ad3f5bfd0c21350947a36674b7854137514ea748",
+  "tar_sha256": "e72cc87d18de06f360d55299c0b476e40b2981df8e7ca5441287300567a929c3",
+  "files": {
+    "usr/local/libexec/grafito-experimental/grafito-kms-lab": "da9ce27ec08e8c6a344a2c5781fb7292dac926ee2187f92f21779604256925c3",
+    "usr/local/libexec/grafito-experimental/native-editor.py": "27a7a6bd9ba2e36279021675299f2e61b5fa045fee81020a213f00f70125e768",
+    "usr/local/libexec/grafito-experimental/seat-supervisor.sh": "6f66c433542c593671fce84be5188a1f03837b4c22894b30f129db4f9d88127d",
+    "usr/local/libexec/grafito-experimental/version": "5d6e55a8ad1554c7b71db326a90c0f034a6c1f801f26b987a8c057f0cc3273a6",
+    "usr/local/libexec/ultra-menu": "1bcb8a3e49725b76c8c4034f0f00335fae7de65ed94309649739161375039fcb"
+  }
+}

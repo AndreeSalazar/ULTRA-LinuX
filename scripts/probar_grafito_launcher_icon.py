@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 p=Path(__file__).resolve().parents[1]/"src/compositor-rust/wayland-lab/native-editor.py"
 code=ast.parse(p.read_text(encoding="utf8"))
-selected=[n for n in code.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="APP_ICONS" for t in n.targets) or isinstance(n,ast.FunctionDef) and n.name in {"native_launcher_glyph","launcher_icon","steam_unavailable"}]
+selected=[n for n in code.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="APP_ICONS" for t in n.targets) or isinstance(n,ast.FunctionDef) and n.name in {"native_launcher_glyph","launcher_icon","steam_unavailable","earth_svg","display_svg","setting_sample"}]
 class MissingDesktop:
  @staticmethod
  def new(_):raise TypeError("constructor returned NULL")
@@ -26,6 +26,13 @@ icons=[ns["launcher_icon"](i).svg for i in (2,0x41,0x65,0x62,0x63,0xff)]
 assert all(i.attrib["viewBox"]=="0 0 40 40" for i in icons)
 assert len({i.find("{http://www.w3.org/2000/svg}path").attrib["d"] for i in icons})==len(icons)
 print("GRAFITO_LAUNCHER_MISSING_DESKTOP_ICON_PASS")
+assert ET.tostring(ns["launcher_icon"](5).svg)==ET.tostring(ET.fromstring(ns["earth_svg"]()))
+for ratio in (0, .5, 16/9, 32/9, 9):
+ assert ET.fromstring(ns["display_svg"](ratio)).attrib["width"]=="250"
+samples=[ns["setting_sample"](key) for key in ("nacar","onix","eclipse","fluent","0","1","2","3","4")]
+assert len(set(samples))==9
+for sample in samples:ET.fromstring(sample)
+print("GRAFITO_EARTH_AND_SETTINGS_ART_PASS")
 
 installed=set()
 executable=set()

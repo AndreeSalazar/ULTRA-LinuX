@@ -323,6 +323,26 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         }
         assert_eq!(gpu.ui.as_ref().unwrap().stats(),before_hidden);
         assert_eq!(gpu.ui.as_ref().unwrap().hidden_mesh_rounds(),100);
+        // Pointer lock hides the cursor. Changes of raw position must not
+        // truncate, rebuild or map geometry on each subsequent game frame.
+        {
+            use grafito_wayland_lab::native::CursorFrame;
+            let ui=gpu.ui.as_mut().unwrap();
+            ui.set_cursor(CursorFrame::Hidden,(0,0));
+            ui.update_for_frame(&shell,true)?;
+            assert_eq!(ui.cursor_vertex_count(),0);
+            let locked=ui.stats();
+            for i in 1..=100 {
+                shell.pointer=Some((i,i));
+                ui.set_cursor(CursorFrame::Hidden,(i.into(),i.into()));
+                ui.update_for_frame(&shell,true)?;
+            }
+            assert_eq!(ui.stats(),locked);
+            ui.set_cursor(CursorFrame::default(),(643,363));
+            ui.update_for_frame(&shell,true)?;
+            assert!(ui.cursor_vertex_count()>0);
+            println!("GRAFITO_LOCKED_CURSOR_PASS moves=100 updates=0 upload_bytes=0 restored=true");
+        }
         // Uncover after changing the desktop; stale base must rebuild.
         shell=original; shell.active=1;
         gpu.ui.as_mut().unwrap().update_for_frame(&shell,false)?;
@@ -861,6 +881,29 @@ mod tests {
 #[cfg(test)]
 #[test]
 #[ignore = "requires actual GTK3 Wayland process"]
+fn native_games_recovers_on_its_workspace()->Res<()> {
+    use ultra_compositor_core::dock::GAMES;
+    let mut test=NativeFixture::new()?;
+    let mut s=grafito_wayland_lab::native::NativeSession::new(&test.path)?;
+    s.switch(0);
+    test.spawn("native-editor.py",&["games"])?;
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(8);
+    while s.dock_status()[GAMES].count==0 && std::time::Instant::now()<deadline {
+        if s.pump()? { s.presented()?; }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(s.dock_status()[GAMES].count,1);
+    s.switch(2);
+    assert!(s.activate_dock_app(GAMES));
+    assert_eq!(s.workspace(),0);
+    assert!(s.dock_status()[GAMES].focused);
+    assert!(s.activate_dock_app(GAMES));
+    assert_eq!(s.dock_status()[GAMES].count,1);
+    println!("GRAFITO_GAMES_FOCUS_PASS workspace=0 count=1");
+    Ok(())
+}
+#[test]
+#[ignore="requires actual GTK3 Wayland process"]
 fn native_dock_real_task_lifecycle()->Res<()>{
     let mut test=NativeFixture::new()?;
     let mut s=grafito_wayland_lab::native::NativeSession::new(&test.path)?;

@@ -1,0 +1,70 @@
+scripts/probar_grafito_launcher_icon.py
+GRAFITO_LAUNCHER_MISSING_DESKTOP_ICON_PASS
+GRAFITO_EARTH_AND_SETTINGS_ART_PASS
+GRAFITO_STEAM_PREFLIGHT_PASS
+scripts/probar_grafito_equipo_056.py
+test_ambiguous_or_invalid_gpu (__main__.TestEquipo.test_ambiguous_or_invalid_gpu) ... ok
+test_cpu_delta (__main__.TestEquipo.test_cpu_delta) ... ok
+test_fast_sample_has_no_gpu_or_pss_query (__main__.TestEquipo.test_fast_sample_has_no_gpu_or_pss_query) ... ok
+test_first_cpu_is_unknown (__main__.TestEquipo.test_first_cpu_is_unknown) ... ok
+test_gpu_real_fields (__main__.TestEquipo.test_gpu_real_fields) ... ok
+test_gpu_timeout_is_explicit (__main__.TestEquipo.test_gpu_timeout_is_explicit) ... ok
+test_invalid_memory (__main__.TestEquipo.test_invalid_memory) ... ok
+test_mem_available_not_free (__main__.TestEquipo.test_mem_available_not_free) ... ok
+test_reset_cpu_is_unknown (__main__.TestEquipo.test_reset_cpu_is_unknown) ... ok
+test_slow_gpu_failure_is_explicit (__main__.TestEquipo.test_slow_gpu_failure_is_explicit) ... ok
+test_destroy_revokes_timer (__main__.TestMonitorLifecycle.test_destroy_revokes_timer) ... ok
+test_no_samples_paused_unmapped_closed (__main__.TestMonitorLifecycle.test_no_samples_paused_unmapped_closed) ... ok
+test_single_in_flight (__main__.TestMonitorLifecycle.test_single_in_flight) ... ok
+test_unmap_revokes_generation_and_timer (__main__.TestMonitorLifecycle.test_unmap_revokes_generation_and_timer) ... ok
+Ran 14 tests in 0.003s
+OK
+scripts/probar_grafito_settings_053.py
+test_boost_approval_only_unlocks (__main__.TestSettings.test_boost_approval_only_unlocks) ... ok
+test_boost_cancel_no_change (__main__.TestSettings.test_boost_cancel_no_change) ... ok
+test_game_tools_only_send_allowed_codes_and_handle_missing_session (__main__.TestSettings.test_game_tools_only_send_allowed_codes_and_handle_missing_session) ... ok
+test_initial_mode_does_not_write_and_user_mode_autosaves (__main__.TestSettings.test_initial_mode_does_not_write_and_user_mode_autosaves) ... ok
+test_master_explicit_500 (__main__.TestSettings.test_master_explicit_500) ... ok
+test_master_normal_cap (__main__.TestSettings.test_master_normal_cap) ... ok
+test_no_audio_write_while_busy (__main__.TestSettings.test_no_audio_write_while_busy) ... ok
+test_stream_specific_identity (__main__.TestSettings.test_stream_specific_identity) ... ok
+test_stream_unavailable (__main__.TestSettings.test_stream_unavailable) ... ok
+test_style_persists_and_invalid_is_ignored (__main__.TestSettings.test_style_persists_and_invalid_is_ignored) ... ok
+Ran 10 tests in 0.007s
+OK
+scripts/probar_grafito_sonidos_056.py
+test_all_14_assets_exact_and_bounded (__main__.SoundTests.test_all_14_assets_exact_and_bounded) ... ok
+test_all_and_game (__main__.SoundTests.test_all_and_game) ... ok
+test_bad_preference_rejected (__main__.SoundTests.test_bad_preference_rejected) ... ok
+test_bounded_player_and_close (__main__.SoundTests.test_bounded_player_and_close) ... ok
+test_busy_and_recent_drop (__main__.SoundTests.test_busy_and_recent_drop) ... ok
+test_classic_grafito_selection (__main__.SoundTests.test_classic_grafito_selection) ... ok
+test_classic_hyprland_untouched (__main__.SoundTests.test_classic_hyprland_untouched) ... ok
+test_grafito_onix_default (__main__.SoundTests.test_grafito_onix_default) ... ok
+test_mute_and_basic (__main__.SoundTests.test_mute_and_basic) ... ok
+test_onix_missing_falls_back (__main__.SoundTests.test_onix_missing_falls_back) ... ok
+test_preview_only_fixed_bounded_commands (__main__.SoundTests.test_preview_only_fixed_bounded_commands) ... ok
+test_timeout_releases_lock (__main__.SoundTests.test_timeout_releases_lock) ... ok
+test_unknown_event_rejected (__main__.SoundTests.test_unknown_event_rejected) ... ok
+Ran 13 tests in 0.248s
+OK
+scripts/probar_grafito_reglas_054.py
+test_ids_unique_and_complete (__main__.Contracts.test_ids_unique_and_complete) ... ok
+test_mark_verified_requires_evidence (__main__.Contracts.test_mark_verified_requires_evidence) ... ok
+test_markdown_registry_consistent (__main__.Contracts.test_markdown_registry_consistent) ... ok
+test_scope_exists (__main__.Contracts.test_scope_exists) ... ok
+Ran 4 tests in 0.012s
+OK
+scripts/probar_grafito_audio_053.py
+test_ambiguous_route (__main__.TestAudio053.test_ambiguous_route) ... ok
+test_app_manual_500 (__main__.TestAudio053.test_app_manual_500) ... ok
+test_boost_denied (__main__.TestAudio053.test_boost_denied) ... ok
+test_direct_output (__main__.TestAudio053.test_direct_output) ... ok
+test_main_entrypoint_json (__main__.TestAudio053.test_main_entrypoint_json) ... ok
+test_master_500 (__main__.TestAudio053.test_master_500) ... ok
+test_muted (__main__.TestAudio053.test_muted) ... ok
+test_smart_filter_route (__main__.TestAudio053.test_smart_filter_route) ... ok
+test_stale_serial (__main__.TestAudio053.test_stale_serial) ... ok
+test_state_schema (__main__.TestAudio053.test_state_schema) ... ok
+Ran 10 tests in 0.001s
+OK

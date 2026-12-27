@@ -213,6 +213,9 @@ impl AppSet{
             Err(e)=>eprintln!("GRAFITO_SOUND_UNAVAILABLE {e}"),
         }
     }
+    pub fn action_fd(&self) -> Option<std::os::fd::BorrowedFd<'_>> {
+        self.actions.as_ref().map(std::os::fd::AsFd::as_fd)
+    }
     pub fn requests(&self)->(u16,Option<u8>){
         let mut flags=0;let mut workspace=None;
         if let Some(s)=&self.actions{

@@ -45,6 +45,7 @@ pub fn test(
     native_wayland: bool,
     persistent:bool,
 ) -> Res<()> {
+    if persistent { println!("GRAFITO_SESSION version=0.57 renderer=vulkan"); }
     let (w, h) = mode.size();
     let (w, h) = (u32::from(w), u32::from(h));
     let plane_info = card.get_plane(plane)?;
@@ -515,7 +516,10 @@ pub fn test(
                     if persistent{
                         if let Some(s)=server.as_ref(){
                             let wait_begin=std::time::Instant::now();
-                            s.wait_for_activity(inputs)?;
+                            // Wake on launcher actions even when the desktop is still.
+                            // The next Prepare consumes at most eight datagrams.
+                            let action = apps.as_ref().and_then(|a| a.action_fd());
+                            s.wait_for_dma_activity(inputs, action.into_iter())?;
                             event_wait_wall.record(wait_begin.elapsed());
                             return Ok(Step::AlreadyWaited);
                         }
@@ -539,7 +543,8 @@ pub fn test(
                         Blocked::Pending(_)=>{
                             if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){
                                 let d=d.borrow();let wait_begin=std::time::Instant::now();
-                                s.wait_for_dma_activity(inputs,d.pending_fds())?;
+                                let action = apps.as_ref().and_then(|a| a.action_fd());
+                                s.wait_for_dma_activity(inputs,d.pending_fds().chain(action))?;
                                 event_wait_wall.record(wait_begin.elapsed());
                                 return Ok(Step::DmaWaited);
                             }

@@ -1,0 +1,26 @@
+[
+  {
+    "file": "build/ultra-e-menu-057-20261227-110231/etapa.qcow2",
+    "bytes": 8934785024
+  },
+  {
+    "file": "build/ultra-e-menu-057-20261227-110231/salida.raw",
+    "bytes": 4294967296
+  },
+  {
+    "file": "build/ultra-e-menu-057-20261227-110459/salida.raw",
+    "bytes": 4294967296
+  },
+  {
+    "file": "build/grafito-057/vm/result.raw",
+    "bytes": 50331648
+  },
+  {
+    "file": "build/grafito-057/grafito-057.tar",
+    "bytes": 5693440
+  },
+  {
+    "file": "build/grafito-057/manifest.json",
+    "bytes": 749
+  }
+]

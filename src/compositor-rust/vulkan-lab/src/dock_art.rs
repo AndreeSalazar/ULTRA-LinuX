@@ -53,7 +53,7 @@ pub(super) fn icon(s: &mut Scene, x: f32, y: f32, i: usize, satin: bool, hot: bo
         (0x585e89, 0x25243d),
         (0x41485c, 0x111420),
         (0x66d6ff, 0x1676df),
-        (0x5bdfff, 0x154cd7),
+        (0x5ad6fc, 0x1646ae),
         (0xffd667, 0xf48025),
         (0x364450, 0x0b1523),
         (0xdadfea, 0x7787a0),
@@ -118,19 +118,27 @@ pub(super) fn icon(s: &mut Scene, x: f32, y: f32, i: usize, satin: bool, hot: bo
             enamel(s, x + 6., y + 17., 31., 16., 3., c(0x9cedeF), c(0x4bb8fa));
         }
         3 => {
-            disc(s, cx, cy, 15., white);
-            disc(s, cx, cy, 13.5, c(0x1379d8));
-            for n in 0..16 {
-                let t = n as f32 * PI / 8.;
-                let p = |r: f32| [cx + t.cos() * r, cy + t.sin() * r];
-                s.line(p(10.8), p(12.6), 1., a(white, 0.86));
-            }
-            let (l, r) = ([cx - 3., cy - 3.], [cx + 3., cy + 3.]);
-            s.tri(
-                [l, [cx + 9., cy - 9.], r],
-                [c(0xff7752), c(0xff3f47), c(0xf82955)],
-            );
-            s.tri([r, [cx - 9., cy + 9.], l], [white, white, c(0xaee3ff)]);
+            // Earth over the Atlantic. Fan triangles share an interior anchor
+            // per land mass and stay inside the ocean's illuminated rim.
+            disc(s, cx, cy, 16., c(0xbbeaff));
+            enamel(s, cx-15., cy-15., 30., 30., 15., c(0x0db4fa), c(0x0739a8));
+            let mut land = |center: (f32,f32), edge: &[(f32,f32)], tint: Col| {
+                let point = |(a,b)| [cx+a,cy+b];
+                for j in 0..edge.len() {
+                    s.tri([point(center),point(edge[j]),point(edge[(j+1)%edge.len()])],
+                        [tint,c(0x7bdf92),c(0x92e893)]);
+                }
+            };
+            land((-9.,-6.), &[(-14.,-3.),(-12.,-8.),(-7.,-12.),(-5.,-9.),(-2.,-9.),
+                (-3.,-6.),(-7.,-4.),(-9.,0.),(-6.,2.),(-11.,0.)],c(0xc4ed72));
+            land((-5.,5.), &[(-8.,1.),(-5.,1.),(0.,4.),(-2.,7.),(-6.,12.),
+                (-6.,8.),(-9.,5.)],c(0x44bf75));
+            land((8.,1.), &[(2.,-2.),(6.,-5.),(13.,-2.),(11.,1.),(12.,3.),
+                (7.,11.),(6.,9.),(6.,4.),(2.,3.)],c(0xffde80));
+            land((8.,-8.), &[(3.,-6.),(6.,-12.),(10.,-10.),(13.,-5.),(9.,-6.),
+                (6.,-7.)],c(0xb5ed80));
+            s.tri([[cx-4.,cy-13.],[cx+2.,cy-14.],[cx-2.,cy-9.]], [white;3]);
+            s.line([cx-2.,cy+11.],[cx+3.,cy+10.],1.,a(white,0.7));
         }
         4 => {
             enamel(s, x + 10., y + 7., 23., 29., 3., white, c(0xfff4e1));
