@@ -2,10 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """User-only, bounded Hyprland input settings. No raw device access or macros."""
 import fcntl
+import hashlib
 import json
 import math
 import os
 from pathlib import Path
+from runpy import run_path
+_persistencia = Path(__file__).resolve().with_name('ultra_persistencia.py')
+if not _persistencia.is_file():
+    _persistencia = Path('/usr/local/libexec/ultra_persistencia.py')
+guardar_bytes = run_path(str(_persistencia))['guardar_bytes']
+
 import re
 import stat
 import subprocess
@@ -145,15 +152,8 @@ def folder(home):
 
 def save(path, data):
     if path.is_symlink(): raise ValueError('Perfil redirigido')
-    fd, name = tempfile.mkstemp(prefix='.entrada-', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'w') as stream:
-            os.fchmod(stream.fileno(), 0o600)
-            json.dump({'schema':2, 'settings':valid(data)}, stream); stream.write('\n')
-            stream.flush(); os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name): os.unlink(name)
+    raw=(json.dumps({'schema':2, 'settings':valid(data)})+'\n').encode('utf-8')
+    return guardar_bytes(path, raw, prefix='.entrada-')
 
 
 def commit(path, settings, persist):
@@ -175,11 +175,48 @@ def commit(path, settings, persist):
     return settings
 
 
+def marca_inicio():
+    # The runtime directory is valid only for this session; use a hash of the
+    # exact compositor instance, never a user-controlled path component.
+    firma = os.environ.get('HYPRLAND_INSTANCE_SIGNATURE','')
+    ruta = os.environ.get('XDG_RUNTIME_DIR','')
+    if not firma or len(firma)>256 or not ruta:
+        return None
+    base=Path(ruta)
+    try:
+        if not base.is_absolute() or base.resolve()!=base:
+            return None
+        info=base.stat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:
+            return None
+    except OSError:
+        return None
+    return base/('ultra-entrada-restaurada-'+hashlib.sha256(firma.encode()).hexdigest()[:24])
+
+
+def inicio_confirmado(marca):
+    if marca is None:return False
+    try:
+        fd=os.open(marca,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+        with os.fdopen(fd,'rb') as f:
+            info=os.fstat(f.fileno())
+            return (stat.S_ISREG(info.st_mode) and info.st_uid==os.geteuid()
+                    and stat.S_IMODE(info.st_mode)==0o600 and f.read(4)==b'ok\n')
+    except OSError:
+        return False
+
+
+def confirmar_inicio(marca):
+    if marca is None:return
+    try: guardar_bytes(marca,b'ok\n',prefix='.entrada-restaurada-')
+    except (OSError,ValueError): pass  # lack of receipt never skips a restoration
+
+
 def main():
     if os.geteuid() != 1000: raise ValueError('Abrir como usuario del escritorio')
     action = sys.argv[1] if len(sys.argv) == 2 else 'ventana'
     if action == 'ventana': os.execvp('ultra-entrada-ui', ['ultra-entrada-ui'])
-    if action not in ('estado', 'guardar', 'restaurar'): raise ValueError('Accion desconocida')
+    if action not in ('estado', 'guardar', 'restaurar', 'restaurar-inicio'): raise ValueError('Accion desconocida')
     home = Path(os.environ['HOME']); config = folder(home); path = config/'entrada.json'
     fd = os.open(config/'entrada.lock', os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, 'w') as lock:
@@ -187,12 +224,19 @@ def main():
         # A reload can occur during a save. Wait for that transaction before
         # reading its profile back into the compositor.
         fcntl.flock(lock, fcntl.LOCK_EX)
+        marca=marca_inicio()
+        if action=='restaurar-inicio':
+            if inicio_confirmado(marca):
+                print(json.dumps({'schema':1,'inicio_ya_restaurado':True}))
+                return
+            action='restaurar'
         if action == 'estado':
             saved = read(path) if path.exists() or path.is_symlink() else None
             print(json.dumps({'schema':1, 'actual':snapshot(), 'guardado':saved})); return
         if action == 'restaurar' and not (path.exists() or path.is_symlink()):
             settings = {**snapshot(), 'accel_profile': 'flat'}
             result = commit(path, settings, False)
+            confirmar_inicio(marca)
             print(json.dumps({'schema':1, 'actual':result, 'guardado':None, 'sin_perfil':True})); return
         if action == 'guardar':
             raw = sys.stdin.read(8193)
@@ -200,6 +244,7 @@ def main():
             settings = json.loads(raw)
         else: settings = read(path)
         result = commit(path, settings, action == 'guardar')
+        if action=='restaurar': confirmar_inicio(marca)
         print(json.dumps({'schema':1, 'actual':result, 'guardado':result}))
 
 

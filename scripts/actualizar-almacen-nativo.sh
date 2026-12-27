@@ -28,6 +28,7 @@ sudo install -m 0644 "$lab/rootfs/desktop/hyprland.lua" "$stage/etc/ultra/hyprla
 for helper in ultra-juegos ultra-gog-cyberpunk ultra-ambiente; do
     sudo install -m 0755 "$lab/rootfs/bin/$helper" "$stage/usr/local/bin/$helper"
 done
+sudo install -m 0644 "$lab/rootfs/bin/ultra_persistencia.py" "$stage/usr/local/libexec/ultra_persistencia.py"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-bibliotecas.py" "$stage/usr/local/libexec/ultra-bibliotecas.py"
 sudo install -m 0644 "$lab/rootfs/desktop/ultra-cyberpunk.desktop" "$stage/usr/share/applications/ultra-cyberpunk.desktop"
 sudo install -m 0644 "$lab/rootfs/desktop/ultra-cyberpunk.desktop" "$stage/etc/ultra/ultra-cyberpunk.desktop"

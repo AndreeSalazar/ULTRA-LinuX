@@ -317,6 +317,7 @@ if [[ -n $cmdline ]]; then
     for helper in ultra-sesion ultra-cliente ultra-menu ultra-hyprland ultra-preparar-nvidia ultra-informe-gpu ultra-medir-sesion ultra-medir-recursos ultra-preparar-red ultra-preparar-hora ultra-informe-red ultra-desktop-session ultra-preparar-juegos ultra-preparar-windows ultra-preparar-warframe ultra-preparar-bibliotecas ultra-bibliotecas.py ultra-iniciar-escritorio ultra-eventos-kernel ultra-preparar-limites ultra-crear-fondo ultra-salud ultra-comprobar-datos ultra-vigilar-almacenamiento ultra-personal ultra-actualizar; do
         sudo install -m 0755 "$lab/rootfs/bin/$helper" "$sistema/usr/local/libexec/$helper"
     done
+    sudo install -m 0644 "$lab/rootfs/bin/ultra_persistencia.py" "$sistema/usr/local/libexec/ultra_persistencia.py"
     sudo install -m 0644 "$lab/ultra-release.py" "$sistema/usr/local/libexec/ultra-release.py"
     if [[ -f "$lab/rootfs/keys/update-ed25519.pub" ]]; then
         sudo install -D -m 0644 "$lab/rootfs/keys/update-ed25519.pub" "$sistema/etc/ultra/update-ed25519.pub"

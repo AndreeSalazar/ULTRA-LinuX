@@ -53,6 +53,7 @@ sudo install -D -m 0644 "$lab/rootfs/modprobe/ultra-nvidia.conf" "$art/sistema-a
 sudo install -m 0644 fuentes-escritorio.sha256 "$art/sistema-a/etc/ultra/escritorio-fuentes.sha256"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-ambiente" "$art/sistema-a/usr/local/bin/ultra-ambiente"
 sudo install -m 0755 "$lab/rootfs/bin/"{ultra,ultra-actualizar,ultra-brave,ultra-oom,ultra-latencia,ultra-io-perfil,ultra-diagnostico-gta} "$art/sistema-a/usr/local/bin/"
+sudo install -m 0644 "$lab/rootfs/bin/ultra_persistencia.py" "$art/sistema-a/usr/local/libexec/"
 sudo install -m 0644 "$lab/rootfs/bin/ultra-brave.py" "$art/sistema-a/usr/local/libexec/"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-hyprland" "$art/sistema-a/usr/local/libexec/ultra-hyprland"
 sudo install -m 0755 "$lab/rootfs/bin/ultra-reparar-juegos" "$art/sistema-a/usr/local/libexec/"
@@ -64,6 +65,7 @@ for helper in ultra-graficos ultra-windows ultra-steam-warframe ultra-biblioteca
 done
 for helper in "$lab/rootfs/bin/"*; do
     name=${helper##*/}
+    [[ $name != ultra_persistencia.py ]] || continue # module installed 0644 in libexec only
     for dir in usr/local/bin usr/local/libexec; do
         [[ ! -f $art/sistema-a/$dir/$name ]] || sudo install -m 0755 "$helper" "$art/sistema-a/$dir/$name"
     done

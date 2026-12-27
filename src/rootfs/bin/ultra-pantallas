@@ -6,6 +6,12 @@ import json
 import math
 import os
 from pathlib import Path
+from runpy import run_path
+_persistencia = Path(__file__).resolve().with_name('ultra_persistencia.py')
+if not _persistencia.is_file():
+    _persistencia = Path('/usr/local/libexec/ultra_persistencia.py')
+guardar_bytes = run_path(str(_persistencia))['guardar_bytes']
+
 import re
 import subprocess
 import sys
@@ -108,17 +114,7 @@ def choose(options, prompt, timeout=None):
 
 
 def atomic_json(path, value):
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temporary = path.with_name('.' + path.name + '-' + uuid.uuid4().hex)
-    try:
-        with temporary.open('x', encoding='utf-8') as stream:
-            os.chmod(temporary, 0o600)
-            json.dump(value, stream)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    return guardar_bytes(path, json.dumps(value).encode('utf-8'), crear_padres=True, prefix='.pantalla-')
 
 
 def profiles(path):
@@ -165,6 +161,14 @@ def watchdog(pending, runtime):
 
 def change(old, new, runtime, profile):
     old, new = valid(old), valid(new)
+    # No mode switch, confirmation timer or detached watchdog when the exact
+    # requested mode is already active and confirmed by the compositor.
+    if old == new and any(matches(new, output) for output in monitors()):
+        saved = profiles(profile)
+        saved[new['output']] = new
+        atomic_json(profile, dict(version=1, outputs=saved))
+        print('Ajuste ya activo; sin cambio de modo')
+        return True
     pending = runtime / ('cambio-' + uuid.uuid4().hex + '.json')
     deadline = time.monotonic() + DEADLINE
     atomic_json(pending, dict(old=old, deadline=deadline))

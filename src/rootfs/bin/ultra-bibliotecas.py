@@ -9,6 +9,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from runpy import run_path
+_persistencia = Path(__file__).resolve().with_name('ultra_persistencia.py')
+if not _persistencia.is_file():
+    _persistencia = Path('/usr/local/libexec/ultra_persistencia.py')
+guardar_bytes = run_path(str(_persistencia))['guardar_bytes']
+
 import re
 import shutil
 import stat
@@ -77,18 +83,8 @@ def user_config():
 
 
 def atomic_json(path, value, mode=0o600):
-    fd, name = tempfile.mkstemp(prefix='.bibliotecas-', dir=path.parent)
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            os.fchmod(stream.fileno(), mode)
-            json.dump(value, stream, ensure_ascii=False)
-            stream.write('\n')
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
+    raw=(json.dumps(value, ensure_ascii=False)+'\n').encode('utf-8')
+    return guardar_bytes(path, raw, mode=mode, prefix='.bibliotecas-')
 
 
 def discover_selections(items, volumes):
@@ -837,16 +833,8 @@ def register_steam_file(path, fallback, root, catalog):
         # Only Linux library metadata. Never import Windows accounts or sessions.
         if original is not None:
             backup = path.with_name('libraryfolders.vdf.ultra-anterior')
-            backup.write_bytes(original)
-            backup.chmod(0o600)
-        fd, temp = tempfile.mkstemp(prefix='.ultra-', dir=path.parent)
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-                stream.write(write_vdf(data)); stream.flush(); os.fsync(stream.fileno())
-            os.replace(temp, path)
-        finally:
-            if os.path.exists(temp):
-                os.unlink(temp)
+            guardar_bytes(backup, original, prefix='.ultra-')
+        guardar_bytes(path, write_vdf(data).encode('utf-8'), prefix='.ultra-')
     print(f'STEAM: {added} bibliotecas nuevas registradas; Steam verificara los archivos y la compatibilidad')
 
 
