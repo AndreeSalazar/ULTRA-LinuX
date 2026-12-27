@@ -72,3 +72,28 @@ de latencia, rechazo de dispositivo y usuario no autorizados, telemetría
 real en guest. build/io-qemu-20261227-114523/serial.log.
 No es resultado de rendimiento del Kingston real; los perfiles nuevos
 aún no están desplegados, tampoco se ha decidido un default.
+
+## Perfil TUBO: troceado y contrapresión (11:50)
+
+- trozos: si max_sectors_kb es mayor que 128 KiB, limita el tamaño de
+  petición al dispositivo a 128 KiB. Si ya es menor, lo conserva;
+  verifica también max_hw_sectors_kb. El bloque Linux realiza el troceado
+  al construir solicitudes; no se corta ni modifica ningún archivo.
+- tubo: combina ese límite, Kyber (planificador con control de colas) y
+  umbrales de writeback 64/256 MiB. No cambia read-ahead, ni mantiene un
+  proceso de polling. Kyber debe estar disponible, si no se rechaza el
+  ensayo antes de escribir. No garantiza un SLA por petición ni aumenta
+  el ancho de banda físico. Frente a lecturas aleatorias, una cola más
+  pequeña puede ayudar; para secuenciales grandes puede perder rendimiento.
+- Duración 30/60/120 s, identidad SATA validada y rollback; si no se
+  verifica el límite actual y de hardware, no toca scheduler ni VM.
+  Probar trozos separado de tubo y escritura para medir causalidad.
+  No habilitar permanentemente sin comparar tiempos de carga reales.
+- 20/20 tests de política en Linux QEMU (incluyendo SDK simulado de
+  sysfs, fallos de escritura y acción, límite anterior menor y rechazo
+  de hardware no identificado), 10/10 de latencia. Log:
+  build/io-qemu-20261227-114943/serial.log. No prueba rendimiento físico.
+
+Referencias: https://docs.kernel.org/block/kyber-iosched.html y
+https://docs.kernel.org/admin-guide/abi-stable.html (max_sectors_kb,
+max_hw_sectors_kb). El planificador preserva la protección de escrituras.

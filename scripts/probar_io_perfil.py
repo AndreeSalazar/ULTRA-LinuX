@@ -24,7 +24,8 @@ class FakeKernel:
         self.disk=Path('/fixture/sys/block/sda')
         self.orig=original or dict(dirty_background_bytes=0,dirty_background_ratio=10,
                                    dirty_bytes=0,dirty_ratio=20)
-        self.values={self.disk/'queue/scheduler':choices,self.disk/'queue/read_ahead_kb':'128'}
+        self.values={self.disk/'queue/scheduler':choices,self.disk/'queue/read_ahead_kb':'128',
+                     self.disk/'queue/max_sectors_kb':'512',self.disk/'queue/max_hw_sectors_kb':'1024'}
         self.values.update({self.proc/'sys/vm'/k:str(v) for k,v in self.orig.items()})
         self.writes=[]
         self.fail=None
@@ -40,7 +41,7 @@ class FakeKernel:
         if path.name=='scheduler':
             _,choices=io['scheduler'](self.values[path])
             self.values[path]=' '.join('['+k+']' if k==str(value) else k for k in choices)
-        elif path.name=='read_ahead_kb':
+        elif path.name in ('read_ahead_kb','max_sectors_kb'):
             self.values[path]=str(value)
         else:
             self.values[path]=str(value)
@@ -50,7 +51,10 @@ class FakeKernel:
 
     def original(self):
         sel,choices=io['scheduler'](self.values[self.disk/'queue/scheduler'])
-        return dict(scheduler=sel,available=choices,vm=self.orig.copy(),read_ahead_kb=int(self.values[self.disk/'queue/read_ahead_kb']))
+        return dict(scheduler=sel,available=choices,vm=self.orig.copy(),
+                    read_ahead_kb=int(self.values[self.disk/'queue/read_ahead_kb']),
+                    max_sectors_kb=int(self.values[self.disk/'queue/max_sectors_kb']),
+                    max_hw_sectors_kb=int(self.values[self.disk/'queue/max_hw_sectors_kb']))
 
     def test(self,profile,action):
         initial=self.values.copy()
@@ -157,6 +161,47 @@ class Profiles(unittest.TestCase):
         original['read_ahead_kb']=None
         with self.assertRaises(ValueError):
             io['experiment'](k.disk,original,'carga',lambda:None,k.proc,k.write,k.read)
+        self.assertEqual(k.writes,[])
+
+    def test_trozos_caps_requests_without_changing_other_policy(self):
+        k=FakeKernel()
+        k.test('trozos',lambda:self.assertEqual(k.values[k.disk/'queue/max_sectors_kb'],'128'))
+        self.assertEqual(k.writes,[('max_sectors_kb',128),('max_sectors_kb',512)])
+
+    def test_trozos_does_not_increase_small_limit(self):
+        k=FakeKernel()
+        k.values[k.disk/'queue/max_sectors_kb']='64'
+        k.test('trozos',lambda:self.assertEqual(k.values[k.disk/'queue/max_sectors_kb'],'64'))
+        self.assertEqual(k.writes,[])
+
+    def test_tubo_uses_kyber_chunks_and_writeback(self):
+        k=FakeKernel()
+        def during():
+            self.assertIn('[kyber]',k.values[k.disk/'queue/scheduler'])
+            self.assertEqual(k.values[k.disk/'queue/max_sectors_kb'],'128')
+            self.assertEqual(k.values[k.proc/'sys/vm/dirty_bytes'],str(256*1024**2))
+            self.assertEqual(k.values[k.disk/'queue/read_ahead_kb'],'128')
+        k.test('tubo',during)
+
+    def test_tubo_cap_failure_rolls_back_everything(self):
+        k=FakeKernel()
+        k.fail='max_sectors_kb'
+        with self.assertRaises(OSError):k.test('tubo',lambda:None)
+
+    def test_tubo_action_failure_rolls_back_everything(self):
+        k=FakeKernel()
+        def fail():raise RuntimeError('action failed')
+        with self.assertRaisesRegex(RuntimeError,'action failed'):k.test('tubo',fail)
+
+    def test_tubo_unverified_or_unsupported_no_write(self):
+        k=FakeKernel()
+        original=k.original()
+        original['max_hw_sectors_kb']=None
+        with self.assertRaises(ValueError):
+            io['experiment'](k.disk,original,'tubo',lambda:None,k.proc,k.write,k.read)
+        self.assertEqual(k.writes,[])
+        k=FakeKernel(choices='none [mq-deadline]')
+        with self.assertRaises(ValueError):k.test('tubo',lambda:None)
         self.assertEqual(k.writes,[])
 
     def test_scheduler_policy_validation(self):

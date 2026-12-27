@@ -13,13 +13,14 @@ from pathlib import Path
 SYS = Path('/sys')
 PROC = Path('/proc')
 LOCK = Path('/run/ultra-io-perfil.lock')
-PROFILES = ('base', 'kyber', 'escritura', 'combinado', 'lectura', 'carga')
+PROFILES = ('base', 'kyber', 'escritura', 'combinado', 'lectura', 'carga', 'trozos', 'tubo')
 VM_KEYS = ('dirty_background_bytes', 'dirty_background_ratio', 'dirty_bytes', 'dirty_ratio')
 EXPECTED_SECTORS = 937703088
 EXPECTED_MODEL = 'KINGSTON SA400S3'
 BG = 64 * 1024**2
 DIRTY = 256 * 1024**2
 READ_AHEAD_KIB = 512  # bounded sequential-read hypothesis, not universal
+CHUNK_KIB = 128  # request-size cap; never increases existing limit
 
 
 def read(path):
@@ -94,8 +95,16 @@ def snapshot(disk, proc=PROC):
             raise ValueError('read_ahead_kb fuera de rango')
     except OSError:
         ahead = None
+    try:
+        max_sectors = int(read(queue/'max_sectors_kb'))
+        max_hw = int(read(queue/'max_hw_sectors_kb'))
+        if not 0 < max_sectors <= max_hw <= 1048576:
+            raise ValueError('limites de peticion fuera de rango')
+    except OSError:
+        max_sectors = max_hw = None
     return {'disk':disk.name,'scheduler':selected,'available':choices,'vm':vm,
-            'wbt_lat_usec':wbt,'read_ahead_kb':ahead}
+            'wbt_lat_usec':wbt,'read_ahead_kb':ahead,
+            'max_sectors_kb':max_sectors,'max_hw_sectors_kb':max_hw}
 
 
 def set_checked(path, value, writer=write, reader=read):
@@ -114,18 +123,26 @@ def select_scheduler(disk, value, writer=write, reader=read):
 def experiment(disk, original, profile, action, proc=PROC, writer=write, reader=read):
     if profile not in PROFILES:
         raise ValueError('perfil desconocido')
-    change_scheduler=profile in ('kyber','combinado') and original['scheduler'] != 'kyber'
-    change_vm=profile in ('escritura','combinado','carga')
+    change_scheduler=profile in ('kyber','combinado','tubo') and original['scheduler'] != 'kyber'
+    change_vm=profile in ('escritura','combinado','carga','tubo')
     wants_ahead=profile in ('lectura','carga')
     previous_ahead=original.get('read_ahead_kb')
     if wants_ahead and (type(previous_ahead) is not int or not 0 <= previous_ahead <= 1048576):
         raise ValueError('read_ahead_kb no verificable; no se modifica nada')
     change_ahead=wants_ahead and previous_ahead != READ_AHEAD_KIB
-    if profile in ('kyber','combinado') and 'kyber' not in original['available']:
+    wants_chunks=profile in ('trozos','tubo')
+    old_chunks=original.get('max_sectors_kb')
+    hw_chunks=original.get('max_hw_sectors_kb')
+    if wants_chunks and (type(old_chunks) is not int or type(hw_chunks) is not int
+                         or not 0 < old_chunks <= hw_chunks <= 1048576):
+        raise ValueError('limite de peticion no verificable; no se modifica nada')
+    change_chunks=wants_chunks and old_chunks > CHUNK_KIB
+    if profile in ('kyber','combinado','tubo') and 'kyber' not in original['available']:
         raise ValueError('Kyber no disponible; no se modifica nada')
     queue_changed = False
     vm_changed = False
     ahead_changed = False
+    chunks_changed = False
     vmroot = proc/'sys/vm'
     try:
         if change_scheduler:
@@ -140,9 +157,17 @@ def experiment(disk, original, profile, action, proc=PROC, writer=write, reader=
         if change_ahead:
             ahead_changed = True
             set_checked(disk/'queue/read_ahead_kb',READ_AHEAD_KIB,writer,reader)
+        if change_chunks:
+            chunks_changed = True
+            set_checked(disk/'queue/max_sectors_kb',CHUNK_KIB,writer,reader)
         action()
     finally:
         failures=[]
+        if chunks_changed:
+            try:
+                set_checked(disk/'queue/max_sectors_kb',old_chunks,writer,reader)
+            except (OSError,ValueError,RuntimeError) as e:
+                failures.append(str(e))
         if ahead_changed:
             try:
                 set_checked(disk/'queue/read_ahead_kb',previous_ahead,writer,reader)
@@ -182,7 +207,7 @@ def memtotal(proc=PROC):
 def main(args):
     if args not in ([], ['estado']) and (len(args)!=3 or args[0]!='probar' or
          args[1] not in PROFILES or args[2] not in ('30','60','120')):
-        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga 30|60|120]')
+        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga|trozos|tubo 30|60|120]')
     if args in ([], ['estado']):
         print(json.dumps(snapshot(locate_games()),indent=2))
         return 0
@@ -193,7 +218,7 @@ def main(args):
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         device=locate_games()
         original=snapshot(device)
-        if args[1] in ('escritura','combinado','carga') and memtotal() < 8*1024**2:
+        if args[1] in ('escritura','combinado','carga','tubo') and memtotal() < 8*1024**2:
             raise ValueError('se requiere al menos 8 GiB para el ensayo de escritura')
         signals=(signal.SIGINT,signal.SIGTERM,signal.SIGHUP)
         stopped=False
