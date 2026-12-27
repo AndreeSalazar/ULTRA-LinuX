@@ -1,0 +1,103 @@
+ stty -echo; printf '\nULTRA_E_1:%s\n' "$?"
+
+ULTRA_E_1:0
+
+ultra:~#
+ULTRA_E_2:0
+
+ultra:~# 3ea56c0cb5f7deb614ecc0d19e3daa367d7e57b76aaaff7e9b24534a280277f4  /dev/vda1
+echo "GRAFITO KMS 0.50 | $profile | $card | BOUNDED"
+
+ULTRA_E_3:0
+
+ultra:~#
+running 7 tests
+test tests::copy_move_and_rename ... ok
+test tests::folder_copy_move_symlink_no_merge ... ok
+test tests::listing_is_bounded_and_filtered ... ok
+test tests::only_single_component ... ok
+test tests::raw_names ... ok
+test tests::rejects_descendant ... ok
+test tests::rejects_existing_destination ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.
+Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.
+Grafito: XWayland no se inicio en 10 s; revisa informe y usa Hyprland de rescate.
+Steam requiere XWayland. Revisa el informe de Grafito o usa Hyprland de rescate.
+GRAFITO_STEAM_WRAPPER_PASS demand=private auth=validated args=preserved hyprland=unchanged reject_wrong_marker=true reject_symlink=true no_real_steam=true
+
+ULTRA_E_4:0
+
+ultra:~# usr/local/libexec/ultra-menu: OK
+usr/local/libexec/grafito-experimental/grafito-kms-lab: OK
+usr/local/libexec/grafito-experimental/seat-supervisor.sh: OK
+usr/local/libexec/grafito-experimental/native-editor.py: OK
+usr/local/bin/ultra-personalizar: OK
+etc/ultra/grafito-mako.conf: OK
+etc/ultra/archivos-onix.css: OK
+etc/ultra/archivos-fluent.css: OK
+etc/ultra/grafito-mako-fluent.conf: OK
+etc/ultra/archivos-nacar.css: OK
+etc/ultra/grafito-mako-nacar.conf: OK
+usr/local/bin/ultra-archivos: OK
+etc/ultra/sonido-onix-inicio.wav: OK
+etc/ultra/sonido-onix-captura.wav: OK
+etc/ultra/sonido-onix-critico.wav: OK
+etc/ultra/sonido-onix-juego.wav: OK
+etc/ultra/sonido-onix-juego-salir.wav: OK
+etc/ultra/sonido-onix-ventana-abrir.wav: OK
+etc/ultra/sonido-onix-ventana-cerrar.wav: OK
+etc/ultra/sonido-onix-escritorio.wav: OK
+etc/ultra/sonido-onix-aviso.wav: OK
+etc/ultra/sonido-onix-menu.wav: OK
+etc/ultra/sonido-onix-volumen.wav: OK
+etc/ultra/sonido-onix-portapapeles.wav: OK
+etc/ultra/sonido-onix-proceso.wav: OK
+etc/ultra/sonido-onix-error.wav: OK
+usr/local/libexec/grafito-experimental/version: OK
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos. GRAFITO_DUAL_CHANNEL_PTY_PASS
+VERDE: estable=0.50 experimental=0.51; 1-8 intactos, 9 nuevo; launcher real con stdout redirigido; ausencia, argumento extra y enlace simbolico rechazados.
+
+ULTRA_E_5:0
+
+ultra:~# Paquetes de archivo requeridos: erofs-utils
+Disponible: erofs-utils-1.9.4-1-x86_64.pkg.tar.zst
+/usr/bin/mkfs.erofs
+/usr/bin/fsck.erofs
+
+ULTRA_E_6:0
+
+ultra:~# > > > > > > > > > > > > > > usr/local/libexec/ultra-menu: OK
+usr/local/libexec/grafito-experimental/grafito-kms-lab: OK
+usr/local/libexec/grafito-experimental/seat-supervisor.sh: OK
+usr/local/libexec/grafito-experimental/native-editor.py: OK
+usr/local/bin/ultra-personalizar: OK
+etc/ultra/grafito-mako.conf: OK
+etc/ultra/archivos-onix.css: OK
+etc/ultra/archivos-fluent.css: OK
+etc/ultra/grafito-mako-fluent.conf: OK
+etc/ultra/archivos-nacar.css: OK
+etc/ultra/grafito-mako-nacar.conf: OK
+usr/local/bin/ultra-archivos: OK
+etc/ultra/sonido-onix-inicio.wav: OK
+etc/ultra/sonido-onix-captura.wav: OK
+etc/ultra/sonido-onix-critico.wav: OK
+etc/ultra/sonido-onix-juego.wav: OK
+etc/ultra/sonido-onix-juego-salir.wav: OK
+etc/ultra/sonido-onix-ventana-abrir.wav: OK
+etc/ultra/sonido-onix-ventana-cerrar.wav: OK
+etc/ultra/sonido-onix-escritorio.wav: OK
+etc/ultra/sonido-onix-aviso.wav: OK
+etc/ultra/sonido-onix-menu.wav: OK
+etc/ultra/sonido-onix-volumen.wav: OK
+etc/ultra/sonido-onix-portapapeles.wav: OK
+etc/ultra/sonido-onix-proceso.wav: OK
+etc/ultra/sonido-onix-error.wav: OK
+usr/local/libexec/grafito-experimental/version: OK
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos. GRAFITO_DUAL_CHANNEL_PTY_PASS
+VERDE: estable=0.50 experimental=0.51; 1-8 intactos, 9 nuevo; launcher real con stdout redirigido; ausencia, argumento extra y enlace simbolico rechazados.
+IMAGEN-PC 2960785408 688eab4dd7b96aec0b429730ad3f5bfd0c21350947a36674b7854137514ea748
+
+ULTRA_E_7:0
