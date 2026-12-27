@@ -1,0 +1,389 @@
+{
+  "snapshot_sha256": "c17513db3cb82e09968bce5c5690fa26c6458f63f69a1d4b513c9b933fa50bda",
+  "snapshot_package_count": 582,
+  "scope": "inventory and source; index listing not signature verification; no install",
+  "areas": [
+    {
+      "area": "Escritorio",
+      "ubuntu_referencia": "gnome-shell",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "hyprland": "0.57.0-3",
+        "waybar": "0.15.0-3",
+        "fuzzel": "1.15.0-2"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/desktop/hyprland.lua",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar Hyprland; no duplicar GNOME"
+    },
+    {
+      "area": "Archivos",
+      "ubuntu_referencia": "nautilus",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "thunar": "4.20.10-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-archivos",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar motor Rust y Thunar cl\u00e1sico"
+    },
+    {
+      "area": "Navegador",
+      "ubuntu_referencia": "firefox",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-brave",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Brave ya probado por el usuario; proveedor externo"
+    },
+    {
+      "area": "Texto",
+      "ubuntu_referencia": "gnome-text-editor",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "mousepad": "0.7.0-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar Mousepad"
+    },
+    {
+      "area": "Terminal",
+      "ubuntu_referencia": "ptyxis",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/terminal-rust/instalar.sh",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar terminal Rust/Alacritty; verificar imagen actual"
+    },
+    {
+      "area": "Notificaciones",
+      "ubuntu_referencia": "libnotify-bin",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "mako": "1.11.0-1",
+        "libnotify": "0.8.9-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-super",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar notificaciones/restore"
+    },
+    {
+      "area": "Portapapeles",
+      "ubuntu_referencia": "gnome-shell",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-portapapeles",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar historial privado"
+    },
+    {
+      "area": "Emojis y s\u00edmbolos",
+      "ubuntu_referencia": "gnome-characters",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/emoji-rust/main.rs",
+      "candidatos_index": {
+        "ultra-emoji": "20261227-u1",
+        "ultra-symbols": "20261227-u1"
+      },
+      "candidatos_pendientes": [],
+      "decision": "Selector validado QEMU; integraci\u00f3n pendiente"
+    },
+    {
+      "area": "Fuentes de oficina",
+      "ubuntu_referencia": "fonts-liberation",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "ttf-dejavu": "2.37+18+g9b5d1b2f-8",
+        "adwaita-fonts": "51.0-2"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {
+        "ultra-office-fonts": "20261227-u1",
+        "ultra-text-fonts": "20261227-u1",
+        "ultra-terminal-font": "20261227-u1"
+      },
+      "candidatos_pendientes": [],
+      "decision": "Arimo/Noto/JetBrains en candidato; no duplicar"
+    },
+    {
+      "area": "Compresi\u00f3n",
+      "ubuntu_referencia": "file-roller,zip,unzip",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "libarchive": "3.8.11-1",
+        "tar": "1.35-5"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-archivos",
+      "candidatos_index": {
+        "7zip": "26.06-u1"
+      },
+      "candidatos_pendientes": [],
+      "decision": "Motor 7-Zip aislado; interfaz segura pendiente"
+    },
+    {
+      "area": "Calculadora",
+      "ubuntu_referencia": "gnome-calculator,bc",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {
+        "bc": "1.08.2-u1"
+      },
+      "candidatos_pendientes": [],
+      "decision": "Validar motor decimal sin demonio"
+    },
+    {
+      "area": "PDF",
+      "ubuntu_referencia": "papers",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-brave",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Visor Brave disponible; lector PDF offline nativo pendiente"
+    },
+    {
+      "area": "Im\u00e1genes",
+      "ubuntu_referencia": "loupe",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [
+        "ristretto"
+      ],
+      "fuente_local": "src/rootfs/desktop/hyprland-mimeapps.list",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Ristretto previsto; verificar paquete realmente instalado"
+    },
+    {
+      "area": "Audio y v\u00eddeo",
+      "ubuntu_referencia": "gstreamer1.0-plugins-base-apps",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "pipewire": "1:1.6.10-1",
+        "wireplumber": "0.5.18-1",
+        "pavucontrol": "1:6.2-2",
+        "gstreamer": "1.28.8-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-audio",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Pragha y visor v\u00eddeo a verificar; no duplicar audio"
+    },
+    {
+      "area": "Red local y Wi-Fi",
+      "ubuntu_referencia": "network-manager,wpasupplicant",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "dhcpcd": "10.5.2-1",
+        "iproute2": "7.3.0-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-informe-red",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Ethernet probado; Wi-Fi requiere verificaci\u00f3n separada"
+    },
+    {
+      "area": "Discos",
+      "ubuntu_referencia": "gnome-disk-utility",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "e2fsprogs": "1.47.4-1",
+        "cryptsetup": "2.8.8-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-discos",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar herramientas propias; exFAT/NTFS y montaje a verificar"
+    },
+    {
+      "area": "Espacio",
+      "ubuntu_referencia": "baobab",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-espacio",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar panel y l\u00edmites"
+    },
+    {
+      "area": "Respaldo",
+      "ubuntu_referencia": "deja-dup",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-respaldo",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar copia y recuperaci\u00f3n; medir rsync opcional"
+    },
+    {
+      "area": "Credenciales",
+      "ubuntu_referencia": "gnome-keyring",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "gnome-keyring": "1:51.1-1",
+        "libsecret": "0.21.8.2-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Conservar credenciales y llavero"
+    },
+    {
+      "area": "Aplicaciones USB",
+      "ubuntu_referencia": "gvfs-fuse",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-usb",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Verificar MTP/SMB y montaje"
+    },
+    {
+      "area": "Ofim\u00e1tica",
+      "ubuntu_referencia": "libreoffice-writer,libreoffice-calc,libreoffice-impress",
+      "perfil": "oficina",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "opcional fuera de la imagen gaming base"
+    },
+    {
+      "area": "Correo",
+      "ubuntu_referencia": "thunderbird",
+      "perfil": "oficina",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Opcional; correo web v\u00e1lido sin cliente residente"
+    },
+    {
+      "area": "Impresi\u00f3n",
+      "ubuntu_referencia": "cups,cups-filters,hplip",
+      "perfil": "perifericos",
+      "presentes_snapshot": {
+        "libcups": "2:2.4.20-1"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Cliente no equivale a servidor; activar impresi\u00f3n solo si hace falta"
+    },
+    {
+      "area": "Esc\u00e1ner",
+      "ubuntu_referencia": "simple-scan",
+      "perfil": "perifericos",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "SANE y GUI si hay dispositivo"
+    },
+    {
+      "area": "Bluetooth",
+      "ubuntu_referencia": "bluez",
+      "perfil": "perifericos",
+      "presentes_snapshot": {
+        "bluez-libs": "5.87-2"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Librer\u00edas no equivalen a servicio ni dispositivo; perfil opcional"
+    },
+    {
+      "area": "CJK",
+      "ubuntu_referencia": "fonts-noto-cjk",
+      "perfil": "idiomas",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Perfil asi\u00e1tico a demanda por tama\u00f1o"
+    },
+    {
+      "area": "Entrada multiling\u00fce",
+      "ubuntu_referencia": "ibus",
+      "perfil": "idiomas",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "IME opcional no necesario para espa\u00f1ol"
+    },
+    {
+      "area": "Reloj/calendario",
+      "ubuntu_referencia": "gnome-clocks,gnome-calendar",
+      "perfil": "base",
+      "presentes_snapshot": {
+        "waybar": "0.15.0-3"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": null,
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Reloj ya visible; temporizador/calendario a demanda"
+    },
+    {
+      "area": "Juegos",
+      "ubuntu_referencia": "gamemode",
+      "perfil": "gaming",
+      "presentes_snapshot": {
+        "steam": "1.0.0.87-3"
+      },
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-modo-juego",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "Mantener pol\u00edtica ULTRA; no activar GameMode ciegamente"
+    },
+    {
+      "area": "Actualizaci\u00f3n",
+      "ubuntu_referencia": "update-manager,update-notifier",
+      "perfil": "base",
+      "presentes_snapshot": {},
+      "ausentes_snapshot": [],
+      "fuente_local": "src/rootfs/bin/ultra-actualizar",
+      "candidatos_index": {},
+      "candidatos_pendientes": [],
+      "decision": "UPKG/EROFS con verificaci\u00f3n y recuperaci\u00f3n"
+    }
+  ]
+}

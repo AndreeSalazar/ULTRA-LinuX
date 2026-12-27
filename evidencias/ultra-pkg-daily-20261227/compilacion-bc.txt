@@ -1,0 +1,7 @@
+ULTRA_PKG_STAGE_PASS name=make version=4.4.1-u1 entries=3 scope=new_directory_only
+doc/bc.info: OK
+doc/dc.info: OK
+0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+df9b35eee83c0cf444e291528c458bc53137560b4323bcffcc1d07820b075789  /tmp/ultra-bc/bc-payload.tar
+ULTRA_BC_BUILD_PASS

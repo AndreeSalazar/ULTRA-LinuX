@@ -1,0 +1,261 @@
+{
+  "schema": "ULTRA-INDEX-1",
+  "generation": 8,
+  "expires_utc": "2027-01-02T10:04:04Z",
+  "packages": [
+    {
+      "name": "make",
+      "version": "4.4.1-u1",
+      "architecture": "x86_64",
+      "artifact": "make-4.4.1-u1-x86_64.upkg",
+      "sha256": "74575b4e2b08bccec3e9f13ae62e8ccda80a094a58471ed1ee3b750d8fa8ca9d",
+      "size": 345474,
+      "source_sha256": "dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3",
+      "source_url": "https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz",
+      "license": "GPL-3.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "zlib",
+      "version": "1.4-u1",
+      "architecture": "x86_64",
+      "artifact": "zlib-1.4-u1-x86_64.upkg",
+      "sha256": "a9df9927c023000707fb0de09fb823fa405d8edf8f16cd8fee35b6ba70d1fbf7",
+      "size": 385902,
+      "source_sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+      "source_url": "https://zlib.net/zlib-1.4.tar.gz",
+      "license": "Zlib",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "bzip2",
+      "version": "1.0.8-u2",
+      "architecture": "x86_64",
+      "artifact": "bzip2-1.0.8-u2-x86_64.upkg",
+      "sha256": "d3fc26a2257a96c4e73e68484d62c81478770e2c9e837c12d3cd8cccbc68e320",
+      "size": 281406,
+      "source_sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+      "source_url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+      "license": "bzip2-1.0.6",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "lz4",
+      "version": "1.10.0-u1",
+      "architecture": "x86_64",
+      "artifact": "lz4-1.10.0-u1-x86_64.upkg",
+      "sha256": "29b530e09dc08c4ff58356589a528d2b1598c940d1056ce79e82b6624505019e",
+      "size": 1064623,
+      "source_sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+      "source_url": "https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz",
+      "license": "BSD-2-Clause AND GPL-2.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "xz",
+      "version": "5.8.5-u2",
+      "architecture": "x86_64",
+      "artifact": "xz-5.8.5-u2-x86_64.upkg",
+      "sha256": "fea0bb73752531404bff582da23885c142a87ce4e2190ee80b1ca4825debd074",
+      "size": 4154437,
+      "source_sha256": "7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789",
+      "source_url": "https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz",
+      "license": "0BSD AND GPL/LGPL (see COPYING)",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.7-u3",
+      "architecture": "x86_64",
+      "artifact": "zstd-1.5.7-u3-x86_64.upkg",
+      "sha256": "14861199d680f86bedd0a1187e54a21015647c0982daaf289a4ef0274fcf7fd1",
+      "size": 5930675,
+      "source_sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+      "source_url": "https://github.com/meta/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "license": "BSD-3-Clause OR GPL-2.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2",
+        "libz.so.1",
+        "liblzma.so.5",
+        "liblz4.so.1",
+        "libstdc++.so.6",
+        "libgcc_s.so.1"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC16.2.1; lab only"
+    },
+    {
+      "name": "patch",
+      "version": "2.8.1-u1",
+      "architecture": "x86_64",
+      "artifact": "patch-2.8.1-u1-x86_64.upkg",
+      "sha256": "b89a313705613b3dc03e3076ce118ff57d58e67293331e8e679465e250d8c08a",
+      "size": 279147,
+      "source_sha256": "3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17",
+      "source_url": "https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz",
+      "license": "GPL-3.0-or-later",
+      "runtime_abi": [
+        "libattr.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS; GNU Make own package; laboratory build tool"
+    },
+    {
+      "name": "bash",
+      "version": "5.3.20-u1",
+      "architecture": "x86_64",
+      "artifact": "bash-5.3.20-u1-x86_64.upkg",
+      "sha256": "6d58618c7acb93ca40ee1b30e9324372c67e95c44bcd5fad8ea72875fe09f3d5",
+      "size": 11281893,
+      "source_sha256": "33a97d9e2fa006125ad9fbc670786da162887f4690bacbd7dea274a77e97c0cb",
+      "source_url": "https://ftp.gnu.org/gnu/bash/",
+      "license": "GPL-3.0-or-later",
+      "runtime_abi": [
+        "libreadline.so.8",
+        "libhistory.so.8",
+        "libncursesw.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS; Make/PATCH own; signed source-set manifest (base + 20 patches); laboratory only"
+    },
+    {
+      "name": "readline",
+      "version": "8.3.6-u1",
+      "architecture": "x86_64",
+      "artifact": "readline-8.3.6-u1-x86_64.upkg",
+      "sha256": "e84864f7d87641c94f74bca51725d25891df16c767ba11aee03f48cbb7348d0a",
+      "size": 2999507,
+      "source_sha256": "30584886ce68b2323fd63b9841e82b1a980de0db65383ca60159be2d0b8bb3b1",
+      "source_url": "https://ftp.gnu.org/gnu/readline/",
+      "license": "GPL-3.0-or-later",
+      "runtime_abi": [
+        "libncursesw.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS; Make and PATCH own; all source signatures verified; laboratory only"
+    },
+    {
+      "name": "ultra-emoji",
+      "version": "20261227-u1",
+      "architecture": "any",
+      "artifact": "ultra-emoji-20261227-u1-any.upkg",
+      "sha256": "866a151ba721e51fe8006a6aca2e7f5f54725ff6fe695bf1c5f592b9fb519fbb",
+      "size": 10678813,
+      "source_sha256": "548875e3dce6e82681d0bd12b21eb7edcab3ce2dcd1d3b7c1e3b0713fabaf60e",
+      "source_url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/8998f5dd683424a73e2314a8c1f1e359c19e8742/fonts/",
+      "license": "OFL-1.1",
+      "runtime_abi": [],
+      "build_environment": "ULTRA lab; immutable upstream Git blobs; no upstream signature"
+    },
+    {
+      "name": "ultra-symbols",
+      "version": "20261227-u1",
+      "architecture": "any",
+      "artifact": "ultra-symbols-20261227-u1-any.upkg",
+      "sha256": "d36328e46dfe15292a6168af866d55a611afb2d177845882e4f429a447a5fc57",
+      "size": 1238579,
+      "source_sha256": "76785c7d938ea84758336e62ef5f51be1a529204805eab4ae042201e5556c284",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/notosanssymbols2/",
+      "license": "OFL-1.1",
+      "runtime_abi": [],
+      "build_environment": "ULTRA lab; immutable upstream Git blobs; no upstream signature"
+    },
+    {
+      "name": "ultra-terminal-font",
+      "version": "20261227-u1",
+      "architecture": "any",
+      "artifact": "ultra-terminal-font-20261227-u1-any.upkg",
+      "sha256": "523fc7076bbd3c5e42bdea6558e9fb65ca55bba400e4dad043ec37bcd2ff456c",
+      "size": 384696,
+      "source_sha256": "6714f32b13e1881f9ad9b9c479fde271664b6d522ce9ae507db4548407b7b4e6",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/jetbrainsmono/",
+      "license": "OFL-1.1",
+      "runtime_abi": [],
+      "build_environment": "ULTRA lab; immutable upstream Git blobs; no upstream signature"
+    },
+    {
+      "name": "ultra-office-fonts",
+      "version": "20261227-u1",
+      "architecture": "any",
+      "artifact": "ultra-office-fonts-20261227-u1-any.upkg",
+      "sha256": "8c09d44f5520369a364f058ffc6ff575d666b452fd9be4be8f3f56c968f06508",
+      "size": 1045320,
+      "source_sha256": "2466de6e9aa37d6af07edc2c15048bfae408e08dfd8ede44febf2013c865913a",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/arimo/",
+      "license": "OFL-1.1",
+      "runtime_abi": [],
+      "build_environment": "ULTRA lab; immutable upstream Git blobs; no upstream signature"
+    },
+    {
+      "name": "ultra-text-fonts",
+      "version": "20261227-u1",
+      "architecture": "any",
+      "artifact": "ultra-text-fonts-20261227-u1-any.upkg",
+      "sha256": "4eca5f0dd80427718c20ce942b8fcd41c1a046546c1c2af14e42fc19fe8a5ace",
+      "size": 4341592,
+      "source_sha256": "690635a930d2945fe8256ec6c2c899fc96df023604db51f05ab0a5623af669ee",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/notoserif/",
+      "license": "OFL-1.1",
+      "runtime_abi": [],
+      "build_environment": "ULTRA lab; immutable upstream Git blobs; no upstream signature"
+    },
+    {
+      "name": "7zip",
+      "version": "26.06-u1",
+      "architecture": "x86_64",
+      "artifact": "7zip-26.06-u1-x86_64.upkg",
+      "sha256": "33a699ac4c88d96e12191ca791caf9a8b14d7a6a9d7a9469dba5531c045eba75",
+      "size": 3129108,
+      "source_sha256": "e0364d39e8208557d939472c9a12d02ed1c12f45ca402e3b408bcaa63b36dd93",
+      "source_url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.7z",
+      "license": "LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND LicenseRef-unRAR-restriction",
+      "runtime_abi": [
+        "libpthread.so.0",
+        "libstdc++.so.6",
+        "libgcc_s.so.1",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "Official upstream Linux x64 binary; release asset SHA256 verified; lab only"
+    },
+    {
+      "name": "bc",
+      "version": "1.08.2-u1",
+      "architecture": "x86_64",
+      "artifact": "bc-1.08.2-u1-x86_64.upkg",
+      "sha256": "32bbae73390c01b5b352c896ba80dfa3772b1da816d98a701e6ea53f0f8878b2",
+      "size": 629144,
+      "source_sha256": "ae470fec429775653e042015edc928d07c8c3b2fc59765172a330d3d87785f86",
+      "source_url": "https://ftp.gnu.org/gnu/bc/bc-1.08.2.tar.gz",
+      "license": "GPL-3.0-or-later",
+      "runtime_abi": [
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ],
+      "build_environment": "ULTRA transitional EROFS GCC; own Make; GNU keyring signature; lab only"
+    }
+  ]
+}

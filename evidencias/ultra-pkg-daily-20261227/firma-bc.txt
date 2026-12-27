@@ -1,0 +1,12 @@
+[GNUPG:] NEWSIG
+gpg: Signature made Sun May 25 15:34:01 2025 HPS
+gpg:                using RSA key 325B54E4653F935A25CF32BDA186278D426A38E9
+[GNUPG:] KEY_CONSIDERED 325B54E4653F935A25CF32BDA186278D426A38E9 0
+[GNUPG:] SIG_ID 9JQyUr7U7GyaCNkb9YR9l3wZGdA 2025-05-25 1748205241
+[GNUPG:] GOODSIG A186278D426A38E9 Ken Pizzini <ken@gnu.org>
+gpg: Good signature from "Ken Pizzini <ken@gnu.org>" [unknown]
+[GNUPG:] VALIDSIG 325B54E4653F935A25CF32BDA186278D426A38E9 2025-05-25 1748205241 0 4 0 1 10 00 325B54E4653F935A25CF32BDA186278D426A38E9
+[GNUPG:] TRUST_UNDEFINED 0 pgp
+gpg: WARNING: This key is not certified with a trusted signature!
+gpg:          There is no indication that the signature belongs to the owner.
+Primary key fingerprint: 325B 54E4 653F 935A 25CF  32BD A186 278D 426A 38E9

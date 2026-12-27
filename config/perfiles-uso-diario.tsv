@@ -1,0 +1,31 @@
+area	ubuntu_referencia	ultra_paquetes_snapshot	ultra_fuente_proyecto	upkg_candidato	perfil	decision
+Escritorio	gnome-shell	hyprland,waybar,fuzzel	src/rootfs/desktop/hyprland.lua	-	base	Conservar Hyprland; no duplicar GNOME
+Archivos	nautilus	thunar	src/rootfs/bin/ultra-archivos	-	base	Conservar motor Rust y Thunar clásico
+Navegador	firefox	-	src/rootfs/bin/ultra-brave	-	base	Brave ya probado por el usuario; proveedor externo
+Texto	gnome-text-editor	mousepad	-	-	base	Conservar Mousepad
+Terminal	ptyxis	-	src/rootfs/terminal-rust/instalar.sh	-	base	Conservar terminal Rust/Alacritty; verificar imagen actual
+Notificaciones	libnotify-bin	mako,libnotify	src/rootfs/bin/ultra-super	-	base	Conservar notificaciones/restore
+Portapapeles	gnome-shell	-	src/rootfs/bin/ultra-portapapeles	-	base	Conservar historial privado
+Emojis y símbolos	gnome-characters	-	src/rootfs/emoji-rust/main.rs	ultra-emoji,ultra-symbols	base	Selector validado QEMU; integración pendiente
+Fuentes de oficina	fonts-liberation	ttf-dejavu,adwaita-fonts	-	ultra-office-fonts,ultra-text-fonts,ultra-terminal-font	base	Arimo/Noto/JetBrains en candidato; no duplicar
+Compresión	file-roller,zip,unzip	libarchive,tar	src/rootfs/bin/ultra-archivos	7zip	base	Motor 7-Zip aislado; interfaz segura pendiente
+Calculadora	gnome-calculator,bc	-	-	bc	base	Validar motor decimal sin demonio
+PDF	papers	-	src/rootfs/bin/ultra-brave	-	base	Visor Brave disponible; lector PDF offline nativo pendiente
+Imágenes	loupe	ristretto	src/rootfs/desktop/hyprland-mimeapps.list	-	base	Ristretto previsto; verificar paquete realmente instalado
+Audio y vídeo	gstreamer1.0-plugins-base-apps	pipewire,wireplumber,pavucontrol,gstreamer	src/rootfs/bin/ultra-audio	-	base	Pragha y visor vídeo a verificar; no duplicar audio
+Red local y Wi-Fi	network-manager,wpasupplicant	dhcpcd,iproute2	src/rootfs/bin/ultra-informe-red	-	base	Ethernet probado; Wi-Fi requiere verificación separada
+Discos	gnome-disk-utility	e2fsprogs,cryptsetup	src/rootfs/bin/ultra-discos	-	base	Conservar herramientas propias; exFAT/NTFS y montaje a verificar
+Espacio	baobab	-	src/rootfs/bin/ultra-espacio	-	base	Conservar panel y límites
+Respaldo	deja-dup	-	src/rootfs/bin/ultra-respaldo	-	base	Conservar copia y recuperación; medir rsync opcional
+Credenciales	gnome-keyring	gnome-keyring,libsecret	-	-	base	Conservar credenciales y llavero
+Aplicaciones USB	gvfs-fuse	-	src/rootfs/bin/ultra-usb	-	base	Verificar MTP/SMB y montaje
+Ofimática	libreoffice-writer,libreoffice-calc,libreoffice-impress	-	-	-	oficina	opcional fuera de la imagen gaming base
+Correo	thunderbird	-	-	-	oficina	Opcional; correo web válido sin cliente residente
+Impresión	cups,cups-filters,hplip	libcups	-	-	perifericos	Cliente no equivale a servidor; activar impresión solo si hace falta
+Escáner	simple-scan	-	-	-	perifericos	SANE y GUI si hay dispositivo
+Bluetooth	bluez	bluez-libs	-	-	perifericos	Librerías no equivalen a servicio ni dispositivo; perfil opcional
+CJK	fonts-noto-cjk	-	-	-	idiomas	Perfil asiático a demanda por tamaño
+Entrada multilingüe	ibus	-	-	-	idiomas	IME opcional no necesario para español
+Reloj/calendario	gnome-clocks,gnome-calendar	waybar	-	-	base	Reloj ya visible; temporizador/calendario a demanda
+Juegos	gamemode	steam	src/rootfs/bin/ultra-modo-juego	-	gaming	Mantener política ULTRA; no activar GameMode ciegamente
+Actualización	update-manager,update-notifier	-	src/rootfs/bin/ultra-actualizar	-	base	UPKG/EROFS con verificación y recuperación

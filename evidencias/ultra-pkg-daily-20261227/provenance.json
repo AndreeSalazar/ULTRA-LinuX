@@ -1,0 +1,16 @@
+{
+  "upstream": "7-Zip 26.06",
+  "method": "official Linux binary repackage; not rebuilt",
+  "files": [
+    {
+      "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz",
+      "sha256": "2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e",
+      "bytes": 1575552
+    },
+    {
+      "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.7z",
+      "sha256": "e0364d39e8208557d939472c9a12d02ed1c12f45ca402e3b408bcaa63b36dd93",
+      "bytes": 1554409
+    }
+  ]
+}
