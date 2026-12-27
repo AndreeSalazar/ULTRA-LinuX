@@ -386,6 +386,11 @@ pub fn test(
                             input.shell.active=s.workspace();scene_dirty=true;flags&=!8;
                         }}
                     }
+                    if persistent&&flags&32768!=0{
+                        if let Some(s)=server.as_mut(){if s.activate_quick_control(){
+                            input.shell.active=s.workspace();scene_dirty=true;flags&=!32768;
+                        }}
+                    }
                     apps.update(flags);
                     let extras=input.take_extra()|apps.take_extra();
                     apps.update_extra(extras);

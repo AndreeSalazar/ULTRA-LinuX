@@ -87,15 +87,19 @@ pub enum DesktopSound{Ready,Captured,Workspace,Menu}
 impl DesktopSound{
     fn event(self)->&'static str{match self{Self::Ready=>"inicio",Self::Captured=>"captura",Self::Workspace=>"escritorio",Self::Menu=>"menu"}}
 }
-pub struct AppSet{sound:Option<App>,sound_enabled:bool,children:Vec<App>,settings:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,notifications:Option<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
+pub struct AppSet{sound:Option<App>,sound_enabled:bool,children:Vec<App>,settings:Option<App>,control:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,notifications:Option<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
     #[cfg(feature="xwayland")] steam:Option<App>,
 }
 fn notification_start()->Option<App>{
     let style=std::env::var_os("HOME").map(PathBuf::from).map(|p|p.join(".config/grafito-settings-style"))
         .filter(|p|std::fs::symlink_metadata(p).is_ok_and(|m|m.is_file()&&!m.file_type().is_symlink()&&m.len()<=32))
         .and_then(|p|std::fs::read_to_string(p).ok());
-    let fluent=!matches!(style.as_deref().map(str::trim),Some("onix"|"eclipse"));
-    let config=if fluent&&Path::new("/etc/ultra/grafito-mako-fluent.conf").is_file(){"/etc/ultra/grafito-mako-fluent.conf"}
+    let selected=match style.as_deref().map(str::trim){
+        Some("onix"|"eclipse")=>"/etc/ultra/grafito-mako.conf",
+        Some("fluent")=>"/etc/ultra/grafito-mako-fluent.conf",
+        _=>"/etc/ultra/grafito-mako-nacar.conf",
+    };
+    let config=if Path::new(selected).is_file(){selected}
         else if Path::new("/etc/ultra/grafito-mako.conf").is_file(){"/etc/ultra/grafito-mako.conf"}else{"/etc/ultra/mako.conf"};
     if !Path::new("/usr/bin/mako").is_file()||!Path::new(config).is_file()||std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none(){eprintln!("GRAFITO_NOTIFICATIONS_UNAVAILABLE");return None;}
     match owned_spawn(Command::new("/usr/bin/mako").arg("--config").arg(config).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())){
@@ -190,7 +194,7 @@ impl AppSet{
             let root=PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("runtime missing")?);
             match UnixDatagram::bind(root.join("grafito-actions")).and_then(|s|{s.set_nonblocking(true)?;Ok(s)}){Ok(s)=>Some(s),Err(e)=>{eprintln!("GRAFITO_LAUNCHER_IPC_UNAVAILABLE {e}");None}}
         }else{None};
-        Ok(Self{sound:None,sound_enabled:persistent,children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,history,notifications,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
+        Ok(Self{sound:None,sound_enabled:persistent,children:if persistent{vec![]}else{vec![launch()?]},settings:None,control:None,audio,history,notifications,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
             #[cfg(feature="xwayland")] steam:None,
         })
     }
@@ -239,7 +243,7 @@ impl AppSet{
         self.children.retain_mut(|c|!c.finished());
         for code in EXTRA_FIRST..=EXTRA_LAST {
             if extras&extra_bit(code)==0{continue;}
-            if self.children.len()+usize::from(self.settings.is_some())>=8{
+            if self.children.len()+usize::from(self.settings.is_some())+usize::from(self.control.is_some())>=8{
                 eprintln!("GRAFITO_SHORTCUT_CAPACITY code={code:#x}");break;
             }
             let result=match code{
@@ -266,19 +270,26 @@ impl AppSet{
             self.history=None;eprintln!("GRAFITO_HISTORY_EXITED");
         }
         if self.settings.as_mut().is_some_and(|a|a.finished()){self.settings=None;}
+        if self.control.as_mut().is_some_and(|a|a.finished()){self.control=None;}
+        if flags&32768!=0&&self.control.is_none()&&self.children.len()+usize::from(self.settings.is_some())<8{
+            match launch_kind("control",&self.mode,&self.modes){
+                Ok(a)=>{self.control=Some(a);println!("GRAFITO_QUICK_CONTROL_STARTED");}
+                Err(e)=>eprintln!("GRAFITO_QUICK_CONTROL_FAIL {e}"),
+            }
+        }
         if flags&8!=0{
             // While settings is still starting, ignore repeated keyboard/dock launches.
             // Mapped settings is focused by NativeSession, rather than spawning again.
-            if self.settings.is_none()&&self.children.len()+usize::from(self.settings.is_some())<8{
+            if self.settings.is_none()&&self.children.len()+usize::from(self.settings.is_some())+usize::from(self.control.is_some())<8{
                 match launch_kind("settings",&self.mode,&self.modes){
                     Ok(a)=>{self.settings=Some(a);println!("GRAFITO_SETTINGS_SINGLETON_STARTED");}
                     Err(e)=>eprintln!("GRAFITO_SETTINGS_LAUNCH_FAIL {e}")
                 }
             }
         }
-        if flags&1!=0&&self.children.len()+usize::from(self.settings.is_some())<8{let result=if self.accelerated&&Path::new("/usr/bin/mousepad").is_file(){native_command("/usr/bin/mousepad",&[])}else{launch()};match result{Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_EDITOR_LAUNCH_FAIL {e}")}}
+        if flags&1!=0&&self.children.len()+usize::from(self.settings.is_some())+usize::from(self.control.is_some())<8{let result=if self.accelerated&&Path::new("/usr/bin/mousepad").is_file(){native_command("/usr/bin/mousepad",&[])}else{launch()};match result{Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_EDITOR_LAUNCH_FAIL {e}")}}
         for (bit,kind) in [(4,"terminal"),(16,"browser"),(32,"monitor"),(64,"launcher"),(128,"help"),(256,"overview"),(4096,"emoji")] {
-            if flags&bit!=0&&self.children.len()+usize::from(self.settings.is_some())<8 {
+            if flags&bit!=0&&self.children.len()+usize::from(self.settings.is_some())+usize::from(self.control.is_some())<8 {
                 let result=if kind=="terminal"&&self.accelerated {
                     owned_spawn(Command::new("/usr/local/bin/ultra-terminal").env("WAYLAND_DISPLAY","grafito-live").env("WINIT_UNIX_BACKEND","wayland").env_remove("DISPLAY").stdin(Stdio::null())).map_err(Into::into)
                 }else if kind=="help"&&self.accelerated {
@@ -294,7 +305,7 @@ impl AppSet{
                 if let Ok(a)=owned_spawn(Command::new("/usr/bin/timeout").arg("8s").arg(audio_helper()).args(args).stdin(Stdio::null())){self.audio.push(a);}
             }
         }
-        if flags&2!=0&&self.children.len()+usize::from(self.settings.is_some())<8{
+        if flags&2!=0&&self.children.len()+usize::from(self.settings.is_some())+usize::from(self.control.is_some())<8{
             match owned_spawn(Command::new("/usr/local/bin/ultra-archivos").env("WAYLAND_DISPLAY","grafito-live").env("GDK_BACKEND","wayland").env("GSK_RENDERER","cairo").env_remove("DISPLAY").stdin(Stdio::null())){
                 Ok(c)=>{println!("GRAFITO_FILES_STARTED");self.children.push(c);}
                 Err(e)=>eprintln!("GRAFITO_FILES_LAUNCH_FAIL {e}")

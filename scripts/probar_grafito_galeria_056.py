@@ -36,7 +36,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--output",required=True,type=Path)
     ap.add_argument("--source",type=Path,default=ROOT/"src/compositor-rust")
-    ap.add_argument("--style",choices=("fluent","onix","eclipse"),default="fluent")
+    ap.add_argument("--style",choices=("fluent","onix","eclipse","nacar"),default="fluent")
     args=ap.parse_args()
     if os.name!="posix":ap.error("Linux lab only")
     out=args.output.resolve();source=args.source.resolve()
@@ -59,7 +59,7 @@ def main():
     env.update(GRAFITO_GALLERY_EDITOR=str(tree/"wayland-lab/native-editor.py"),GRAFITO_GALLERY_STYLE=args.style)
     results=[]
     specs=[(f"settings-{p}","settings",p,"","") for p in ("home","display","graphics","look","audio","sounds","notifications","pointer","help")]
-    specs.extend((m,m,"display","","") for m in ("monitor","launcher","overview","games","emoji","editor"))
+    specs.extend((m,m,"display","","") for m in ("monitor","launcher","overview","games","emoji","editor","control"))
     if args.style=="fluent":
         specs.extend([("graphics-click","settings","graphics","797,532","grafito-xwayland-mode=software"),
          ("sounds-open","settings","sounds","810,282",""),

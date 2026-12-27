@@ -136,15 +136,15 @@ def main():
             self.get_style_context().add_class('ultra-files');self.pages=[];self.busy=False;self.local_clip=None;self.query_timer=0;self.updating=False;self.dead=False
             self.connect('delete-event',self.closing);self.connect('destroy',self.destroyed);self.connect('key-press-event',self.key)
             provider=Gtk.CssProvider()
-            style='fluent'
+            style='nacar'
             path=os.path.join(os.path.expanduser('~'),'.config','grafito-settings-style')
             try:
                 if os.path.isfile(path) and not os.path.islink(path) and os.path.getsize(path)<=32:
                     with open(path,encoding='utf8') as f:
                         value=f.read().strip()
-                    if value in ('onix','eclipse','fluent'):style=value
+                    if value in ('onix','eclipse','fluent','nacar'):style=value
             except (OSError,UnicodeError):pass
-            theme='/etc/ultra/archivos-fluent.css' if style=='fluent' else '/etc/ultra/archivos-onix.css'
+            theme='/etc/ultra/archivos-nacar.css' if style=='nacar' else '/etc/ultra/archivos-fluent.css' if style=='fluent' else '/etc/ultra/archivos-onix.css'
             if os.environ.get('WAYLAND_DISPLAY')=='grafito-live' and os.path.isfile(theme):
                 try:provider.load_from_path(theme)
                 except GLib.Error:provider.load_from_path('/etc/ultra/archivos.css')

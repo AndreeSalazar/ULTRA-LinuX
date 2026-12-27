@@ -917,13 +917,18 @@ pub fn render_shell_into(
     if !state.full() {
         let start=s.vertices.len() as u32;
         let (dx, dy, dw, dh) = xy(u::DOCK);
-        let glass=s.glass;s.glass=false; // Dock has its own restrained matte material.
-        // The visual tray is 59px high within the unchanged 65px action band.
-        // A shallow black shadow and one fine rim are cheap geometry, not blur.
+        let glass=s.glass;let satin=glass&&!state.reduced;s.glass=false; // Satin tray is bounded alpha geometry, never a backdrop blur.
+        // Same 65px action band and original 43px app hitboxes.
         s.round(dx+2.,dy+5.,dw-4.,dh-4.,18.,a(c(0x000000),0.34));
-        s.round(dx,dy+3.,dw,dh-6.,18.,c(0x353d49));
-        s.round(dx+1.,dy+4.,dw-2.,dh-8.,17.,c(0x10141c));
-        s.rect(dx+24.,dy+4.,dw-48.,1.,a(c(0x8a96ad),0.18));
+        if satin {
+            s.round(dx,dy+3.,dw,dh-6.,20.,a(c(0x708097),0.72));
+            s.round(dx+1.,dy+4.,dw-2.,dh-8.,19.,a(c(0x2a3649),0.84));
+            s.rect(dx+26.,dy+4.,dw-52.,1.,a(c(0xc6d4eb),0.36));
+        } else {
+            s.round(dx,dy+3.,dw,dh-6.,18.,c(0x353d49));
+            s.round(dx+1.,dy+4.,dw-2.,dh-8.,17.,c(0x10141c));
+            s.rect(dx+24.,dy+4.,dw-48.,1.,a(c(0x8a96ad),0.18));
+        }
         let hover = state.hovered();
         let entries = state.window_entries();
         for i in 0..7 {
@@ -942,7 +947,13 @@ pub fn render_shell_into(
             let hot=hover==Some(i);
             let present=real.map_or_else(||entries.iter().any(|(w,_)|w.app==u::APPS[i]),|r|r.count>0);
             let tint=c([0x8dd4cc,0xc6d4e5,0xa4b8e4,0xc5b3e7,0xbcb3df,0x9ec9b9,0xc2cbd8][i]);
-            if focused||hot||present{
+            if satin {
+                let tile=c([0x26504f,0x303d52,0x384c66,0x463f67,0x3b3e55,0x2d4e4d,0x424957][i]);
+                // Deliberately static icon enamel; no textures, screenshots, or per-app I/O.
+                s.round(x+1.,y-lift+1.,41.,41.,12.,if focused{a(accent,0.9)}else{a(c(0xbccbe2),if hot{0.66}else{0.28})});
+                s.round(x+2.,y-lift+2.,39.,39.,11.,tile);
+                s.rect(x+11.,y-lift+3.,21.,1.,a(c(0xe0e9fa),0.22));
+            }else if focused||hot||present{
                 s.round(x+2.,y-lift+2.,39.,39.,11.,if focused{a(accent,0.65)}else{c(0x333e4e)});
                 s.round(x+3.,y-lift+3.,37.,37.,10.,c(if hot{0x252c38}else{0x151921}));
             }

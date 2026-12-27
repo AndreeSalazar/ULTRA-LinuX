@@ -7,6 +7,7 @@ fn compact_panel_size(title:&str)->Option<(u32,u32)>{
     Some(match title{
         "Grafito / Configuración"=>(1030,760),
         "Grafito / Equipo"=>(1020,680),
+        "Grafito / Controles"=>(480,760),
         "Grafito / Aplicaciones"=>(980,760),
         "Grafito / Juegos"=>(780,500),
         "Grafito / Escritorios"=>(780,440),
@@ -18,6 +19,7 @@ fn compact_panel_size(title:&str)->Option<(u32,u32)>{
 #[test]
 fn compact_native_panels_not_ordinary_apps(){
     assert_eq!(compact_panel_size("Grafito / Equipo"),Some((1020,680)));
+    assert_eq!(compact_panel_size("Grafito / Controles"),Some((480,760)));
     assert_eq!(compact_panel_size("Grafito / Escritorios"),Some((780,440)));
     assert_eq!(compact_panel_size("Brave"),None);
     assert_eq!(compact_panel_size("GRAFITO • Editor Wayland"),None);
@@ -94,12 +96,17 @@ impl XdgShellHandler for State {
     }
     fn title_changed(&mut self,top:ToplevelSurface){
         let size=with_states(top.wl_surface(),|st|st.data_map.get::<XdgToplevelSurfaceData>()
-            .and_then(|a|a.lock().ok().and_then(|a|compact_panel_size(a.title.as_deref().unwrap_or("")))));
-        if let Some((want_w,want_h))=size.filter(|_|self.native_chrome){
+            .and_then(|a|a.lock().ok().and_then(|a|{
+                let title=a.title.as_deref().unwrap_or("");
+                compact_panel_size(title).map(|size|(size,title=="Grafito / Controles"))
+            })));
+        if let Some(((want_w,want_h),right))=size.filter(|_|self.native_chrome){
             if let Some(id)=self.windows.iter_mut().find(|w|!w.initial_window_positioned&&window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|{w.initial_window_positioned=true;w.id}){
                 if let Some(area)=self.area(){
                     let width=area.width().min(want_w);let height=area.height().min(want_h);
-                    if let Ok(r)=Rect::new(area.x()+(area.width()-width)/2,area.y()+(area.height()-height)/2,width,height){
+                    let x=area.x()+if right{area.width()-width}else{(area.width()-width)/2};
+                    let y=area.y()+if right{0}else{(area.height()-height)/2};
+                    if let Ok(r)=Rect::new(x,y,width,height){
                         let _=self.policy.set_mode(id,ultra_compositor_core::Mode::Floating(r));self.reflow();
                     }
                 }

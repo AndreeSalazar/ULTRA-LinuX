@@ -31,6 +31,22 @@ mod tests {
         let p=u::PANEL_BUTTON;state.dispatch(u::Event::Click(p.x+p.w/2,p.y+p.h/2));assert!(state.panel);
     }
     #[test]
+    fn satin_dock_respects_matte_reduced_and_budget(){
+        let mut state=Shell::empty();state.prisma=true;state.panel=false;state.glass=true;
+        let satin=build_shell(&state,None,"19:31");
+        state.glass=false;
+        let matte=build_shell(&state,None,"19:31");
+        assert!(satin.dock_range.1>matte.dock_range.1);
+        assert!(satin.dock_range.1<20_000);
+        state.glass=true;state.reduced=true;
+        let reduced=build_shell(&state,None,"19:31");
+        assert_eq!(reduced.dock_range.1,matte.dock_range.1);
+        for i in 0..7{
+            let r=u::dock_rect(i);state.dispatch(u::Event::Move(r.x+r.w/2,r.y+r.h/2));
+            assert_eq!(state.hovered(),Some(i));
+        }
+    }
+    #[test]
     fn retained_scene_reuses_glyphs_and_preserves_pixels() {
         let mut state = Shell::default();
         let mut retained = build_shell(&state, None, "19:31");

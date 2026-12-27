@@ -226,7 +226,7 @@ impl Live {
         if kind==1&&(272..=279).contains(&code){
             let mask=1u8<<(code-272);
             if value==1&&!self.constrained&&!self.top_layer_hit()&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
-                let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)
+                let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)||shell_state::PANEL_BUTTON.contains(x,y)||shell_state::WINDOWS_MENU.contains(x,y)
             })){self.edge_buttons|=mask;}
             if self.edge_buttons&mask!=0{suppress=true;if value==0{self.edge_buttons&=!mask;}}
         }
@@ -309,7 +309,7 @@ impl Live {
                     if self.constrained||self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}
                     if let Some(i)=(0..7).find(|&i|shell_state::dock_rect(i).contains(x,y)){self.dock_clicked|=1<<i;return;}
                     if shell_state::WINDOWS_MENU.contains(x,y){self.launches|=256;return;}
-                    if shell_state::PANEL_BUTTON.contains(x,y){self.dock_clicked|=1<<6;return;}
+                    if shell_state::PANEL_BUTTON.contains(x,y){self.launches|=32768;return;}
                 }
                 // Only controls and workspaces are functional in this milestone.
                 // Do not open mock windows pretending to launch an application.
@@ -482,6 +482,13 @@ mod tests {
         s.event(0,1,1,1);assert!(!s.exit);assert_eq!(s.shell.active,0);
         s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.dock_clicked,1);assert_eq!(s.launches,0);
         s.event(0,1,125,1);s.event(0,1,42,1);s.event(0,1,50,1);assert!(s.exit);
+    }
+    #[test]
+    fn quick_control_click_is_distinct_and_consumed(){
+        let mut l=Live::new();l.persistent();l.capture_events();
+        let r=shell_state::PANEL_BUTTON;l.x=(r.x+10) as i32;l.y=(r.y+10) as i32;
+        l.event(0,1,272,1);l.event(0,1,272,0);
+        assert_eq!(l.launches,32768);assert_eq!(l.dock_clicked,0);assert_eq!(l.drain_events().count(),0);
     }
     #[test]
     fn dock_click_not_forwarded_to_live_client(){

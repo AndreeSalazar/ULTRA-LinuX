@@ -4,7 +4,7 @@
 import json
 import os, sys, gi, subprocess, socket
 from gi.repository import GLib
-if len(sys.argv)>1 and sys.argv[1] in ("settings","emoji","monitor","launcher","overview","games","terminal","browser-unavailable"):
+if len(sys.argv)>1 and sys.argv[1] in ("settings","control","emoji","monitor","launcher","overview","games","terminal","browser-unavailable"):
     GLib.set_prgname("grafito-"+sys.argv[1])
 else:
     GLib.set_prgname("grafito-editor")
@@ -20,6 +20,8 @@ window, .background {background:#10151d;color:#e9eef5;font-family:sans-serif;fon
 window.grafito-native {background:#0d111a;}
 .grafito-titlebar {padding:7px 12px;background-image:linear-gradient(to right,#1c2636,#151b29);border:1px solid #303d50;border-radius:13px;}
 .grafito-titlebar label {font-size:14px;font-weight:700;color:#e9f3fc;}
+.grafito-section-title {font-size:22px;font-weight:700;}
+.grafito-control-value {font-size:22px;font-weight:700;color:#c8e5f2;}
 .grafito-kicker {color:#82dce5;font-size:12px;font-weight:bold;}
 .grafito-muted {color:#a7b5c8;font-size:13px;}
 .grafito-hero {background-image:linear-gradient(to bottom right,#1c3540,#23243a);border:1px solid #3d5269;border-radius:18px;padding:15px;}
@@ -57,21 +59,44 @@ window.grafito-native.grafito-fluent-native {background:#202124;}
 .grafito-fluent-native button.grafito-window-close:hover {background:#a52739;color:white;}
 .grafito-fluent-native entry {background:#303134;border-color:#494b50;border-radius:6px;}
 .grafito-fluent-native textview text {background:#232428;color:#f1f1f2;}
+window.grafito-native.grafito-nacar-native {background-image:linear-gradient(125deg,#232838,#151a23 55%,#222535);}
+.grafito-nacar-native .grafito-titlebar {background:transparent;border:0;border-radius:0;padding:5px 6px;}
+.grafito-nacar-native .grafito-titlebar label {font-size:15px;font-weight:600;color:#ecedf6;}
+.grafito-nacar-native .grafito-hero {background-image:linear-gradient(125deg,#293847,#232739 64%,#343146);border:1px solid #535f72;border-radius:19px;padding:17px;}
+.grafito-nacar-native .grafito-section {background:#202633;border:1px solid #343e4f;border-radius:17px;padding:12px;}
+.grafito-nacar-native .grafito-tile {background-image:linear-gradient(to bottom,#343e4f,#252b39);border-color:#4a5669;border-radius:13px;}
+.grafito-nacar-native .grafito-tile:hover {background:#3b465b;border-color:#8098bd;}
+.grafito-nacar-native .grafito-pinned {background-image:linear-gradient(to bottom,#394557,#272e3d);border-color:#4b5b71;border-radius:16px;}
+.grafito-nacar-native button {background-image:linear-gradient(to bottom,#3b4555,#2b3443);border:1px solid #515e72;border-radius:10px;padding:7px 12px;}
+.grafito-nacar-native button:hover {background:#45556c;border-color:#899fb8;}
+.grafito-nacar-native entry,.grafito-nacar-native searchentry {background:#232a37;border-color:#4c586b;border-radius:13px;padding:9px;}
+.grafito-nacar-native textview text {background:#19202b;color:#e6eaf5;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-close {background:#ed8388;color:#401d25;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-min {background:#e8bd73;color:#4a381c;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-max {background:#91d2ad;color:#254734;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-close:hover {background:#ff9c9f;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-min:hover {background:#ffdb92;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-max:hover {background:#b1edc5;}
+.grafito-nacar-native .grafito-titlebar button.grafito-control-close:focus,
+.grafito-nacar-native .grafito-titlebar button.grafito-control-min:focus,
+.grafito-nacar-native .grafito-titlebar button.grafito-control-max:focus {border:1px solid #edf5ff;}
 """)
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 def grafito_initial_style():
     test=os.environ.get("GRAFITO_TEST_SETTINGS_STYLE") if os.environ.get("GRAFITO_TEST_INPUT")=="1" else None
-    if test in ("onix","eclipse","fluent"):return test
+    if test in ("onix","eclipse","fluent","nacar"):return test
     try:
         path=Path.home()/".config/grafito-settings-style"
         if path.is_file() and not path.is_symlink() and path.stat().st_size<=32:
             value=path.read_text().strip()
-            if value in ("onix","eclipse","fluent"):return value
+            if value in ("onix","eclipse","fluent","nacar"):return value
     except (OSError,UnicodeError):pass
-    return "fluent"
+    return "nacar"
 def apply_native_style(win):
     context=win.get_style_context()
-    if grafito_initial_style()=="fluent":context.add_class("grafito-fluent-native")
+    style=grafito_initial_style()
+    if style=="fluent":context.add_class("grafito-fluent-native")
+    if style=="nacar":context.add_class("grafito-nacar-native")
 
 def toggle_full(win):
     state=win.get_window().get_state() if win.get_window() else 0
@@ -88,9 +113,22 @@ def real_window(title):
     header=Gtk.Box(spacing=8);header.get_style_context().add_class("grafito-titlebar")
     name=Gtk.Label(label=title); name.set_xalign(0)
     header.pack_start(name,True,True,0)
-    for label,tip,cb in [("−","Minimizar",lambda _:win.iconify()),("□","Maximizar / restaurar",lambda _:toggle_full(win)),("×","Cerrar",lambda _:win.destroy())]:
+    controls=[]
+    for role,label,tip,cb in [("min","−","Minimizar",lambda _:win.iconify()),("max","□","Maximizar / restaurar",lambda _:toggle_full(win)),("close","×","Cerrar",lambda _:win.destroy())]:
         button=Gtk.Button(label=label);button.set_tooltip_text(tip);button.set_size_request(36,32);button.connect("clicked",cb);header.pack_start(button,False,False,0)
-        if tip=="Cerrar":button.get_style_context().add_class("grafito-window-close")
+        button.get_style_context().add_class("grafito-control-"+role)
+        if role=="close":button.get_style_context().add_class("grafito-window-close")
+        controls.append(button)
+    def restyle_header(style):
+        if style=="nacar":
+            for index,button in enumerate((controls[2],controls[0],controls[1])):
+                header.reorder_child(button,index);button.set_size_request(23,23)
+            header.reorder_child(name,3);name.set_xalign(.5)
+        else:
+            header.reorder_child(name,0);name.set_xalign(0)
+            for index,button in enumerate(controls,1):header.reorder_child(button,index);button.set_size_request(36,32)
+    header.grafito_name=name;header.grafito_restyle=restyle_header
+    restyle_header(grafito_initial_style())
     box.pack_start(header,False,False,0)
     win.connect("destroy",Gtk.main_quit)
     return win,box
@@ -166,7 +204,7 @@ class InlineChoice(Gtk.Box):
 def settings():
     import re, threading, queue, math
     win,outer=real_window("Grafito / Configuración")
-    outer.get_children()[0].get_children()[0].set_text("Grafito / Ónix · Configuración")
+    getattr(outer.get_children()[0],"grafito_name",outer.get_children()[0].get_children()[0]).set_text("Grafito / Configuración")
     win.set_default_size(1020,720)
     win.get_style_context().add_class("grafito-settings")
     outer.get_children()[0].get_style_context().add_class("gs-titlebar")
@@ -267,6 +305,49 @@ def settings():
     .grafito-fluent scale slider {background:#e6e6e6;border:3px solid #62676b;box-shadow:none;}
     .grafito-fluent entry {background:#303134;border-color:#494b50;border-radius:6px;padding:7px;}
     .grafito-fluent .gs-warning {color:#efc687;}
+    window.grafito-settings.grafito-nacar {background-image:linear-gradient(125deg,#202735,#141b26 56%,#252737);color:#eef2fa;font-family:sans-serif;font-size:14px;}
+    .grafito-nacar viewport,.grafito-nacar scrolledwindow {background:transparent;}
+    .grafito-nacar .gs-titlebar {background:transparent;border:0;border-bottom:1px solid #3b4354;border-radius:0;padding:3px 5px 7px;}
+    .grafito-nacar .gs-titlebar label {font-size:15px;font-weight:600;color:#eff2f9;}
+    .grafito-nacar .gs-nav {background-image:linear-gradient(140deg,#303b4b,#252d3b 55%,#27293d);border:1px solid #4b576b;border-radius:22px;padding:12px;}
+    .grafito-nacar .gs-nav-heading {font-size:22px;letter-spacing:1px;color:#f0f2ff;}
+    .grafito-nacar .gs-nav button {background:transparent;border:1px solid transparent;border-radius:10px;padding:6px 8px;}
+    .grafito-nacar .gs-nav button label {color:#dce4f1;font-weight:500;}
+    .grafito-nacar .gs-nav button:hover {background:#3d475b;border-color:#4e5b72;}
+    .grafito-nacar .gs-nav button.gs-selected {background-image:linear-gradient(110deg,#415670,#3a465f);border:1px solid #657e9c;}
+    .grafito-nacar .gs-nav button.gs-selected label {color:#f6f9ff;font-weight:700;}
+    .grafito-nacar .gs-heading {font-size:32px;color:#f0f3fb;font-weight:700;}
+    .grafito-nacar .gs-kicker {color:#a6d4e7;font-size:11px;}
+    .grafito-nacar .gs-muted {color:#b5bfd1;font-size:13px;}
+    .grafito-nacar .gs-card {background-image:linear-gradient(120deg,#2b3544,#242d3a 65%,#262b3c);border:1px solid #465267;border-radius:16px;padding:15px 17px;}
+    .grafito-nacar .gs-hero {background-image:linear-gradient(125deg,#344958,#30384d 55%,#3c344f);border:1px solid #607388;border-radius:20px;padding:18px;}
+    .grafito-nacar .gs-hero-value {font-size:31px;color:#edf4ff;font-weight:700;}
+    .grafito-nacar .gs-value,.grafito-nacar .gs-mini-value {color:#bde1f0;}
+    .grafito-nacar .gs-section {font-size:16px;font-weight:700;color:#eef2fc;}
+    .grafito-nacar .gs-row {background:#354052;border:1px solid #4b586b;border-radius:12px;padding:10px;}
+    .grafito-nacar .gs-chip {color:#b5d8eb;background:#344558;border:1px solid #53657b;border-radius:10px;padding:7px;}
+    .grafito-nacar button {background-image:linear-gradient(to bottom,#414d61,#333f51);border:1px solid #56667a;border-radius:10px;padding:7px 12px;color:#eff3fa;}
+    .grafito-nacar button:hover {background:#4c5d73;border-color:#819ab4;}
+    .grafito-nacar button.gs-selected,.grafito-nacar button.gs-primary {background-image:linear-gradient(to bottom,#879ac1,#657da5);border-color:#a2b8d2;color:#121f31;}
+    .grafito-nacar button.gs-selected label,.grafito-nacar button.gs-primary label {color:#101e2d;font-weight:700;}
+    .grafito-nacar .gs-warning {color:#eac58d;}
+    .grafito-nacar .gs-home-tile {background-image:linear-gradient(to bottom,#303b4b,#29323f);border:1px solid #465468;border-radius:13px;padding:11px;}
+    .grafito-nacar .gs-home-tile:hover {background:#405168;border-color:#7b9cb9;}
+    .grafito-nacar .gs-home-tile .gs-kicker {font-size:19px;color:#bfd5eb;}
+    .grafito-nacar .gs-home-tile .gs-muted {color:#b6c3d4;font-size:12px;}
+    .grafito-nacar entry {background:#252d3b;border-color:#526076;border-radius:12px;padding:8px;}
+    .grafito-nacar scale trough {background:#435063;border-radius:6px;min-height:5px;border:0;}
+    .grafito-nacar scale highlight {background-image:linear-gradient(to right,#7faace,#a69bcd);border:0;border-radius:6px;}
+    .grafito-nacar scale slider {background:#e8effb;border:1px solid #acb8cf;box-shadow:none;}
+    .grafito-nacar .gs-titlebar button.grafito-control-close {background:#ed8388;color:#401d25;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+    .grafito-nacar .gs-titlebar button.grafito-control-min {background:#e8bd73;color:#4a381c;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+    .grafito-nacar .gs-titlebar button.grafito-control-max {background:#91d2ad;color:#254734;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+    .grafito-nacar .gs-titlebar button.grafito-control-close:hover {background:#ff9c9f;}
+    .grafito-nacar .gs-titlebar button.grafito-control-min:hover {background:#ffdb92;}
+    .grafito-nacar .gs-titlebar button.grafito-control-max:hover {background:#b1edc5;}
+    .grafito-nacar .gs-titlebar button.grafito-control-close:focus,
+    .grafito-nacar .gs-titlebar button.grafito-control-min:focus,
+    .grafito-nacar .gs-titlebar button.grafito-control-max:focus {border:1px solid #edf5ff;}
     """)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),theme,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
     def styled(widget,*classes):
@@ -456,21 +537,25 @@ def settings():
         return ""
     style_path=config/"grafito-settings-style"
     style_state=[grafito_initial_style()]
-    if os.environ.get("GRAFITO_TEST_INPUT")=="1" and os.environ.get("GRAFITO_TEST_SETTINGS_STYLE") in ("onix","eclipse","fluent"):
+    if os.environ.get("GRAFITO_TEST_INPUT")=="1" and os.environ.get("GRAFITO_TEST_SETTINGS_STYLE") in ("onix","eclipse","fluent","nacar"):
         style_state[0]=os.environ["GRAFITO_TEST_SETTINGS_STYLE"]
     style_buttons={};style_refreshers=[];style_result=[None]
     def apply_style(key,persist=True):
-        if key not in ("onix","eclipse","fluent"):return
+        if key not in ("onix","eclipse","fluent","nacar"):return
         if persist:
             try:atomic(style_path,key+"\n",".grafito-style-")
             except OSError as exc:
                 if style_result[0]:style_result[0].set_text("No se pudo guardar: "+str(exc))
                 return
-        style_state[0]=key;context=win.get_style_context();context.remove_class("grafito-eclipse");context.remove_class("grafito-fluent")
+        style_state[0]=key;context=win.get_style_context()
+        for cls in ("grafito-eclipse","grafito-fluent","grafito-nacar","grafito-nacar-native","grafito-fluent-native"):context.remove_class(cls)
         if key=="eclipse":context.add_class("grafito-eclipse")
         if key=="fluent":context.add_class("grafito-fluent")
-        name={"onix":"Ónix","eclipse":"Eclipse","fluent":"Fluent"}[key]
-        brand_name.set_text(name.upper());outer.get_children()[0].get_children()[0].set_text("Grafito / "+name+" · Configuración")
+        if key=="nacar":context.add_class("grafito-nacar");context.add_class("grafito-nacar-native")
+        name={"onix":"Ónix","eclipse":"Eclipse","fluent":"Fluent","nacar":"Nácar"}[key]
+        brand_name.set_text(name.upper());head=outer.get_children()[0]
+        getattr(head,"grafito_restyle",lambda _:None)(key)
+        getattr(head,"grafito_name",head.get_children()[0]).set_text("Grafito / "+name+" · Configuración")
         for k,bt in style_buttons.items():mark(bt,k==key)
         for refresh in style_refreshers:refresh(key)
         if style_result[0]:style_result[0].set_text("Estilo guardado: "+name if persist else "Estilo activo: "+name)
@@ -573,8 +658,8 @@ def settings():
         k,_,v=line.partition("=")
         if k=="glass" and v in ("0","1"):appearance[k]=v
         if k=="accent" and v in tuple(map(str,range(5))):appearance[k]=v
-    style_card=card(pages["look"],"Identidad visual","Tres estilos nativos. Fluent se inspira en Windows; Ónix y Eclipse conservan sus materiales. Algunas aplicaciones y avisos toman el estilo al volver a abrir la sesión.")
-    style_buttons.update(grid_buttons(style_card,[("Fluent","fluent"),("Ónix","onix"),("Eclipse","eclipse")],apply_style,3));style_result[0]=add(style_card,text("Estilo activo: "+style_state[0],"gs-muted"));apply_style(style_state[0],False)
+    style_card=card(pages["look"],"Identidad visual","Cuatro identidades. Nácar es cristal satinado inspirado en macOS; Fluent, Ónix y Eclipse siguen disponibles. Algunas aplicaciones toman el estilo al volver a abrir la sesión.")
+    style_buttons.update(grid_buttons(style_card,[("Nácar","nacar"),("Fluent","fluent"),("Ónix","onix"),("Eclipse","eclipse")],apply_style,2));style_result[0]=add(style_card,text("Estilo activo: "+style_state[0],"gs-muted"));apply_style(style_state[0],False)
     material=card(pages["look"],"Superficies","Cristal para profundidad y reflejos; mate para un escritorio sobrio.")
     accent=card(pages["look"],"Color de acento","El color identifica elementos activos y controles.")
     result=add(pages["look"],text("Cambios guardados automáticamente.","gs-muted"))
@@ -955,6 +1040,108 @@ def settings():
     test_page=os.environ.get("GRAFITO_TEST_SETTINGS_PAGE", "display") if os.environ.get("GRAFITO_TEST_INPUT")=="1" else "home"
     win.show_all();select(test_page if test_page in pages else "home");Gtk.main()
 
+def control_center():
+    """On-demand quick controls: no fake switches, no periodic polling."""
+    import threading,math
+    win,outer=real_window("Grafito / Controles")
+    win.set_default_size(480,760)
+    head=Gtk.Box(spacing=9);head.get_style_context().add_class("grafito-hero")
+    words=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+    title=Gtk.Label(label="Centro de control");title.set_xalign(0);title.get_style_context().add_class("grafito-section-title")
+    subtitle=Gtk.Label(label="ULTRA · sesión local");subtitle.set_xalign(0);subtitle.get_style_context().add_class("grafito-muted")
+    words.pack_start(title,False,False,0);words.pack_start(subtitle,False,False,0);head.pack_start(words,True,True,0)
+    refresh=Gtk.Button(label="Actualizar");head.pack_end(refresh,False,False,0);outer.pack_start(head,False,False,0)
+    scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    outer.pack_start(scroll,True,True,0)
+    body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10);body.set_valign(Gtk.Align.START);scroll.add(body)
+    def text(value,cls=None):
+        label=Gtk.Label(label=value);label.set_xalign(0);label.set_line_wrap(True)
+        if cls:label.get_style_context().add_class(cls)
+        return label
+    def add(box,w):
+        box.pack_start(w,False,False,0);return w
+    def card(name):
+        b=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8);b.get_style_context().add_class("grafito-section")
+        add(b,text(name,"grafito-kicker"));add(body,b);return b
+    volume=card("AUDIO")
+    actual=add(volume,text("Consultando…","grafito-control-value"))
+    gain=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,100,1);gain.set_draw_value(False);gain.set_value(0);gain.set_hexpand(True);add(volume,gain)
+    desired=add(volume,text("La ganancia profesional se controla en Ajustes.","grafito-muted"))
+    audio_buttons=Gtk.Box(spacing=6);add(volume,audio_buttons)
+    mute=Gtk.Button(label="Silenciar / restaurar");apply=Gtk.Button(label="Aplicar nivel");audio_buttons.pack_start(mute,True,True,0);audio_buttons.pack_start(apply,True,True,0)
+    notify=card("CONCENTRACIÓN")
+    dnd_state=add(notify,text("Consultando avisos…","grafito-muted"));dnd=Gtk.Button(label="No molestar");add(notify,dnd)
+    display=card("PANTALLA")
+    add(display,text(os.environ.get("GRAFITO_ACTUAL_MODE","Modo no informado"),"grafito-control-value"))
+    add(display,text("Resolución y frecuencia se cambian desde Ajustes.","grafito-muted"))
+    quick=card("ACCESO RÁPIDO")
+    row=Gtk.Box(spacing=6);add(quick,row)
+    settings_btn=Gtk.Button(label="Ajustes");monitor_btn=Gtk.Button(label="Equipo");games_btn=Gtk.Button(label="Juegos")
+    for b in (settings_btn,monitor_btn,games_btn):row.pack_start(b,True,True,0)
+    status=add(quick,text("Los controles consultan servicios reales.","grafito-muted"))
+    state={"busy":False,"closed":False,"audio":False,"dnd":None,"updating":False}
+    for b in (gain,mute,apply,dnd):b.set_sensitive(False)
+    def launch(_,code):
+        try:
+            with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as sk:
+                sk.sendto(bytes([code]),str(Path(os.environ["XDG_RUNTIME_DIR"])/"grafito-actions"))
+            win.destroy()
+        except (OSError,KeyError):status.set_text("El lanzador no está disponible en esta sesión.")
+    settings_btn.connect("clicked",launch,4);monitor_btn.connect("clicked",launch,6);games_btn.connect("clicked",launch,0x65)
+    def audio_delta(_):
+        if not state["updating"]:desired.set_text(f"Nivel propuesto: {gain.get_value():.0f} % · pulsa Aplicar.")
+    gain.connect("value-changed",audio_delta)
+    def request(action,value=None):
+        if state["busy"] or state["closed"]:return
+        state["busy"]=True;refresh.set_sensitive(False)
+        for b in (gain,mute,apply,dnd):b.set_sensitive(False)
+        def worker():
+            result={"audio":None,"dnd":None,"audio_error":None,"dnd_error":None}
+            helper=os.environ.get("GRAFITO_AUDIO_HELPER","/usr/local/bin/ultra-sonido")
+            try:
+                if action=="mute":
+                    subprocess.run([helper,"maestro","silencio"],capture_output=True,text=True,timeout=5,check=True)
+                if action=="gain":
+                    if not isinstance(value,int) or not 0<=value<=100:raise ValueError("ganancia inválida")
+                    subprocess.run([helper,"maestro","valor",str(value)],capture_output=True,text=True,timeout=5,check=True)
+                r=subprocess.run([helper,"audio-estado"],capture_output=True,text=True,timeout=5,check=True)
+                data=json.loads(r.stdout)
+                if data.get("disponible"):
+                    v=float(data["volumen"])
+                    if not math.isfinite(v) or not 0<=v<=500:raise ValueError("ganancia no válida")
+                    if not isinstance(data["silencio"],bool):raise ValueError("silencio no válido")
+                    result["audio"]=(v,data["silencio"])
+            except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError):result["audio_error"]="Salida de audio no disponible"
+            try:
+                if action=="dnd" and isinstance(value,bool):
+                    subprocess.run(["/usr/bin/makoctl","mode","-a" if value else "-r","do-not-disturb"],capture_output=True,text=True,timeout=2,check=True)
+                r=subprocess.run(["/usr/bin/makoctl","mode"],capture_output=True,text=True,timeout=2,check=True)
+                result["dnd"]="do-not-disturb" in r.stdout.split()
+            except (OSError,subprocess.SubprocessError):result["dnd_error"]="Servicio de avisos no disponible"
+            GLib.idle_add(done,result)
+        threading.Thread(target=worker,daemon=True,name="grafito-quick-control").start()
+    def done(result):
+        if state["closed"]:return False
+        state["busy"]=False;state["updating"]=True;refresh.set_sensitive(True)
+        audio=result["audio"];state["audio"]=audio is not None
+        if audio is not None:
+            v,muted=audio;actual.set_text(f"{v:.0f} %"+(" · Silenciado" if muted else ""))
+            gain.set_value(min(v,100));desired.set_text("Nivel real confirmado · Ajustes admite amplificación explícita.")
+            mute.set_label("Restaurar sonido" if muted else "Silenciar")
+        else:actual.set_text("No disponible");desired.set_text(result["audio_error"] or "No hay salida seleccionada.")
+        for b in (gain,mute,apply):b.set_sensitive(state["audio"])
+        state["dnd"]=result["dnd"];dnd.set_sensitive(isinstance(state["dnd"],bool))
+        if state["dnd"] is None:dnd_state.set_text(result["dnd_error"] or "Modo desconocido")
+        else:dnd_state.set_text("No molestar activo" if state["dnd"] else "Avisos activos")
+        dnd.set_label("Volver a avisos" if state["dnd"] else "No molestar")
+        state["updating"]=False;return False
+    refresh.connect("clicked",lambda _:request("refresh"))
+    mute.connect("clicked",lambda _:request("mute") if state["audio"] else None)
+    apply.connect("clicked",lambda _:request("gain",round(gain.get_value())) if state["audio"] else None)
+    dnd.connect("clicked",lambda _:request("dnd",not state["dnd"]) if isinstance(state["dnd"],bool) else None)
+    win.connect("destroy",lambda _:state.update(closed=True))
+    win.show_all();request("refresh");Gtk.main()
+
 def terminal():
     win,box=real_window("Grafito / Terminal")
     try:
@@ -1074,6 +1261,21 @@ def monitor():
     .grafito-equipo.grafito-fluent-native progressbar trough {background:#45474c;border:0;min-height:5px;}
     .grafito-equipo.grafito-fluent-native progressbar progress {background:#72d2ed;}
     .grafito-equipo.grafito-fluent-native .eq-ram progressbar progress,.grafito-equipo.grafito-fluent-native .eq-vram progressbar progress {background:#b5a4dc;}
+    window.grafito-equipo.grafito-nacar-native {background-image:linear-gradient(125deg,#202735,#161c28 60%,#262a3b);}
+    .grafito-nacar-native.grafito-equipo viewport {background:transparent;}
+    .grafito-equipo.grafito-nacar-native .eq-title {background:transparent;border:0;border-bottom:1px solid #3e4758;border-radius:0;padding:4px;}
+    .grafito-equipo.grafito-nacar-native .eq-hero {background-image:linear-gradient(125deg,#344958,#30384d 55%,#3c344f);border:1px solid #607388;border-radius:20px;padding:18px;}
+    .grafito-equipo.grafito-nacar-native .eq-card {background-image:linear-gradient(120deg,#303b4b,#242d3a 65%,#282c3d);border:1px solid #48576c;border-radius:16px;padding:16px;}
+    .grafito-equipo.grafito-nacar-native .eq-value {color:#e1ebff;font-size:29px;}
+    .grafito-equipo.grafito-nacar-native .eq-kicker {color:#abd6e7;}
+    .grafito-equipo.grafito-nacar-native .eq-muted {color:#b5bfd1;}
+    .grafito-equipo.grafito-nacar-native progressbar trough {background:#48546a;border:0;min-height:6px;border-radius:5px;}
+    .grafito-equipo.grafito-nacar-native progressbar progress {background:#94bed6;border-radius:5px;}
+    .grafito-equipo.grafito-nacar-native .eq-ram progressbar progress,.grafito-equipo.grafito-nacar-native .eq-vram progressbar progress {background:#b1a3d4;}
+    .grafito-equipo.grafito-nacar-native .eq-title button.grafito-control-close {background:#ed8388;color:#401d25;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+    .grafito-equipo.grafito-nacar-native .eq-title button.grafito-control-min {background:#e8bd73;color:#4a381c;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+    .grafito-equipo.grafito-nacar-native .eq-title button.grafito-control-max {background:#91d2ad;color:#254734;border:0;border-radius:11px;padding:0;min-width:20px;min-height:20px;}
+    .grafito-equipo.grafito-nacar-native .eq-title button:hover {border:1px solid #eaf2fc;}
     """)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),skin,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
     def styled(w,cls):
@@ -1322,7 +1524,7 @@ def launcher(overview=False,games=False):
     status=Gtk.Label(label="Selecciona una aplicación o espacio desde tu sesión local de Grafito.")
     status.set_xalign(0);status.set_line_wrap(True)
     hero=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5);hero.get_style_context().add_class("grafito-hero")
-    identity={"fluent":"FLUENT","onix":"Ó N I X","eclipse":"ECLIPSE"}[grafito_initial_style()]
+    identity={"fluent":"FLUENT","onix":"Ó N I X","eclipse":"ECLIPSE","nacar":"NÁCAR"}[grafito_initial_style()]
     kicker=Gtk.Label(label=identity+"  /  "+title.upper());kicker.set_xalign(0);kicker.get_style_context().add_class("grafito-kicker")
     hero.pack_start(kicker,False,False,0);hero.pack_start(status,False,False,0);box.pack_start(hero,False,False,0)
     def request(_,code):
@@ -1403,6 +1605,7 @@ def launcher(overview=False,games=False):
     Gtk.main()
 if len(sys.argv)>1:
     if sys.argv[1]=="settings": settings();sys.exit(0)
+    if sys.argv[1]=="control": control_center();sys.exit(0)
     if sys.argv[1]=="launcher":launcher();sys.exit(0)
     if sys.argv[1]=="overview":launcher(True);sys.exit(0)
     if sys.argv[1]=="games":launcher(games=True);sys.exit(0)

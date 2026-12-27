@@ -473,6 +473,29 @@ impl NativeSession {
         }
         true
     }
+    pub fn activate_quick_control(&mut self)->bool{
+        let target=self.state.windows.iter().find_map(|w|{
+            let top=w.window.toplevel()?;
+            let correct=with_states(top.wl_surface(),|st|{
+                let Some(data)=st.data_map.get::<XdgToplevelSurfaceData>()else{return false;};
+                data.lock().map(|a|a.title.as_deref()==Some("Grafito / Controles")).unwrap_or(false)
+            });
+            if !correct{return None;}
+            let (ws,_,_)=self.state.policy.dock_window(w.id)?;
+            Some((w.id,ws))
+        });
+        let Some((id,ws))=target else{return false;};
+        self.state.policy.switch(ws);
+        if let Some(root)=self.state.policy.fullscreen_root(){
+            if !self.state.policy.fullscreen_family_member(id){let _=self.state.policy.set_fullscreen(root,false);}
+        }
+        if self.state.policy.focus(id).is_ok(){
+            self.state.reflow();
+            let focus=self.state.windows.iter().find(|w|w.id==id).and_then(|w|KeyboardFocus::for_window(&w.window));
+            if let Some(kbd)=self.state.seat.get_keyboard(){kbd.set_focus(&mut self.state,focus,SERIAL_COUNTER.next_serial());}
+        }
+        true
+    }
     pub fn focused_rect(&self)->Option<Rect>{
         let id=self.state.policy.focused()?;
         self.state.layout.iter().find(|p|p.id==id).map(|p|p.rect)
