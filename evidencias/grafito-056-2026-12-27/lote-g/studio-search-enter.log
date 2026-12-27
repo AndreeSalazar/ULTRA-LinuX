@@ -1,0 +1,8 @@
+
+running 1 test
+GRAFITO_NATIVE_WAYLAND_READY scope=preconnected_shm
+GRAFITO_MAP id=1
+GRAFITO_GALLERY_PASS mode=settings 1220x810 rect=(350,102) surfaces=1 copied=22728600 scope=actual_gtk_shm_not_KMS
+test native::gallery_private::gallery_real_native_gtk ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 3.72s

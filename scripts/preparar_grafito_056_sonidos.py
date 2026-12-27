@@ -12,7 +12,7 @@ EVENTS=("inicio","captura","critico","juego","juego-salir","ventana-abrir",
         "ventana-cerrar","escritorio","aviso","menu","volumen","portapapeles","proceso","error")
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--output",default="build/grafito-056/lote-f-assets")
+    parser.add_argument("--output",default="build/grafito-056/lote-g-assets")
     args=parser.parse_args()
     output=(ROOT/args.output).resolve();base=(ROOT/"build/grafito-056").resolve()
     if not output.is_relative_to(base) or output==base or output.exists():

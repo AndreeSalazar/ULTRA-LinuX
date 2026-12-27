@@ -61,14 +61,20 @@ def main():
     specs=[(f"settings-{p}","settings",p,"","") for p in ("home","display","graphics","look","audio","sounds","notifications","pointer","help")]
     specs.extend((m,m,"display","","") for m in ("monitor","launcher","overview","games","emoji","editor","control"))
     if args.style=="fluent":
-        specs.extend([("graphics-click","settings","graphics","797,532","grafito-xwayland-mode=software"),
-         ("sounds-open","settings","sounds","810,282",""),
-         ("sounds-choice","settings","sounds","810,282;810,370","grafito-sonidos-estilo=clasico"),
-         ("pointer-click","settings","pointer","868,493","grafito-pointer-sensitivity=200")])
+        specs.extend([("graphics-click","settings","graphics","960,590","grafito-xwayland-mode=software"),
+         ("sounds-open","settings","sounds","950,340",""),
+         ("sounds-choice","settings","sounds","950,340;950,429","grafito-sonidos-estilo=clasico"),
+         ("pointer-click","settings","pointer","1035,550","grafito-pointer-sensitivity=200")])
+    if args.style=="nacar":
+        specs.extend([("home-graphics-readback","settings","home","700,490;960,582","grafito-xwayland-mode=software"),
+                      ("search-filter","settings","home","1035,95",""),
+                      ("search-enter","settings","home","1035,95","")])
     for name,mode,page,clicks,expect in specs:
         case=dict(env,GRAFITO_GALLERY_DIR=str(out/name),GRAFITO_GALLERY_MODE=mode,GRAFITO_GALLERY_PAGE=page)
         if clicks:case["GRAFITO_GALLERY_CLICKS"]=clicks
         if expect:case["GRAFITO_GALLERY_EXPECT"]=expect
+        if name in ("search-filter","search-enter"):
+            case["GRAFITO_GALLERY_KEYS"]="47,22,38,37,30,49"+(",28" if name=="search-enter" else "")
         r=subprocess.run([binary,"--ignored","--exact","native::gallery_private::gallery_real_native_gtk","--nocapture"],env=case,capture_output=True,text=True,timeout=25)
         results.append(r.stdout+r.stderr)
         if r.returncode:raise RuntimeError(r.stdout+r.stderr)

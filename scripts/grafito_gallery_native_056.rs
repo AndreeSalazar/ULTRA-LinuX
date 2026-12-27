@@ -13,6 +13,9 @@ mod gallery_private {
         let page=std::env::var("GRAFITO_GALLERY_PAGE").unwrap_or("display".into());
         let style=std::env::var("GRAFITO_GALLERY_STYLE").unwrap_or("onix".into());
         std::fs::DirBuilder::new().mode(0o700).create(&out)?;
+        // GTK binds wl_seat v5; Smithay needs writable private runtime for keymap fd.
+        // One test per process; never change the production server environment.
+        std::env::set_var("XDG_RUNTIME_DIR",&out);
         let mut server=NativeSession::new_inner(&out,1920,1080,74973,false)?;
         let (parent,child)=UnixStream::pair()?;
         let data=Arc::new(ClientState::from_stream(&parent));
@@ -59,6 +62,20 @@ mod gallery_private {
                 let until=Instant::now()+Duration::from_millis(350);
                 while Instant::now()<until{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(12));}
             }
+        }
+        if let Ok(keys)=std::env::var("GRAFITO_GALLERY_KEYS"){
+            for key in keys.split(',').filter(|x|!x.is_empty()){
+                let code=key.parse::<u32>()?;
+                assert!(code<768);
+                assert!(server.route(InputEvent::Key{code:code as u16,pressed:true}));
+                let until=Instant::now()+Duration::from_millis(65);
+                while Instant::now()<until{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(12));}
+                assert!(server.route(InputEvent::Key{code:code as u16,pressed:false}));
+                let until=Instant::now()+Duration::from_millis(85);
+                while Instant::now()<until{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(12));}
+            }
+            let until=Instant::now()+Duration::from_millis(350);
+            while Instant::now()<until{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(12));}
         }
         if let Ok(expect)=std::env::var("GRAFITO_GALLERY_EXPECT"){
             let (name,value)=expect.split_once('=').ok_or("expected file=value")?;
