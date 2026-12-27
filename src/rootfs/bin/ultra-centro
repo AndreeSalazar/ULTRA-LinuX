@@ -24,6 +24,7 @@ SETTINGS = [
     ('preferences-desktop-display-symbolic', 'Pantallas', 'Resolución, frecuencia y escala', 'Super+P', ('ultra-pantallas','menu')),
     ('input-keyboard-symbolic', 'Mouse y teclado', 'Distribución, velocidad y rueda', 'Super+M', ('ultra-entrada',)),
     ('audio-volume-high-symbolic', 'Sonido', 'Volumen, salidas y ecualización', 'Super+A', ('ultra-sonido','panel')),
+    ('dialog-information-symbolic', 'Avisos', 'Notificaciones actuales e historial', 'Super+Ctrl+N', ('ultra-super','avisos')),
     ('drive-harddisk-symbolic', 'Almacenamiento', 'Unidades, espacio y registros', 'Super+F7', ('ultra-espacio','panel')),
     ('battery-symbolic', 'Energía', 'Perfiles de CPU y temperatura', 'Super+F8', ('ultra-energia','menu')),
     ('drive-removable-media-symbolic', 'Dispositivos USB', 'Abrir, respaldar y expulsar', 'Super+U', ('ultra-usb','menu')),

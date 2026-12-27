@@ -33,3 +33,11 @@ Pruebas: scripts/probar_onix_hyprland.py, comprobación local de rutas,
 reglas y generación personalizada. La validación física de foco/propiedad
 y de los clics en la barra requiere una sesión real; no se inició ninguna
 ventana de usuario ni se instaló en el disco.
+
+## Ergonomía a demanda (siguiente candidata, no instalada)
+
+- Super+Shift+flechas desplaza la ventana activa por el mosaico; Super+flechas conserva el foco. Super+5 numérico maximiza/restaura con NumLock activado o desactivado.
+- Super+Ctrl+N y la campana en Waybar abren los avisos actuales y el historial de Mako, permiten restaurar el último aviso o descartar los visibles; se ejecutan únicamente al solicitarlos. No hay un nuevo proceso residente ni sondeo periódico.
+- El historial de aplicaciones recientes conserva sus datos sin reescribir el archivo si el contenido es idéntico. La barra compacta reserva más espacio para otros controles.
+- Pruebas en QEMU Linux, 2 vCPU / 2 GiB, sin disco físico ni red: 5 de ergonomía, 10 de ultra-super y 3 del centro; 18/18. Hyprland --verify-config: config ok. Makoctl instalado expone list/history, restore/dismiss. No se verificó una sesión IPC completa ni el comportamiento físico de estos nuevos atajos.
+- No se instala esta revisión ni se altera Grafito, la EFI, el kernel o la candidata de TUBO ya instalada. Esperar las mediciones físicas antes de cambiar la política de almacenamiento.

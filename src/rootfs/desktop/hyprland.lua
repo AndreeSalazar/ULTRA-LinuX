@@ -154,6 +154,7 @@ hl.bind("SUPER + CTRL + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + SHIFT + M", hl.dsp.exit())
 for _, direction in ipairs({"left", "right", "up", "down"}) do
     hl.bind("SUPER + " .. direction, hl.dsp.focus({ direction = direction }))
+    hl.bind("SUPER + SHIFT + " .. direction, hl.dsp.window.move({ direction = direction, group_aware = false }))
 end
 for i = 1, 9 do
     hl.bind("SUPER + " .. i, hl.dsp.focus({ workspace = i }))
@@ -171,4 +172,7 @@ hl.bind("SUPER + ALT + right", hl.dsp.window.move({ into_or_create_group = "r" }
 hl.bind("SUPER + ALT + down", hl.dsp.window.move({ out_of_group = true }))
 -- Keep the old diagnostic Super+F11. These are separate native states.
 hl.bind("SUPER + F12", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + KP_5", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + KP_Begin", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + CTRL + N", hl.dsp.exec_cmd("ultra-super avisos"))
 hl.bind("SUPER + ALT + F11", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))

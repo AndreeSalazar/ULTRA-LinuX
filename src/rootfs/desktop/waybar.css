@@ -9,7 +9,7 @@ tooltip label { color: #e4e7ec; padding: 9px; font-family: "Chakra Petch", "Deja
 #custom-apps { color: #5ad8ff; font-size: 17px; font-weight: 700; letter-spacing: .5px; padding: 0 12px; background: #222b39; border: 1px solid #343e4c; border-radius: 7px; margin: 4px 3px; }
 #custom-apps:hover { color: #bff3ff; background: #223d47; }
 #workspaces { margin: 4px 6px 4px 4px; background: #20232b; border: 1px solid #323743; border-radius: 7px; padding: 0 3px; }
-#workspaces button { font-family: "JetBrains Mono", "DejaVu Sans Mono"; font-size: 12px; color: #c6ced9; min-width: 24px; padding: 0 3px; margin: 2px 1px; border-radius: 5px; border-bottom: 2px solid transparent; background: transparent; transition: background-color 150ms ease, color 150ms ease; }
+#workspaces button { font-family: "JetBrains Mono", "DejaVu Sans Mono"; font-size: 12px; color: #c6ced9; min-width: 22px; padding: 0 2px; margin: 2px 1px; border-radius: 5px; border-bottom: 2px solid transparent; background: transparent; transition: background-color 150ms ease, color 150ms ease; }
 #workspaces button.empty { color: #8b93a4; }
 #workspaces button.active { background: rgba(90, 216, 255,.13); color: #5ad8ff; font-weight: 700; border-bottom-color: #5ad8ff; }
 #workspaces button.urgent { color: #ff2a4f; border-bottom-color: #ff2a4f; }
@@ -18,11 +18,13 @@ tooltip label { color: #e4e7ec; padding: 9px; font-family: "Chakra Petch", "Deja
 #clock { font-family: "JetBrains Mono", "DejaVu Sans Mono"; font-size: 23px; font-weight: 700; letter-spacing: .5px; color: #f1f2f6; padding: 0 12px; }
 
 /* Right: light instrument labels, then distinct identity and session actions. */
-#custom-equipo, #cpu, #memory, #network, #pulseaudio, #custom-autor { padding: 0 7px; color: #e4e7ec; font-size: 15px; border-radius: 6px; margin: 4px 0; }
+#custom-equipo, #cpu, #memory, #network, #pulseaudio, #custom-autor { padding: 0 6px; color: #e4e7ec; font-size: 15px; border-radius: 6px; margin: 4px 0; }
 #custom-equipo { color: #a5cfe3; }
 #custom-equipo:hover, #cpu:hover, #memory:hover, #network:hover, #pulseaudio:hover, #custom-autor:hover { color: #bff3ff; background: rgba(90, 216, 255,.10); }
 #cpu.alerta, #network.disconnected, #network.linked, #pulseaudio.muted { color: #ff2a4f; }
 #custom-autor { color: #c7b5ed; letter-spacing: .5px; border-left: 1px solid #494259; padding-left: 11px; }
+#custom-avisos { color: #c7b5ed; padding: 0 7px; font-size: 16px; border-radius: 6px; margin: 4px 0; }
+#custom-avisos:hover { color: #bff3ff; background: rgba(90, 216, 255,.10); }
 #custom-ambiente { color: #a5cfe3; padding: 0 9px; font-size: 16px; border-radius: 6px; margin: 4px 0; }
 #custom-ambiente:hover { color: #bff3ff; background: rgba(90, 216, 255,.10); }
 #custom-logout { color: #ff6b85; font-size: 16px; padding: 0 10px; border-radius: 7px; margin: 4px 3px; background: #32212b; border: 1px solid #573240; }

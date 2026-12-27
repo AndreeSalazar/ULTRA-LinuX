@@ -33,6 +33,18 @@ Super = tecla Windows. Abre el panel visual con Super+F1 o Super+H.
     Traslada la ventana al escritorio indicado.
   Super + Flechas | Cambiar foco
     Navegar entre ventanas en mosaico.
+  Super + Shift + Flechas | Mover ventana en mosaico
+    Desplaza la ventana activa sin agruparla.
+  Super + F12 / Numpad 5 | Maximizar / restaurar
+    Conserva barra y margenes.
+  Super + Alt + F11 | Pantalla completa / restaurar
+    Ocupa toda la pantalla; Super+F11 sigue siendo diagnostico.
+  Super + Ctrl + Y | Marcar ventana relacionada
+    Borde neon al perder el foco; marca manual, no deteccion XDG.
+  Super + Alt + Y | Grupo de ventanas
+    Agrupa en pestanas nativas.
+  Super + Ctrl + N | Centro de avisos
+    Avisos actuales, historial y restaurar el ultimo.
   Super + Ctrl + V | Flotante / mosaico
     Alterna el modo de la ventana.
   Super + Arrastrar | Mover / redimensionar

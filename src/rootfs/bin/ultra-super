@@ -5,6 +5,11 @@ import json
 import fcntl
 import os
 from pathlib import Path
+from runpy import run_path
+_persistencia = Path(__file__).resolve().with_name('ultra_persistencia.py')
+if not _persistencia.is_file():
+    _persistencia = Path('/usr/local/libexec/ultra_persistencia.py')
+guardar_bytes = run_path(str(_persistencia))['guardar_bytes']
 import re
 import subprocess
 import sys
@@ -87,10 +92,17 @@ MENUS['ajustes'] = ('ULTRA / Configuración', '5ad8ffff', [
     ('', 'Mouse y teclado', 'Super+M', ['ultra-entrada']),
     ('', 'Pantallas', 'Super+P', ['ultra-pantallas','menu']),
     ('', 'Sonido', 'Super+A', ['ultra-sonido','panel']),
+    ('N', 'Avisos', 'Super+Ctrl+N', ['ultra-super','avisos']),
     ('', 'Almacenamiento', 'Super+F7', ['ultra-espacio','panel']),
     ('', 'Energía CPU', 'Super+F8', ['ultra-energia','menu']),
     ('', 'Dispositivos USB', 'Super+U', ['ultra-usb','menu']),
     ('', 'Centro de ayuda', 'Super+F1', ['ultra-terminal','--ayuda']),
+])
+MENUS['avisos'] = ('ULTRA / Avisos', 'c7b5edff', [
+    ('N', 'Avisos actuales', '', ['ultra-super','avisos-lista']),
+    ('H', 'Historial de avisos', '', ['ultra-super','avisos-historial']),
+    ('R', 'Restaurar ultimo aviso', 'Super+Shift+N', ['makoctl','restore']),
+    ('X', 'Cerrar avisos visibles', 'Super+C', ['makoctl','dismiss','-a']),
 ])
 MENUS['escritorios'] = ('BMO-X // ESCRITORIOS', '3dff9aff', [
     ('', f'{i:02d} · {name}', f'Super+{i}', ['ultra-escritorio-ir',str(i)])
@@ -127,14 +139,7 @@ def history(desktop_id=None):
     with (folder / 'aplicaciones-recientes.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         ids = [desktop_id, *(item for item in read_history(path) if item != desktop_id)][:30]
-        with tempfile.NamedTemporaryFile(mode='w', dir=folder, delete=False) as stream:
-            draft = Path(stream.name)
-            try:
-                json.dump(ids, stream)
-                stream.flush()
-                os.replace(draft, path)
-            finally:
-                draft.unlink(missing_ok=True)
+        guardar_bytes(path,json.dumps(ids).encode('utf-8'),prefix='.recientes-')
     return ids
 
 
@@ -167,6 +172,18 @@ def status():
     subprocess.run(['notify-send','--app-name=ULTRA','--icon=camera-photo','Captura / ultimo resultado',message],check=False,timeout=5)
 
 
+def avisos_vista(mode):
+    if mode not in ('list','history'):raise ValueError('vista de avisos invalida')
+    result=subprocess.run(['makoctl',mode],capture_output=True,timeout=4,check=True)
+    raw=result.stdout[:65536]
+    text=raw.decode('utf-8',errors='replace').strip() or 'No hay avisos en esta vista.'
+    if len(result.stdout)>len(raw):text+='\n[Salida acotada]'
+    title='ULTRA / Avisos actuales' if mode=='list' else 'ULTRA / Historial de avisos'
+    subprocess.run(['zenity','--text-info','--filename=/dev/stdin','--title='+title,
+                    '--width=760','--height=480','--ok-label=Cerrar'],input=text,
+                    text=True,check=False)
+
+
 def main():
     if os.geteuid()!=1000: raise ValueError('Abrir como usuario del escritorio')
     action=sys.argv[1] if len(sys.argv)>1 else 'menu'
@@ -184,6 +201,8 @@ def main():
             history(sys.argv[2])
         return
     if action=='estado-captura': return status()
+    if action=='avisos-lista': return avisos_vista('list')
+    if action=='avisos-historial': return avisos_vista('history')
     if action not in MENUS and action != 'historial': raise ValueError('Uso: ultra-super menu|ajustes|captura|atajos|historial')
     command=recent() if action == 'historial' else selected(action)
     if command:

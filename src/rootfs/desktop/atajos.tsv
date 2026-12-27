@@ -11,11 +11,17 @@
 2	ULTRA	Super + 1–9	Cambiar escritorio	Acceso directo al espacio de trabajo.
 2	ULTRA	Super + Shift + 1–9	Mover ventana	Traslada la ventana al escritorio indicado.
 2	ULTRA	Super + Flechas	Cambiar foco	Navegar entre ventanas en mosaico.
+2	ULTRA	Super + Shift + Flechas	Mover ventana en mosaico	Desplaza la ventana activa sin agruparla.
+2	ULTRA	Super + F12 / Numpad 5	Maximizar / restaurar	Conserva barra y margenes.
+2	ULTRA	Super + Alt + F11	Pantalla completa / restaurar	Ocupa toda la pantalla. Super+F11 sigue siendo diagnostico.
+2	ULTRA	Super + Ctrl + Y	Marcar ventana relacionada	Borde neon al perder el foco; marca manual.
+2	ULTRA	Super + Alt + Y	Grupo de ventanas	Agrupa en pestanas nativas.
 2	ULTRA	Super + Ctrl + V	Flotante / mosaico	Alterna el modo de la ventana.
 2	ULTRA	Super + Arrastrar	Mover / redimensionar	Botón izquierdo mueve; derecho redimensiona.
 3	Común	Ctrl + C / X / V	Copiar, cortar y pegar	En el gestor de archivos y editores.
 3	Común	Ctrl + Shift + C / V	Copiar y pegar en terminal	Ctrl + C conserva la interrupción de procesos; usa el portapapeles del terminal.
 3	Común	Super + V	Historial de portapapeles	Texto, imágenes y pines locales.
+3	ULTRA	Super + Ctrl + N	Centro de avisos	Avisos actuales, historial y restaurar el ultimo.
 3	Común	Impr Pant	Capturar pantalla	Copia y guarda la captura.
 3	Común	Super + Shift + S	Capturar región	Selecciona con ratón; Esc cancela.
 3	Común	Alt + Impr Pant	Capturar ventana	Solo la ventana activa.

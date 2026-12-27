@@ -25,6 +25,7 @@
       "network",
       "pulseaudio",
       "custom/autor",
+      "custom/avisos",
       "custom/ambiente",
       "custom/logout"
     ],
@@ -64,7 +65,7 @@
     },
     "hyprland/window": {
       "format": "{title}",
-      "max-length": 18,
+      "max-length": 12,
       "separate-outputs": true
     },
     "custom/maximizar": {
@@ -107,9 +108,15 @@
     "network": {
       "format-ethernet": "<span color='#5ad8ff' size='small'>NET</span> LAN",
       "format-linked": "<span color='#5ad8ff' size='small'>NET</span> SIN IP",
-      "format-disconnected": "<span color='#ff2a4f' size='small'>NET</span> SIN ENLACE",
+      "format-disconnected": "<span color='#ff2a4f' size='small'>NET</span> SIN RED",
       "tooltip-format": "{ifname} · {ipaddr}/{cidr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}\nEnlace local; acceso a Internet sin comprobar",
       "interval": 3
+    },
+    "custom/avisos": {
+      "format": "\uf0f3",
+      "tooltip-format": "Centro de avisos / Super+Ctrl+N\nClic derecho: recuperar el ultimo",
+      "on-click": "ultra-super avisos",
+      "on-click-right": "makoctl restore"
     },
     "custom/ambiente": {
       "format": "",
