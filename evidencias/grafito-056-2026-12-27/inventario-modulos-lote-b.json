@@ -1,0 +1,739 @@
+{
+  "scope": "src/compositor-rust",
+  "groups": {
+    "H0": 4,
+    "H1": 7,
+    "H2": 13,
+    "H3": 4,
+    "H4": 15,
+    "H5": 9,
+    "H6": 7,
+    "H7": 12,
+    "AUX": 45
+  },
+  "files": {
+    "kms-lab/src/seat.rs": {
+      "owner": "H0",
+      "role": "Admisión libseat, FDs y propiedad del dispositivo",
+      "sha256": "34d249d6665c1ce51e6435e198f1414a448dd7f098fb9e78e1f62a0266ed6536",
+      "lines": 273
+    },
+    "kms-lab/src/guardian.rs": {
+      "owner": "H0",
+      "role": "Watchdog report-only; deadlines monotónicos y sueño idle",
+      "sha256": "5f03ce4a721b737b290d7f316285454fb5a67141819a4a35986d2e0bb2e33736",
+      "lines": 209
+    },
+    "kms-lab/seat-supervisor.sh": {
+      "owner": "H0",
+      "role": "Supervisor de sesión y recuperación de consola",
+      "sha256": "99382be8be6ca701dbdde0f5eddbab25cfd579c398263b5095fcc8d748286877",
+      "lines": 204
+    },
+    "kms-lab/probar-metal.sh": {
+      "owner": "H0",
+      "role": "Banco de metal autorizado; no ejecución automática",
+      "sha256": "291a54a37d04bcb8fe4af0be90eb73885df21ffe56687c8b15d194536529900a",
+      "lines": 28
+    },
+    "kms-lab/src/direct_present.rs": {
+      "owner": "H1",
+      "role": "Coordinador DRM/KMS, flip, rollback y tiempos host",
+      "sha256": "8426dfdb28489ce34671ee6a8e131c9d730a81d5cc9440aee540166b4cc5450d",
+      "lines": 388
+    },
+    "kms-lab/src/gbm_path.rs": {
+      "owner": "H1",
+      "role": "Framebuffer GBM y solicitudes atómicas",
+      "sha256": "1d801b7408c520ddcceec34b314ae3f5886ebbb45214b25110a81b8e27724724",
+      "lines": 360
+    },
+    "kms-lab/src/modifier_blob.rs": {
+      "owner": "H1",
+      "role": "Decodificación de capacidades de plano DRM",
+      "sha256": "5f7c46da52482c197c100c3d14455644e47ed610f1dcfd59ca80a5c3055a8b81",
+      "lines": 104
+    },
+    "src/frame_transaction.rs": {
+      "owner": "H1",
+      "role": "Contrato portable de estados y retiro de dos buffers",
+      "sha256": "23d7d48c76a033115e8c491eda1b533bc57280fc5985cff26eb1d361aa045d6c",
+      "lines": 190
+    },
+    "kms-lab/src/main.rs": {
+      "owner": "H1",
+      "role": "Punto de entrada KMS; cableado mixto, separar por contrato",
+      "sha256": "015fd9d2dbbab9515353974d72a9055e3ae1cc80d7efadbae649ea0b71ed76e2",
+      "lines": 761
+    },
+    "kms-lab/src/vulkan_bridge/scanout_preflight.rs": {
+      "owner": "H1",
+      "role": "Prueba TEST_ONLY del candidato cliente sin activacion",
+      "sha256": "7fbcc0d3b9fb1c034cc0cfacf412c1d4688766e13d6ea4594c6421dda0a5bd85",
+      "lines": 36
+    },
+    "kms-lab/src/vulkan_bridge/session.rs": {
+      "owner": "H1",
+      "role": "Orquestador de sesion, salida y flujo de cuadros",
+      "sha256": "59c8078ed574596ee14b127cbf48151eb4a997e0e86fbb3443bf36f2dc250c19",
+      "lines": 609
+    },
+    "kms-lab/src/vulkan_bridge.rs": {
+      "owner": "H2",
+      "role": "Fachada del bridge, tipos de propiedad y grabacion de escena; delega por modulo",
+      "sha256": "446ae07fe16fcab8d1b55df89bb992f376d3dc2df4e4f6f737817e80086eba89",
+      "lines": 363
+    },
+    "kms-lab/src/dma_client.rs": {
+      "owner": "H2",
+      "role": "Importación DMA-BUF, readiness, descriptores y caché",
+      "sha256": "e41e86a78be065edba26bfdbfc7add0c25a8ac212bb97a538be7b97822ba46b8",
+      "lines": 378
+    },
+    "kms-lab/src/client_overlay.rs": {
+      "owner": "H2",
+      "role": "Texturas/capas, atlas, subidas parciales y dibujo",
+      "sha256": "024f38a78426373a839c0a0cf67edd083a21a27ab13484be258df830ce8d462f",
+      "lines": 454
+    },
+    "kms-lab/src/client_overlay.wgsl": {
+      "owner": "H2",
+      "role": "Shader de texturas/ventanas",
+      "sha256": "959c7cf82b01bd4b8cb3ce6837d2b30ff486cfd831191f7edc02f46c9f7fbaf5",
+      "lines": 15
+    },
+    "kms-lab/src/wallpaper.rs": {
+      "owner": "H2",
+      "role": "Recurso GPU del fondo, subida única",
+      "sha256": "b3738d2af53b7002b9f124e6115d670420bda1ca3d08a4d7a280591f5bcdeabf",
+      "lines": 78
+    },
+    "src/shm_blit.rs": {
+      "owner": "H2",
+      "role": "Conversión privada y clipping portable de píxeles SHM",
+      "sha256": "6bf4f13ef677ded4a7464ba1433ee0606b4aa6bd5c2bab20cf64a594892716ef",
+      "lines": 185
+    },
+    "wayland-lab/src/egl_backend.rs": {
+      "owner": "H2",
+      "role": "Ruta EGL de laboratorio/compatibilidad",
+      "sha256": "69b4e2b74f04d3ab0050dbbec82bb1cca36f3907a44525f87c4f47301c7ffb89",
+      "lines": 221
+    },
+    "render-lab/src/backend.rs": {
+      "owner": "H2",
+      "role": "Prueba de backend de render",
+      "sha256": "c69a2f6909dc7e88317e79dd98abaac98ea86a8bcb4a8df791bba10f9317ec39",
+      "lines": 118
+    },
+    "vulkan-lab/src/interop.rs": {
+      "owner": "H2",
+      "role": "Diagnóstico interop GPU, no control directo de sesión",
+      "sha256": "490753d81775d683b0f008b369fa72ada1489e6909e98713a5d3db7de35aef31",
+      "lines": 213
+    },
+    "kms-lab/src/vulkan_bridge/capabilities.rs": {
+      "owner": "H2",
+      "role": "Negociacion y validacion de capacidades Vulkan",
+      "sha256": "c7b8d3e8a3b061077e55c793cf3c3164ed98735083089ee065fd202d36a0d01b",
+      "lines": 138
+    },
+    "kms-lab/src/vulkan_bridge/frame_resources.rs": {
+      "owner": "H2",
+      "role": "Creacion, inicializacion y export de framebuffer Vulkan",
+      "sha256": "975800c91ca3988ca7758deafab658462bac3c93ff790e244b9243466cc86623",
+      "lines": 259
+    },
+    "kms-lab/src/vulkan_bridge/frame_render.rs": {
+      "owner": "H2",
+      "role": "Grabacion, submit Vulkan y finalizacion de fence por cuadro",
+      "sha256": "fcc3949c935f33980cab9add28bec06b182f9aed423317394b2c379811d6bc79",
+      "lines": 108
+    },
+    "wayland-lab/src/pixman_backend.rs": {
+      "owner": "H2",
+      "role": "Backend Pixman offscreen y contrato de laboratorio",
+      "sha256": "5548d164f352f4923cec06d8cc8f784e11adca93ff31db09bd17e0490d827d37",
+      "lines": 78
+    },
+    "src/frame_pacing.rs": {
+      "owner": "H3",
+      "role": "Reloj portable y slots racionales, aún no cableado KMS",
+      "sha256": "38e443f86ab1af575335ca0d141a5614388dddb3b68605e758c33c6c7d628aff",
+      "lines": 249
+    },
+    "src/invoke_wait.rs": {
+      "owner": "H3",
+      "role": "Contratos BMO de identidad, plazo y cancelación",
+      "sha256": "f7ad2fb7109e0fd721d0f3fb4ddd6bfc49754d9111d2221d2de875986138a4df",
+      "lines": 207
+    },
+    "vulkan-lab/src/presentation.rs": {
+      "owner": "H3",
+      "role": "Presentación WSI anidada y operaciones de prueba",
+      "sha256": "a42b35acec927a7185765c4031aa4c88488c8a97fdd716b3cc80ca28d7658cd3",
+      "lines": 340
+    },
+    "src/frame_mailbox.rs": {
+      "owner": "H3",
+      "role": "Cola portable triple latest-ready; no activa en KMS",
+      "sha256": "aebcde2a290feeda1aa38dcaace4e19db26447fb0f02216d9f0a88d02ad09406",
+      "lines": 157
+    },
+    "wayland-lab/src/native.rs": {
+      "owner": "H4",
+      "role": "Sesión Wayland, composición lógica, estado de superficies; mixto, separar por contrato",
+      "sha256": "5e1ed97f18bb97343bdd0046c0e3bd1b5705a73dad8523ec75e5a6d1c57545b6",
+      "lines": 694
+    },
+    "wayland-lab/src/x11.rs": {
+      "owner": "H4",
+      "role": "Adaptación XWayland y gestión X11",
+      "sha256": "7423a2978004e46ed0e3d489a7ef0c37dab346dfb1e1909f589599869c71b850",
+      "lines": 833
+    },
+    "wayland-lab/src/xauth.rs": {
+      "owner": "H4",
+      "role": "Autenticación y ciclo XWayland",
+      "sha256": "9886c5899501fdc180d47994e1975d28b3bce32ce876074b5c021029adc8b5b9",
+      "lines": 279
+    },
+    "wayland-lab/src/focus.rs": {
+      "owner": "H4",
+      "role": "Foco de cliente, enrutamiento",
+      "sha256": "1f312bcc584c487a98fc1dd3304983a4c9a0747799732de5778efe4f83e8154c",
+      "lines": 111
+    },
+    "wayland-lab/src/close_worker.rs": {
+      "owner": "H4",
+      "role": "Petición close X11 fuera de camino interactivo",
+      "sha256": "374e65f880ad0ed1ec9004e0fa32e921de47def3809cfa61f17f27648292b83f",
+      "lines": 527
+    },
+    "wayland-lab/src/pointer_capture.rs": {
+      "owner": "H4",
+      "role": "Constraints y captura de puntero",
+      "sha256": "ebb893d27a0cdb1c1aa66b228f66378c6c6c1c4e09ca441f4411801f8d0301cf",
+      "lines": 148
+    },
+    "wayland-lab/src/lib.rs": {
+      "owner": "H4",
+      "role": "Estado y politica de adaptador Wayland; delega protocolos y runtime de prueba",
+      "sha256": "f11ca5688f0db3952e31a4e265020cba452a6299efe5585559375b0a664e9eea",
+      "lines": 635
+    },
+    "wayland-lab/src/main.rs": {
+      "owner": "H4",
+      "role": "Entrada al laboratorio Wayland",
+      "sha256": "1ce0c71327461c410c0661255e6d0dfb237d235a314e1fc7f00e3ac7113c41b3",
+      "lines": 4
+    },
+    "kms-lab/src/native_input.rs": {
+      "owner": "H4",
+      "role": "Entrada evdev, teclado, ratón, edges; adaptador físico",
+      "sha256": "c5f0abeacfa685e4f9a3262594c9a21b69dad79aa91fc11919c1c0c9ae789421",
+      "lines": 549
+    },
+    "kms-lab/src/shortcut_map.rs": {
+      "owner": "H4",
+      "role": "Mapeo de atajos físicos a comandos",
+      "sha256": "308bf08a9cd0d597a9f7145ede5ed163c85442ca59a39110de65624a21e71fe2",
+      "lines": 101
+    },
+    "vulkan-lab/src/host_window.rs": {
+      "owner": "H4",
+      "role": "Ventana del host para laboratorio anidado",
+      "sha256": "101d1b174392e582b8141f5490b9e0085b48b537e89a63110afaf10b01609906",
+      "lines": 243
+    },
+    "wayland-lab/src/surface_protocol.rs": {
+      "owner": "H4",
+      "role": "Compositor, SHM, DMA-BUF y commit de superficies",
+      "sha256": "20d46962ddcb1d8713ed79ad965617e66533b984f1679470c82468ae20672342",
+      "lines": 100
+    },
+    "wayland-lab/src/selection_protocol.rs": {
+      "owner": "H4",
+      "role": "Seat, teclado y foco, seleccion, DnD y clipboard",
+      "sha256": "3725a49b1313421df110dbb24d76cbb6719712b75c53a4d835f3f29bdc441ec1",
+      "lines": 72
+    },
+    "wayland-lab/src/shell_protocol.rs": {
+      "owner": "H4",
+      "role": "XDG toplevel y decoracion, popup y layer shell",
+      "sha256": "85b26de6e822392be704a16b1d12a283feb1d061c33528d84b05bb335cfe71b0",
+      "lines": 195
+    },
+    "kms-lab/src/evdev_batch.rs": {
+      "owner": "H4",
+      "role": "Lector evdev acotado por lotes, preserva orden/SYN_DROPPED",
+      "sha256": "ca753c40cec7ed23dabbe40edee7bb67871164a806d81f7df7a11295bd49f26b",
+      "lines": 128
+    },
+    "src/lib.rs": {
+      "owner": "H5",
+      "role": "Fachada y política core no_std; archivo mixto, separar por contrato",
+      "sha256": "9ec551a226b2216370688c40fb2ff4e677d4cc27fb135444651ce4e1250e0fe8",
+      "lines": 906
+    },
+    "src/main.rs": {
+      "owner": "H5",
+      "role": "Entrada del laboratorio de core",
+      "sha256": "b77961b344b06f7f34be006651231f970d676b8c1383da782be67cb0c65e632c",
+      "lines": 38
+    },
+    "src/adaptive.rs": {
+      "owner": "H5",
+      "role": "Distribución adaptativa de ventanas",
+      "sha256": "c2d29c9733767361cdb48d5811f5f12fbc4399a0c76b54133c3804c905407746",
+      "lines": 125
+    },
+    "src/controls.rs": {
+      "owner": "H5",
+      "role": "Comandos, atajos lógicos y estados",
+      "sha256": "a8a12c730974787c133ea031767d6c5e010be2cd1cfc6774844f2acc90de135b",
+      "lines": 397
+    },
+    "src/decoration.rs": {
+      "owner": "H5",
+      "role": "Geometría de marcos, recorte y botones",
+      "sha256": "1ea14a75d35169d3cd5e9e47e3bb60b63310406a68ea85f2c865b6d6360e1d0a",
+      "lines": 59
+    },
+    "src/dock.rs": {
+      "owner": "H5",
+      "role": "Política de aplicaciones y estados de dock",
+      "sha256": "146de1914846b83973f6375372f9f87c1c47dcb965dea7a1a5894d854277c10e",
+      "lines": 73
+    },
+    "src/input.rs": {
+      "owner": "H5",
+      "role": "Eventos lógicos y rutas de entrada",
+      "sha256": "7a2d0b486b654171b7f37cc9d65db1aba4654d35aebcc7b4f2df23262f63c0fa",
+      "lines": 366
+    },
+    "src/render_policy.rs": {
+      "owner": "H5",
+      "role": "Visibilidad y motivos de bloqueo de bypass",
+      "sha256": "03f249fc6c0d3ea35537c01bc58ee9847c1abf3d9a40b1189d3e058bcfdf8e99",
+      "lines": 80
+    },
+    "vulkan-lab/src/shell_state.rs": {
+      "owner": "H5",
+      "role": "Estado lógico de shell compartido",
+      "sha256": "92c026ab97fcece83c9d5674ce0652ad62645e4d6c9806156703f1d13eb45e99",
+      "lines": 825
+    },
+    "kms-lab/src/capture.rs": {
+      "owner": "H6",
+      "role": "Captura de frame solicitada y exactitud píxel",
+      "sha256": "ccd34f0e7cb80a1869e588f20fa2978ee95042188610488978b7bff031eae21f",
+      "lines": 333
+    },
+    "kms-lab/src/native_app.rs": {
+      "owner": "H6",
+      "role": "Launch de aplicaciones y servicios de sesión",
+      "sha256": "05fafe34231cf3a5c0278206dd01ed22be75d1585209c79cd216c92dffd26fa9",
+      "lines": 367
+    },
+    "kms-lab/src/telemetry.rs": {
+      "owner": "H6",
+      "role": "Datos de sistema; PSS fuera del loop",
+      "sha256": "8d303dd99b55966b555edb0532457e27eb015d5cd46d72616e0756d8ace0aac3",
+      "lines": 89
+    },
+    "wayland-lab/src/capture_clipboard.rs": {
+      "owner": "H6",
+      "role": "Publicación imagen al clipboard",
+      "sha256": "d63b06818e79aed31f0ae80851e083a8efe4e4fd769b41e9ffeab82fbaac1503",
+      "lines": 75
+    },
+    "wayland-lab/native-editor.py": {
+      "owner": "H6",
+      "role": "Editor ligero de sesión",
+      "sha256": "74b95f0f8a4d829002adf9fa25cd7676fc883dca660d73f508111e8451c55cf9",
+      "lines": 867
+    },
+    "src/bin/grafito-audio.rs": {
+      "owner": "H6",
+      "role": "Control de audio Rust",
+      "sha256": "c6db9ce24f0eb2396ab47bbb33e6b5538798f32c963416915cd2cfbb748e9d52",
+      "lines": 183
+    },
+    "vulkan-lab/src/stream.rs": {
+      "owner": "H6",
+      "role": "Flujo de entrada/salida del laboratorio",
+      "sha256": "430ea575d48c1ff6d58a41a0ddde9c64507e691100a2420339c8a332cd041336",
+      "lines": 97
+    },
+    "kms-lab/src/cursor.rs": {
+      "owner": "H7",
+      "role": "Representación visual cursor",
+      "sha256": "65ea2e7bff3779955b5e8a19deac76bab33aba0385c21d3de85ae19b3a1f26cf",
+      "lines": 214
+    },
+    "kms-lab/src/prisma_render.rs": {
+      "owner": "H7",
+      "role": "Malla UI y actualización condicional por visibilidad",
+      "sha256": "5dcbf5100511bc303187bf51033cb9a8e1098ccd343281692370d5d5a2dd942c",
+      "lines": 423
+    },
+    "render-lab/src/scene.rs": {
+      "owner": "H7",
+      "role": "Escena visual de laboratorio",
+      "sha256": "3e46a1793106e61d8fe32159bfc1d4ecf2910448260b007bf318ed05369e8794",
+      "lines": 220
+    },
+    "vulkan-lab/src/chrome.wgsl": {
+      "owner": "H7",
+      "role": "Shader de chrome",
+      "sha256": "c70551ebb619efe3e189c2ec283e3ab320c9eb3393fcd656def91b94c8d34a95",
+      "lines": 28
+    },
+    "vulkan-lab/src/desktop_scene.rs": {
+      "owner": "H7",
+      "role": "Geometría, texto e iconos",
+      "sha256": "514a020cf88e77ef14ad5cb1cd98c6607a58a1a69e167ff9b4c814e4b03ac6a0",
+      "lines": 1000
+    },
+    "vulkan-lab/src/shell_scene.rs": {
+      "owner": "H7",
+      "role": "Composición visual shell",
+      "sha256": "3d2c3f48f149b1da5d85c40ba1ebf0845d07535180ad59c4e06f499c7515abf3",
+      "lines": 1022
+    },
+    "vulkan-lab/src/prisma.rs": {
+      "owner": "H7",
+      "role": "Geometría Prisma",
+      "sha256": "0e201a5392c356b3b7080f1f42fb827e7a55986b4abfe7c62a6c906b4e23456d",
+      "lines": 200
+    },
+    "vulkan-lab/src/motion.rs": {
+      "owner": "H7",
+      "role": "Transiciones y animación",
+      "sha256": "a5639f06de30a0bf77fc692916e2c6b70caa0fd013cc436fb9cdfd2198e00d23",
+      "lines": 184
+    },
+    "vulkan-lab/assets/Inter-Bold.ttf": {
+      "owner": "H7",
+      "role": "Fuente visual y metadatos de licencia",
+      "sha256": "fbe825cbfc749317f57a1433d3905aa9d3f388732fd29b8e8a36f34845e3bc3e",
+      "lines": null
+    },
+    "vulkan-lab/assets/Inter-Regular.ttf": {
+      "owner": "H7",
+      "role": "Fuente visual",
+      "sha256": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50",
+      "lines": null
+    },
+    "vulkan-lab/assets/OFL-Inter.txt": {
+      "owner": "H7",
+      "role": "Licencia de la fuente",
+      "sha256": "5dd548d31a85f756e01d63e00d7faf1e324103ed3e9102fcbbabf2cc2db6dd39",
+      "lines": null
+    },
+    "wayland-lab/grafito-fonts.conf.in": {
+      "owner": "H7",
+      "role": "Fallback de fuentes de sesión",
+      "sha256": "0642deec465ce8ffda7a3754ef9e4ca60f355be21d5a886c1a30c0cf0f457432",
+      "lines": null
+    },
+    ".gitignore": {
+      "owner": "AUX",
+      "role": "Reglas Git core",
+      "sha256": "306fd52e74fca6746e12acc750f232de15e71da917756a1270d74c91f5eb7368",
+      "lines": null
+    },
+    "AGENTS.md": {
+      "owner": "AUX",
+      "role": "Contratos de ingeniería",
+      "sha256": "58adede8bea1b34e2827b330bfe4b7fe3af0765e551d7c32436db9509cf2a47f",
+      "lines": null
+    },
+    "Cargo.lock": {
+      "owner": "AUX",
+      "role": "Dependencias fijadas core",
+      "sha256": "003abeafb498b9b91ae30bf724ea214e5b73370d90d122ab6893f2983f4d724d",
+      "lines": null
+    },
+    "Cargo.toml": {
+      "owner": "AUX",
+      "role": "Manifest core",
+      "sha256": "36d3736b92338ecc490a345314a5707fe3df54016905d82cae3e5d1faa8a10d9",
+      "lines": null
+    },
+    "examples/input_benchmark.rs": {
+      "owner": "AUX",
+      "role": "Benchmark de entrada",
+      "sha256": "b86ae5b0af1a0e692c478673d123ab9246dac0f7324b65207ccd4eb364e171dd",
+      "lines": 64
+    },
+    "examples/layout_benchmark.rs": {
+      "owner": "AUX",
+      "role": "Benchmark layout",
+      "sha256": "0f7fac764da819a3c4e95eea6e5646366fb6c5d03c9b492152d3d1315fcf6bee",
+      "lines": 75
+    },
+    "examples/nostd_smoke.rs": {
+      "owner": "AUX",
+      "role": "Smoke no_std",
+      "sha256": "a6a4221e9eb08a9ce65d7fdda6e658c14ca967155aaf91b355370bacf34a3de2",
+      "lines": 60
+    },
+    "examples/shm_blit_benchmark.rs": {
+      "owner": "AUX",
+      "role": "Benchmark SHM",
+      "sha256": "84033a7e02b1d5e858843dcbcc0bd9186de3aefd5741276d64bcc9556cc68b45",
+      "lines": 93
+    },
+    "kms-lab/.gitignore": {
+      "owner": "AUX",
+      "role": "Reglas Git KMS",
+      "sha256": "517b2c5ebb94b4ec644cc7999710d327942ee37d73168930b0c6f5f4b44bf6ae",
+      "lines": null
+    },
+    "kms-lab/Cargo.lock": {
+      "owner": "AUX",
+      "role": "Dependencias KMS",
+      "sha256": "e90db3e13d0abde84a1f9730f9c5a828f2d42b10ea7b0456bd8e967779f745d8",
+      "lines": null
+    },
+    "kms-lab/Cargo.toml": {
+      "owner": "AUX",
+      "role": "Manifest KMS",
+      "sha256": "a219b99f30f1613b73b23a7c5404b59c856e4422739bf4e72b920e9578c381aa",
+      "lines": null
+    },
+    "kms-lab/build.rs": {
+      "owner": "AUX",
+      "role": "Compilación shaders KMS",
+      "sha256": "34804777293a229dc23d2be4c0726a8c51ffdd59ce245eb1c2159bc75c72c787",
+      "lines": 41
+    },
+    "render-lab/.gitignore": {
+      "owner": "AUX",
+      "role": "Reglas Git render",
+      "sha256": "306fd52e74fca6746e12acc750f232de15e71da917756a1270d74c91f5eb7368",
+      "lines": null
+    },
+    "render-lab/Cargo.lock": {
+      "owner": "AUX",
+      "role": "Dependencias render",
+      "sha256": "d08139c2c0c40f1dbdb9d8c98478bb716a282dc774b2ba7c711cd1148cf465ca",
+      "lines": null
+    },
+    "render-lab/Cargo.toml": {
+      "owner": "AUX",
+      "role": "Manifest render",
+      "sha256": "2af0c2b82f474b36adc8ad421e48dea55f44d39bfc9996e49fdf41c7f88d45c1",
+      "lines": null
+    },
+    "render-lab/src/main.rs": {
+      "owner": "AUX",
+      "role": "Entrada laboratorio render",
+      "sha256": "66b56810e4a993460774272585b516c2b6553e43cdbf90f01e583bd46ca00451",
+      "lines": 53
+    },
+    "super-grafo/MAPA.md": {
+      "owner": "AUX",
+      "role": "Mapa histórico SUPER GRAFO",
+      "sha256": "f19c58a78c1333b67cd690e7ea9ebf109e65284f7e44f80704ac49e452e60d78",
+      "lines": null
+    },
+    "super-grafo/mapa.json": {
+      "owner": "AUX",
+      "role": "Grafo histórico",
+      "sha256": "c9349e5432fc85c7cc6b977af98ed571a9be8c56bb047049de49c89166269fea",
+      "lines": null
+    },
+    "super-grafo/orden.json": {
+      "owner": "AUX",
+      "role": "Orden histórico",
+      "sha256": "1a7596f792ce8e43db56824b94d62dccf19b2318313697525a376eb6539be201",
+      "lines": null
+    },
+    "vulkan-lab/.gitignore": {
+      "owner": "AUX",
+      "role": "Reglas Git Vulkan",
+      "sha256": "517b2c5ebb94b4ec644cc7999710d327942ee37d73168930b0c6f5f4b44bf6ae",
+      "lines": null
+    },
+    "vulkan-lab/Cargo.lock": {
+      "owner": "AUX",
+      "role": "Dependencias Vulkan",
+      "sha256": "4a01b96a2963641f243941dd2b46c268fc48a174c205e93940eb204b5d75fe5f",
+      "lines": null
+    },
+    "vulkan-lab/Cargo.toml": {
+      "owner": "AUX",
+      "role": "Manifest Vulkan",
+      "sha256": "a88b4f4925964c7619683454b5027801eb7c1f0cf087dac1d83cd5b16aad93ca",
+      "lines": null
+    },
+    "vulkan-lab/build.rs": {
+      "owner": "AUX",
+      "role": "Compilación shaders WSI",
+      "sha256": "c9264f2dd36563642d0cbd3a44954c6ebd38b350032e892012d78cdda085b2af",
+      "lines": 29
+    },
+    "vulkan-lab/src/main.rs": {
+      "owner": "AUX",
+      "role": "Entrada laboratorio Vulkan",
+      "sha256": "1ff769cbedfc3ad325e4744fd849607168870a24474eddb892aac47be7db4eca",
+      "lines": 978
+    },
+    "vulkan-lab/src/options.rs": {
+      "owner": "AUX",
+      "role": "Parámetros del laboratorio Vulkan",
+      "sha256": "3cff49ca7bcd4cd2dd4637820d53417a47aca8dc03696e73684d6169f7241a3b",
+      "lines": 311
+    },
+    "wayland-lab/.gitignore": {
+      "owner": "AUX",
+      "role": "Reglas Git Wayland",
+      "sha256": "337613937fda3acd2ba7834aa3e1b1eacfe04c9cafb336dfd6dfb7b6827d8f3e",
+      "lines": null
+    },
+    "wayland-lab/Cargo.lock": {
+      "owner": "AUX",
+      "role": "Dependencias Wayland",
+      "sha256": "8312b131e59e89cd7bca83bc9abd196dd97bd94f7a421b7b54118ef75d532a46",
+      "lines": null
+    },
+    "wayland-lab/Cargo.toml": {
+      "owner": "AUX",
+      "role": "Manifest Wayland",
+      "sha256": "67e4d191cc1de5fc74d6be3cf0d403b12471d348c0b51e10438ffcc61b306564",
+      "lines": null
+    },
+    "wayland-lab/desktop_lab.py": {
+      "owner": "AUX",
+      "role": "Fixture escritorio GTK",
+      "sha256": "422356a98add656a62deb0fd4908ec7196cd39746327b81b8aa164f42447a922",
+      "lines": 233
+    },
+    "wayland-lab/dock_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture dock",
+      "sha256": "df5c2793f19b9b3cd613001656bf93dc5728539a0da447300b424227aceef2ad",
+      "lines": 23
+    },
+    "wayland-lab/font_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture fontconfig",
+      "sha256": "8427064cd64ef6733f9ef6a8c4f337ee50223ce07ad72642880a9c514f1439f3",
+      "lines": 70
+    },
+    "wayland-lab/gtk_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture GTK",
+      "sha256": "9fddf7d57adb9e84145bfe3fe2a1bcf934586203b57b8088d7f58e1a7f379efa",
+      "lines": 113
+    },
+    "wayland-lab/probe.py": {
+      "owner": "AUX",
+      "role": "Fixture Wayland",
+      "sha256": "bc0d2284809dcf52395e8c4e289ea7a7a376c465fcefeb52d560a37feb3a5397",
+      "lines": 136
+    },
+    "wayland-lab/relative_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture relative pointer",
+      "sha256": "cef53ebb4457fffce27c589ec3fa6326db1a748cb0501b0c6c72ad898de987e7",
+      "lines": 73
+    },
+    "wayland-lab/transient_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture ventanas transitorias",
+      "sha256": "cb7e34b2b46f8a9ac2970b20616ac56a031a5824892ff7108a8bb4946ae33fdc",
+      "lines": 36
+    },
+    "wayland-lab/x11_clipboard_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture clipboard X11",
+      "sha256": "125c820924ca761e16fdb2cb1c0780b85662a6a9a0065749aa0d2829dd24229a",
+      "lines": 110
+    },
+    "wayland-lab/x11_crash_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture cierre/crash X11",
+      "sha256": "4c6e04b1f7c8add89849981dcea5c74e083a765c247f7c94f0eec092aed19620",
+      "lines": 35
+    },
+    "wayland-lab/x11_fullscreen_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture fullscreen X11",
+      "sha256": "168c84c9e20319b9e3f269fd7bc40529763edbca90d126e47fb2bb7c0e8b6b04",
+      "lines": 120
+    },
+    "wayland-lab/x11_input_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture de entrada X11",
+      "sha256": "d0bf78cec5964c88914ffd2a7a4414926a16a40b717f6dc5a9654be2f5231234",
+      "lines": 103
+    },
+    "wayland-lab/x11_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture protocolo X11",
+      "sha256": "cfba1f5a1a290c31819c535610823c774c5d9d4b6a219ffd9b7e0a2d31f26023",
+      "lines": 66
+    },
+    "wayland-lab/xauth_probe.py": {
+      "owner": "AUX",
+      "role": "Fixture auth X11",
+      "sha256": "c967c4139cd2e0c7ebe9e9eb6d2f00e2d1ee07ff5b1834b3924494a4360abb6d",
+      "lines": 52
+    },
+    "kms-lab/src/vulkan_bridge/regression_tests.rs": {
+      "owner": "AUX",
+      "role": "Pruebas Linux reales y Vulkan offscreen del bridge",
+      "sha256": "511f2cf76f1581eef15ea2bec4f7a3612d2d34efb575e111f1563cb49b53e8a1",
+      "lines": 1309
+    },
+    "wayland-lab/src/lab_runtime.rs": {
+      "owner": "AUX",
+      "role": "Runtime de pruebas Wayland headless",
+      "sha256": "e5b0f37b9d815a309b8d8dd44ee7777f6868f30aae211c771f3a0ce00f5a584b",
+      "lines": 503
+    },
+    "src/core_tests.rs": {
+      "owner": "AUX",
+      "role": "Suite de politica portable y ventanas",
+      "sha256": "7051b053177ea5161679f84ce362e25473dbaf2d00e870f2fde8287885636bf3",
+      "lines": 333
+    },
+    "vulkan-lab/src/shell_scene_tests.rs": {
+      "owner": "AUX",
+      "role": "Suite de mallas, glyphs, transiciones y chrome",
+      "sha256": "a34bf6a6674bdc93e48fc8ada3251a69295d1c78039747031d72f1fb333cd803",
+      "lines": 158
+    }
+  },
+  "existing_long_files": {
+    "vulkan-lab/src/shell_scene.rs": 1022,
+    "kms-lab/src/vulkan_bridge/regression_tests.rs": 1309
+  },
+  "changed": [
+    {
+      "file": "kms-lab/src/native_input.rs",
+      "owner": "H4"
+    },
+    {
+      "file": "kms-lab/src/vulkan_bridge.rs",
+      "owner": "H2"
+    },
+    {
+      "file": "src/lib.rs",
+      "owner": "H5"
+    },
+    {
+      "file": "vulkan-lab/src/shell_scene.rs",
+      "owner": "H7"
+    },
+    {
+      "file": "wayland-lab/src/lib.rs",
+      "owner": "H4"
+    }
+  ],
+  "note": "Inventory only, not dependency or runtime proof"
+}

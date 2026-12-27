@@ -5,9 +5,11 @@ use crate::{
     shell_state::{self, Event, Shell},
     Res,
 };
-use std::{fs::File, io, os::fd::AsRawFd, time::Instant};
+use std::{fs::File, os::fd::AsRawFd, time::Instant};
 #[path="shortcut_map.rs"]
 pub(crate) mod shortcut_map;
+#[path="evdev_batch.rs"]
+mod evdev_batch;
 /// Keep the raw evdev deltas independent of the clipped screen coordinates.
 #[derive(Clone,Copy,Debug)]
 pub enum PhysicalEvent{
@@ -326,19 +328,21 @@ impl Live {
         if files.is_empty() || files.len() > self.dropped.len() {
             return Err("input devices outside bounds".into());
         }
-        for (i, f) in files.iter().enumerate() {
-            // Limit per-device work per iteration; no input key/text is logged.
-            for _ in 0..128 {
-                let mut ev: libc::input_event = unsafe { std::mem::zeroed() };
-                let size = std::mem::size_of_val(&ev);
-                let n = unsafe {
-                    libc::read(
-                        f.as_raw_fd(),
-                        (&mut ev as *mut libc::input_event).cast(),
-                        size,
-                    )
+        use evdev_batch::{Batch,Read,DEVICE_BUDGET};
+        let mut batch=Batch::new();
+        for (i,f) in files.iter().enumerate() {
+            let mut remaining=DEVICE_BUDGET;
+            // Keep both the record and EINTR attempt budgets. Every received
+            // record is dispatched in original order, including SYN_DROPPED.
+            for _ in 0..DEVICE_BUDGET {
+                if remaining==0{break;}
+                let count=match batch.read(f.as_raw_fd(),remaining)? {
+                    Read::Records(n)=>n,
+                    Read::WouldBlock=>break,
+                    Read::Interrupted=>continue,
                 };
-                if n == size as isize {
+                remaining-=count;
+                for ev in batch.records(count) {
                     let resync=self.dropped[i]&&ev.type_==0&&ev.code==0;
                     self.event(i, ev.type_, ev.code, ev.value);
                     if resync{
@@ -351,20 +355,7 @@ impl Live {
                             eprintln!("GRAFITO_INPUT_RESYNC_QUERY_FAIL session_preserved=true");
                         }
                     }
-                    if self.exit {
-                        return Ok(false);
-                    }
-                } else if n < 0 {
-                    let e = io::Error::last_os_error();
-                    if e.kind() == io::ErrorKind::WouldBlock {
-                        break;
-                    }
-                    if e.kind() == io::ErrorKind::Interrupted {
-                        continue;
-                    }
-                    return Err(e.into());
-                } else {
-                    return Err("input device disconnected or short record".into());
+                    if self.exit{return Ok(false);}
                 }
             }
         }

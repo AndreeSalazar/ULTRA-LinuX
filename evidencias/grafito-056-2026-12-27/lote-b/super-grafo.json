@@ -1,0 +1,314 @@
+{
+  "grafito056-lote-b-refactor": {
+    "estado": {
+      "archivos_total": 25,
+      "clave": "grafito056-lote-b-refactor",
+      "estados": {
+        "pendiente": 5
+      },
+      "grupos": [
+        {
+          "archivos": 1,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+          "huella": "e2b3aa73f3f56a70d1854a2db3430353faeb88e2008034112d8b5521d122b267",
+          "nodos": null,
+          "usa_grupos": [
+            "origen:src/compositor-rust/kms-lab/src",
+            "referencia:src/compositor-rust/kms-lab/src"
+          ],
+          "usa_grupos_total": 2
+        },
+        {
+          "archivos": 4,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "origen:src/compositor-rust/kms-lab/src",
+          "huella": "9c66d070943e36d0eec3b47d475fcb8bd2a86aafe62346e0d2e178b093f9806e",
+          "nodos": null,
+          "usa_grupos": [
+            "referencia:src/compositor-rust/kms-lab/src"
+          ],
+          "usa_grupos_total": 1
+        },
+        {
+          "archivos": 4,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "origen:src/compositor-rust/wayland-lab/src",
+          "huella": "5abaeefc388db77361aa7e8c32e54c48c073d0eb66f547d04818d95dd030e189",
+          "nodos": null,
+          "usa_grupos": [
+            "referencia:src/compositor-rust/wayland-lab/src"
+          ],
+          "usa_grupos_total": 1
+        },
+        {
+          "archivos": 6,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "referencia:src/compositor-rust/kms-lab/src",
+          "huella": "58641b23d2a22af31389672a45f6e15b6ff36a7b84709a92ed15e1d45f60a804",
+          "nodos": null,
+          "usa_grupos": [],
+          "usa_grupos_total": 0
+        },
+        {
+          "archivos": 10,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "referencia:src/compositor-rust/wayland-lab/src",
+          "huella": "39ff66a70e3d08690c1eba864e81c96cc5a0efd0b1fe947a4f28e6915f9ac521",
+          "nodos": null,
+          "usa_grupos": [],
+          "usa_grupos_total": 0
+        }
+      ],
+      "grupos_fuera_del_mapa": [],
+      "grupos_total": 5,
+      "marcas_fuera_del_mapa": 0,
+      "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+      "origenes": [
+        "src/compositor-rust/kms-lab/src/vulkan_bridge.rs",
+        "src/compositor-rust/kms-lab/src/vulkan_bridge/frame_render.rs",
+        "src/compositor-rust/kms-lab/src/vulkan_bridge/frame_resources.rs",
+        "src/compositor-rust/kms-lab/src/vulkan_bridge/session.rs",
+        "src/compositor-rust/wayland-lab/src/lib.rs",
+        "src/compositor-rust/wayland-lab/src/selection_protocol.rs",
+        "src/compositor-rust/wayland-lab/src/shell_protocol.rs",
+        "src/compositor-rust/wayland-lab/src/surface_protocol.rs"
+      ],
+      "profundidad": 4,
+      "quedan": 0,
+      "recortado": false,
+      "siguiente": null,
+      "sin_enlaces": [],
+      "total": 5
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+        "huella": "e2b3aa73f3f56a70d1854a2db3430353faeb88e2008034112d8b5521d122b267",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/kms-lab/src",
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 4,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/kms-lab/src",
+        "huella": "9c66d070943e36d0eec3b47d475fcb8bd2a86aafe62346e0d2e178b093f9806e",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 4,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/wayland-lab/src",
+        "huella": "5abaeefc388db77361aa7e8c32e54c48c073d0eb66f547d04818d95dd030e189",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/wayland-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 6,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/kms-lab/src",
+        "huella": "58641b23d2a22af31389672a45f6e15b6ff36a7b84709a92ed15e1d45f60a804",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 10,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/wayland-lab/src",
+        "huella": "39ff66a70e3d08690c1eba864e81c96cc5a0efd0b1fe947a4f28e6915f9ac521",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  },
+  "grafito056-trituradora": {
+    "estado": {
+      "archivos_total": 15,
+      "clave": "grafito056-trituradora",
+      "estados": {
+        "pendiente": 5
+      },
+      "grupos": [
+        {
+          "archivos": 3,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+          "huella": "c1fe0c9021e90ac7d488300fbee905a77f5ee14eb294547acf8c81864543b22a",
+          "nodos": null,
+          "usa_grupos": [
+            "origen:src/compositor-rust/kms-lab/src",
+            "referencia:src/compositor-rust/kms-lab/src"
+          ],
+          "usa_grupos_total": 2
+        },
+        {
+          "archivos": 1,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "consumidor:src/compositor-rust/src",
+          "huella": "317489998aa9c16be2e682dcda7e0ddfd08584c68615d6f9da770f9c859dd024",
+          "nodos": null,
+          "usa_grupos": [
+            "origen:src/compositor-rust/src"
+          ],
+          "usa_grupos_total": 1
+        },
+        {
+          "archivos": 4,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "origen:src/compositor-rust/kms-lab/src",
+          "huella": "7b2a410883469695750fcee535afa817ec35e7714dfe8d3d2362970226d8baf5",
+          "nodos": null,
+          "usa_grupos": [
+            "referencia:src/compositor-rust/kms-lab/src"
+          ],
+          "usa_grupos_total": 1
+        },
+        {
+          "archivos": 2,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "origen:src/compositor-rust/src",
+          "huella": "97c605390ad7d4d28bfe6184c3d38d44dbbb2f169d4654ae7afd06fff8c51b4e",
+          "nodos": null,
+          "usa_grupos": [],
+          "usa_grupos_total": 0
+        },
+        {
+          "archivos": 5,
+          "estado": "pendiente",
+          "evidencia": null,
+          "fecha_marca": null,
+          "grupo": "referencia:src/compositor-rust/kms-lab/src",
+          "huella": "bf553553256a9a586543790b850e6d31566a242050c4b5559c56a99721de670e",
+          "nodos": null,
+          "usa_grupos": [],
+          "usa_grupos_total": 0
+        }
+      ],
+      "grupos_fuera_del_mapa": [],
+      "grupos_total": 5,
+      "marcas_fuera_del_mapa": 0,
+      "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+      "origenes": [
+        "src/compositor-rust/kms-lab/src/direct_present.rs",
+        "src/compositor-rust/kms-lab/src/evdev_batch.rs",
+        "src/compositor-rust/kms-lab/src/native_input.rs",
+        "src/compositor-rust/kms-lab/src/vulkan_bridge/session.rs",
+        "src/compositor-rust/src/frame_mailbox.rs",
+        "src/compositor-rust/src/frame_pacing.rs"
+      ],
+      "profundidad": 4,
+      "quedan": 0,
+      "recortado": false,
+      "siguiente": null,
+      "sin_enlaces": [],
+      "total": 5
+    },
+    "grupos": [
+      {
+        "archivos": 3,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+        "huella": "c1fe0c9021e90ac7d488300fbee905a77f5ee14eb294547acf8c81864543b22a",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/kms-lab/src",
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/src",
+        "huella": "317489998aa9c16be2e682dcda7e0ddfd08584c68615d6f9da770f9c859dd024",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 4,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/kms-lab/src",
+        "huella": "7b2a410883469695750fcee535afa817ec35e7714dfe8d3d2362970226d8baf5",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/src",
+        "huella": "97c605390ad7d4d28bfe6184c3d38d44dbbb2f169d4654ae7afd06fff8c51b4e",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 5,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/kms-lab/src",
+        "huella": "bf553553256a9a586543790b850e6d31566a242050c4b5559c56a99721de670e",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ]
+  }
+}

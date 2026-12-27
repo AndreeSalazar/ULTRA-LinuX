@@ -50,6 +50,14 @@
         [
           "kms-lab/src/main.rs",
           "Punto de entrada KMS; cableado mixto, separar por contrato"
+        ],
+        [
+          "kms-lab/src/vulkan_bridge/scanout_preflight.rs",
+          "Prueba TEST_ONLY del candidato cliente sin activacion"
+        ],
+        [
+          "kms-lab/src/vulkan_bridge/session.rs",
+          "Orquestador de sesion, salida y flujo de cuadros"
         ]
       ]
     },
@@ -60,7 +68,7 @@
       "files": [
         [
           "kms-lab/src/vulkan_bridge.rs",
-          "Orquestador actual de Vulkan y render; mixto, separar por contrato"
+          "Fachada del bridge, tipos de propiedad y grabacion de escena; delega por modulo"
         ],
         [
           "kms-lab/src/dma_client.rs",
@@ -93,6 +101,22 @@
         [
           "vulkan-lab/src/interop.rs",
           "Diagnóstico interop GPU, no control directo de sesión"
+        ],
+        [
+          "kms-lab/src/vulkan_bridge/capabilities.rs",
+          "Negociacion y validacion de capacidades Vulkan"
+        ],
+        [
+          "kms-lab/src/vulkan_bridge/frame_resources.rs",
+          "Creacion, inicializacion y export de framebuffer Vulkan"
+        ],
+        [
+          "kms-lab/src/vulkan_bridge/frame_render.rs",
+          "Grabacion, submit Vulkan y finalizacion de fence por cuadro"
+        ],
+        [
+          "wayland-lab/src/pixman_backend.rs",
+          "Backend Pixman offscreen y contrato de laboratorio"
         ]
       ]
     },
@@ -112,6 +136,10 @@
         [
           "vulkan-lab/src/presentation.rs",
           "Presentación WSI anidada y operaciones de prueba"
+        ],
+        [
+          "src/frame_mailbox.rs",
+          "Cola portable triple latest-ready; no activa en KMS"
         ]
       ]
     },
@@ -146,7 +174,7 @@
         ],
         [
           "wayland-lab/src/lib.rs",
-          "Adaptador Wayland, protocolos y estado compartido; archivo mixto, separar por contrato"
+          "Estado y politica de adaptador Wayland; delega protocolos y runtime de prueba"
         ],
         [
           "wayland-lab/src/main.rs",
@@ -163,6 +191,22 @@
         [
           "vulkan-lab/src/host_window.rs",
           "Ventana del host para laboratorio anidado"
+        ],
+        [
+          "wayland-lab/src/surface_protocol.rs",
+          "Compositor, SHM, DMA-BUF y commit de superficies"
+        ],
+        [
+          "wayland-lab/src/selection_protocol.rs",
+          "Seat, teclado y foco, seleccion, DnD y clipboard"
+        ],
+        [
+          "wayland-lab/src/shell_protocol.rs",
+          "XDG toplevel y decoracion, popup y layer shell"
+        ],
+        [
+          "kms-lab/src/evdev_batch.rs",
+          "Lector evdev acotado por lotes, preserva orden/SYN_DROPPED"
         ]
       ]
     },
@@ -467,6 +511,22 @@
         [
           "wayland-lab/xauth_probe.py",
           "Fixture auth X11"
+        ],
+        [
+          "kms-lab/src/vulkan_bridge/regression_tests.rs",
+          "Pruebas Linux reales y Vulkan offscreen del bridge"
+        ],
+        [
+          "wayland-lab/src/lab_runtime.rs",
+          "Runtime de pruebas Wayland headless"
+        ],
+        [
+          "src/core_tests.rs",
+          "Suite de politica portable y ventanas"
+        ],
+        [
+          "vulkan-lab/src/shell_scene_tests.rs",
+          "Suite de mallas, glyphs, transiciones y chrome"
         ]
       ]
     }
