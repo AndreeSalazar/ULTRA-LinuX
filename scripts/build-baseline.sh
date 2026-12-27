@@ -292,6 +292,7 @@ if [[ -n $cmdline ]]; then
     bash "$lab/instalar-heronite.sh" "$sistema" "$art" "$base"
     bash "$lab/instalar-discord.sh" "$sistema" "$art" "$base"
     bash "$lab/rootfs/terminal-rust/instalar.sh" "$sistema" "$art"
+    bash "$lab/rootfs/emoji-rust/instalar.sh" "$sistema" "$art"
     bash "$lab/rootfs/archivos-rust/instalar.sh" "$sistema" "$art"
     bash "$lab/rootfs/ram-rust/instalar.sh" "$sistema" "$art"
     bash "$lab/rootfs/medicion-rust/instalar.sh" "$sistema" "$art"

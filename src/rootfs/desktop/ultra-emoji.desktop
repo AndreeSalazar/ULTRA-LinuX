@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Emojis y símbolos
+Comment=Selecciona un carácter para pegarlo en cualquier aplicación
+Exec=ultra-emoji
+Icon=face-smile
+Terminal=false
+Categories=Utility;

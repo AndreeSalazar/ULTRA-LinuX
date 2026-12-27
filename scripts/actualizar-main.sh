@@ -42,6 +42,7 @@ echo "VERDE [MAIN]: dependencias y fondo $motor"
 bash "$lab/instalar-eww.sh" "$stage" "$art" "$base"
 [[ -x $stage/usr/local/bin/eww ]] || { echo 'ROJO: eww no construido'; exit 1; }
 bash "$lab/instalar-carpetas.sh" "$stage" "$art" "$base"
+bash "$lab/rootfs/emoji-rust/instalar.sh" "$stage" "$art"
 bash "$lab/instalar-heronite.sh" "$stage" "$art" "$base"
 [[ -x $stage/usr/local/bin/ultra-carpetas ]] || { echo 'ROJO: ULTRA Carpetas no construido'; exit 1; }
 sudo install -d "$stage/etc/ultra" "$stage/usr/share/applications"

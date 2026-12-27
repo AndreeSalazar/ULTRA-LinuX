@@ -1,0 +1,9 @@
+# Selector ULTRA de emojis y símbolos: Hyprland
+
+Selector Rust sin dependencias adicionales y sin demonio. El binario Linux musl ocupa aproximadamente 1.36 MB; el catálogo se lee solo al abrirlo. Se lanzó con Super+Punto; Super+V sigue siendo el historial. Busca por nombre español, términos CLDR, equivalentes sin tildes e inglés. La lista muestra únicamente el nombre español y el carácter; los términos de búsqueda permanecen ocultos. Enter copia el carácter completo en UTF-8 mediante wl-copy, sin simular teclado ni pegar en una ventana ajena; Ctrl+V es decisión del usuario. Escape no cambia el portapapeles.
+
+Catálogo generado de datos Unicode 17 / CLDR 48, repositorio oficial fijado al commit y blobs en sources.json: 3944 secuencias fully-qualified con 3944 anotaciones españolas y 34 símbolos adicionales (3978 filas). Las fuentes son los cinco UPKG anteriores. La licencia Unicode se conserva. No incluye fuentes o arte de Windows.
+
+Pruebas: 4/4 Rust, compilación del ejecutable Linux musl. En QEMU sin red ni discos físicos, índice Ed25519 de 14 paquetes verificado, composición de cinco paquetes de fuentes, inicio de Hyprland de software, atajo Super+Punto real y Fuzzel, búsqueda 'peru', selección de la bandera 🇵🇪 (bytes f0 9f 87 b5 f0 9f 87 aa) mediante wl-paste. Reapertura, búsqueda 'sonrisa' y Escape preservaron la bandera del portapapeles. Capturas reales en evidencias. El primer ensayo con coincidencia difusa sin orden devolvió 🙃; se corrigió con coincidencia exacta y búsqueda oculta antes de repetir.
+
+Integrado en los tres flujos de construcción de laboratorio como código fuente. Para la próxima imagen se requieren también los UPKG de fuentes verificados, que no se han añadido al sistema activo. No se alteró Grafito congelado ni A:. No es una prueba de GPU RTX ni de todas las secuencias en todos los clientes.

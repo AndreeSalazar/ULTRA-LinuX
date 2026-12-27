@@ -26,6 +26,7 @@
 3	Común	Super + Shift + S	Capturar región	Selecciona con ratón; Esc cancela.
 3	Común	Alt + Impr Pant	Capturar ventana	Solo la ventana activa.
 3	ULTRA	Super + S	Menú de capturas	Abrir capturas y último resultado.
+3	Común	Super + Punto	Emojis y símbolos	Busca en español e inglés; selecciona y pega con Ctrl + V.
 4	Común	Ctrl + L	Escribir ruta	En Thunar.
 4	Común	F2 / Supr	Renombrar / papelera	En Thunar; si el volumen lo admite.
 4	Común	Super + P	Configurar pantallas	Resolución, frecuencia y escala; confirmar.

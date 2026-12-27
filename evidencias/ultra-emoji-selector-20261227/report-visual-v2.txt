@@ -1,0 +1,65 @@
+ stty -echo; printf '\nE_BOOT_1:%s\n' "$?"
+
+E_BOOT_1:0
+
+ultra:~#
+E_BOOT_2:0
+
+ultra:~# ULTRA_INDEX_SIGNATURE_PASS generation=7 packages=14 key_sha256=d4690944a6cfd34c0f19bdb56c59fa4aec655cbf248036fe931c219c0d59a140
+ULTRA_PKG_COMPOSE_PASS packages=5 entries=18 scope=new_directory_only
+ULTRA_EMOJI_CATALOG_PASS rows=3978
+
+E_BOOT_3:0
+
+ultra:~#
+E_BOOT_4:0
+
+ultra:~#
+E_BOOT_5:0
+
+ultra:~#
+E_BOOT_6:0
+
+ultra:~#
+E_BOOT_7:0
+
+ultra:~#
+E_BOOT_8:0
+
+ultra:~#
+E_BOOT_9:0
+
+ultra:~#
+E_BOOT_10:0
+
+ultra:~#
+E_BOOT_11:0
+
+ultra:~#
+E_BOOT_12:0
+
+ultra:~#
+E_BOOT_13:0
+
+ultra:~#
+E_BOOT_14:0
+
+ultra:~# 377
+
+E_BOOT_15:0
+
+ultra:~# 510
+
+E_BOOT_16:0
+
+ultra:~#  f0 9f 87 b5 f0 9f 87 aa
+
+E_BOOT_17:0
+
+ultra:~# 546
+
+E_BOOT_18:0
+
+ultra:~#  f0 9f 87 b5 f0 9f 87 aa
+
+E_BOOT_19:0

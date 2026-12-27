@@ -1,0 +1,22 @@
+{
+  "common/annotations/es.xml": {
+    "source": "https://raw.githubusercontent.com/unicode-org/cldr/acd6d88ae493633240e19a87a721076a8a75c310/common/annotations/es.xml",
+    "git_blob": "bec8c849505eaed6a703b2b4d982a0e3884ec424",
+    "sha256": "fe8384e9cd2ee0998eb00ddf5549272eb5b56739e539ef33fedcd727fce5026a"
+  },
+  "common/annotationsDerived/es.xml": {
+    "source": "https://raw.githubusercontent.com/unicode-org/cldr/acd6d88ae493633240e19a87a721076a8a75c310/common/annotationsDerived/es.xml",
+    "git_blob": "52d475849cbe9ea3883ad5bdfe8f9dbcfdde5ed7",
+    "sha256": "ea9b3abc0a2c73a815faec1034764b6a503d14638ad4fb9556d8a7341838672c"
+  },
+  "tools/cldr-code/src/main/resources/org/unicode/cldr/util/data/emoji/emoji-test.txt": {
+    "source": "https://raw.githubusercontent.com/unicode-org/cldr/acd6d88ae493633240e19a87a721076a8a75c310/tools/cldr-code/src/main/resources/org/unicode/cldr/util/data/emoji/emoji-test.txt",
+    "git_blob": "c0bada0f0e1e05eda345652bd01af16750a54297",
+    "sha256": "f10773f8aee18d5091ab7b3659b08c83eace3ece0bae1621b09de6a98e0ce7a9"
+  },
+  "LICENSE": {
+    "source": "https://raw.githubusercontent.com/unicode-org/cldr/acd6d88ae493633240e19a87a721076a8a75c310/LICENSE",
+    "git_blob": "861b74f3c812088755fd185d964e82a244503bbd",
+    "sha256": "b4c0ae8ef04f7059f96ce5bbe0467f9fe6f6d81bbe13517701dfeb961fb4d0b6"
+  }
+}
