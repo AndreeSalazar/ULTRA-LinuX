@@ -45,3 +45,7 @@ window#waybar.dock > box { background: rgba(17, 20, 26, .99); border: 1px solid 
 #taskbar button.active { background: #253a46; border-bottom-color: #5ad8ff; }
 #taskbar button:hover { background: #242b36; }
 #taskbar button.urgent { border-bottom-color: #ff2a4f; }
+
+/* Controls of the current native Hyprland window. No fake titlebars. */
+#custom-maximizar, #custom-pantalla-completa { color: #e9ba55; font-size: 17px; min-width: 24px; padding: 0 5px; margin: 4px 1px; border: 1px solid #393e49; border-radius: 6px; background: #20232b; }
+#custom-maximizar:hover, #custom-pantalla-completa:hover { color: #ffe3a8; background: #383029; border-color: #e9ba55; }

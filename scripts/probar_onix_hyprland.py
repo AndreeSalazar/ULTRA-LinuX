@@ -100,5 +100,25 @@ class Onix(unittest.TestCase):
             self.assertEqual(entry["config_lanzador"](True), generated)
 
 
+    def test_native_focus_and_window_controls(self):
+        lua = (DESKTOP / "hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('name = "ultra-onix-foco", match = { focus = true }', lua)
+        self.assertIn('border_color = "rgba(e9ba55ff)"', lua)
+        self.assertIn('tag = "ultra-relacionada", focus = false', lua)
+        self.assertIn('border_inactive = { colors = {"rgba(5ad8ffff)", "rgba(c7b5edff)"}', lua)
+        self.assertIn('gradients = false', lua)
+        self.assertIn('hl.bind("SUPER + CTRL + Y", hl.dsp.window.tag', lua)
+        self.assertIn('hl.bind("SUPER + F12", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))', lua)
+        self.assertIn('hl.bind("SUPER + ALT + F11", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))', lua)
+        self.assertIn('hl.bind("SUPER + F11", hl.dsp.exec_cmd("ultra-diagnostico-juego iniciar"))', lua)
+        self.assertNotIn('hl.plugin', lua)
+        self.assertNotIn('hl.timer', lua)
+        hud = json.loads((DESKTOP / "waybar.jsonc").read_text(encoding="utf-8"))[0]
+        for key, mode in (("custom/maximizar", "maximized"), ("custom/pantalla-completa", "fullscreen")):
+            self.assertIn(key, hud["modules-left"])
+            self.assertEqual(hud[key]["on-click"], "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"" + mode + "\", action = \"toggle\" })'")
+            self.assertNotIn("exec", hud[key])  # static icons; no watcher
+
+
 if __name__ == "__main__":
     unittest.main()

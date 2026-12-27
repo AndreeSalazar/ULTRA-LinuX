@@ -58,9 +58,33 @@ hl.animation({ leaf = "border", enabled = true, speed = 3, bezier = "ultraEase" 
 -- con efectos reducidos (Super+Shift+A) se detiene junto con el resto de animaciones.
 hl.animation({ leaf = "borderangle", enabled = false, speed = 60, bezier = "lineal", style = "loop" })
 hl.config({ general = { col = {
-    active_border = { colors = {"rgba(5ad8ffff)"}, angle = 45 },
-    inactive_border = "rgba(30343cff)",
+    active_border = { colors = {"rgba(e9ba55ff)"}, angle = 45 },
+    inactive_border = "rgba(30343cff)", nogroup_border_active = "rgba(e9ba55ff)",
 } } })
+-- Focus is semantic, not the accent of the desktop. This named rule also
+-- keeps gold when ultra-personalizar applies a different global accent.
+hl.window_rule({ name = "ultra-onix-relacion", match = { tag = "ultra-relacionada", focus = false },
+    border_color = { colors = {"rgba(5ad8ffff)", "rgba(c7b5edff)"}, angle = 45 } })
+hl.window_rule({ name = "ultra-onix-foco", match = { focus = true },
+    border_color = "rgba(e9ba55ff)" })
+-- Only real Hyprland groups get the family treatment by default: no app-id,
+-- title or PID guessing, no auto-grouping of independent browser windows.
+hl.config({ group = {
+    col = {
+        border_active = "rgba(e9ba55ff)",
+        border_inactive = { colors = {"rgba(5ad8ffff)", "rgba(c7b5edff)"}, angle = 45 },
+        border_locked_active = "rgba(e9ba55ff)",
+        border_locked_inactive = "rgba(c7b5edff)",
+    },
+    groupbar = {
+        blur = false, gradients = false, font_size = 10, height = 22,
+        disable_when_only = true, indicator_height = 3, rounding = 3,
+        middle_click_close = false,
+        col = { active = "rgba(e9ba55ff)", inactive = "rgba(5ad8ffff)",
+                locked_active = "rgba(e9ba55ff)", locked_inactive = "rgba(c7b5edff)" },
+    },
+} })
+
 hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/local/libexec/ultra-iniciar-escritorio")
 end)
@@ -137,3 +161,14 @@ for i = 1, 9 do
 end
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Explicit relationship labels do not change window layout. Real groups
+-- remain a deliberate action. No event loop, PID matching or decoration plugin.
+hl.bind("SUPER + CTRL + Y", hl.dsp.window.tag({ tag = "ultra-relacionada" }))
+hl.bind("SUPER + ALT + Y", hl.dsp.group.toggle())
+hl.bind("SUPER + ALT + left", hl.dsp.window.move({ into_or_create_group = "l" }))
+hl.bind("SUPER + ALT + right", hl.dsp.window.move({ into_or_create_group = "r" }))
+hl.bind("SUPER + ALT + down", hl.dsp.window.move({ out_of_group = true }))
+-- Keep the old diagnostic Super+F11. These are separate native states.
+hl.bind("SUPER + F12", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + ALT + F11", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
