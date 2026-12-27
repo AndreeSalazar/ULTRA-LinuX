@@ -167,12 +167,30 @@ def carpeta_segura(path):
 
 
 def escribir(path, texto):
+    """Atomic change-only write: retain inode and timestamp for exact matches."""
     carpeta_segura(path.parent)
+    datos = texto.encode('utf-8')
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    except FileNotFoundError:
+        fd = None
+    if fd is not None:
+        with os.fdopen(fd, 'rb') as f:
+            info = os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid():
+                raise ValueError('archivo de personalizacion no regular o ajeno')
+            if (stat.S_IMODE(info.st_mode) == 0o600 and info.st_size == len(datos)
+                    and f.read(len(datos)+1) == datos):
+                actual = path.lstat()
+                if (actual.st_dev, actual.st_ino, actual.st_mtime_ns, actual.st_size) == (
+                        info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size):
+                    return False
     fd, nombre = tempfile.mkstemp(prefix='.personal-', dir=path.parent)
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            os.fchmod(f.fileno(), 0o600); f.write(texto)
+        with os.fdopen(fd, 'wb') as f:
+            os.fchmod(f.fileno(), 0o600); f.write(datos)
         os.replace(nombre, path)
+        return True
     finally:
         if os.path.exists(nombre): os.unlink(nombre)
 
@@ -202,11 +220,14 @@ def recolorear(texto, acento):
     return texto
 
 
-def generar(estado):
+def generar(estado, cambios=None):
     """Copias personales del tema. Devuelve las rutas que debe usar la sesion."""
+    def emitir(path, texto):
+        if escribir(path, texto) and cambios is not None:
+            cambios.append(path)
     acento = color_acento(estado)
     carpeta_segura(TEMA)
-    css = recolorear((ETC / 'waybar.css').read_text(), acento)
+    css = recolorear((ETC / 'waybar.css').read_text(encoding='utf-8'), acento)
     letra, reloj = BARRA[estado['barra']]
     # Una sola pasada: un cambio no debe volver a tocar el resultado de otro.
     tamanos = {'15': letra, '17': letra + 2, '23': reloj}
@@ -226,8 +247,8 @@ def generar(estado):
         # Efectos reducidos: la barra queda quieta; solo parpadean las alertas.
         if estado['efectos'] == 'reducidos': linea = re.sub(r' animation: (latido|aura|linea|dock-[a-z]+) [^;]*;', '', linea)
         lineas.append(linea)
-    escribir(TEMA / 'waybar.css', '\n'.join(lineas) + '\n')
-    barras = json.loads(recolorear((ETC / 'waybar.jsonc').read_text(), acento))
+    emitir(TEMA / 'waybar.css', '\n'.join(lineas) + '\n')
+    barras = json.loads(recolorear((ETC / 'waybar.jsonc').read_text(encoding='utf-8'), acento))
     hud = next(b for b in barras if b.get('name') == 'hud')
     hud['clock']['format'] = RELOJ[estado['reloj']]
     if estado['reloj'] == 'segundos': hud['clock']['interval'] = 1
@@ -239,23 +260,23 @@ def generar(estado):
             dock['position'] = 'top'; dock['margin-top'] = dock.pop('margin-bottom', 12)
         final.append(dock)
     final += [b for b in barras if b.get('name') not in ('hud', 'dock')]
-    escribir(TEMA / 'waybar.jsonc', json.dumps(final, ensure_ascii=False, indent=2) + '\n')
-    mako = recolorear((ETC / 'mako.conf').read_text(), acento).replace('font=DejaVu Sans 10', f'font={aviso_familia} 10')
+    emitir(TEMA / 'waybar.jsonc', json.dumps(final, ensure_ascii=False, indent=2) + '\n')
+    mako = recolorear((ETC / 'mako.conf').read_text(encoding='utf-8'), acento).replace('font=DejaVu Sans 10', f'font={aviso_familia} 10')
     ancla = {'arriba-derecha': 'top-right', 'arriba-centro': 'top-center', 'abajo-derecha': 'bottom-right'}[estado['avisos']]
     arriba = 96 if (abajo and con_dock) else (12 if abajo else 56)
     debajo = 56 if abajo else (96 if con_dock else 12)
     mako = re.sub(r'^anchor=.*$', f'anchor={ancla}', mako, flags=re.M)
     mako = re.sub(r'^outer-margin=.*$', f'outer-margin={arriba},0,{debajo}', mako, flags=re.M)
-    escribir(TEMA / 'mako.conf', mako)
+    emitir(TEMA / 'mako.conf', mako)
     # Tarjetas eww con tu acento y tu letra.
     if (ETC / 'eww.yuck').is_file():
-        scss = recolorear((ETC / 'eww.scss').read_text(), acento)
+        scss = recolorear((ETC / 'eww.scss').read_text(encoding='utf-8'), acento)
         if estado['letra'] != 'neon':
             scss = scss.replace('"Rajdhani", "DejaVu Sans Condensed"', barra_familia).replace('"Chakra Petch", "DejaVu Sans"', barra_familia)
         if estado['efectos'] == 'reducidos': scss = re.sub(r'\n  animation: respira[^;]*;', '', scss)
-        escribir(TEMA / 'eww/eww.scss', scss)
-        escribir(TEMA / 'eww/eww.yuck', (ETC / 'eww.yuck').read_text())
-    escribir(TEMA / 'fuzzel.ini', recolorear((ETC / 'fuzzel.ini').read_text(), acento)
+        emitir(TEMA / 'eww/eww.scss', scss)
+        emitir(TEMA / 'eww/eww.yuck', (ETC / 'eww.yuck').read_text(encoding='utf-8'))
+    emitir(TEMA / 'fuzzel.ini', recolorear((ETC / 'fuzzel.ini').read_text(encoding='utf-8'), acento)
              .replace('font=JetBrains Mono:size=12', f'font={lanzador_familia}:size=12'))
     rutas = dict(WAYBAR_CSS=TEMA / 'waybar.css', WAYBAR_JSON=TEMA / 'waybar.jsonc', MAKO_CONF=TEMA / 'mako.conf',
                  FUZZEL_INI=TEMA / 'fuzzel.ini')
@@ -432,19 +453,33 @@ def poner_fondo(rutas):
     else: ejecutar('ultra-fondo-vivo', 'parar')
 
 
-def aplicar(estado, reiniciar=True):
-    rutas = generar(estado)
-    cursor_gtk(estado['cursor'])
-    terminal_acento(color_acento(estado))
-    aplicar_hyprland(estado)
+def aplicar(estado, reiniciar=True, anterior=None):
+    """Only update affected consumers; reaplicar explicitly forces recovery."""
+    cambios = []
+    rutas = generar(estado, cambios)
+    fuerza = anterior is None
+    claves = set(estado) if fuerza else {k for k in estado if anterior.get(k) != estado[k]}
+    archivos = {p.relative_to(TEMA).as_posix() for p in cambios}
+    if fuerza or 'cursor' in claves:
+        cursor_gtk(estado['cursor'])
+    if fuerza or 'acento' in claves:
+        terminal_acento(color_acento(estado))
+    if fuerza or claves & {'acento','cursor','huecos','grosor','esquinas','inactivas',
+                           'efectos','desenfoque','animacion','velocidad','borde'}:
+        aplicar_hyprland(estado)
     if not reiniciar or not os.environ.get('WAYLAND_DISPLAY'): return rutas
-    poner_fondo(rutas)
-    ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'waybar')
-    lanzar('waybar', '-c', str(rutas['WAYBAR_JSON']), '-s', str(rutas['WAYBAR_CSS']))
-    ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'mako')
-    lanzar('mako', '--config', str(rutas['MAKO_CONF']))
-    lanzar('ultra-tarjetas', 'recargar' if estado['tarjetas'] == 'visibles' else 'parar')
-    if estado['fondo']=='auto': lanzar('ultra-personalizar','vigilar')
+    if fuerza or claves & {'fondo','imagen','acento'}:
+        poner_fondo(rutas)
+    if fuerza or archivos & {'waybar.css','waybar.jsonc'}:
+        ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'waybar')
+        lanzar('waybar', '-c', str(rutas['WAYBAR_JSON']), '-s', str(rutas['WAYBAR_CSS']))
+    if fuerza or 'mako.conf' in archivos:
+        ejecutar('pkill', '-x', '-u', str(os.geteuid()), 'mako')
+        lanzar('mako', '--config', str(rutas['MAKO_CONF']))
+    if fuerza or 'tarjetas' in claves or (estado['tarjetas']=='visibles' and archivos & {'eww/eww.scss','eww/eww.yuck'}):
+        lanzar('ultra-tarjetas', 'recargar' if estado['tarjetas'] == 'visibles' else 'parar')
+    if estado['fondo']=='auto' and (fuerza or 'fondo' in claves):
+        lanzar('ultra-personalizar','vigilar')
     return rutas
 
 
@@ -685,7 +720,9 @@ def menu_perfiles(acento):
             elif eleccion.startswith('Aplicar: '):
                 texto = eleccion[len('Aplicar: '):].removesuffix(' (tuyo)')
                 nombre = next((k for k, v in fabrica.items() if v == texto), texto)
-                aplicar(perfil_aplicar(nombre)); avisar(f'Perfil aplicado: {texto}')
+                anterior, existia = leer_estado()
+                aplicar(perfil_aplicar(nombre), anterior=anterior if existia else None)
+                avisar(f'Perfil aplicado: {texto}')
                 acento = color_acento(leer_estado()[0])
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             avisar(str(error)); sonar('error')
@@ -724,6 +761,7 @@ def menu():
         valor = elegir(marcadas, TITULOS[clave].upper(), acento, opciones.index(actual))
         if not valor or valor.endswith('volver'): continue
         valor = valor.lstrip('● ').strip()
+        anterior, existia = leer_estado()
         try:
             if clave == 'acento' and valor == 'propio':
                 texto = elegir([], 'COLOR HEX #RRGGBB', acento, escribir_libre=True)
@@ -742,7 +780,7 @@ def menu():
                 estado = poner(valor, str(next(p for p in archivos if p.name == nombre)))
             else:
                 estado = poner(clave, valor)
-            aplicar(estado)
+            aplicar(estado, anterior=anterior if existia else None)
             avisar(f'{TITULOS[clave]}: {estado[clave]}')
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             avisar(str(error)); sonar('error')
@@ -796,7 +834,11 @@ def main():
             cmd.append(f'--config={config}')
         os.execvp(cmd[0], cmd)
     elif accion == 'poner' and len(sys.argv) == 4:
-        aplicar(poner(sys.argv[2], sys.argv[3]))
+        anterior, existia = leer_estado()
+        aplicar(poner(sys.argv[2], sys.argv[3]), anterior=anterior if existia else None)
+    elif accion == 'reaplicar' and len(sys.argv) == 2:
+        estado, _ = leer_estado()
+        aplicar(estado)
     elif accion == 'restablecer': restablecer()
     elif accion == 'sonar' and len(sys.argv) == 3: sonar(sys.argv[2])
     elif accion == 'juego' and len(sys.argv) == 3: juego(sys.argv[2])
@@ -804,10 +846,12 @@ def main():
     elif accion == 'perfiles':
         for nombre in list(PERFILES) + perfiles_propios(): print(nombre)
     elif accion == 'perfil' and len(sys.argv) == 4 and sys.argv[2] in ('aplicar', 'guardar', 'borrar'):
-        if sys.argv[2] == 'aplicar': aplicar(perfil_aplicar(sys.argv[3]))
+        if sys.argv[2] == 'aplicar':
+            anterior, existia = leer_estado()
+            aplicar(perfil_aplicar(sys.argv[3]), anterior=anterior if existia else None)
         elif sys.argv[2] == 'guardar': perfil_guardar(sys.argv[3])
         else: perfil_borrar(sys.argv[3])
-    else: raise ValueError('uso: ultra-personalizar menu|poner CLAVE VALOR|perfil aplicar|guardar|borrar NOMBRE|perfiles|restablecer|rutas|hyprland|acento|lanzador|sonar EVENTO|juego entrar|salir|vigilar')
+    else: raise ValueError('uso: ultra-personalizar menu|poner CLAVE VALOR|perfil aplicar|guardar|borrar NOMBRE|perfiles|restablecer|reaplicar|rutas|hyprland|acento|lanzador|sonar EVENTO|juego entrar|salir|vigilar')
 
 
 if __name__ == '__main__':
