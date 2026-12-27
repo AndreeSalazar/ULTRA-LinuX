@@ -1,0 +1,14 @@
+test_boost_approval_only_unlocks (__main__.TestSettings.test_boost_approval_only_unlocks) ... ok
+test_boost_cancel_no_change (__main__.TestSettings.test_boost_cancel_no_change) ... ok
+test_initial_mode_does_not_write_and_user_mode_autosaves (__main__.TestSettings.test_initial_mode_does_not_write_and_user_mode_autosaves) ... ok
+test_master_explicit_500 (__main__.TestSettings.test_master_explicit_500) ... ok
+test_master_normal_cap (__main__.TestSettings.test_master_normal_cap) ... ok
+test_no_audio_write_while_busy (__main__.TestSettings.test_no_audio_write_while_busy) ... ok
+test_stream_specific_identity (__main__.TestSettings.test_stream_specific_identity) ... ok
+test_stream_unavailable (__main__.TestSettings.test_stream_unavailable) ... ok
+test_style_persists_and_invalid_is_ignored (__main__.TestSettings.test_style_persists_and_invalid_is_ignored) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.005s
+
+OK

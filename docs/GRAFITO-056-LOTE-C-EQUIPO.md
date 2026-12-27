@@ -1,0 +1,10 @@
+# Grafito 0.56 — lote C / Equipo Ónix
+Objetivo: reemplazar la etiqueta centrada y vacía de Equipo por una cabina útil. H7 apariencia y H6 servicios; reglas MET-06, MET-07, MET-08 y MET-10. No cambios en el pipeline Vulkan/KMS ni en hardware.
+
+- Encabezado, tarjetas CPU/RAM/GPU/VRAM, barras proporcionales y sección inferior PSS, salida, kernel y presentación. Layout real GTK3/Wayland, dos columnas y scroll, conserva los tres controles de ventana. Los indicadores se ocultan sin dato; el texto no inventa cero ni confirma bypass.
+- CPU por diferencia de contadores /proc/stat; RAM total menos disponible; GPU y VRAM mediante nvidia-smi de un único dispositivo; PSS mediante smaps_rollup. GPU multi-dispositivo ambigua se muestra no disponible. Primera muestra CPU desconocida. Fuente, unidades y alcance explícitos.
+- Un worker temporal como máximo. CPU/RAM cada 2 s; GPU/PSS no antes de 6 s; timeout GPU 0.6 s. Trabajo de procfs/subprocess fuera del hilo GTK y del compositor. Pausar, unmap y destroy revocan generación y timer. Si el compositor mantiene mapeada una ventana de otro workspace, la pausa manual sigue disponible; no asumir unmap Wayland universal. No thread residente ni cambio de driver/clock.
+- 14 pruebas de parsers, errores y ciclo de vida; 9 existentes de Configuración; py_compile OK; mapa 116 archivos sin duplicidad. Deuda: native-editor.py ahora supera 1000 líneas; separar panel en etapa de empaquetado con verificación de todos los launchers, no romper copias standalone actuales.
+- Intento de render GTK real en Weston headless 14.0.2 aislado: backend Pixman arrancó, pero no pudo crear socket Wayland (restricción entorno). Sin captura falsa. QEMU/metal siguen pendientes.
+- SHA256 native-editor.py 36e769854aca3265adbd535efa2003f10024592be7659bf5d56ef8df788a7610. ELF 533a642 lote B permanece idéntico; snapshot de fuentes del lote B no incluye este cambio de script. Verificar por separado.
+- Próximo gate de escritorio: popups XDG (actual new_popup los descarta), cabina avanzada con rutas reales, notificaciones, atajos/captura regional, foco y dock; prueba con Brave/Steam y comparación A/B física. No instalar en A: sin autorización.

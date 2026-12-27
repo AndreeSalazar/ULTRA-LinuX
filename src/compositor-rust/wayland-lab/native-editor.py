@@ -652,36 +652,217 @@ def terminal():
         print("GRAFITO_VTE_UNAVAILABLE",flush=True)
     win.show_all();Gtk.main()
 
-def monitor():
-    win,box=real_window("Grafito / Equipo")
-    label=Gtk.Label();label.set_xalign(0);box.pack_start(label,True,True,0)
-    prev=[];gpu=["GPU: consultando",0]
-    def update():
+def monitor_cpu(text, previous):
+    """Return interval utilization, never guess a first or invalid sample."""
+    row=text.split()
+    if len(row)<9 or row[0]!="cpu":
+        raise ValueError("cpu counters")
+    values=[int(x) for x in row[1:9]]
+    if min(values)<0:
+        raise ValueError("negative cpu counter")
+    total=sum(values); idle=values[3]+values[4]
+    now=(total,idle)
+    if previous is None:
+        return None,now
+    elapsed=total-previous[0]; idle_delta=idle-previous[1]
+    if elapsed<=0 or not 0<=idle_delta<=elapsed:
+        return None,now
+    return 100*(elapsed-idle_delta)/elapsed,now
+
+def monitor_memory(text):
+    found={}
+    for line in text.splitlines():
+        key,_,value=line.partition(":")
+        if key in ("MemTotal","MemAvailable"):
+            fields=value.split()
+            if len(fields)!=2 or fields[1]!="kB":
+                raise ValueError("memory units")
+            found[key]=int(fields[0])
+    total=found["MemTotal"];available=found["MemAvailable"]
+    if total<=0 or not 0<=available<=total:
+        raise ValueError("memory counters")
+    return total-available,total
+
+def monitor_gpu(text):
+    # Exactly one GPU, no ambiguous aggregation across adapters.
+    rows=text.strip().splitlines()
+    if len(rows)!=1:
+        raise ValueError("GPU unavailable or ambiguous")
+    fields=[int(x.strip()) for x in rows[0].split(",")]
+    if len(fields)!=4:
+        raise ValueError("GPU fields")
+    used,total,load,temp=fields
+    if not 0<=used<=total or total<1 or not 0<=load<=100 or not -40<=temp<=150:
+        raise ValueError("GPU counters")
+    return used,total,load,temp
+
+def monitor_sample(previous,slow,pid):
+    """All procfs/driver queries run outside the GTK and compositor threads."""
+    result={"cpu":None,"memory":None}
+    try:
+        with Path("/proc/stat").open() as f:
+            result["cpu"],previous=monitor_cpu(f.readline(),previous)
+    except (OSError,ValueError):
+        previous=None
+    try:
+        result["memory"]=monitor_memory(Path("/proc/meminfo").read_text())
+    except (OSError,ValueError,KeyError):
+        pass
+    if slow:
+        result.update(gpu=None,pss=None)
+        if pid.isdigit() and int(pid)>1:
+            try:
+                line=next(x for x in Path("/proc",pid,"smaps_rollup").read_text().splitlines() if x.startswith("Pss:"))
+                pss=int(line.split()[1])
+                if pss>=0: result["pss"]=pss
+            except (OSError,StopIteration,ValueError,IndexError):
+                pass
         try:
-            m={x.split(":")[0]:int(x.split()[1]) for x in Path("/proc/meminfo").read_text().splitlines() if len(x.split())>1 and x.split()[1].isdigit()}
-            row=list(map(int,Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
-            total=sum(row);idle=row[3]+row[4]
-            cpu=0.0 if not prev or total==prev[0] else 100.*(1-(idle-prev[1])/(total-prev[0]))
-            prev[:]=[total,idle]
-            ram=(m["MemTotal"]-m["MemAvailable"])/1048576
-            pss="no disponible"
-            pid=os.environ.get("GRAFITO_COMPOSITOR_PID","")
-            if pid.isdigit():
-                try:
-                    line=next(x for x in Path("/proc",pid,"smaps_rollup").read_text().splitlines() if x.startswith("Pss:"))
-                    pss=f"{int(line.split()[1])/1024:.1f} MiB PSS"
-                except (OSError,StopIteration,ValueError):pass
-            if gpu[1]%5==0:
-                try:
-                    r=subprocess.run(["/usr/bin/nvidia-smi","--query-gpu=memory.used,memory.total,utilization.gpu","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=0.6)
-                    vals=r.stdout.strip().splitlines()[0].split(",")
-                    if r.returncode==0 and len(vals)==3:gpu[0]=f"VRAM: {vals[0].strip()} / {vals[1].strip()} MiB · GPU {vals[2].strip()}%"
-                except (OSError,IndexError,subprocess.TimeoutExpired):gpu[0]="GPU: métrica no disponible"
-            gpu[1]+=1
-            label.set_text(f"CPU: {cpu:.1f}%\nRAM ocupada: {ram:.2f} / {m['MemTotal']/1048576:.2f} GiB\nGrafito: {pss}\n{gpu[0]}\nPantalla: {os.environ.get('GRAFITO_ACTUAL_MODE','?')} Hz\nKernel: {os.uname().release}\nVulkan / DRM-KMS · sesión Grafito")
-        except (OSError,KeyError,ValueError):label.set_text("Telemetría no disponible")
+            r=subprocess.run(["/usr/bin/nvidia-smi","--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu","--format=csv,noheader,nounits"],capture_output=True,text=True,timeout=0.6)
+            if r.returncode==0: result["gpu"]=monitor_gpu(r.stdout)
+        except (OSError,ValueError,subprocess.TimeoutExpired):
+            pass
+    return result,previous
+
+def monitor():
+    import threading, time
+    win,outer=real_window("Grafito / Equipo")
+    win.set_default_size(1000,640)
+    win.get_style_context().add_class("grafito-equipo")
+    outer.get_children()[0].get_style_context().add_class("eq-title")
+    skin=Gtk.CssProvider()
+    skin.load_from_data(b"""
+    window.grafito-equipo,.grafito-equipo viewport {background:#0b0f17;color:#eaedf5;}
+    .grafito-equipo .eq-title {background:#141a27;padding:7px 13px;border:1px solid #30394c;border-radius:13px;}
+    .grafito-equipo .eq-hero {background-image:linear-gradient(to bottom right,#1b3441,#22263b 60%,#191b2d);border:1px solid #39546a;border-radius:20px;padding:18px;}
+    .grafito-equipo .eq-card {background-image:linear-gradient(to bottom right,#1b2230,#141a25);border:1px solid #303b50;border-radius:18px;padding:16px;}
+    .grafito-equipo .eq-heading {font-size:28px;font-weight:bold;color:#edf4ff;}
+    .grafito-equipo .eq-kicker {font-size:11px;font-weight:bold;color:#79dce4;}
+    .grafito-equipo .eq-muted {font-size:12px;color:#a9b7c9;}
+    .grafito-equipo .eq-value {font-size:28px;font-weight:bold;color:#e5f7ff;}
+    .grafito-equipo .eq-purple {color:#d1baff;}
+    .grafito-equipo .eq-state {font-size:12px;color:#9cdbe0;}
+    .grafito-equipo progressbar trough {background:#0d121c;border:1px solid #333e52;border-radius:5px;min-height:7px;}
+    .grafito-equipo progressbar progress {background:#75d6df;border:0;border-radius:4px;min-height:7px;}
+    .grafito-equipo .eq-ram progressbar progress,.grafito-equipo .eq-vram progressbar progress {background:#b39be9;}
+    .grafito-equipo button {padding:7px 12px;border-radius:9px;}
+    """)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),skin,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
+    def styled(w,cls):
+        w.get_style_context().add_class(cls);return w
+    def vertical(gap=6):
+        return Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=gap)
+    def label(value,cls):
+        w=Gtk.Label(label=value);w.set_xalign(0);w.set_line_wrap(True);w.set_max_width_chars(58)
+        return styled(w,cls)
+    def add(box,w):
+        box.pack_start(w,False,False,0);return w
+    scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    outer.pack_start(scroll,True,True,0)
+    content=vertical(14);content.set_border_width(8);content.set_valign(Gtk.Align.START);scroll.add(content)
+    hero=styled(Gtk.Box(spacing=18),"eq-hero");add(content,hero)
+    left=vertical(4);hero.pack_start(left,True,True,0)
+    add(left,label("GRAFITO / CABINA","eq-kicker"));add(left,label("Equipo","eq-heading"))
+    add(left,label("Recursos en directo · sesión Vulkan / DRM-KMS","eq-muted"))
+    statebox=vertical(6);statebox.set_valign(Gtk.Align.CENTER);hero.pack_end(statebox,False,False,0)
+    state_label=add(statebox,label("Preparando muestra…","eq-state"))
+    pause=Gtk.Button(label="Pausar monitor");add(statebox,pause)
+    grid=Gtk.Grid(column_spacing=12,row_spacing=12,column_homogeneous=True)
+    add(content,grid)
+    def metric(title,desc,at,ac=None):
+        box=styled(vertical(9),"eq-card")
+        if ac:styled(box,ac)
+        add(box,label(title,"eq-kicker"))
+        val=add(box,label("—","eq-value"))
+        bar=Gtk.ProgressBar();bar.set_fraction(0);add(box,bar);bar.hide()
+        caption=add(box,label(desc,"eq-muted"))
+        grid.attach(box,at%2,at//2,1,1)
+        return val,bar,caption
+    cpu=metric("CPU","Uso global entre muestras",0)
+    ram=metric("MEMORIA RAM","Ocupada frente a disponible",1,"eq-ram")
+    gpu=metric("GPU","Carga y temperatura NVIDIA",2)
+    vram=metric("MEMORIA GRÁFICA","VRAM asignada por el controlador",3,"eq-vram")
+    detail=styled(vertical(8),"eq-card");add(content,detail)
+    add(detail,label("SESIÓN / DETALLES","eq-kicker"))
+    details=Gtk.Grid(column_spacing=24,row_spacing=6,column_homogeneous=True);add(detail,details)
+    def info(title,value,at):
+        b=vertical(3);add(b,label(title,"eq-muted"))
+        v=add(b,label(value,"eq-state"));v.set_selectable(True)
+        details.attach(b,at%2,at//2,1,1);return v
+    pss=info("Grafito · PSS","—",0)
+    info("Pantalla · modo informado",os.environ.get("GRAFITO_ACTUAL_MODE","No disponible"),1)
+    info("Kernel",os.uname().release,2)
+    info("Presentación","DRM-KMS · bypass no inferido",3)
+    add(content,label("CPU/RAM: /proc · GPU/VRAM: nvidia-smi · PSS: smaps_rollup. Se mide el sistema, no los FPS del juego.","eq-muted"))
+    def paint(parts,value,fraction,caption):
+        v,bar,cap=parts
+        v.set_text(value);cap.set_text(caption)
+        if fraction is None:bar.hide()
+        else:bar.set_fraction(max(0.,min(1.,fraction)));bar.show()
+    def clear():
+        for parts,desc in ((cpu,"Esperando intervalo"),(ram,"Esperando muestra"),(gpu,"Esperando consulta"),(vram,"Esperando consulta")):
+            paint(parts,"—",None,desc)
+        pss.set_text("—")
+    active={"busy":False,"paused":False,"mapped":False,"closed":False,"generation":0,
+            "previous":None,"slow_at":0.,"timer":None}
+    pid=os.environ.get("GRAFITO_COMPOSITOR_PID","")
+    def apply(generation,result,previous,slow):
+        active["busy"]=False
+        if active["closed"] or generation!=active["generation"] or not active["mapped"] or active["paused"]:
+            return False
+        active["previous"]=previous
+        c=result["cpu"]
+        paint(cpu,"—" if c is None else f"{c:.1f} %",None if c is None else c/100,"Esperando intervalo" if c is None else "Uso global entre muestras")
+        mem=result["memory"]
+        if mem:
+            used,total=mem
+            paint(ram,f"{used/1048576:.2f} GiB",used/total,f"de {total/1048576:.2f} GiB · {100*used/total:.1f} %")
+        else:paint(ram,"—",None,"Métrica no disponible")
+        if slow:
+            active["slow_at"]=time.monotonic()
+            g=result["gpu"]
+            if g:
+                used,total,load,temp=g
+                paint(gpu,f"{load} %",load/100,f"Temperatura: {temp} °C")
+                paint(vram,f"{used/1024:.2f} GiB",used/total,f"de {total/1024:.2f} GiB")
+            else:
+                paint(gpu,"—",None,"GPU no disponible o ambigua")
+                paint(vram,"—",None,"Métrica no disponible")
+            p=result["pss"];pss.set_text("No disponible" if p is None else f"{p/1024:.1f} MiB · memoria proporcional")
+        state_label.set_text("Actualizado · "+time.strftime("%H:%M:%S"))
+        return False
+    def tick():
+        if not active["mapped"] or active["paused"] or active["closed"] or active["busy"]:return True
+        active["busy"]=True
+        generation=active["generation"]; previous=active["previous"];slow=time.monotonic()-active["slow_at"]>=6 or active["slow_at"]==0
+        def worker():
+            result,prior=monitor_sample(previous,slow,pid)
+            GLib.idle_add(apply,generation,result,prior,slow)
+        threading.Thread(target=worker,daemon=True,name="grafito-equipo-sample").start()
         return True
-    update();GLib.timeout_add_seconds(1,update);win.show_all();Gtk.main()
+    def invalidate():
+        active["generation"]+=1;active["previous"]=None;active["slow_at"]=0.
+    def stop_timer():
+        if active["timer"] is not None:
+            GLib.source_remove(active["timer"]);active["timer"]=None
+    def start_timer():
+        if active["timer"] is None:
+            tick();active["timer"]=GLib.timeout_add_seconds(2,tick)
+    def on_map(*_):
+        active["mapped"]=True
+        if not active["paused"]:
+            clear();state_label.set_text("Preparando muestra…");start_timer()
+    def on_unmap(*_):
+        active["mapped"]=False;invalidate();stop_timer()
+    def on_pause(_):
+        active["paused"]=not active["paused"];invalidate();stop_timer();clear()
+        pause.set_label("Reanudar monitor" if active["paused"] else "Pausar monitor")
+        state_label.set_text("Muestreo pausado" if active["paused"] else "Preparando muestra…")
+        if not active["paused"] and active["mapped"]:start_timer()
+    def on_destroy(*_):
+        active["closed"]=True;invalidate();stop_timer()
+    pause.connect("clicked",on_pause);win.connect("map",on_map);win.connect("unmap",on_unmap);win.connect("destroy",on_destroy)
+    win.show_all();clear();Gtk.main()
 
 # Each entry preserves the complete Unicode sequence, including VS16 and ZWJ.
 EMOJI = [
