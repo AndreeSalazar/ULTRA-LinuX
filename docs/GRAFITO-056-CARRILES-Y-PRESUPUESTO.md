@@ -53,3 +53,9 @@ Organización: patrones de arquitectura, no copia de código. El historial de pr
 - Banco nativo de Rust Windows 54/54, no-alloc PASS. Linux Rust 1.101: KMS 68, Wayland 9, core 54, prueba Vulkan software lavapipe 1 (132 en total); variantes no-XWayland y no-alloc compilan. Prueba Vulkan: 100 cambios de malla oculta, 0 bytes transferidos, reconstrucción al volver; cursor estable y atlas parcial/captura exactos. ELF e72b02184f6c68d05a35f46a30efe26142b9d3a253815ece3e1cbf74c780ca82. No certificado en RTX ni instalado.
 
 SUPER GRAFO: cuatro planes persistentes (ownership 5, render 5, scheduler 5, escritorio 9), 24 grupos de impacto pendientes. Ver `evidencias/grafito-056-2026-12-27/grupos-super-grafo.json`; no se marcan comprobados por coincidencia léxica. QEMU diferido por RAM libre 5.4 GiB y sesión Steam activa. A: intacta.
+
+## Mapa granular de propietarios (27-12-2026)
+
+El manifiesto `GRAFITO-056-MODULOS.json` asigna los 101 archivos versionados de Grafito a H0–H7 o AUX (entradas, manifests, fixtures y evidencias). Un solo responsable principal por archivo, con rol y gate por grupo. El auditor `python scripts/verificar_grafito_modulos.py --self-test` falla ante archivo nuevo sin clasificar, duplicado, ausente o ruta inválida. `--changed-since COMMIT` identifica propietarios tocados, no dependencias transitivas; SUPER GRAFO complementa el alcance. Snapshot con huellas en `evidencias/grafito-056-2026-12-27/inventario-modulos.json`.
+
+Deuda por fronteras a estudiar: vulkan_bridge.rs 2775 líneas, wayland-lab/src/lib.rs 1553, core/src/lib.rs 1233 y shell_scene.rs 1175 (incluye pruebas y comentarios, no equivale a complejidad). Prioridad práctica: extraer coordinador de frames y diagnósticos de Vulkan, separar protocolo Wayland de política, mantener shell visual fuera de camino crítico. No mover archivos existentes hasta probar cada frontera. El mapa es un contrato de organización, no prueba de aislamiento efectivo ni mejora FPS.

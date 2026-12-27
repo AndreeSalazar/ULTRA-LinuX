@@ -1,0 +1,474 @@
+{
+  "schema": 1,
+  "scope": "src/compositor-rust",
+  "plan": "ownership_primary_not_dependency_proof",
+  "groups": {
+    "H0": {
+      "name": "Sesión y guardianes",
+      "authority": "seat, revocación, informe de bloqueo y rollback; no dibuja ni libera buffers de clientes",
+      "gate": "seat/revoke/restore inyectados y prueba QEMU/metal",
+      "files": [
+        [
+          "kms-lab/src/seat.rs",
+          "Admisión libseat, FDs y propiedad del dispositivo"
+        ],
+        [
+          "kms-lab/src/guardian.rs",
+          "Watchdog report-only; deadlines monotónicos y sueño idle"
+        ],
+        [
+          "kms-lab/seat-supervisor.sh",
+          "Supervisor de sesión y recuperación de consola"
+        ],
+        [
+          "kms-lab/probar-metal.sh",
+          "Banco de metal autorizado; no ejecución automática"
+        ]
+      ]
+    },
+    "H1": {
+      "name": "Salida y propiedad de presentación",
+      "authority": "KMS commit, identidad de flip, framebuffer visible y retiro; no poseer memoria Vulkan",
+      "gate": "transacción, rechazo, restauración, framebuffer real",
+      "files": [
+        [
+          "kms-lab/src/direct_present.rs",
+          "Coordinador DRM/KMS, flip, rollback y tiempos host"
+        ],
+        [
+          "kms-lab/src/gbm_path.rs",
+          "Framebuffer GBM y solicitudes atómicas"
+        ],
+        [
+          "kms-lab/src/modifier_blob.rs",
+          "Decodificación de capacidades de plano DRM"
+        ],
+        [
+          "src/frame_transaction.rs",
+          "Contrato portable de estados y retiro de dos buffers"
+        ],
+        [
+          "kms-lab/src/main.rs",
+          "Punto de entrada KMS; cableado mixto, separar por contrato"
+        ]
+      ]
+    },
+    "H2": {
+      "name": "GPU, importación y memoria",
+      "authority": "Vulkan, recursos, fences, barreras, atlas y transferencias; no política de foco",
+      "gate": "software Vulkan, exactitud píxel, ownership/acquire/release",
+      "files": [
+        [
+          "kms-lab/src/vulkan_bridge.rs",
+          "Orquestador actual de Vulkan y render; mixto, separar por contrato"
+        ],
+        [
+          "kms-lab/src/dma_client.rs",
+          "Importación DMA-BUF, readiness, descriptores y caché"
+        ],
+        [
+          "kms-lab/src/client_overlay.rs",
+          "Texturas/capas, atlas, subidas parciales y dibujo"
+        ],
+        [
+          "kms-lab/src/client_overlay.wgsl",
+          "Shader de texturas/ventanas"
+        ],
+        [
+          "kms-lab/src/wallpaper.rs",
+          "Recurso GPU del fondo, subida única"
+        ],
+        [
+          "src/shm_blit.rs",
+          "Conversión privada y clipping portable de píxeles SHM"
+        ],
+        [
+          "wayland-lab/src/egl_backend.rs",
+          "Ruta EGL de laboratorio/compatibilidad"
+        ],
+        [
+          "render-lab/src/backend.rs",
+          "Prueba de backend de render"
+        ],
+        [
+          "vulkan-lab/src/interop.rs",
+          "Diagnóstico interop GPU, no control directo de sesión"
+        ]
+      ]
+    },
+    "H3": {
+      "name": "Planificación y plazos",
+      "authority": "admisión, identidad, cálculo de target y espera basada en eventos; no libera recursos",
+      "gate": "fixtures de secuencia vieja, overflow, ratios, VRR, no busy-loop",
+      "files": [
+        [
+          "src/frame_pacing.rs",
+          "Reloj portable y slots racionales, aún no cableado KMS"
+        ],
+        [
+          "src/invoke_wait.rs",
+          "Contratos BMO de identidad, plazo y cancelación"
+        ],
+        [
+          "vulkan-lab/src/presentation.rs",
+          "Presentación WSI anidada y operaciones de prueba"
+        ]
+      ]
+    },
+    "H4": {
+      "name": "Wayland, XWayland y entrada",
+      "authority": "protocolos, superficies, foco efectivo, callbacks, teclado y mouse; no commit físico",
+      "gate": "clientes GTK/X11 reales, popups, foco, constraints y compatibilidad",
+      "files": [
+        [
+          "wayland-lab/src/native.rs",
+          "Sesión Wayland, composición lógica, estado de superficies; mixto, separar por contrato"
+        ],
+        [
+          "wayland-lab/src/x11.rs",
+          "Adaptación XWayland y gestión X11"
+        ],
+        [
+          "wayland-lab/src/xauth.rs",
+          "Autenticación y ciclo XWayland"
+        ],
+        [
+          "wayland-lab/src/focus.rs",
+          "Foco de cliente, enrutamiento"
+        ],
+        [
+          "wayland-lab/src/close_worker.rs",
+          "Petición close X11 fuera de camino interactivo"
+        ],
+        [
+          "wayland-lab/src/pointer_capture.rs",
+          "Constraints y captura de puntero"
+        ],
+        [
+          "wayland-lab/src/lib.rs",
+          "Adaptador Wayland, protocolos y estado compartido; archivo mixto, separar por contrato"
+        ],
+        [
+          "wayland-lab/src/main.rs",
+          "Entrada al laboratorio Wayland"
+        ],
+        [
+          "kms-lab/src/native_input.rs",
+          "Entrada evdev, teclado, ratón, edges; adaptador físico"
+        ],
+        [
+          "kms-lab/src/shortcut_map.rs",
+          "Mapeo de atajos físicos a comandos"
+        ],
+        [
+          "vulkan-lab/src/host_window.rs",
+          "Ventana del host para laboratorio anidado"
+        ]
+      ]
+    },
+    "H5": {
+      "name": "Política portable de escritorio",
+      "authority": "layout, workspaces, ventanas, foco lógico, reglas de visibilidad y comandos; no FDs ni Vulkan",
+      "gate": "cargo test core y no-default-features",
+      "files": [
+        [
+          "src/lib.rs",
+          "Fachada y política core no_std; archivo mixto, separar por contrato"
+        ],
+        [
+          "src/main.rs",
+          "Entrada del laboratorio de core"
+        ],
+        [
+          "src/adaptive.rs",
+          "Distribución adaptativa de ventanas"
+        ],
+        [
+          "src/controls.rs",
+          "Comandos, atajos lógicos y estados"
+        ],
+        [
+          "src/decoration.rs",
+          "Geometría de marcos, recorte y botones"
+        ],
+        [
+          "src/dock.rs",
+          "Política de aplicaciones y estados de dock"
+        ],
+        [
+          "src/input.rs",
+          "Eventos lógicos y rutas de entrada"
+        ],
+        [
+          "src/render_policy.rs",
+          "Visibilidad y motivos de bloqueo de bypass"
+        ],
+        [
+          "vulkan-lab/src/shell_state.rs",
+          "Estado lógico de shell compartido"
+        ]
+      ]
+    },
+    "H6": {
+      "name": "Servicios, captura y telemetría",
+      "authority": "captura explícita, portapapeles, launch, audio y diagnóstico; no GPU permanente en idle",
+      "gate": "captura y clipboard reales, audio null sink, tiempos fuera del frame",
+      "files": [
+        [
+          "kms-lab/src/capture.rs",
+          "Captura de frame solicitada y exactitud píxel"
+        ],
+        [
+          "kms-lab/src/native_app.rs",
+          "Launch de aplicaciones y servicios de sesión"
+        ],
+        [
+          "kms-lab/src/telemetry.rs",
+          "Datos de sistema; PSS fuera del loop"
+        ],
+        [
+          "wayland-lab/src/capture_clipboard.rs",
+          "Publicación imagen al clipboard"
+        ],
+        [
+          "wayland-lab/native-editor.py",
+          "Editor ligero de sesión"
+        ],
+        [
+          "src/bin/grafito-audio.rs",
+          "Control de audio Rust"
+        ],
+        [
+          "vulkan-lab/src/stream.rs",
+          "Flujo de entrada/salida del laboratorio"
+        ]
+      ]
+    },
+    "H7": {
+      "name": "Apariencia y recursos visuales",
+      "authority": "malla, tipografía, iconos, paletas y animación; no decide sesión ni ownership",
+      "gate": "software Vulkan, captura real y presupuesto de geometría",
+      "files": [
+        [
+          "kms-lab/src/cursor.rs",
+          "Representación visual cursor"
+        ],
+        [
+          "kms-lab/src/prisma_render.rs",
+          "Malla UI y actualización condicional por visibilidad"
+        ],
+        [
+          "render-lab/src/scene.rs",
+          "Escena visual de laboratorio"
+        ],
+        [
+          "vulkan-lab/src/chrome.wgsl",
+          "Shader de chrome"
+        ],
+        [
+          "vulkan-lab/src/desktop_scene.rs",
+          "Geometría, texto e iconos"
+        ],
+        [
+          "vulkan-lab/src/shell_scene.rs",
+          "Composición visual shell"
+        ],
+        [
+          "vulkan-lab/src/prisma.rs",
+          "Geometría Prisma"
+        ],
+        [
+          "vulkan-lab/src/motion.rs",
+          "Transiciones y animación"
+        ],
+        [
+          "vulkan-lab/assets/Inter-Bold.ttf",
+          "Fuente visual y metadatos de licencia"
+        ],
+        [
+          "vulkan-lab/assets/Inter-Regular.ttf",
+          "Fuente visual"
+        ],
+        [
+          "vulkan-lab/assets/OFL-Inter.txt",
+          "Licencia de la fuente"
+        ],
+        [
+          "wayland-lab/grafito-fonts.conf.in",
+          "Fallback de fuentes de sesión"
+        ]
+      ]
+    },
+    "AUX": {
+      "name": "Entradas, compilación, pruebas y mapa",
+      "authority": "manifest, herramientas, fixtures y evidencias; jamás se atribuyen funciones de producción",
+      "gate": "manifest/cobertura; fixtures del módulo correspondiente",
+      "files": [
+        [
+          ".gitignore",
+          "Reglas Git core"
+        ],
+        [
+          "AGENTS.md",
+          "Contratos de ingeniería"
+        ],
+        [
+          "Cargo.lock",
+          "Dependencias fijadas core"
+        ],
+        [
+          "Cargo.toml",
+          "Manifest core"
+        ],
+        [
+          "examples/input_benchmark.rs",
+          "Benchmark de entrada"
+        ],
+        [
+          "examples/layout_benchmark.rs",
+          "Benchmark layout"
+        ],
+        [
+          "examples/nostd_smoke.rs",
+          "Smoke no_std"
+        ],
+        [
+          "examples/shm_blit_benchmark.rs",
+          "Benchmark SHM"
+        ],
+        [
+          "kms-lab/.gitignore",
+          "Reglas Git KMS"
+        ],
+        [
+          "kms-lab/Cargo.lock",
+          "Dependencias KMS"
+        ],
+        [
+          "kms-lab/Cargo.toml",
+          "Manifest KMS"
+        ],
+        [
+          "kms-lab/build.rs",
+          "Compilación shaders KMS"
+        ],
+        [
+          "render-lab/.gitignore",
+          "Reglas Git render"
+        ],
+        [
+          "render-lab/Cargo.lock",
+          "Dependencias render"
+        ],
+        [
+          "render-lab/Cargo.toml",
+          "Manifest render"
+        ],
+        [
+          "render-lab/src/main.rs",
+          "Entrada laboratorio render"
+        ],
+        [
+          "super-grafo/MAPA.md",
+          "Mapa histórico SUPER GRAFO"
+        ],
+        [
+          "super-grafo/mapa.json",
+          "Grafo histórico"
+        ],
+        [
+          "super-grafo/orden.json",
+          "Orden histórico"
+        ],
+        [
+          "vulkan-lab/.gitignore",
+          "Reglas Git Vulkan"
+        ],
+        [
+          "vulkan-lab/Cargo.lock",
+          "Dependencias Vulkan"
+        ],
+        [
+          "vulkan-lab/Cargo.toml",
+          "Manifest Vulkan"
+        ],
+        [
+          "vulkan-lab/build.rs",
+          "Compilación shaders WSI"
+        ],
+        [
+          "vulkan-lab/src/main.rs",
+          "Entrada laboratorio Vulkan"
+        ],
+        [
+          "vulkan-lab/src/options.rs",
+          "Parámetros del laboratorio Vulkan"
+        ],
+        [
+          "wayland-lab/.gitignore",
+          "Reglas Git Wayland"
+        ],
+        [
+          "wayland-lab/Cargo.lock",
+          "Dependencias Wayland"
+        ],
+        [
+          "wayland-lab/Cargo.toml",
+          "Manifest Wayland"
+        ],
+        [
+          "wayland-lab/desktop_lab.py",
+          "Fixture escritorio GTK"
+        ],
+        [
+          "wayland-lab/dock_probe.py",
+          "Fixture dock"
+        ],
+        [
+          "wayland-lab/font_probe.py",
+          "Fixture fontconfig"
+        ],
+        [
+          "wayland-lab/gtk_probe.py",
+          "Fixture GTK"
+        ],
+        [
+          "wayland-lab/probe.py",
+          "Fixture Wayland"
+        ],
+        [
+          "wayland-lab/relative_probe.py",
+          "Fixture relative pointer"
+        ],
+        [
+          "wayland-lab/transient_probe.py",
+          "Fixture ventanas transitorias"
+        ],
+        [
+          "wayland-lab/x11_clipboard_probe.py",
+          "Fixture clipboard X11"
+        ],
+        [
+          "wayland-lab/x11_crash_probe.py",
+          "Fixture cierre/crash X11"
+        ],
+        [
+          "wayland-lab/x11_fullscreen_probe.py",
+          "Fixture fullscreen X11"
+        ],
+        [
+          "wayland-lab/x11_input_probe.py",
+          "Fixture de entrada X11"
+        ],
+        [
+          "wayland-lab/x11_probe.py",
+          "Fixture protocolo X11"
+        ],
+        [
+          "wayland-lab/xauth_probe.py",
+          "Fixture auth X11"
+        ]
+      ]
+    }
+  }
+}

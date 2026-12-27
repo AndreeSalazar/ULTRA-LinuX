@@ -12,3 +12,5 @@
 - Inspiracion BMO: Invoke tipado con identidad, admision, propietario y terminacion unica; Wait con identidad/generacion, plazo monotono, cancelacion y error explicito. No convertirlos en syscalls ni permitir esperas infinitas; respetar fences/releases y responsabilidad por capa. Reglas BMO-01 a BMO-08.
 
 - Guardian GUARD-01 a GUARD-08: reportar bloqueo con fase/plazo, reloj monotono y aviso deduplicado. Dormir sin trabajo, no confundir timeout con liberacion. El worker interno reporta, no mata apps, no modifica reloj/OOM/driver. Recuperacion del seat y watchdog externo son responsabilidades separadas; no declararlos verificados sin inyeccion y prueba metal.
+
+- Antes de modificar Grafito, consultar `../../docs/GRAFITO-056-MODULOS.json` y ejecutar `python scripts/verificar_grafito_modulos.py` desde la raiz del repositorio. Todo archivo versionado o nuevo no ignorado debe tener un solo propietario y rol; actualizar el mapa si se agrega o mueve. La clasificación no certifica dependencias ni permisos; verificar con SUPER GRAFO, revisión de contratos y pruebas. No dividir archivos grandes por número de líneas, sino por frontera de responsabilidad y gate.
