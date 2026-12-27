@@ -123,6 +123,33 @@ def main():
         assert 'canal=experimental' in report and 'salida=17' in report
         assert 'fallo_preservado=1' in report
         (root / 'experimental-fallo').unlink()
+        # Both Grafito branches must exit the menu on an existing controlled
+        # power marker instead of starting another session. No system action.
+        for selection, launcher in ((b'9', supervisor), (b'1', grafito)):
+            old = launcher.read_text()
+            launcher.write_text(old + '\nprintf "apagar\\n" > "' + str(root / 'power-action') + '"\n')
+            master, slave = pty.openpty()
+            proc = subprocess.Popen(['bash', str(menu)], stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+            os.close(slave)
+            data = bytearray()
+            try:
+                deadline = time.monotonic() + 5
+                while b'Al cerrar' not in data:
+                    assert time.monotonic() < deadline, data
+                    if select.select([master], [], [], 0.05)[0]:
+                        data.extend(os.read(master, 65536))
+                os.write(master, selection + b'\r')
+                assert proc.wait(timeout=5) == 0
+                assert (root / 'power-action').read_text().strip() == 'apagar'
+                assert (root / 'informe-gpu.txt').is_file()
+                (root / 'power-action').unlink()
+                drain(master, data)
+            finally:
+                if proc.poll() is None:
+                    proc.kill(); proc.wait()
+                os.close(master)
+                launcher.write_text(old)
+        print('GRAFITO_MENU_POWER_EXIT_PASS stable_and_experimental=true')
         exercise([(b'9', b'Al cerrar'), (b'\r', b'codigo 0'),(b'x',b'Al cerrar')],[b'BACKEND:experimental'])
         assert (root / 'informe-gpu-fallo.txt').read_text()==report, "A successful session overwrote the failure report"
         # No bundle/version means the option is visible but unavailable; no backend can be invoked.

@@ -73,7 +73,7 @@ echo "perfil: $perfil"
 # Guardians: review gate first (analyzer at -O0, warnings at -O2), then the
 # production build. static-pie keeps ASLR, BIND_NOW and CET in static binaries.
 source "$lab/guardianes.sh"
-init_src=("$lab/init.c" "$lab/particiones.c" "$lab/hardware.c" "$lab/tarjeta.c" "$lab/efi.c" "$lab/perfil.c" "$lab/logo.c" "$lab/sistema.c")
+init_src=("$lab/init.c" "$lab/apagado.c" "$lab/particiones.c" "$lab/hardware.c" "$lab/tarjeta.c" "$lab/efi.c" "$lab/perfil.c" "$lab/logo.c" "$lab/sistema.c")
 for file in "${init_src[@]}" "$lab/raiz.c" "$lab/red.c" "$lab/recursos.c" "$lab/guardian/produccion/ultra_custodia.c" "$lab/guardian/produccion/ultra_owner.c" "$lab/caja/caja.c" "$lab/guardian/ultra_guard.c"; do
     ultra_revisar "$file" || { echo "ROJO: $file no pasa la revision de guardianes"; exit 1; }
 done

@@ -208,11 +208,18 @@ static void shut_down(int sig) {
     else if (sig == SIGUSR1) { how = (int)RB_HALT_SYSTEM; what = "detencion"; }
     report("AMARILLO", "APAGADO", what);
     kill(-1, SIGTERM);
-    sleep(1);
-    kill(-1, SIGKILL);
+    if (!reap_until(4000)) {
+        report("AMARILLO", "APAGADO", "plazo cooperativo agotado; terminacion forzada");
+        kill(-1, SIGKILL);
+        if (!reap_until(2000))
+            report("AMARILLO", "APAGADO", "aun quedan procesos; se intenta desmontaje seguro");
+    }
+    preserve_grafito_reports();
+    save_shutdown_kernel_report();
     sync();
     release_system();
     unmount_data();
+    sync();
     reboot(how);
     report("ROJO", "APAGADO", strerror(errno));
 }

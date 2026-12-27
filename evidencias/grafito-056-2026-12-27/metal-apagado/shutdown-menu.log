@@ -1,0 +1,3 @@
+GRAFITO_MENU_POWER_EXIT_PASS stable_and_experimental=true
+VERDE: PTY real; flechas, Enter, numeros, Esc, Q, modos, fallo y diagnosticos. GRAFITO_DUAL_CHANNEL_PTY_PASS
+VERDE: estable=0.50 experimental=0.51; 1-8 intactos, 9 nuevo; launcher real con stdout redirigido; ausencia, argumento extra y enlace simbolico rechazados.

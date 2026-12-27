@@ -740,6 +740,25 @@ static void save_kernel_log(const char *dir, const char *release) {
     free(buf);
 }
 
+/* Keep the boot log separate from the final kernel snapshot, which can include
+ * faults after a game. No recurrent I/O, only orderly shutdown. */
+void save_shutdown_kernel_report(void) {
+    const char *root = windows_dir();
+    struct utsname u;
+    if (!root || uname(&u) != 0) return;
+    if (!u.release[0] || strspn(u.release, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.+_-") != strlen(u.release)) return;
+    char dir[256], name[160];
+    int dn = snprintf(dir, sizeof(dir), "%s/informe", root);
+    int nn = snprintf(name, sizeof(name), "dmesg-final-%s.txt", u.release);
+    if (dn <= 0 || (size_t)dn >= sizeof(dir) || nn <= 0 || (size_t)nn >= sizeof(name)) return;
+    int size = klogctl(10, NULL, 0);
+    if (size <= 0 || size > (16 << 20)) return;
+    char *buf = malloc((size_t)size);
+    int got = buf ? klogctl(3, buf, size) : -1;
+    if (got > 0) write_report(dir, name, buf, (size_t)got);
+    free(buf);
+}
+
 static void copy_for_windows(const char *release) {
     const char *root = windows_dir();
     char dir[256];

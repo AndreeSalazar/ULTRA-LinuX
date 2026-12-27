@@ -14,6 +14,11 @@ void report(const char *level, const char *code, const char *detail);
 bool mount_partitions(void);
 /* Leaves /datos clean before power-off: unmounted, or at least read-only. */
 void unmount_data(void);
+/* apagado.c: ordered child reap and bounded local metrics, once at shutdown. */
+bool reap_until(unsigned timeout_ms);
+int snapshot_grafito_metrics(const char *source, const char *dir, const char *name, unsigned owner);
+void preserve_grafito_reports(void);
+void save_shutdown_kernel_report(void);
 /* BMO\ULTRA when ULTRA runs from files on the FAT32 partition: Windows reads it directly. NULL otherwise. */
 const char *windows_dir(void);
 

@@ -1,0 +1,2 @@
+ULTRA_SHUTDOWN_SUMMARY_PASS bounded=128 arbitrary_text_rejected=true partial_rejected=true previous_preserved=true symlink_rejected=true
+ULTRA_SHUTDOWN_REAP_PASS timeout_bounded=true cooperative_child_reaped=true forced_child_reaped=true

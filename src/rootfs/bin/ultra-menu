@@ -124,6 +124,7 @@ while :; do
             result=$?
             { printf 'modo=nvidia\ncompositor=grafito\ncanal=estable\nversion=%s\nsalida=%d\n' "$version" "$result"; tail -c 12000 /run/ultra-escritorio/grafito.log; } > /run/ultra-escritorio/informe-gpu.txt
             guardar_fallo_grafito estable "$result" /run/ultra-escritorio/grafito.log || echo "AMARILLO: informe no preservado"
+            [[ ! -f /run/ultra-escritorio/power-action ]] || exit "$result"
             printf '\nSesion Grafito terminada (codigo %d).\n' "$result"
             (( result == 0 )) || /usr/bin/tail -n 14 /run/ultra-escritorio/grafito.log
             ;;
@@ -137,6 +138,7 @@ while :; do
                 result=$?
                 { printf 'modo=nvidia\ncompositor=grafito\ncanal=experimental\nversion=%s\nsalida=%d\n' "$experimental_version" "$result"; tail -c 12000 /run/ultra-escritorio/grafito-experimental.log; } > /run/ultra-escritorio/informe-gpu.txt
                 guardar_fallo_grafito experimental "$result" /run/ultra-escritorio/grafito-experimental.log || echo "AMARILLO: informe no preservado"
+                [[ ! -f /run/ultra-escritorio/power-action ]] || exit "$result"
                 printf '\nSesion Grafito Experimental terminada (codigo %d).\n' "$result"
                 if (( result != 0 )); then
                     /usr/bin/tail -n 14 /run/ultra-escritorio/grafito-experimental.log

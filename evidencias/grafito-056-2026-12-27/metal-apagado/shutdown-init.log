@@ -1,0 +1,7 @@
+gcc (Debian 14.2.0-19) 14.2.0
+GUARD_REVIEW src/init.c
+GUARD_REVIEW src/hardware.c
+GUARD_REVIEW src/particiones.c
+../init-apagado-lab: ELF 64-bit LSB pie executable, x86-64, version 1 (GNU/Linux), static-pie linked, BuildID[sha1]=44a37392a397722d6d0f49a8aea22afb7fde39fa, for GNU/Linux 3.2.0, not stripped
+b401b001374c0cc5b21acae2f6248441c8029f33aca362f9f346c1d37b70212b  ../init-apagado-lab
+INIT_LINK_PASS

@@ -284,16 +284,31 @@ const char *windows_dir(void) {
     return NULL;
 }
 
+/* Loop autoclear can lag a final close. Retry only an actual EBUSY for a
+ * short bounded period before the existing read-only recovery; no lazy
+ * detach of writable data and no arbitrary unmount targets. */
+static int unmount_retry(const char *target) {
+    for (unsigned attempt = 0; attempt < 5; ++attempt) {
+        if (umount2(target, 0) == 0) return 0;
+        int err = errno;
+        if (err != EBUSY || attempt == 4) { errno = err; return -1; }
+        struct timespec delay = {0, 100000000L};
+        (void)nanosleep(&delay, NULL);
+    }
+    errno = EBUSY;
+    return -1;
+}
+
 void unmount_data(void) {
     /* Reverse order: /datos and /sistema release their loop files before BMO goes. */
     while (nmounted > 0) {
         const char *target = mounted[--nmounted];
         if (strcmp(target, "/sistema") == 0) {
             /* Read-only: nothing to flush, but its loop file lives on BMO. */
-            if (umount2(target, 0) < 0) say("AMARILLO", "umount %s: %s", target, strerror(errno));
+            if (unmount_retry(target) < 0) say("AMARILLO", "umount %s: %s", target, strerror(errno));
             continue;
         }
-        if (umount2(target, 0) == 0) {
+        if (unmount_retry(target) == 0) {
             if (strcmp(target, "/datos") == 0) data_mounted = false;
             report("VERDE", "DESMONTAJE", strcmp(target, "/datos") == 0 ? "/datos desmontado limpio" : FAT_TARGET " desmontado limpio");
             continue;
