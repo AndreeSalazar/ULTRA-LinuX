@@ -1,0 +1,16 @@
+{
+  "archivos": [
+    {
+      "archivo": "build/ultra-e-menu-20261227-045233/etapa.qcow2",
+      "bytes": 8938782720
+    },
+    {
+      "archivo": "build/ultra-e-menu-20261227-045233/salida.raw",
+      "bytes": 4294967296
+    }
+  ],
+  "total_bytes": 13233750016.0,
+  "imagen_056_preservada": true,
+  "respaldo_055_preservado": true,
+  "imagen_arranque_preservada": true
+}

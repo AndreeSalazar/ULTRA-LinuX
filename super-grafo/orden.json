@@ -62,7 +62,7 @@
       -476.0,
       1430.0
     ],
-    "prepara_tu_linux.py": [
+    "scripts/windows/prepara_tu_linux.py": [
       -476.0,
       1540.0
     ],
@@ -70,23 +70,23 @@
       -476.0,
       1650.0
     ],
-    "probar-grafica-cxx.ps1": [
+    "scripts/windows/pruebas/probar-grafica-cxx.ps1": [
       -476.0,
       1760.0
     ],
-    "probar-guardianes.ps1": [
+    "scripts/windows/pruebas/probar-guardianes.ps1": [
       -476.0,
       1870.0
     ],
-    "probar-pantallas.ps1": [
+    "scripts/windows/pruebas/probar-pantallas.ps1": [
       -476.0,
       1980.0
     ],
-    "probar-syscalls.ps1": [
+    "scripts/windows/pruebas/probar-syscalls.ps1": [
       -476.0,
       2090.0
     ],
-    "revisar-cargador.ps1": [
+    "scripts/windows/pruebas/revisar-cargador.ps1": [
       -476.0,
       2200.0
     ],

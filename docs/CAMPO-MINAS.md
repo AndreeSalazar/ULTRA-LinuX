@@ -30,7 +30,7 @@ El frente de permisos de kernel, probado por separado, esta en
 
 ## Ronda 4: nuevas familias y aislamiento por caso
 
-Se ejecutó en QEMU, con GCC 16.2.1, desde `probar-guardianes.ps1`:
+Se ejecutó en QEMU, con GCC 16.2.1, desde `scripts/windows/pruebas/probar-guardianes.ps1`:
 
 - 36 minas de compilación rechazadas.
 - 54 minas de ejecución: **45 VERDE, 1 NEUTRA, 8 AMARILLO, 0 ROJO**.
@@ -103,7 +103,7 @@ Ejecutada en el taller QEMU con GCC 16.2.1. Informes:
 Desde Windows, con el taller iniciado:
 
 ```powershell
-.\probar-guardianes.ps1
+.\scripts/windows/pruebas/probar-guardianes.ps1
 ```
 
 El lanzador copia las pruebas a `auditoria-guardianes` dentro de la VM, ejecuta

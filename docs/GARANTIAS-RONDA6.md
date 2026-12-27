@@ -89,7 +89,7 @@ No se concede una garantia absoluta sobre internet, todos los datos o toda UB.
 - Regresion C: 62 minas, 53 VERDE, 1 NEUTRA, 8 AMARILLO y 0 ROJO; 36 rechazos de
   compilacion, controles validos de cruces y control atomico sin carreras.
 
-Ejecutar `./probar-syscalls.ps1` y `./probar-guardianes.ps1` desde Windows.
+Ejecutar `./scripts/windows/pruebas/probar-syscalls.ps1` y `./scripts/windows/pruebas/probar-guardianes.ps1` desde Windows.
 Z3 se instalo desde el paquete oficial Arch `python-z3-solver` dentro del taller.
 Los scripts no instalan paquetes automaticamente ni reducen reglas al fallar.
 

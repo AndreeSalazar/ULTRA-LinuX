@@ -101,7 +101,7 @@ shader valido posterior y liberacion de recursos EGL. El shader valido se
 compila. Aquella primera sonda no enlazaba programas; el banco .gpus posterior
 si enlaza y dibuja geometria, segun su evidencia independiente.
 
-Desde Windows, probar-grafica-cxx.ps1 crea un snapshot nuevo, compila ambos
+Desde Windows, scripts/windows/pruebas/probar-grafica-cxx.ps1 crea un snapshot nuevo, compila ambos
 perfiles y ejecuta scripts/ejecutar-grafica-limitada.sh en la VM. En Linux,
 agregar -DULTRA_CXX_EGL=ON a las configuraciones anteriores y ejecutar
 ese runner sobre laboratorio/sonda-egl del directorio de build. Requiere

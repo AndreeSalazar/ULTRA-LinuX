@@ -87,7 +87,7 @@ def check_boot(drive):
 
 
 def windows():
-    read = runpy.run_path(str(Path(__file__).resolve().parent /
+    read = runpy.run_path(str(Path(__file__).resolve().parents[2] /
                               "src/rootfs/bin/ultra-bibliotecas.py"))["read_vdf"]
     drives = [Path(f"{c}:/") for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{c}:/").is_dir()]
     candidates = [p for p in drives if (p / "EFI/ULTRA/ULTRA-PC.EFI").is_file()]

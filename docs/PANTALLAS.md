@@ -43,7 +43,7 @@ Hyprland 0.56.2. No aplica flags de SM86 ni depende de una GPU RTX concreta.
 Acepta solo nombres de salida y campos de modo/escala/posicion/transformacion
 validados. No interpola etiquetas libres como comandos de shell.
 
-`probar-pantallas.ps1` ejecuta pruebas en un snapshot del taller. Los seis grupos
+`scripts/windows/pruebas/probar-pantallas.ps1` ejecuta pruebas en un snapshot del taller. Los seis grupos
 cubren entradas invalidas, inyeccion en nombres, lectura posterior del estado,
 perfiles, confirmacion/cancelacion y un proceso principal realmente terminado
 con SIGKILL: el vigilante separado recupera el estado despues de unos 20 segundos

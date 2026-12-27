@@ -75,7 +75,7 @@ las combinaciones de argumentos.
 
 ## Validacion
 
-`probar-syscalls.ps1` transfiere las fuentes a una auditoria separada del taller:
+`scripts/windows/pruebas/probar-syscalls.ps1` transfiere las fuentes a una auditoria separada del taller:
 
 1. Mide una carga de BusyBox con strace y genera el catalogo del kernel fijado.
 2. Revisa y compila caja y su prueba con los guardianes de C.
@@ -97,8 +97,8 @@ Resultados: `evidencias/syscalls-ronda5.txt`, `syscalls-ronda5.csv`,
 El script requiere gcc, python, strace, man-db, BusyBox estatico y sudo en la VM.
 El indice man-db debe haberse creado con mandb.
 
-Para repetir desde Windows: `./probar-syscalls.ps1`.
-Para el frente C: `./probar-guardianes.ps1`.
+Para repetir desde Windows: `./scripts/windows/pruebas/probar-syscalls.ps1`.
+Para el frente C: `./scripts/windows/pruebas/probar-guardianes.ps1`.
 Las pruebas no instalan el kernel en el PC fisico.
 
 Estado de integracion: la caja y los filtros de esta ronda se compilaron y probaron

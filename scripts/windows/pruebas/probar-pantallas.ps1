@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 $ErrorActionPreference='Stop'
-Push-Location -LiteralPath $PSScriptRoot
+$project=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../../..")).Path
+Push-Location -LiteralPath $project
 try {
     $id=[guid]::NewGuid().ToString('N')
     $remote="/home/builder/linux-reconstruido/pantallas-$id"

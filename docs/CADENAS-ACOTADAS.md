@@ -73,7 +73,7 @@ truncado/modificado antes de devolver false. El test incluye el archivo C real;
 link-GC elimina las funciones de pantalla que no usa ese harness. No se prueba
 con ello el arranque completo o toda la interfaz de la tarjeta.
 
-El ejecutor general `probar-guardianes.ps1` incorpora las nuevas suites, informes
+El ejecutor general `scripts/windows/pruebas/probar-guardianes.ps1` incorpora las nuevas suites, informes
 por ronda y controles individuales. Se repitio tambien el campo completo de
 62 minas: 53 VERDE, 1 NEUTRA, 8 AMARILLO y 0 ROJO. Las 36 minas de compilacion
 fueron rechazadas. No se cerraron por ello los ocho huecos globales.

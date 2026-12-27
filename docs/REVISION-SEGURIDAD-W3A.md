@@ -127,7 +127,7 @@ correcta del driver ni validacion de SRSO; sirve como control parcial del usuari
 
 ## Reproduccion segura de los dos defectos del cargador
 
-La nueva herramienta [revisar-cargador.ps1](../revisar-cargador.ps1) copia un
+La nueva herramienta [scripts/windows/pruebas/revisar-cargador.ps1](../scripts/windows/pruebas/revisar-cargador.ps1) copia un
 snapshot a un directorio unico de la VM, sin alterar lab, kernel, artifacts
 ni el servicio de compilacion. El harness incluye el hardware.c del snapshot,
 reemplaza todas sus llamadas syscall por un stub que las rechazaria, y corre

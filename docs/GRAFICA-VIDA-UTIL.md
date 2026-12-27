@@ -10,7 +10,7 @@ la ampliacion ya incluye trabajo valido en cola y fences en software.
 
 ## Cambios y resultado
 
-El ejecutor `probar-grafica-cxx.ps1` ahora construye y ejecuta tambien Vulkan.
+El ejecutor `scripts/windows/pruebas/probar-grafica-cxx.ps1` ahora construye y ejecuta tambien Vulkan.
 Antes solo incluia contratos CPU, EGL/GLES y la cache experimental .gpus.
 
 En GLES se agregan dos controles:

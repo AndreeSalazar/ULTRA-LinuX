@@ -115,8 +115,8 @@ root de los programas no resuelve esas propiedades ni demuestra ausencia de UB.
 Para reproducir en el taller existente:
 
 ```powershell
-./probar-guardianes.ps1 -Ronda 7
-./probar-syscalls.ps1 -Ronda 7
+./scripts/windows/pruebas/probar-guardianes.ps1 -Ronda 7
+./scripts/windows/pruebas/probar-syscalls.ps1 -Ronda 7
 python scripts/museo-ub.py
 python scripts/probar-museo-ub.py
 python scripts/museo-ub.py --check

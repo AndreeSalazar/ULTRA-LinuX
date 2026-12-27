@@ -18,7 +18,7 @@ Hyprland, Brave, Proton, los juegos ni el rendimiento de la RTX.
 
 ## Protocolo reproducible
 
-`probar-grafica-cxx.ps1` crea un snapshot nuevo y primero ejecuta las pruebas de
+`scripts/windows/pruebas/probar-grafica-cxx.ps1` crea un snapshot nuevo y primero ejecuta las pruebas de
 correccion O2 y ASan/UBSan, incluyendo validacion de sincronizacion Vulkan. Luego
 comprueba que ambos ejecutables instrumentados rechazan `--medir` con salida 2.
 Finalmente lanza tres procesos nuevos por API con el ejecutable O2 y `--medir`.

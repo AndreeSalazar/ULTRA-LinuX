@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 param([ValidateRange(1,999)][int]$Ronda=8)
 $ErrorActionPreference='Stop'
-Push-Location -LiteralPath $PSScriptRoot
+$project=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../../..")).Path
+Push-Location -LiteralPath $project
 try {
     $opts=@('-i','vm/builder_ed25519','-o','BatchMode=yes','-o','ConnectTimeout=15',
             '-o','KexAlgorithms=curve25519-sha256','-o','UserKnownHostsFile=vm/known_hosts')

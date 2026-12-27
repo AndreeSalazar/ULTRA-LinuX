@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-tool = runpy.run_path(str(ROOT / "prepara_tu_linux.py"))
+tool = runpy.run_path(str(ROOT / "scripts/windows/prepara_tu_linux.py"))
 
 
 class PrepareTest(unittest.TestCase):

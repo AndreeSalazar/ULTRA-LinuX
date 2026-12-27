@@ -17,8 +17,8 @@ sus banderas dentro del laboratorio, no instalar el experimento en el sistema.
 Desde PowerShell en la raiz del proyecto:
 
 ```powershell
-./probar-guardianes.ps1 -Ronda 8
-./probar-syscalls.ps1 -Ronda 8
+./scripts/windows/pruebas/probar-guardianes.ps1 -Ronda 8
+./scripts/windows/pruebas/probar-syscalls.ps1 -Ronda 8
 ```
 
 Cada llamada crea un identificador unico, su arbol remoto y sus salidas.

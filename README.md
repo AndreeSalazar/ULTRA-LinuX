@@ -18,13 +18,9 @@ Diseño, ingeniería e integración: <strong>Eddi Andreé Salazar Matos</strong>
 
 ## Grafito
 
-**Grafito 0.53.1 (experimental en METAL):** [Ónix/Eclipse](docs/GRAFITO-0531-ONIX-ECLIPSE.md), [galería y audio corregido](docs/GRAFITO-0531-GALERIA-AUDIO-LINUX.md). Dying Light 2 funciona a 1080p; 0.50 estable y Hyprland se conservan como rescate. La cadencia física aún requiere auditoría.
+**Grafito 0.56 Experimental instalado en A:** [instalación y evidencia](docs/GRAFITO-056-INSTALACION.md). Inicio: E, opción 9; 1 conserva Grafito 0.50 y 2 Hyprland rescate. Respaldo 0.55 en C:. 170 pruebas Rust + 47 Python; fase metal de 0.56 aún pendiente. [Contrato de DMA-BUF y caché de capacidades](docs/GRAFITO-056-LOTE-P-DMA.md), [banco integrado](docs/GRAFITO-056-LOTE-O-INTEGRADO.md), [mapa de módulos](docs/GRAFITO-056-MODULOS.json) y [108 reglas Vulkan/KMS](docs/GRAFITO-054-REGLAS-VULKAN-KMS.md). El triple buffer integrado y el bypass directo permanecen exclusivamente en laboratorio.
 
-**Jerarquía y maduración 0.54:** [108 reglas Vulkan/KMS con puertas de prueba](docs/GRAFITO-054-REGLAS-VULKAN-KMS.md) · [registro verificable JSON](docs/GRAFITO-054-REGLAS-VULKAN-KMS.json). Se separan presentación, memoria, entrada, recuperación y escritorio con SUPER GRAFO; no se instala una versión nueva sin regresión y aprobación.
-
-**Grafito 0.47 (candidato local):** [XWayland bajo demanda, prueba Xlib y cierre](docs/GRAFITO-DIARIO-047.md). 0.46 sigue activo en METAL.
-
-**Grafito 0.46 (candidato METAL):** [emojis, fuentes e iconos](docs/GRAFITO-DIARIO-046.md), [diálogos y pruebas QEMU de 0.45](docs/GRAFITO-DIARIO-045.md). 0.44 se conserva como respaldo; validación física pendiente.
+**Historial:** [0.53.1 Ónix/Eclipse](docs/GRAFITO-0531-ONIX-ECLIPSE.md), [0.47 XWayland](docs/GRAFITO-DIARIO-047.md), [0.46 emojis y fuentes](docs/GRAFITO-DIARIO-046.md), [0.45 diálogos](docs/GRAFITO-DIARIO-045.md).
 
 Grafito es un compositor modular de ULTRA-LinuX, diseñado en Rust para controlar el escritorio sin sacrificar estabilidad, recursos ni independencia de sus componentes. Su política de ventanas es reutilizable fuera de Linux, mientras que los adaptadores Wayland, XWayland, Vulkan y DRM/KMS pertenecen al entorno gráfico Linux.
 
@@ -150,6 +146,21 @@ Los selectores de versión se conservan literalmente. El fondo vivo awww/swww es
 | Vulkan | Smoke de 921.600 píxeles exactos, escenas y animación en lavapipe. | Prueba de Vulkan física y DMA-BUF pendientes. |
 
 Las cifras PSS corresponden a memoria proporcional del proceso medido, no a RAM total del escritorio ni a VRAM. Las pruebas QEMU no sustituyen las pruebas en hardware real.
+
+## Organización del repositorio
+
+| Ruta | Contenido |
+| :--- | :--- |
+| src/ | Kernel de arranque e init, Grafito, herramientas Rust y rootfs. |
+| config/ | Configuraciones y perfiles. |
+| scripts/ | Automatización, pruebas, empaquetado y validaciones. [Índice de herramientas](scripts/README.md). |
+| docs/ | Arquitectura, contratos y guías de uso. |
+| evidencias/ | Resultados y capturas verificables, no binarios de instalación. |
+| ASM/, C++/, Museo/ | Laboratorios históricos conservados. |
+| build/ | Artefactos generados, cachés y respaldos locales; no editar como fuente. |
+| super-grafo/ | Organización del grafo, sin código privado del motor. |
+
+En la raíz quedan los puntos de entrada de construcción, conexión e instalación, además de Prepara tu Linux.cmd. Los ejecutores de pruebas Windows están en scripts/windows/pruebas/.
 
 ## Construcción y pruebas
 
