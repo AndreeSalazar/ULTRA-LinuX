@@ -1,0 +1,12 @@
+{
+  "binary_sha256": "6236cd6519d0cd29ba5626767ce645b8d341670dbc0dfc0157fa5bfa2787668e",
+  "windows_signed_positive": 1,
+  "clippy_clean": true,
+  "windows_signed_negative": 7,
+  "linux_wrapper": "PASS, read-only; compose rejected",
+  "linux_qemu_signed_negative": 7,
+  "rust_tests": 30,
+  "scope": "no install, no active image changed",
+  "linux_qemu_signed_positive": 1,
+  "binary_bytes": 661440
+}

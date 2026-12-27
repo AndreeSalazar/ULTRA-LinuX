@@ -1,6 +1,22 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
 set -eu
+# ULTRA PKG is an independent, read-only package front end until activation
+# and rollback are verified. Preserve existing Brave/image update routes.
+if [[ $# -ge 1 && $1 == paquetes ]]; then
+    shift
+    engine=/usr/local/bin/ultra-pkg
+    if [[ ! -x $engine ]]; then
+        echo 'ULTRA PKG aun no incluido en esta imagen.' >&2
+        exit 2
+    fi
+    case "${1:---help}" in
+        --help|--version|version|inventario|buscar|auditar|importar-db|plan|transicion|verificar-fuente|verificar-paquete)
+            if [[ $# -eq 0 ]]; then exec "$engine" --help; fi
+            exec "$engine" "$@" ;;
+        *) echo 'ULTRA PKG: activacion de paquetes deshabilitada; usa plan o transicion.' >&2; exit 2 ;;
+    esac
+fi
 if [[ $# -eq 3 && $1 == latencia && $2 == analizar ]]; then
     exec /usr/bin/python3 -I /usr/local/bin/ultra-latencia analizar "$3"
 fi
@@ -66,6 +82,7 @@ case "$*" in
         echo 'ultra latencia analizar ARCHIVO   Resumen de esperas CPU, memoria y disco'
         echo 'ultra io estado            Perfil SATA y writeback, solo lectura'
         echo 'ultra io probar PERFIL 60  Ensayo temporal root; restaura al terminar'
+        echo 'ultra paquetes --help     Gestor Rust: consulta y plan de transicion (sin instalar)'
         echo 'ultra espacio             Uso de discos y respaldos'
         echo 'ultra juegos              Estado del lanzador y los juegos'
         echo 'ultra bibliotecas         Detectar bibliotecas de Steam'

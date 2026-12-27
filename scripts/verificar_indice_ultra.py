@@ -2,7 +2,7 @@
 """Signed UPKG lab index, explicit trusted key pin and generation floor.
 No downloads, package execution, installation, or changes to trust policy.
 """
-import argparse, datetime as dt, hashlib, json, pathlib, re, subprocess, struct
+import argparse, datetime as dt, hashlib, json, pathlib, re, subprocess, struct, tempfile
 MAX_INDEX=1024*1024
 MAX_PACKAGE=257*1024*1024
 def read_bound(p,cap):
@@ -24,12 +24,16 @@ def verify(index,signature,key,expected_key_hash,floor,tool):
     raw=read_bound(index,MAX_INDEX)
     sig=read_bound(signature,64)
     if len(sig)!=64 or not re.fullmatch(r"[a-fA-F0-9]{64}",expected_key_hash):raise ValueError("bad signature/key pin")
-    der=openssl(tool,["pkey","-pubin","-in",key,"-outform","DER"])
-    if len(der)!=44 or der[:12]!=bytes.fromhex("302a300506032b6570032100") or digest(der)!=expected_key_hash.lower():
-        raise ValueError("untrusted or non-Ed25519 key")
-    openssl(tool,["pkeyutl","-verify","-pubin","-inkey",key,"-rawin","-in",index,"-sigfile",signature])
-    # Guard against concurrent changes to files passed to OpenSSL.
-    if raw!=read_bound(index,MAX_INDEX) or sig!=read_bound(signature,64) or der!=openssl(tool,["pkey","-pubin","-in",key,"-outform","DER"]):
+    key_raw=read_bound(key,4096)
+    with tempfile.TemporaryDirectory(prefix="ultra-index-") as tmp:
+        root=pathlib.Path(tmp)
+        i,s,k=root/"index.json",root/"index.sig",root/"public.pem"
+        i.write_bytes(raw);s.write_bytes(sig);k.write_bytes(key_raw)
+        der=openssl(tool,["pkey","-pubin","-in",k,"-outform","DER"])
+        if len(der)!=44 or der[:12]!=bytes.fromhex("302a300506032b6570032100") or digest(der)!=expected_key_hash.lower():
+            raise ValueError("untrusted or non-Ed25519 key")
+        openssl(tool,["pkeyutl","-verify","-pubin","-inkey",k,"-rawin","-in",i,"-sigfile",s])
+    if raw!=read_bound(index,MAX_INDEX) or sig!=read_bound(signature,64) or key_raw!=read_bound(key,4096):
         raise ValueError("signed inputs changed")
     d=json.loads(raw,object_pairs_hook=unique)
     if set(d)!={"schema","generation","expires_utc","packages"} or d["schema"]!="ULTRA-INDEX-1":

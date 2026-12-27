@@ -17,6 +17,12 @@ fn read(path: &str) -> Result<String> {
 }
 fn run(args: &[String]) -> Result<()> {
     match args {
+        [cmd] if cmd=="--version" || cmd=="version" => {
+            println!("ULTRA PKG {} (experimental; no activation)",env!("CARGO_PKG_VERSION"));
+        }
+        [cmd] if cmd=="--help" => {
+            println!("ULTRA PKG: inventario, buscar, auditar, importar-db, plan, transicion, verificar-fuente, verificar-paquete; laboratorio Linux: preparar, componer. No activa el sistema.");
+        }
         [cmd,file] if cmd=="inventario" => {
             let map=inventory(&read(file)?)?;
             for (n,v) in &map {println!("{n}\t{v}");}
@@ -89,13 +95,33 @@ fn run(args: &[String]) -> Result<()> {
             println!("ULTRA_PKG_DB packages={} edges={edges} provider_edges={provided} unresolved_names={unresolved} explicit={explicit} dependency={dependency} unspecified={unspecified} scope=metadata_only versions_not_resolved",records.len());
         }
 
+        [cmd,file,snapshot,roots @ ..] if cmd=="transicion" => {
+            use ultra_pkg::transition::{plan_transition,snapshot_inventory,Action};
+            use sha2::{Digest,Sha256};
+            let raw=read(snapshot)?;
+            let base=snapshot_inventory(&raw)?;
+            let cat=catalog(&read(file)?)?;
+            let steps=plan_transition(&cat,&base,roots)?;
+            let mut borrowed=0;
+            for s in &steps {
+                let p=s.package;
+                let action=match s.action {
+                    Action::BorrowedExact=>{borrowed+=1;"BASE_ARCH_EXACT"}
+                    Action::AddCandidate=>"ADD_CANDIDATE",
+                    Action::ReplaceCandidate=>"REPLACE_CANDIDATE",
+                    Action::SameVersionCandidate=>"SAME_VERSION_CANDIDATE",
+                };
+                println!("TRANSITION\t{action}\t{}\t{}\t{}\t{}",p.name,s.installed.unwrap_or("-"),p.version,p.sha256);
+            }
+            println!("ULTRA_PKG_TRANSITION native={} borrowed={borrowed} baseline={} snapshot_sha256={:x} scope=read_only_declared_frontier_not_abi",steps.len()-borrowed,base.len(),Sha256::digest(raw.as_bytes()));
+        }
         [cmd,file,roots @ ..] if cmd=="plan" => {
             let cat=catalog(&read(file)?)?;
             let order=plan(&cat,roots)?;
             for p in &order {println!("PLAN\t{}\t{}\t{:?}\t{}",p.name,p.version,p.origin,p.sha256);}
             println!("ULTRA_PKG_PLAN packages={} mode=read_only hashes_not_verified",order.len());
         }
-        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | verificar-fuente ARCHIVO SHA256 | verificar-paquete ARCHIVO | preparar ARCHIVO NUEVO_DIR SHA256 (Linux) | componer NUEVO_DIR ARCHIVO SHA256... (Linux) | importar-db DESC_DIR | plan CATALOGO NOMBRE...".into()),
+        _ => return Err("uso: ultra-pkg inventario MANIFIESTO | buscar MANIFIESTO TEXTO | auditar MANIFIESTO DIRECTOS | verificar-fuente ARCHIVO SHA256 | verificar-paquete ARCHIVO | preparar ARCHIVO NUEVO_DIR SHA256 (Linux) | componer NUEVO_DIR ARCHIVO SHA256... (Linux) | importar-db DESC_DIR | transicion CATALOGO SNAPSHOT_TSV NOMBRE... | plan CATALOGO NOMBRE...".into()),
     }
     Ok(())
 }

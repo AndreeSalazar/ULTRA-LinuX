@@ -57,3 +57,17 @@ fn actual_db_cli_preserves_provider_and_constraint_without_claiming_resolution()
     assert!(out.contains("packages=2 edges=1 provider_edges=1 unresolved_names=0"));
     assert!(out.contains("versions_not_resolved"));
 }
+
+#[test]
+fn transition_real_snapshot_compression_family() {
+    let cat = "src/paquetes-rust/recipes/catalogo-transicion.tsv";
+    let snapshot = "evidencias/ultra-pkg-2026-12-26/inventario.tsv";
+    let r = run(&["transicion", cat, snapshot, "make", "zstd", "bzip2"]);
+    assert!(r.status.success(), "{:?}", r);
+    let out = String::from_utf8(r.stdout).unwrap();
+    assert!(out.contains("native=6 borrowed=4 baseline=582"));
+    assert!(out.contains("TRANSITION\tADD_CANDIDATE\tmake\t-\t4.4.1-u1"));
+    assert!(out.contains("TRANSITION\tBASE_ARCH_EXACT\tglibc\t"));
+    let strict = run(&["plan", cat, "zstd"]);
+    assert!(!strict.status.success() && strict.stdout.is_empty());
+}
