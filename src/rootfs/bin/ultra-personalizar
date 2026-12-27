@@ -489,7 +489,8 @@ def runtime():
 
 def grafito_preferencia(nombre,permitidos,defecto):
     """Leer una preferencia pequena de Grafito, sin tocar el perfil Hyprland."""
-    path=CONF/nombre
+    # Grafito native settings persist directly in ~/.config.
+    path=CONF.parent/nombre
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size>32:return defecto
         valor=path.read_text(encoding="utf8").strip()

@@ -1,0 +1,1 @@
+19 GTK client atlas views, actual Wayland socketpair; 3 real input readback checks PASS, no KMS/driver/physical test.

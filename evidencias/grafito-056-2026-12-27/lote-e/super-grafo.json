@@ -1,0 +1,228 @@
+{
+  "estado": {
+    "archivos_total": 13,
+    "clave": "grafito056-fluent-galeria",
+    "estados": {
+      "pendiente": 8
+    },
+    "grupos": [
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+        "huella": "98a7c60d824cfc49d69ef49e3f1f9f7076a6966bbb5561e0ec8c1e0467e78aeb",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/kms-lab/src",
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/wayland-lab/src",
+        "huella": "f8f96216c49775aca2642562e12e7dc92d16e81acf52b3d6e7bd72d8bfc297b4",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/wayland-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:scripts",
+        "huella": "d86548e6455e45d942e1e476b73869bdbe99ecb36b07d130be6261b2f59b8bea",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/kms-lab/src",
+        "huella": "881edcaa32c9e9644aa0b47462b82e6fd4a4924a1fefdfd8e0243aa74642bf18",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/wayland-lab",
+        "huella": "0f2118ceb0cd4937953f2ebb1107180e83edf5f8b008fccd49af8bd022173e9e",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/wayland-lab/src",
+        "huella": "0eaf65fa934c7f8ff789079310f3bd07b6c044a94a9de2673f39c762e989e51d",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/rootfs/bin",
+        "huella": "443a74ff89bfccf2e77d9c61c6ea712a6410bde67bcbe16e32050c0cc9b6ab5a",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 4,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/kms-lab/src",
+        "huella": "a313f9daee98d468b00a6af0e3602b4d788d7c643c785807d15b2401da21fdd2",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ],
+    "grupos_fuera_del_mapa": [],
+    "grupos_total": 8,
+    "marcas_fuera_del_mapa": 0,
+    "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+    "origenes": [
+      "scripts/grafito_gallery_native_056.rs",
+      "scripts/probar_grafito_galeria_056.py",
+      "src/compositor-rust/kms-lab/src/native_app.rs",
+      "src/compositor-rust/wayland-lab/native-editor.py",
+      "src/compositor-rust/wayland-lab/src/shell_protocol.rs",
+      "src/rootfs/bin/ultra-archivos",
+      "src/rootfs/bin/ultra-personalizar"
+    ],
+    "profundidad": 4,
+    "quedan": 0,
+    "recortado": false,
+    "siguiente": null,
+    "sin_enlaces": [
+      "scripts/grafito_gallery_native_056.rs",
+      "scripts/probar_grafito_galeria_056.py",
+      "src/compositor-rust/wayland-lab/native-editor.py",
+      "src/rootfs/bin/ultra-archivos",
+      "src/rootfs/bin/ultra-personalizar"
+    ],
+    "total": 8
+  },
+  "grupos": [
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+      "huella": "98a7c60d824cfc49d69ef49e3f1f9f7076a6966bbb5561e0ec8c1e0467e78aeb",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:src/compositor-rust/kms-lab/src",
+        "referencia:src/compositor-rust/kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:src/compositor-rust/wayland-lab/src",
+      "huella": "f8f96216c49775aca2642562e12e7dc92d16e81acf52b3d6e7bd72d8bfc297b4",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:src/compositor-rust/wayland-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:scripts",
+      "huella": "d86548e6455e45d942e1e476b73869bdbe99ecb36b07d130be6261b2f59b8bea",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/compositor-rust/kms-lab/src",
+      "huella": "881edcaa32c9e9644aa0b47462b82e6fd4a4924a1fefdfd8e0243aa74642bf18",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:src/compositor-rust/kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/compositor-rust/wayland-lab",
+      "huella": "0f2118ceb0cd4937953f2ebb1107180e83edf5f8b008fccd49af8bd022173e9e",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/compositor-rust/wayland-lab/src",
+      "huella": "0eaf65fa934c7f8ff789079310f3bd07b6c044a94a9de2673f39c762e989e51d",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/rootfs/bin",
+      "huella": "443a74ff89bfccf2e77d9c61c6ea712a6410bde67bcbe16e32050c0cc9b6ab5a",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 4,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:src/compositor-rust/kms-lab/src",
+      "huella": "a313f9daee98d468b00a6af0e3602b4d788d7c643c785807d15b2401da21fdd2",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ]
+}

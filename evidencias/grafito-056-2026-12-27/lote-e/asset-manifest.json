@@ -1,0 +1,110 @@
+{
+  "scope": "stage_only",
+  "files": {
+    "usr/local/libexec/grafito-experimental/native-editor.py": {
+      "sha256": "ce03a36c3f520efd192481f623863c66b29159e0794342b97ce93219dcbe9d03",
+      "bytes": 99138,
+      "mode": "0o755"
+    },
+    "usr/local/bin/ultra-personalizar": {
+      "sha256": "c22a013d2afbf4913c80879f8fcad0e5939726a25493424109a372e666b4d13e",
+      "bytes": 39952,
+      "mode": "0o755"
+    },
+    "etc/ultra/grafito-mako.conf": {
+      "sha256": "c76f02d8e434101701b434db7dec1163e96a0afbfe3efa911a8e4d49f6518849",
+      "bytes": 743,
+      "mode": "0o644"
+    },
+    "etc/ultra/archivos-onix.css": {
+      "sha256": "fa6e1602fd7861be58b60d43bd8d8c6d56d4b16d0e30c685d7a69cb5325f97e7",
+      "bytes": 2043,
+      "mode": "0o644"
+    },
+    "etc/ultra/archivos-fluent.css": {
+      "sha256": "2e807bf57784a0c427579d51106226826ceeba8540f00499497eefbe68748c90",
+      "bytes": 2043,
+      "mode": "0o644"
+    },
+    "etc/ultra/grafito-mako-fluent.conf": {
+      "sha256": "ceeec1ad54a83af63f8fa6f3ea73fa95f5fd0ca4cb5144225e40e5a4d3b698cc",
+      "bytes": 744,
+      "mode": "0o644"
+    },
+    "usr/local/bin/ultra-archivos": {
+      "sha256": "fad48fc5f30466637f1fa677cc1caf2d3ee2899c3d0850aa476e64f4a5013507",
+      "bytes": 27523,
+      "mode": "0o755"
+    },
+    "etc/ultra/sonido-onix-inicio.wav": {
+      "sha256": "68820b1612bbcc70e8098b1c5bdb6866d14ccb9e61b5e256b85887b6d3e12992",
+      "bytes": 34000,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-captura.wav": {
+      "sha256": "47626ef2e0c33e4061d464f8c6365720e03fd7e2757755038a0a8e4d963b97be",
+      "bytes": 6658,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-critico.wav": {
+      "sha256": "d7d80422d332b6eabfb184939a29be8a10ae378231c2acb397a440b6acbafb71",
+      "bytes": 16360,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-juego.wav": {
+      "sha256": "f0333f1bb2ff9279e9160a4dde6a81b846d80d887fe86de7638f6541ada6060d",
+      "bytes": 15478,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-juego-salir.wav": {
+      "sha256": "6b24fd4adc9489329c6326b9a30ccddbb7ae38aacfd0208105ac14934b83e396",
+      "bytes": 13274,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-ventana-abrir.wav": {
+      "sha256": "3711c172899c86e38cf3bec7638737e54a59d996f56d23c360b2543e0bcf59ce",
+      "bytes": 4012,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-ventana-cerrar.wav": {
+      "sha256": "c94c59cbe0eec3d3e596b63c9d31ed41ac02f55f54b492529f171069bf5e7d5e",
+      "bytes": 4012,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-escritorio.wav": {
+      "sha256": "92a4f4f175622c993deb275279a95e6b7d9e3fe7c4e48c99bc14b3a580a0686c",
+      "bytes": 7100,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-aviso.wav": {
+      "sha256": "6f7158917bef2412e1e8e6c4013a2685b14c788606aff27abd1a0a00529907cd",
+      "bytes": 10628,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-menu.wav": {
+      "sha256": "2fcc941060e2f0f2088bb37d924ee10ff2331c5db93bdcf6c3c646b08221ac38",
+      "bytes": 5774,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-volumen.wav": {
+      "sha256": "ec44cfafa54042b7a865ffe4c8276356b209cbf49ce9970eb943a15cd46bee97",
+      "bytes": 1366,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-portapapeles.wav": {
+      "sha256": "ac538ac3737cd30ed60f1df256fb23b9ec22b64f0c644954dc7dd85b6dd64c8a",
+      "bytes": 4232,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-proceso.wav": {
+      "sha256": "4e219d37de80a21fc3477ed9991f9deef80f4a90748c287af58ce86c5984b16f",
+      "bytes": 11068,
+      "mode": "0o644"
+    },
+    "etc/ultra/sonido-onix-error.wav": {
+      "sha256": "a7dc87f3820db5159e1035022d82e5a8307bd38f212d3aa9bbc6916300c74682",
+      "bytes": 11068,
+      "mode": "0o644"
+    }
+  }
+}

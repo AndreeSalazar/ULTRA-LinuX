@@ -2,6 +2,28 @@
 //! XDG toplevel y decoracion, popup y layer shell.
 use super::*;
 
+// Initial geometry only: matching a title never grants protocol or input privileges.
+fn compact_panel_size(title:&str)->Option<(u32,u32)>{
+    Some(match title{
+        "Grafito / Configuración"=>(1030,760),
+        "Grafito / Equipo"=>(1020,680),
+        "Grafito / Aplicaciones"=>(980,760),
+        "Grafito / Juegos"=>(780,500),
+        "Grafito / Escritorios"=>(780,440),
+        "Grafito / Emoji y simbolos"=>(760,640),
+        _=>return None,
+    })
+}
+#[cfg(test)]
+#[test]
+fn compact_native_panels_not_ordinary_apps(){
+    assert_eq!(compact_panel_size("Grafito / Equipo"),Some((1020,680)));
+    assert_eq!(compact_panel_size("Grafito / Escritorios"),Some((780,440)));
+    assert_eq!(compact_panel_size("Brave"),None);
+    assert_eq!(compact_panel_size("GRAFITO • Editor Wayland"),None);
+}
+
+
 impl State {
     fn configure_decoration(&mut self,top:ToplevelSurface,mode:DecorationMode){
         let mode=if self.native_chrome{mode}else{DecorationMode::ClientSide};
@@ -71,12 +93,12 @@ impl XdgShellHandler for State {
         eprintln!("GRAFITO_MAP id={id}");
     }
     fn title_changed(&mut self,top:ToplevelSurface){
-        let compact=with_states(top.wl_surface(),|st|st.data_map.get::<XdgToplevelSurfaceData>()
-            .and_then(|a|a.lock().ok().map(|a|a.title.as_deref()==Some("Grafito / Configuración"))).unwrap_or(false));
-        if compact&&self.native_chrome{
+        let size=with_states(top.wl_surface(),|st|st.data_map.get::<XdgToplevelSurfaceData>()
+            .and_then(|a|a.lock().ok().and_then(|a|compact_panel_size(a.title.as_deref().unwrap_or("")))));
+        if let Some((want_w,want_h))=size.filter(|_|self.native_chrome){
             if let Some(id)=self.windows.iter_mut().find(|w|!w.initial_window_positioned&&window_surface(&w.window).as_ref()==Some(top.wl_surface())).map(|w|{w.initial_window_positioned=true;w.id}){
                 if let Some(area)=self.area(){
-                    let width=area.width().min(1030);let height=area.height().min(760);
+                    let width=area.width().min(want_w);let height=area.height().min(want_h);
                     if let Ok(r)=Rect::new(area.x()+(area.width()-width)/2,area.y()+(area.height()-height)/2,width,height){
                         let _=self.policy.set_mode(id,ultra_compositor_core::Mode::Floating(r));self.reflow();
                     }

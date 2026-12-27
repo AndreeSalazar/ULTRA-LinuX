@@ -91,7 +91,12 @@ pub struct AppSet{sound:Option<App>,sound_enabled:bool,children:Vec<App>,setting
     #[cfg(feature="xwayland")] steam:Option<App>,
 }
 fn notification_start()->Option<App>{
-    let config=if Path::new("/etc/ultra/grafito-mako.conf").is_file(){"/etc/ultra/grafito-mako.conf"}else{"/etc/ultra/mako.conf"};
+    let style=std::env::var_os("HOME").map(PathBuf::from).map(|p|p.join(".config/grafito-settings-style"))
+        .filter(|p|std::fs::symlink_metadata(p).is_ok_and(|m|m.is_file()&&!m.file_type().is_symlink()&&m.len()<=32))
+        .and_then(|p|std::fs::read_to_string(p).ok());
+    let fluent=!matches!(style.as_deref().map(str::trim),Some("onix"|"eclipse"));
+    let config=if fluent&&Path::new("/etc/ultra/grafito-mako-fluent.conf").is_file(){"/etc/ultra/grafito-mako-fluent.conf"}
+        else if Path::new("/etc/ultra/grafito-mako.conf").is_file(){"/etc/ultra/grafito-mako.conf"}else{"/etc/ultra/mako.conf"};
     if !Path::new("/usr/bin/mako").is_file()||!Path::new(config).is_file()||std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none(){eprintln!("GRAFITO_NOTIFICATIONS_UNAVAILABLE");return None;}
     match owned_spawn(Command::new("/usr/bin/mako").arg("--config").arg(config).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())){
         Ok(a)=>{println!("GRAFITO_NOTIFICATIONS_STARTED scope=session");Some(a)},Err(e)=>{eprintln!("GRAFITO_NOTIFICATIONS_START_FAIL {e}");None}

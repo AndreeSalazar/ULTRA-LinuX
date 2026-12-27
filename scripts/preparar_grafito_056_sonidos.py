@@ -12,7 +12,7 @@ EVENTS=("inicio","captura","critico","juego","juego-salir","ventana-abrir",
         "ventana-cerrar","escritorio","aviso","menu","volumen","portapapeles","proceso","error")
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--output",default="build/grafito-056/lote-d-assets-completo")
+    parser.add_argument("--output",default="build/grafito-056/lote-e-assets")
     args=parser.parse_args()
     output=(ROOT/args.output).resolve();base=(ROOT/"build/grafito-056").resolve()
     if not output.is_relative_to(base) or output==base or output.exists():
@@ -23,6 +23,8 @@ def main():
        "usr/local/bin/ultra-personalizar":(ROOT/"src/rootfs/bin/ultra-personalizar",0o755),
        "etc/ultra/grafito-mako.conf":(desktop/"grafito-mako.conf",0o644),
        "etc/ultra/archivos-onix.css":(desktop/"archivos-onix.css",0o644),
+       "etc/ultra/archivos-fluent.css":(desktop/"archivos-fluent.css",0o644),
+       "etc/ultra/grafito-mako-fluent.conf":(desktop/"grafito-mako-fluent.conf",0o644),
        "usr/local/bin/ultra-archivos":(ROOT/"src/rootfs/bin/ultra-archivos",0o755),
     }
     for event in EVENTS:

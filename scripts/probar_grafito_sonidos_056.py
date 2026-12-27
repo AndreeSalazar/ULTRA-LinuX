@@ -31,7 +31,7 @@ class SoundTests(unittest.TestCase):
             (self.assets/name).touch()
         self.run=Mock(return_value=None);self.classic=Mock();self.bounded=Mock()
         self.env=definitions(PERSONAL,{"grafito_preferencia","sonar"},{"SONIDOS","BASICOS","EN_JUEGO","VOLUMEN_SONIDO"},
-            {"Path":Path,"CONF":self.base,"ETC":self.assets,"os":SimpleNamespace(environ={"WAYLAND_DISPLAY":"grafito-live"}),
+            {"Path":Path,"CONF":self.base/"ultra","ETC":self.assets,"os":SimpleNamespace(environ={"WAYLAND_DISPLAY":"grafito-live"}),
              "leer_estado":lambda:({"sonidos":"basicos"},True),"runtime":lambda:self.base,
              "lanzar":self.classic,"grafito_sonar_bajo_carga":self.bounded})
     def pref(self,key,val):

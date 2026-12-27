@@ -1,0 +1,159 @@
+{
+  "editor.png": {
+    "size": [
+      1820,
+      842
+    ],
+    "sha256": "e681a69dffe757b5bb103111484fa10e8cb12b0d097060d4b7692a8627836fce",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "emoji.png": {
+    "size": [
+      760,
+      640
+    ],
+    "sha256": "8eac0b2bcd55b2efcd8fc313e674cef53fabfab2923b2153230f7a1f0b375dea",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "games.png": {
+    "size": [
+      780,
+      500
+    ],
+    "sha256": "e068aec2e8193cfe8ea9bdff899462b7761a72a0ea72c85f70987d2e7e9b2df8",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "graphics-click.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "959754c91a2a3d048504d2094fa7d247320ae987cbe15771b80816f4ce37d7a6",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "launcher.png": {
+    "size": [
+      980,
+      760
+    ],
+    "sha256": "7958c61148fc74233435e1275523daced6e20e4c17beec0ca35b7714360183a3",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "monitor.png": {
+    "size": [
+      1020,
+      680
+    ],
+    "sha256": "c3aa6a5e9755174f7b993ae0b0c599dfabe3fc1c5a8b92d8375a4fee19a5cea5",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "overview.png": {
+    "size": [
+      780,
+      440
+    ],
+    "sha256": "a2e8b8fb91f0b926986acb814ea9edeeb8222b0c50c8dc9bdd9e8f85999b4417",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "pointer-click.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "e6cb148fd7416b699d4e7056a2fddd84823c68837a9968c5aac57ea241dd53fe",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-audio.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "138cc889bd4c92fd8a1e8023fd1b05d9032094db787453fb73fbbee21db7385b",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-display.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "b0fe3dad8d96e68134fc6ddaf73df2576993a91d2848df0aa2ab812bb82cb3ad",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-graphics.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "debeb6c67a3eebb53fdda302551351777b6e17981219fa0330558bbae14c7202",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-help.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "22ba89914b20a3a25aa838dd637427b6cd5df56508d31e9a7fede94949c945b0",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-home.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "4dfd621be8c0edcce6f7923c371632f3df393a7edfc469571b48304c43d161ba",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-look.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "87d00e589a83f8ea3fdcdec7138d25d18bd038f53f5cce564aff6c7ea677611d",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-notifications.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "1cf66faff4ac3820a44afaa06501b74b5a683aebc462d51dc901b92b356365b9",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-pointer.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "5ddc2caba2ccd0d392ccb733d665e49530b7a3aad36b3a3fef8daba3f1c8fd7a",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "settings-sounds.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "c05ecca0729004b74da545977283210f086f308bf21fdac7b49d5bb44e798b66",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "sounds-choice.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "4a073427eb9dd78a8bdc445c6778ae62ae6cb531b481d5267a5adc3158bc4b53",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "sounds-open.png": {
+    "size": [
+      1030,
+      760
+    ],
+    "sha256": "5378b82c0eab08d1385822529295807fd6f7cacfb13e7f49e3759020d5320a37",
+    "source": "GTK SHM Grafito test transport, not KMS"
+  },
+  "readback": {
+    "grafito-xwayland-mode": "software",
+    "grafito-sonidos-estilo": "clasico",
+    "grafito-pointer-sensitivity": "200"
+  }
+}
