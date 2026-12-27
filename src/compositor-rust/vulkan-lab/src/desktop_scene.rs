@@ -304,12 +304,15 @@ impl Scene {
         let rect=|r:ultra_compositor_core::Rect|(r.x() as f32*sx,r.y() as f32*sy,r.width() as f32*sx,r.height() as f32*sy);
         let (x,y,ww,hh)=rect(frame.outer);let (tx,ty,tw,th)=rect(frame.titlebar);
         let b=frame.border as f32;
-        let edge=if focused{c(0x45787e)}else{c(0x30363f)};
+        let edge=if focused{c(0x658e9d)}else{c(0x3a4654)};
         // Only paint frame edges, never the client body.
         self.rect(x,y,ww,b*sy,edge);self.rect(x,y+hh-b*sy,ww,b*sy,edge);
         self.rect(x,y,b*sx,hh,edge);self.rect(x+ww-b*sx,y,b*sx,hh,edge);
-        self.rect(tx,ty,tw,th,c(if focused{0x191f27}else{0x12161c}));
-        self.rect(tx,ty+th-sy,tw,sy,c(0x11161d));
+        // Opaque satin header, no sampling behind the window and no new rectangles
+        // inside the client body. Same 36 physical pixels and same hit regions.
+        self.gradient(tx,ty,tw,th,c(if focused{0x303b4a}else{0x252d38}),c(if focused{0x202a36}else{0x1b222c}));
+        self.rect(tx,ty,tw,sy,c(if focused{0x4e6273}else{0x3a4654}));
+        self.rect(tx,ty+th-sy,tw,sy,c(0x121923));
         let name_x=tx+12.*sx;let size=14.*sy;
         let available=frame.buttons[0].x() as f32*sx-name_x-8.*sx;
         let mut display=String::new();
@@ -320,8 +323,11 @@ impl Scene {
         if !display.is_empty(){self.text(name_x,ty+23.*sy,&display,size,false,c(0xdce3ed));}
         for (i,r) in frame.buttons.into_iter().enumerate(){
             let (bx,by,bw,bh)=rect(r);
-            self.round(bx,by,bw,bh,6.*sy,c(if i==2{0x38242c}else{0x252d37}));
-            let mx=bx+bw/2.;let my=by+bh/2.;let fg=c(if i==2{0xffbdc2}else{0xe0e7ee});
+            let mx=bx+bw/2.;let my=by+bh/2.;
+            // Keep Windows-like right-hand controls by position, but visually calm.
+            let face=if !focused{[0x485462,0x485462,0x59434b][i]}else{[0x495c71,0x49685e,0x99515c][i]};
+            self.round(bx+3.*sx,by+3.*sy,bw-6.*sx,bh-6.*sy,7.*sy,c(face));
+            let fg=c(if i==2{0xffdde1}else{0xe0e7ee});
             if i==0{self.line([mx-5.*sx,my+4.*sy],[mx+5.*sx,my+4.*sy],1.6*sy,fg);}
             else if i==1{
                 let off=if maximized{2.*sx}else{0.};

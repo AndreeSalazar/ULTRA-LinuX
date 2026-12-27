@@ -8,9 +8,9 @@ fn compact_panel_size(title:&str)->Option<(u32,u32)>{
         "Grafito / Configuración"=>(1220,810),
         "Grafito / Equipo"=>(1020,680),
         "Grafito / Controles"=>(860,510),
-        "Grafito / Aplicaciones"=>(980,760),
-        "Grafito / Juegos"=>(780,500),
-        "Grafito / Escritorios"=>(780,440),
+        "Grafito / Aplicaciones"=>(980,690),
+        "Grafito / Juegos"=>(820,450),
+        "Grafito / Escritorios"=>(780,550),
         "Grafito / Emoji y simbolos"=>(760,640),
         _=>return None,
     })
@@ -20,7 +20,7 @@ fn compact_panel_size(title:&str)->Option<(u32,u32)>{
 fn compact_native_panels_not_ordinary_apps(){
     assert_eq!(compact_panel_size("Grafito / Equipo"),Some((1020,680)));
     assert_eq!(compact_panel_size("Grafito / Controles"),Some((860,510)));
-    assert_eq!(compact_panel_size("Grafito / Escritorios"),Some((780,440)));
+    assert_eq!(compact_panel_size("Grafito / Escritorios"),Some((780,550)));
     assert_eq!(compact_panel_size("Brave"),None);
     assert_eq!(compact_panel_size("GRAFITO • Editor Wayland"),None);
 }

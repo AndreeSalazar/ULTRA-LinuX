@@ -426,7 +426,9 @@ fn prisma_native_shader_offscreen() -> Res<()> {
         let wallpaper_at=(500*1920+1500)*4;let backdrop=pixels[wallpaper_at..wallpaper_at+4].to_vec();
         let chrome=pixels[(10*1920+5)*4..(10*1920+5)*4+4].to_vec();
         gpu.dev.unmap_memory(readback.memory);
-        assert_eq!(chrome,[29,21,16,255],"wallpaper must not cover panel");
+        let chrome_at=(10*1920+5)*4;
+        assert_eq!(chrome,&first[chrome_at..chrome_at+4],"wallpaper must not cover the opaque panel");
+        assert_eq!(chrome[3],255,"panel remains opaque");
         wallpaper.finish_upload();
         assert_eq!(backdrop,[101,61,31,255],"wallpaper below actual window");
         assert!(real > 40_000, "actual client pixels missing: {real}");

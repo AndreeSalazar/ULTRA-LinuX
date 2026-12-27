@@ -730,16 +730,19 @@ pub fn render_shell_into(
     s.background_end=s.vertices.len() as u32;
     if !state.full() {
         let start=s.vertices.len() as u32;
-        // Full strip remains opaque, preserving maximized edge behavior.
-        // Compact groups are inset rather than moving any existing hit region.
-        s.rect(0.,0.,W,40.,c(0x10151d));
-        s.rect(0.,39.,W,1.,c(0x28303b));
-        chrome_capsule(s,Rect::new(12,5,119,30),c(0x171d27),c(0x292f3a),9.);
+        // A single matte/satin desk surface instead of a row of floating pills.
+        // Opaque strip retains the existing reveal policy and shared hitboxes.
+        let satin=s.glass&&!state.reduced;
+        if satin{s.gradient(0.,0.,W,40.,c(0x252e3a),c(0x151d28));}
+        else{s.rect(0.,0.,W,40.,c(0x10151d));}
+        s.rect(0.,39.,W,1.,c(if satin{0x465363}else{0x28303b}));
+        if satin{s.rect(0.,0.,W,1.,a(c(0xffffff),0.10));}
+        s.rect(132.,11.,1.,18.,c(0x3d495a));
         if state.prisma {super::prisma::brand(s,super::prisma::hue(state));}
         else{
             s.round(17.,8.,24.,24.,7.,c(0x27363d));s.center(29.,25.,"G",15.,true,accent);
         }
-        s.text(51.,25.,"Grafito",15.,true,white);
+        s.text(51.,25.,"Grafito",16.,true,white);
         s.text(144.,25.,"Escritorio",12.,false,muted);
         let menu_hot=chrome_hover(state,u::WINDOWS_MENU);
         if state.window_menu||menu_hot{
@@ -748,16 +751,17 @@ pub fn render_shell_into(
         s.text(226.,25.,&state.real_status.map(|r|format!("Ventanas {}",r.windows)).unwrap_or_else(||"Ventanas".into()),
             12.,state.window_menu,if state.window_menu{accent}else{muted});
 
-        chrome_capsule(s,Rect::new(325,5,88,30),c(0x151a22),c(0x2b3441),9.);
-        s.center(369.,25.,clock,14.,true,white);
-        chrome_capsule(s,Rect::new(427,5,340,30),c(0x121720),c(0x2c3440),10.);
+        s.rect(319.,11.,1.,18.,c(0x3d495a));
+        s.center(369.,25.,clock,15.,true,white);
+        // Quiet continuous workspace rail; only the current/hovered slot has a fill.
+        s.round(427.,6.,340.,28.,8.,c(if satin{0x202a37}else{0x121720}));
         for i in 0..9{
             let rr=u::workspace_rect(i);let (x,y,w,h)=xy(rr);
             let active=i==state.active as usize;
             let occupied=state.occupied(i);
             let hot=chrome_hover(state,rr);
             if active||hot{
-                s.round(x,y,w,h,7.,c(if active{0x24333c}else{0x212835}));
+                s.round(x,y,w,h,6.,c(if active{0x374d5d}else{0x303a48}));
             }
             s.center(x+w/2.,y+15.,&format!("{:02}",i+1),11.,active,
                 if active{accent}else if occupied{white}else{c(0x8793a2)});
@@ -769,7 +773,7 @@ pub fn render_shell_into(
         }
         // Only actual system readings are shown here; unknowns stay explicit.
         if let Some(r)=state.real_status{
-            chrome_capsule(s,Rect::new(780,6,106,28),c(0x171d27),c(0x2b3441),8.);
+            s.rect(776.,11.,1.,18.,c(0x3d495a));
             let text=match(r.cpu,r.ram_mib){
                 (Some(cpu),Some(ram))=>format!("{}% · {}M",cpu,ram),
                 (None,Some(ram))=>format!("CPU -- · {}M",ram),
@@ -780,15 +784,17 @@ pub fn render_shell_into(
             chrome_capsule(s,u::STACK_BADGE,c(0x312a21),c(0x584431),8.);
             s.center(833.,24.,&format!("+{} agrupadas",state.stacked_count()),11.,true,c(0xf5d39a));
         }
-        chrome_capsule(s,Rect::new(898,6,166,28),c(0x171d27),c(0x2b3441),8.);
+        s.rect(894.,11.,1.,18.,c(0x3d495a));
         s.center(941.,24.,&state.physical_mode.map(|(w,h,_)|format!("{w}x{h}")).unwrap_or_else(||"VULKAN".into()),10.,true,accent);
         s.rect(990.,13.,1.,14.,c(0x3b4554));
         s.center(1027.,25.,&state.physical_mode.map(|(_,_,hz)|format!("{hz} Hz")).unwrap_or_else(||if state.gaming{"JUEGO".into()}else{"LAB".into()}),11.,true,muted);
         s.circle(1085.,20.,3.,accent);s.text(1096.,25.,"ULTRA",11.,true,white);
         let (px,py,pw,_)=xy(u::PANEL_BUTTON);
         let controls_hot=chrome_hover(state,u::PANEL_BUTTON);
-        chrome_capsule(s,u::PANEL_BUTTON,c(if state.panel{0x23343b}else if controls_hot{0x242b37}else{0x171d27}),
-            if state.panel{a(accent,0.5)}else{c(0x35404d)},9.);
+        if state.panel||controls_hot {
+            chrome_capsule(s,u::PANEL_BUTTON,c(if state.panel{0x293f4b}else{0x364353}),
+                if state.panel{a(accent,0.5)}else{c(0x526277)},7.);
+        }else{s.rect(px-7.,11.,1.,18.,c(0x3d495a));}
         // Two tiny sliders are an explicit controls glyph, not another action.
         let fg=if state.panel{accent}else{muted};
         s.line([px+11.,py+11.],[px+24.,py+11.],1.2,fg);
@@ -921,9 +927,9 @@ pub fn render_shell_into(
         // Same 65px action band and original 43px app hitboxes.
         s.round(dx+2.,dy+5.,dw-4.,dh-4.,18.,a(c(0x000000),0.34));
         if satin {
-            s.round(dx,dy+3.,dw,dh-6.,20.,a(c(0x708097),0.72));
-            s.round(dx+1.,dy+4.,dw-2.,dh-8.,19.,a(c(0x2a3649),0.84));
-            s.rect(dx+26.,dy+4.,dw-52.,1.,a(c(0xc6d4eb),0.36));
+            s.round(dx,dy+3.,dw,dh-6.,16.,a(c(0x6f8195),0.76));
+            s.round(dx+1.,dy+4.,dw-2.,dh-8.,15.,a(c(0x1e2936),0.91));
+            s.rect(dx+24.,dy+4.,dw-48.,1.,a(c(0xc6d4eb),0.34));
         } else {
             s.round(dx,dy+3.,dw,dh-6.,18.,c(0x353d49));
             s.round(dx+1.,dy+4.,dw-2.,dh-8.,17.,c(0x10141c));
@@ -948,11 +954,12 @@ pub fn render_shell_into(
             let present=real.map_or_else(||entries.iter().any(|(w,_)|w.app==u::APPS[i]),|r|r.count>0);
             let tint=c([0x8dd4cc,0xc6d4e5,0xa4b8e4,0xc5b3e7,0xbcb3df,0x9ec9b9,0xc2cbd8][i]);
             if satin {
-                let tile=c([0x26504f,0x303d52,0x384c66,0x463f67,0x3b3e55,0x2d4e4d,0x424957][i]);
-                // Deliberately static icon enamel; no textures, screenshots, or per-app I/O.
-                s.round(x+1.,y-lift+1.,41.,41.,12.,if focused{a(accent,0.9)}else{a(c(0xbccbe2),if hot{0.66}else{0.28})});
-                s.round(x+2.,y-lift+2.,39.,39.,11.,tile);
-                s.rect(x+11.,y-lift+3.,21.,1.,a(c(0xe0e9fa),0.22));
+                let tile=c([0x273f40,0x2c3543,0x324450,0x39374f,0x34384b,0x2e4241,0x353e4b][i]);
+                // Consistent desktop icons: subtle enamel with a stronger only-active rim.
+                // No textures, screenshots, or per-app I/O.
+                s.round(x+1.,y-lift+1.,41.,41.,9.,if focused{a(accent,0.9)}else{a(c(0xbccbe2),if hot{0.66}else{0.21})});
+                s.round(x+2.,y-lift+2.,39.,39.,8.,tile);
+                s.rect(x+11.,y-lift+3.,21.,1.,a(c(0xe0e9fa),0.20));
             }else if focused||hot||present{
                 s.round(x+2.,y-lift+2.,39.,39.,11.,if focused{a(accent,0.65)}else{c(0x333e4e)});
                 s.round(x+3.,y-lift+3.,37.,37.,10.,c(if hot{0x252c38}else{0x151921}));
@@ -996,8 +1003,8 @@ pub fn render_shell_into(
                     .text_width(label, 13., true)
                     .max(s.text_width(detail, 11., false))
                     + 30.;
-                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 10., c(0x3a4657));
-                s.round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 9., c(0x10151e));
+                s.round(x + 21.5 - tw / 2., dy - 56., tw, 48., 8., c(0x556476));
+                s.round(x + 22.5 - tw / 2., dy - 55., tw - 2., 46., 7., c(0x1b2532));
                 s.center(x + 21.5, dy - 36., label, 13., true, white);
                 s.center(x + 21.5, dy - 19., detail, 11., false, indicator);
             }

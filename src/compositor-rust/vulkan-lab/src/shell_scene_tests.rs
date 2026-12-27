@@ -47,6 +47,26 @@ mod tests {
         }
     }
     #[test]
+    fn native_frame_satin_does_not_paint_client_body(){
+        use ultra_compositor_core::{Rect as Physical,decoration::Frame};
+        for (w,h) in [(1280,720),(1920,1080),(3840,2160)] {
+            let frame=Frame::new(Physical::new(42,82,800,480).unwrap()).unwrap();
+            let mut scene=Scene::new(true);
+            let (_,len)=scene.append_window_frame(frame,true,false,"Grafito / Ventana de prueba",w,h);
+            assert!(len>0&&len<10_000);
+            for v in &scene.vertices {
+                let x=(v.pos[0]+1.)*w as f32/2.;
+                let y=(v.pos[1]+1.)*h as f32/2.;
+                let body=frame.body;
+                // Strictly interior, avoiding shared antialiased boundary.
+                assert!(!(x>body.x() as f32+1.&&x<(body.x()+body.width()) as f32-1.
+                       &&y>body.y() as f32+1.&&y<(body.y()+body.height()) as f32-1.));
+                assert!(v.pos.iter().all(|x|x.is_finite()));
+            }
+            assert_eq!(frame.buttons.len(),3);
+        }
+    }
+    #[test]
     fn retained_scene_reuses_glyphs_and_preserves_pixels() {
         let mut state = Shell::default();
         let mut retained = build_shell(&state, None, "19:31");

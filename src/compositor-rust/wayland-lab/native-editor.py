@@ -64,7 +64,19 @@ window.grafito-native.grafito-fluent-native {background:#202124;}
 .grafito-fluent-native button.grafito-window-close:hover {background:#a52739;color:white;}
 .grafito-fluent-native entry {background:#303134;border-color:#494b50;border-radius:6px;}
 .grafito-fluent-native textview text {background:#232428;color:#f1f1f2;}
-window.grafito-native.grafito-nacar-native {background-image:linear-gradient(125deg,#232838,#151a23 55%,#222535);}
+window.grafito-native.grafito-nacar-native {background-image:linear-gradient(125deg,#202735,#141b26 56%,#252737);}
+.grafito-nacar-native .grafito-menu-title {font-size:26px;font-weight:700;color:#eff3fc;}
+.grafito-nacar-native .grafito-menu-head {padding:5px 4px 12px;border-bottom:1px solid #394555;}
+.grafito-nacar-native .grafito-menu-section {padding:12px;background:#202a37;border:1px solid #3a485a;border-radius:9px;}
+.grafito-nacar-native .grafito-menu-section .grafito-pinned {background:#263340;border:1px solid #37495b;border-radius:8px;padding:8px;}
+.grafito-nacar-native .grafito-menu-section .grafito-pinned:hover {background:#34495c;border-color:#7898b0;}
+.grafito-nacar-native .grafito-menu-section .grafito-tile:not(.grafito-pinned) {background:#26313e;border:1px solid #374656;border-radius:7px;padding:7px;}
+.grafito-nacar-native .grafito-menu-section .grafito-tile:not(.grafito-pinned):hover {background:#344456;border-color:#65849b;}
+.grafito-nacar-native .grafito-menu-section .grafito-tile label {font-size:13px;font-weight:600;}
+.grafito-nacar-native .grafito-menu-section .grafito-tile label.grafito-muted {font-size:11px;font-weight:400;}
+.grafito-nacar-native .grafito-emoji-status {padding:7px;border-bottom:1px solid #394555;}
+.grafito-nacar-native .grafito-emoji-tile {background:#26313e;border:1px solid #374656;border-radius:8px;}
+.grafito-nacar-native .grafito-emoji-tile:hover {background:#394c60;border-color:#7395a9;}
 .grafito-nacar-native .grafito-titlebar {background:transparent;border:0;border-radius:0;padding:5px 6px;}
 .grafito-nacar-native .grafito-titlebar label {font-size:15px;font-weight:600;color:#ecedf6;}
 .grafito-nacar-native .grafito-hero {background-image:linear-gradient(125deg,#293847,#232739 64%,#343146);border:1px solid #535f72;border-radius:19px;padding:17px;}
@@ -1310,8 +1322,8 @@ def monitor():
     window.grafito-equipo.grafito-nacar-native {background-image:linear-gradient(125deg,#202735,#161c28 60%,#262a3b);}
     .grafito-nacar-native.grafito-equipo viewport {background:transparent;}
     .grafito-equipo.grafito-nacar-native .eq-title {background:transparent;border:0;border-bottom:1px solid #3e4758;border-radius:0;padding:4px;}
-    .grafito-equipo.grafito-nacar-native .eq-hero {background-image:linear-gradient(125deg,#344958,#30384d 55%,#3c344f);border:1px solid #607388;border-radius:20px;padding:18px;}
-    .grafito-equipo.grafito-nacar-native .eq-card {background-image:linear-gradient(120deg,#303b4b,#242d3a 65%,#282c3d);border:1px solid #48576c;border-radius:16px;padding:16px;}
+    .grafito-equipo.grafito-nacar-native .eq-hero {background:#232d3a;border:1px solid #3d4b5c;border-radius:10px;padding:14px;}
+    .grafito-equipo.grafito-nacar-native .eq-card {background:#252e3a;border:1px solid #3a485a;border-radius:9px;padding:14px;}
     .grafito-equipo.grafito-nacar-native .eq-value {color:#e1ebff;font-size:29px;}
     .grafito-equipo.grafito-nacar-native .eq-kicker {color:#abd6e7;}
     .grafito-equipo.grafito-nacar-native .eq-muted {color:#b5bfd1;}
@@ -1467,7 +1479,7 @@ def emoji_picker():
     win,box=real_window("Grafito / Emoji y simbolos")
     win.set_default_size(690,540)
     label=Gtk.Label(label="Busca, elige y pega con Ctrl+V. El texto conserva su secuencia Unicode.")
-    label.set_line_wrap(True);label.get_style_context().add_class("grafito-hero");box.pack_start(label,False,False,0)
+    label.set_xalign(0);label.set_line_wrap(True);label.get_style_context().add_class("grafito-emoji-status");box.pack_start(label,False,False,0)
     search=Gtk.SearchEntry();search.set_placeholder_text("Buscar emoji o simbolo")
     box.pack_start(search,False,False,0)
     scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
@@ -1481,7 +1493,7 @@ def emoji_picker():
     entries={}
     def populate(items,emoji):
         for ch,name in items:
-            b=Gtk.Button();b.set_tooltip_text(name);b.set_size_request(86,64)
+            b=Gtk.Button();b.set_tooltip_text(name);b.set_size_request(86,64);b.get_style_context().add_class("grafito-emoji-tile")
             content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=3)
             glyph=Gtk.Label(label=ch)
             glyph.override_font(Pango.FontDescription.from_string("Noto Color Emoji 24" if emoji else "Sans 24"))
@@ -1523,7 +1535,21 @@ def native_launcher_glyph(code):
       6:("M7 23H12L16 13 21 29 25 19H33","#80e0ba"),
       0x40:("M20 7A13 13 0 1 0 20 33A13 13 0 1 0 20 7M13 17H14M26 17H27M13 24Q20 30 27 24","#f0ca70"),
       0x41:("M8 16Q8 10 14 10H26Q32 10 32 17L34 28Q33 32 29 31L23 25H17L11 31Q7 32 6 28ZM11 18H19M15 14V22M26 17H27M29 21H30","#9fb3ed"),
-      0x51:("M10 12H30V29H10ZM14 17H26M14 23H24","#d1a4ec"),
+      0x51:("M7 8V32M33 8V32M7 20H33M13 8V32M27 8V32","#d1a4ec"),
+      8:("M20 6A14 14 0 1 0 20 34A14 14 0 1 0 20 6M15 15Q16 10 21 11Q26 11 26 16Q26 19 20 22V24M20 29H20.5","#aabde4"),
+      0x52:("M17 7A10 10 0 1 0 17 27A10 10 0 1 0 17 7M24 24L33 33","#9cd4ef"),
+      0x53:("M7 15V11H19L23 15H32V29H7ZM13 21H26","#e6c683"),
+      0x54:("M7 15V11H19L23 15H32V29H7ZM14 21L18 17 22 21 18 25Z","#c8b8ea"),
+      0x55:("M7 10H33V29H7ZM7 23H33M12 26H13M17 26H18","#84c5b5"),
+      0x56:("M16 9H24V15H16ZM14 15H26V31H14ZM18 9V12M22 9V12","#9ccbe8"),
+      0x57:("M20 7A6 6 0 1 0 20 19A6 6 0 1 0 20 7M8 33V28Q8 23 20 23Q32 23 32 28V33Z","#b8adeb"),
+      0x58:("M7 10H33V28H7ZM10 14H24V24H10ZM27 15H30M27 19H30M27 23H30M13 28V32M27 28V32","#8acee1"),
+      0x5a:("M20 5V19M15 10A13 13 0 1 0 25 10","#e1a7a7"),
+      0x5b:("M8 9H32V28H8ZM16 15L25 20 16 25ZM15 32H25","#97d4e5"),
+      0x5c:("M8 10H32V30H8ZM13 14H25V26H13ZM28 14V26M10 33H30","#8ed0bf"),
+      0x66:("M20 7A13 13 0 1 0 33 20M20 7V14M20 20L20 12M20 20L27 23M20 7H27","#bcb5e0"),
+      0x67:("M8 9H32V31H8ZM12 15H19M23 15H28M12 20H24M12 25H17M21 25H28","#b3cee0"),
+      0x68:("M6 15V11H18L22 15H34V29H6ZM14 22H26M20 17V27","#a8c8e8"),
       0x50:("M8 9H32V27H18L11 33V27H8ZM13 16H27M13 21H23","#b8a5fa"),
       0x65:("M8 16L16 9H24L32 16 35 29Q32 33 28 29L23 24H17L12 29Q8 33 5 29ZM11 18H19M15 14V22M26 17H27M30 21H31","#8ccefa"),
       0x59:("M10 12H30V33H10ZM15 8H25V15H15ZM15 21H25M15 26H25","#b5cbd9"),
@@ -1566,13 +1592,14 @@ def launcher_icon(code):
 def launcher(overview=False,games=False):
     title="Escritorios" if overview else "Juegos" if games else "Aplicaciones"
     win,box=real_window("Grafito / "+title)
-    win.set_default_size(810,575 if not overview else 420)
-    status=Gtk.Label(label="Selecciona una aplicación o espacio desde tu sesión local de Grafito.")
-    status.set_xalign(0);status.set_line_wrap(True)
-    hero=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5);hero.get_style_context().add_class("grafito-hero")
-    identity={"fluent":"FLUENT","onix":"Ó N I X","eclipse":"ECLIPSE","nacar":"NÁCAR"}[grafito_initial_style()]
-    kicker=Gtk.Label(label=identity+"  /  "+title.upper());kicker.set_xalign(0);kicker.get_style_context().add_class("grafito-kicker")
-    hero.pack_start(kicker,False,False,0);hero.pack_start(status,False,False,0);box.pack_start(hero,False,False,0)
+    win.set_default_size(980 if not games else 820,690 if not (overview or games) else 550 if overview else 450)
+    status=Gtk.Label(label="Lanzadores y herramientas de la sesión local.")
+    status.set_xalign(0);status.set_line_wrap(True);status.get_style_context().add_class("grafito-muted")
+    hero=Gtk.Box(spacing=12);hero.get_style_context().add_class("grafito-menu-head")
+    words=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=3)
+    name=Gtk.Label(label=title);name.set_xalign(0);name.get_style_context().add_class("grafito-menu-title")
+    words.pack_start(name,False,False,0);words.pack_start(status,False,False,0)
+    hero.pack_start(words,True,True,0);box.pack_start(hero,False,False,0)
     def request(_,code):
         try:
             with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as s:
@@ -1580,7 +1607,8 @@ def launcher(overview=False,games=False):
             win.destroy()
         except (OSError,KeyError) as exc:status.set_text("No disponible: "+str(exc))
     if overview:
-        sections=[("Espacios",[(f"Espacio {i+1}",0x80+i) for i in range(9)])]
+        status.set_text("Selecciona uno de los nueve espacios de trabajo. Super + número.")
+        sections=[("Espacios",[(f"Espacio {i+1}  ·  Super+{i+1}",0x80+i) for i in range(9)])]
     elif games:
         sections=[("Biblioteca",[
           ("Steam (X11)",0x41),("Heronite",0x51),("Juegos en vivo",0x5b),
@@ -1597,16 +1625,21 @@ def launcher(overview=False,games=False):
             ("Personal",0x57),("Brave GPU",0x58),("Portapapeles",0x59),("Energía",0x5a),
             ("Diagnóstico gráfico",0x5c),("Sonido",0x5d),("Historial",0x66),("Archivos Windows",0x68)])
         ]
-    search=Gtk.SearchEntry();search.set_placeholder_text("Buscar aplicaciones y herramientas")
-    if not overview:box.pack_start(search,False,False,0)
+    search=Gtk.SearchEntry();search.set_placeholder_text("Buscar aplicaciones")
+    search.set_size_request(270,-1)
+    if not overview:hero.pack_end(search,False,False,0)
     scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
     listbox=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=15)
     listed=[];search_items=[]
+    import unicodedata
+    def normalized(value):
+        return "".join(c for c in unicodedata.normalize("NFKD",value.casefold()) if not unicodedata.combining(c))
     for heading,items in sections:
         pinned=heading in ("Anclados","Espacios","Biblioteca")
         search_items.extend(items)
         section=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7)
         section.get_style_context().add_class("grafito-section")
+        section.get_style_context().add_class("grafito-menu-section")
         heading_label=Gtk.Label(label=heading);heading_label.set_xalign(0);heading_label.get_style_context().add_class("grafito-kicker")
         section.pack_start(heading_label,False,False,0)
         grid=Gtk.FlowBox();grid.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -1614,7 +1647,7 @@ def launcher(overview=False,games=False):
         grid.set_row_spacing(8);grid.set_column_spacing(8)
         by_button={}
         for label,code in items:
-            bt=Gtk.Button();bt.set_size_request(136 if pinned else 180,88 if pinned else 60);bt.get_style_context().add_class("grafito-tile")
+            bt=Gtk.Button();bt.set_size_request(118 if pinned else 190,82 if pinned else 56);bt.get_style_context().add_class("grafito-tile")
             if pinned:bt.get_style_context().add_class("grafito-pinned")
             vertical=Gtk.Orientation.VERTICAL if pinned else Gtk.Orientation.HORIZONTAL
             content=Gtk.Box(orientation=vertical,spacing=5 if pinned else 8)
@@ -1630,15 +1663,23 @@ def launcher(overview=False,games=False):
                 hint=Gtk.Label(label=shortcut);hint.set_xalign(.5 if pinned else 0);hint.get_style_context().add_class("grafito-muted");words.pack_start(hint,False,False,0)
             content.pack_start(words,True,True,0);bt.add(content);bt.set_tooltip_text(label)
             bt.connect("clicked",request,code);grid.add(bt)
-            by_button[bt]=label.casefold()
-        grid.set_filter_func(lambda row, *_, labels=by_button: search.get_text().casefold().strip() in labels.get(row.get_child(),""))
+            by_button[bt]=normalized(label)
+        grid.set_filter_func(lambda row, *_, labels=by_button: all(t in labels.get(row.get_child(),"") for t in normalized(search.get_text().strip()).split()))
         section.pack_start(grid,False,False,0);listbox.pack_start(section,False,False,0)
-        listed.append(grid)
-    search.connect("search-changed",lambda *_:[g.invalidate_filter() for g in listed])
+        listed.append((grid,section,by_button))
+    def filter_apps(_):
+        terms=normalized(search.get_text().strip()).split()
+        count=0
+        for grid,section,labels in listed:
+            matches=sum(all(t in label for t in terms) for label in labels.values())
+            section.set_visible(matches>0)
+            grid.invalidate_filter();count+=matches
+        status.set_text(f"{count} coincidencia(s)" if terms else ("Abre tus lanzadores habituales. Steam requiere XWayland." if games else "Lanzadores y herramientas de la sesión local."))
+    search.connect("search-changed",filter_apps)
     def submit_search(_):
-        q=search.get_text().casefold().strip()
-        if not q:return
-        matches=[code for label,code in search_items if q in label.casefold()]
+        terms=normalized(search.get_text().strip()).split()
+        if not terms:return
+        matches=[code for label,code in search_items if all(t in normalized(label) for t in terms)]
         if len(matches)==1:request(None,matches[0])
     search.connect("activate",submit_search)
     def escape(_,event):
