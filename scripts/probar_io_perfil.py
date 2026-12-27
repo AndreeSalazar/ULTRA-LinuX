@@ -24,7 +24,7 @@ class FakeKernel:
         self.disk=Path('/fixture/sys/block/sda')
         self.orig=original or dict(dirty_background_bytes=0,dirty_background_ratio=10,
                                    dirty_bytes=0,dirty_ratio=20)
-        self.values={self.disk/'queue/scheduler':choices}
+        self.values={self.disk/'queue/scheduler':choices,self.disk/'queue/read_ahead_kb':'128'}
         self.values.update({self.proc/'sys/vm'/k:str(v) for k,v in self.orig.items()})
         self.writes=[]
         self.fail=None
@@ -40,6 +40,8 @@ class FakeKernel:
         if path.name=='scheduler':
             _,choices=io['scheduler'](self.values[path])
             self.values[path]=' '.join('['+k+']' if k==str(value) else k for k in choices)
+        elif path.name=='read_ahead_kb':
+            self.values[path]=str(value)
         else:
             self.values[path]=str(value)
             pairs={'dirty_background_bytes':'dirty_background_ratio','dirty_background_ratio':'dirty_background_bytes',
@@ -48,7 +50,7 @@ class FakeKernel:
 
     def original(self):
         sel,choices=io['scheduler'](self.values[self.disk/'queue/scheduler'])
-        return dict(scheduler=sel,available=choices,vm=self.orig.copy())
+        return dict(scheduler=sel,available=choices,vm=self.orig.copy(),read_ahead_kb=int(self.values[self.disk/'queue/read_ahead_kb']))
 
     def test(self,profile,action):
         initial=self.values.copy()
@@ -124,6 +126,38 @@ class Profiles(unittest.TestCase):
             (disk/'size').write_text('937703088\n')
             mount.write_text('30 1 8:3 /otra /juegos rw - ext4 /dev/sda3 rw\n')
             with self.assertRaises(ValueError):io['locate_games'](proc,sysroot)
+
+    def test_lectura_keeps_scheduler_and_vm(self):
+        k=FakeKernel()
+        k.test('lectura',lambda:self.assertEqual(k.values[k.disk/'queue/read_ahead_kb'],'512'))
+        self.assertEqual(k.writes,[('read_ahead_kb',512),('read_ahead_kb',128)])
+
+    def test_carga_combines_without_changing_scheduler(self):
+        k=FakeKernel()
+        def during():
+            self.assertEqual(k.values[k.disk/'queue/read_ahead_kb'],'512')
+            self.assertEqual(k.values[k.proc/'sys/vm/dirty_bytes'],str(256*1024**2))
+            self.assertIn('[mq-deadline]',k.values[k.disk/'queue/scheduler'])
+        k.test('carga',during)
+        self.assertNotIn('scheduler',[x[0] for x in k.writes])
+
+    def test_carga_failure_rolls_back_all(self):
+        k=FakeKernel()
+        k.fail='read_ahead_kb'
+        with self.assertRaises(OSError):k.test('carga',lambda:None)
+
+    def test_action_failure_restores_read_ahead_and_vm(self):
+        k=FakeKernel()
+        def fail():raise RuntimeError('action failed')
+        with self.assertRaisesRegex(RuntimeError,'action failed'):k.test('carga',fail)
+
+    def test_unverified_read_ahead_never_touches_vm(self):
+        k=FakeKernel()
+        original=k.original()
+        original['read_ahead_kb']=None
+        with self.assertRaises(ValueError):
+            io['experiment'](k.disk,original,'carga',lambda:None,k.proc,k.write,k.read)
+        self.assertEqual(k.writes,[])
 
     def test_scheduler_policy_validation(self):
         for bad in ('none kyber','[none] [kyber]','[none] bogus;',''):
