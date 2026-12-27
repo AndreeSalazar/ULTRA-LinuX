@@ -487,16 +487,62 @@ def runtime():
     return Path(ruta) if ruta and Path(ruta).is_dir() else None
 
 
+def grafito_preferencia(nombre,permitidos,defecto):
+    """Leer una preferencia pequena de Grafito, sin tocar el perfil Hyprland."""
+    path=CONF/nombre
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size>32:return defecto
+        valor=path.read_text(encoding="utf8").strip()
+        return valor if valor in permitidos else defecto
+    except (OSError,UnicodeError):
+        return defecto
+
+
+def grafito_sonar_bajo_carga(evento,archivo,base):
+    """Una sola reproduccion y un plazo minimo; no acumular eventos ni daemon."""
+    if base is None:return
+    try:
+        fd=os.open(base/"grafito-sonido.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    except OSError:return
+    try:
+        info=os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_nlink!=1:return
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError:return
+        try:
+            previo=float(os.read(fd,40) or b"0")
+        except ValueError:previo=0.
+        ahora=time.monotonic()
+        if 0<=ahora-previo<.18:return
+        os.lseek(fd,0,os.SEEK_SET);os.ftruncate(fd,0);os.write(fd,str(ahora).encode("ascii"))
+        try:
+            subprocess.run(["/usr/bin/pw-play",f"--volume={VOLUMEN_SONIDO.get(evento,.6)}",str(archivo)],
+                           stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                           timeout=2,check=False)
+        except (OSError,subprocess.TimeoutExpired):pass
+    except OSError:pass
+    finally:os.close(fd)
+
+
 def sonar(evento):
     """Reproduce un sonido propio (pw-play) si los sonidos estan activos. No espera a que acabe."""
     if evento not in SONIDOS: raise ValueError(f'sonido desconocido: {evento}')
     estado, _ = leer_estado()
-    archivo = ETC / f'sonido-{evento}.wav'
-    if estado['sonidos'] == 'no' or (estado['sonidos'] == 'basicos' and evento not in BASICOS): return
-    if archivo.is_symlink() or not archivo.is_file(): return
-    base = runtime()
-    if base and evento not in EN_JUEGO and (base / 'ultra-modo-juego').exists(): return
-    lanzar('pw-play', f'--volume={VOLUMEN_SONIDO.get(evento, .6)}', str(archivo))
+    grafito=os.environ.get("WAYLAND_DISPLAY")=="grafito-live"
+    modo=estado["sonidos"]
+    archivo=ETC/f"sonido-{evento}.wav"
+    if grafito:
+        modo=grafito_preferencia("grafito-sonidos-modo",("heredar","basicos","si","no"),"heredar")
+        if modo=="heredar":modo=estado["sonidos"]
+        estilo=grafito_preferencia("grafito-sonidos-estilo",("onix","clasico"),"onix")
+        variante=ETC/f"sonido-onix-{evento}.wav"
+        if estilo=="onix" and not variante.is_symlink() and variante.is_file():archivo=variante
+    if modo=="no" or (modo=="basicos" and evento not in BASICOS):return
+    if archivo.is_symlink() or not archivo.is_file():return
+    base=runtime()
+    if base and evento not in EN_JUEGO and (base/"ultra-modo-juego").exists():return
+    if grafito:grafito_sonar_bajo_carga(evento,archivo,base)
+    else:lanzar("pw-play",f"--volume={VOLUMEN_SONIDO.get(evento,.6)}",str(archivo))
 
 
 def juego(accion):

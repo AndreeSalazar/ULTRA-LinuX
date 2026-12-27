@@ -1,0 +1,19 @@
+test_ambiguous_or_invalid_gpu (__main__.TestEquipo.test_ambiguous_or_invalid_gpu) ... ok
+test_cpu_delta (__main__.TestEquipo.test_cpu_delta) ... ok
+test_fast_sample_has_no_gpu_or_pss_query (__main__.TestEquipo.test_fast_sample_has_no_gpu_or_pss_query) ... ok
+test_first_cpu_is_unknown (__main__.TestEquipo.test_first_cpu_is_unknown) ... ok
+test_gpu_real_fields (__main__.TestEquipo.test_gpu_real_fields) ... ok
+test_gpu_timeout_is_explicit (__main__.TestEquipo.test_gpu_timeout_is_explicit) ... ok
+test_invalid_memory (__main__.TestEquipo.test_invalid_memory) ... ok
+test_mem_available_not_free (__main__.TestEquipo.test_mem_available_not_free) ... ok
+test_reset_cpu_is_unknown (__main__.TestEquipo.test_reset_cpu_is_unknown) ... ok
+test_slow_gpu_failure_is_explicit (__main__.TestEquipo.test_slow_gpu_failure_is_explicit) ... ok
+test_destroy_revokes_timer (__main__.TestMonitorLifecycle.test_destroy_revokes_timer) ... ok
+test_no_samples_paused_unmapped_closed (__main__.TestMonitorLifecycle.test_no_samples_paused_unmapped_closed) ... ok
+test_single_in_flight (__main__.TestMonitorLifecycle.test_single_in_flight) ... ok
+test_unmap_revokes_generation_and_timer (__main__.TestMonitorLifecycle.test_unmap_revokes_generation_and_timer) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.003s
+
+OK

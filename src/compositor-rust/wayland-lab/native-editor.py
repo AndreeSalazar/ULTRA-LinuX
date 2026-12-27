@@ -15,7 +15,34 @@ from gi.repository import Gtk, Gdk, Gio, Pango, GdkPixbuf
 if os.environ.get("WAYLAND_DISPLAY")!="grafito-live" or os.environ.get("GDK_BACKEND")!="wayland":
     raise SystemExit("Grafito isolated session only")
 css=Gtk.CssProvider()
-css.load_from_data(b"window {background:#10151d;color:#e9eef5;} textview text {background:#181f28;color:#e9eef5; font-size: 16px; font-family: \"JetBrains Mono\", \"Noto Color Emoji\", monospace;} label {color:#e9eef5;} button {background-image:none;background:#252d37;border:1px solid #38424f;border-radius:7px;color:#e9eef5;box-shadow:none;text-shadow:none;} button:hover {background:#30414c;border-color:#527e88;} button.grafito-window-close {background:#38242c;color:#ffbdc2;} button.grafito-window-close:hover {background:#58323b;border-color:#a35f6a;}")
+css.load_from_data(b"""
+window, .background {background:#10151d;color:#e9eef5;font-family:sans-serif;font-size:14px;}
+window.grafito-native {background:#0d111a;}
+.grafito-titlebar {padding:7px 12px;background-image:linear-gradient(to right,#1c2636,#151b29);border:1px solid #303d50;border-radius:13px;}
+.grafito-titlebar label {font-size:14px;font-weight:700;color:#e9f3fc;}
+.grafito-kicker {color:#82dce5;font-size:12px;font-weight:bold;}
+.grafito-muted {color:#a7b5c8;font-size:13px;}
+.grafito-hero {background-image:linear-gradient(to bottom right,#1c3540,#23243a);border:1px solid #3d5269;border-radius:18px;padding:15px;}
+.grafito-hero label {font-size:15px;font-weight:600;}
+.grafito-section {padding:12px;background:#151c29;border:1px solid #303b4c;border-radius:15px;}
+.grafito-tile {padding:9px 12px;}
+.grafito-tile label {font-weight:600;}
+textview text {background:#101722;color:#e9eef5;font-size:16px;font-family:"JetBrains Mono","Noto Color Emoji",monospace;}
+textview {border:1px solid #303b4c;border-radius:10px;}
+label {color:#e9eef5;}
+button {background-image:none;background:#252d37;border:1px solid #38424f;border-radius:9px;color:#e9eef5;box-shadow:none;text-shadow:none;}
+button:hover {background:#30414c;border-color:#527e88;}
+button:focus {border-color:#79d4df;}
+button:disabled {opacity:.48;}
+button.grafito-window-close {background:#38242c;color:#ffbdc2;}
+button.grafito-window-close:hover {background:#58323b;border-color:#a35f6a;}
+entry,searchentry {background:#111824;color:#e9eef5;border:1px solid #354359;border-radius:10px;padding:8px;box-shadow:none;}
+entry:focus,searchentry:focus {border-color:#7bd7e1;}
+scrollbar slider {background:#43536a;border:0;border-radius:7px;min-width:7px;min-height:7px;}
+scrollbar slider:hover {background:#687f9a;}
+scrollbar trough {background:#111722;}
+tooltip {background:#202b3b;color:#f0f6ff;border-radius:8px;border:1px solid #46556b;}
+""")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 def toggle_full(win):
     state=win.get_window().get_state() if win.get_window() else 0
@@ -25,10 +52,11 @@ def toggle_full(win):
 def real_window(title):
     win=Gtk.Window(title=title)
     win.set_default_size(800,500)
+    win.get_style_context().add_class("grafito-native")
     win.set_decorated(False)
     box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10)
     box.set_border_width(16); win.add(box)
-    header=Gtk.Box(spacing=8)
+    header=Gtk.Box(spacing=8);header.get_style_context().add_class("grafito-titlebar")
     name=Gtk.Label(label=title); name.set_xalign(0)
     header.pack_start(name,True,True,0)
     for label,tip,cb in [("−","Minimizar",lambda _:win.iconify()),("[ ]","Maximizar / restaurar",lambda _:toggle_full(win)),("×","Cerrar",lambda _:win.destroy())]:
@@ -37,6 +65,19 @@ def real_window(title):
     box.pack_start(header,False,False,0)
     win.connect("destroy",Gtk.main_quit)
     return win,box
+
+GRAFITO_SOUND_EVENTS={
+    "inicio":"Inicio","menu":"Menú","ventana-abrir":"Abrir ventana","ventana-cerrar":"Cerrar ventana",
+    "escritorio":"Cambiar espacio","aviso":"Notificación","captura":"Captura","critico":"Alerta importante",
+    "volumen":"Volumen","portapapeles":"Portapapeles","juego":"Entrar al juego","juego-salir":"Salir del juego",
+    "proceso":"Proceso cerrado","error":"Error",
+}
+def grafito_preview_command(style,event,root=Path("/etc/ultra")):
+    """A preview is explicit, fixed-path, bounded and never alters system gain."""
+    if style not in ("onix","clasico") or event not in GRAFITO_SOUND_EVENTS:return None
+    asset=root/("sonido-"+("onix-" if style=="onix" else "")+event+".wav")
+    if asset.is_symlink() or not asset.is_file():return None
+    return ["/usr/bin/timeout","-k","1s","2s","/usr/bin/pw-play","--volume=0.15",str(asset)]
 
 def settings():
     import re, threading, queue, math
@@ -415,6 +456,57 @@ def settings():
     add(output,text("Más de 100 % puede distorsionar o producir un volumen peligroso. Actívalo solo si lo necesitas.","gs-warning"))
     mute=add(output,button("Silenciar / restaurar"));mute.set_halign(Gtk.Align.START);mute.set_sensitive(False)
     info=add(output,text("Los ajustes se aplican a la salida de audio real.","gs-muted"))
+    soundscard=card(pages["audio"],"Sonidos del escritorio","Dos acabados de los 14 avisos originales de ULTRA. La preferencia se guarda solo para Grafito.")
+    sound_style_path=config/"grafito-sonidos-estilo";sound_mode_path=config/"grafito-sonidos-modo"
+    sound_style=Gtk.ComboBoxText();sound_mode=Gtk.ComboBoxText()
+    for ident,name in (("onix","Ónix · suave"),("clasico","Clásico · BMO / Neon")):sound_style.append(ident,name)
+    for ident,name in (("heredar","Heredar preferencias de ULTRA"),("basicos","Solo avisos importantes"),("si","Todos los eventos disponibles"),("no","Silencio")):sound_mode.append(ident,name)
+    selected_style=read_small(sound_style_path,32).strip()
+    selected_mode=read_small(sound_mode_path,32).strip()
+    sound_style.set_active_id(selected_style if selected_style in ("onix","clasico") else "onix")
+    sound_mode.set_active_id(selected_mode if selected_mode in ("heredar","basicos","si","no") else "heredar")
+    add(soundscard,text("Acabado","gs-kicker"));add(soundscard,sound_style)
+    add(soundscard,text("Avisos automáticos","gs-kicker"));add(soundscard,sound_mode)
+    sound_status=add(soundscard,text("Prueba a un nivel reducido, sin alterar el volumen maestro.","gs-muted"))
+    def save_sound(w,path,valid):
+        value=w.get_active_id()
+        if value not in valid:return
+        try:atomic(path,value+"\n",".grafito-sound-");sound_status.set_text("Preferencia guardada")
+        except OSError:sound_status.set_text("No se pudo guardar")
+    sound_style.connect("changed",save_sound,sound_style_path,("onix","clasico"))
+    sound_mode.connect("changed",save_sound,sound_mode_path,("heredar","basicos","si","no"))
+    preview_box=Gtk.Box(spacing=8);adaptive_rows.append(preview_box);add(soundscard,preview_box)
+    sound_event=Gtk.ComboBoxText()
+    for key,title in GRAFITO_SOUND_EVENTS.items():sound_event.append(key,title)
+    sound_event.set_active_id("aviso");preview_box.pack_start(sound_event,True,True,0)
+    preview_button=button("Escuchar muestra",klass="gs-primary");preview_box.pack_start(preview_button,False,False,0)
+    preview_state={"child":None,"timer":0}
+    def check_preview():
+        child=preview_state["child"]
+        if child is not None and child.poll() is None:return True
+        preview_state.update(child=None,timer=0)
+        preview_button.set_sensitive(True)
+        sound_status.set_text("Reproducción finalizada" if child is not None and child.returncode==0 else "Salida de audio no disponible")
+        return False
+    def preview_sound(_):
+        if preview_state["child"] is not None:return
+        if not state["available"] or state["actual"]>100:
+            sound_status.set_text("Usa una salida disponible a 100 % o menos para escuchar la muestra.")
+            return
+        args=grafito_preview_command(sound_style.get_active_id(),sound_event.get_active_id())
+        if args is None:sound_status.set_text("Archivo de sonido no disponible en esta imagen.");return
+        try:child=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        except OSError:sound_status.set_text("No se pudo iniciar el reproductor.");return
+        preview_state["child"]=child;preview_button.set_sensitive(False)
+        preview_state["timer"]=GLib.timeout_add(120,check_preview);sound_status.set_text("Reproduciendo muestra · ganancia reducida")
+    def stop_preview(*_):
+        if preview_state["timer"]:GLib.source_remove(preview_state["timer"]);preview_state["timer"]=0
+        child=preview_state["child"];preview_state["child"]=None
+        # timeout owns its player; terminate sends a bounded cancellation.
+        if child is not None and child.poll() is None:
+            try:child.terminate()
+            except OSError:pass
+    preview_button.connect("clicked",preview_sound);win.connect("destroy",stop_preview)
     mixer=card(pages["audio"],"Mezclador de aplicaciones", "Controla un flujo o una salida real; los elementos se actualizan mientras están activos.")
     mix_selector=Gtk.ComboBoxText();add(mixer,mix_selector);mix_selector.set_sensitive(False)
     mix_value=add(mixer,text("Selecciona una aplicación", "gs-mini-value"))
@@ -891,7 +983,7 @@ def emoji_picker():
     win,box=real_window("Grafito / Emoji y simbolos")
     win.set_default_size(690,540)
     label=Gtk.Label(label="Busca, elige y pega con Ctrl+V. El texto conserva su secuencia Unicode.")
-    label.set_line_wrap(True);box.pack_start(label,False,False,0)
+    label.set_line_wrap(True);label.get_style_context().add_class("grafito-hero");box.pack_start(label,False,False,0)
     search=Gtk.SearchEntry();search.set_placeholder_text("Buscar emoji o simbolo")
     box.pack_start(search,False,False,0)
     scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
@@ -966,7 +1058,10 @@ def launcher(overview=False,games=False):
     win,box=real_window("Grafito / "+title)
     win.set_default_size(810,575 if not overview else 420)
     status=Gtk.Label(label="Elige una ventana o espacio. Se ejecuta en tu sesión Grafito.")
-    status.set_xalign(0);box.pack_start(status,False,False,0)
+    status.set_xalign(0);status.set_line_wrap(True)
+    hero=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5);hero.get_style_context().add_class("grafito-hero")
+    kicker=Gtk.Label(label="Ó N I X  /  "+title.upper());kicker.set_xalign(0);kicker.get_style_context().add_class("grafito-kicker")
+    hero.pack_start(kicker,False,False,0);hero.pack_start(status,False,False,0);box.pack_start(hero,False,False,0)
     def request(_,code):
         try:
             with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as s:
@@ -998,14 +1093,15 @@ def launcher(overview=False,games=False):
     listed=[]
     for heading,items in sections:
         section=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7)
-        heading_label=Gtk.Label(label=heading);heading_label.set_xalign(0)
+        section.get_style_context().add_class("grafito-section")
+        heading_label=Gtk.Label(label=heading);heading_label.set_xalign(0);heading_label.get_style_context().add_class("grafito-kicker")
         section.pack_start(heading_label,False,False,0)
         grid=Gtk.FlowBox();grid.set_selection_mode(Gtk.SelectionMode.NONE)
         grid.set_homogeneous(True);grid.set_min_children_per_line(2);grid.set_max_children_per_line(3)
         grid.set_row_spacing(8);grid.set_column_spacing(8)
         by_button={}
         for label,code in items:
-            bt=Gtk.Button();bt.set_size_request(205,54)
+            bt=Gtk.Button();bt.set_size_request(180,60);bt.get_style_context().add_class("grafito-tile")
             content=Gtk.Box(spacing=8)
             icon=launcher_icon(code)
             if icon:content.pack_start(icon,False,False,0)
@@ -1032,9 +1128,10 @@ if len(sys.argv)>1:
 
 win=Gtk.Window(title="GRAFITO • Editor Wayland")
 win.set_default_size(760,450)
+win.get_style_context().add_class("grafito-native")
 win.set_decorated(False)
 box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12);box.set_border_width(20);win.add(box)
-title=Gtk.Label(label="GRAFITO   /   EDITOR NATIVO WAYLAND");title.set_xalign(0);box.pack_start(title,False,False,0)
+title=Gtk.Label(label="GRAFITO   /   EDITOR NATIVO WAYLAND");title.set_xalign(0);title.get_style_context().add_class("grafito-titlebar");box.pack_start(title,False,False,0)
 subtitle=Gtk.Label(label="Aplicación GTK real. Haz clic en el texto y escribe.");subtitle.set_xalign(0);box.pack_start(subtitle,False,False,0)
 scroll=Gtk.ScrolledWindow();box.pack_start(scroll,True,True,0);text=Gtk.TextView();text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR);scroll.add(text);text.get_buffer().set_text("Hola, Eddi.\n\nEste texto pertenece a una aplicación Wayland real.\nNo es una ventana dibujada de muestra.\n\n")
 if os.environ.get("GRAFITO_TEST_INPUT")=="1":

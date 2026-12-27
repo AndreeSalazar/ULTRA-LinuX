@@ -1,0 +1,208 @@
+{
+  "estado": {
+    "archivos_total": 20,
+    "clave": "grafito056-onix-sonidos",
+    "estados": {
+      "pendiente": 7
+    },
+    "grupos": [
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+        "huella": "252f39b8301de528dbecf124add0625b7d9f541ea0a450189190b1a059b3a817",
+        "nodos": null,
+        "usa_grupos": [
+          "origen:src/compositor-rust/kms-lab/src",
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 2
+      },
+      {
+        "archivos": 3,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:scripts",
+        "huella": "a0a61881760b771b95f7cf212a6223b85086a20443bf2b9b0aa4976f1c82d645",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/kms-lab/src",
+        "huella": "bd9717eeb801b76c30a4457fc7e07c78bbe075c943251b00f40c640821dfeb3a",
+        "nodos": null,
+        "usa_grupos": [
+          "referencia:src/compositor-rust/kms-lab/src"
+        ],
+        "usa_grupos_total": 1
+      },
+      {
+        "archivos": 1,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/compositor-rust/wayland-lab",
+        "huella": "59cea62276acb8e4f4cbbc4625de916a678fc165993b6cd3497add7b2acd6134",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/rootfs/bin",
+        "huella": "28001b5fa93f0fc48170ff72c204442b0b603e8d0351a8cfa27024604607d885",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 2,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "origen:src/rootfs/desktop",
+        "huella": "c606ba991fe62d534acd881fdd4a40965ff9ce38fe66b527c0beeb7bd0010d2b",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      },
+      {
+        "archivos": 8,
+        "estado": "pendiente",
+        "evidencia": null,
+        "fecha_marca": null,
+        "grupo": "referencia:src/compositor-rust/kms-lab/src",
+        "huella": "0d42d29d1d496233f8b9dec0d32abbddfa8520e29763dcebdbdec38c5ac840d1",
+        "nodos": null,
+        "usa_grupos": [],
+        "usa_grupos_total": 0
+      }
+    ],
+    "grupos_fuera_del_mapa": [],
+    "grupos_total": 7,
+    "marcas_fuera_del_mapa": 0,
+    "nota": "Mapa lexico; aplicado y verificado son declaraciones con evidencia, no pruebas ejecutadas por SUPER GRAFO.",
+    "origenes": [
+      "scripts/crear_sonidos_onix.py",
+      "scripts/preparar_grafito_056_sonidos.py",
+      "scripts/probar_grafito_sonidos_056.py",
+      "src/compositor-rust/kms-lab/src/native_app.rs",
+      "src/compositor-rust/kms-lab/src/vulkan_bridge/session.rs",
+      "src/compositor-rust/wayland-lab/native-editor.py",
+      "src/rootfs/bin/ultra-archivos",
+      "src/rootfs/bin/ultra-personalizar",
+      "src/rootfs/desktop/archivos-onix.css",
+      "src/rootfs/desktop/grafito-mako.conf"
+    ],
+    "profundidad": 4,
+    "quedan": 0,
+    "recortado": false,
+    "siguiente": null,
+    "sin_enlaces": [
+      "scripts/crear_sonidos_onix.py",
+      "scripts/preparar_grafito_056_sonidos.py",
+      "scripts/probar_grafito_sonidos_056.py",
+      "src/compositor-rust/wayland-lab/native-editor.py",
+      "src/rootfs/bin/ultra-archivos",
+      "src/rootfs/bin/ultra-personalizar",
+      "src/rootfs/desktop/archivos-onix.css",
+      "src/rootfs/desktop/grafito-mako.conf"
+    ],
+    "total": 7
+  },
+  "grupos": [
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "consumidor:src/compositor-rust/kms-lab/src",
+      "huella": "252f39b8301de528dbecf124add0625b7d9f541ea0a450189190b1a059b3a817",
+      "nodos": null,
+      "usa_grupos": [
+        "origen:src/compositor-rust/kms-lab/src",
+        "referencia:src/compositor-rust/kms-lab/src"
+      ],
+      "usa_grupos_total": 2
+    },
+    {
+      "archivos": 3,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:scripts",
+      "huella": "a0a61881760b771b95f7cf212a6223b85086a20443bf2b9b0aa4976f1c82d645",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/compositor-rust/kms-lab/src",
+      "huella": "bd9717eeb801b76c30a4457fc7e07c78bbe075c943251b00f40c640821dfeb3a",
+      "nodos": null,
+      "usa_grupos": [
+        "referencia:src/compositor-rust/kms-lab/src"
+      ],
+      "usa_grupos_total": 1
+    },
+    {
+      "archivos": 1,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/compositor-rust/wayland-lab",
+      "huella": "59cea62276acb8e4f4cbbc4625de916a678fc165993b6cd3497add7b2acd6134",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/rootfs/bin",
+      "huella": "28001b5fa93f0fc48170ff72c204442b0b603e8d0351a8cfa27024604607d885",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 2,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "origen:src/rootfs/desktop",
+      "huella": "c606ba991fe62d534acd881fdd4a40965ff9ce38fe66b527c0beeb7bd0010d2b",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    },
+    {
+      "archivos": 8,
+      "estado": "pendiente",
+      "evidencia": null,
+      "fecha_marca": null,
+      "grupo": "referencia:src/compositor-rust/kms-lab/src",
+      "huella": "0d42d29d1d496233f8b9dec0d32abbddfa8520e29763dcebdbdec38c5ac840d1",
+      "nodos": null,
+      "usa_grupos": [],
+      "usa_grupos_total": 0
+    }
+  ]
+}

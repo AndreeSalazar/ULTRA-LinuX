@@ -82,11 +82,16 @@ impl Drop for HistoryWatcher {
 }
 
 /// Only the explicitly allowed applications, no shell interpolation or execution of arbitrary paths.
-pub struct AppSet{children:Vec<App>,settings:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,notifications:Option<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub enum DesktopSound{Ready,Captured,Workspace,Menu}
+impl DesktopSound{
+    fn event(self)->&'static str{match self{Self::Ready=>"inicio",Self::Captured=>"captura",Self::Workspace=>"escritorio",Self::Menu=>"menu"}}
+}
+pub struct AppSet{sound:Option<App>,sound_enabled:bool,children:Vec<App>,settings:Option<App>,audio:Vec<App>,history:Option<HistoryWatcher>,notifications:Option<App>,mode:String,modes:String,accelerated:bool,actions:Option<UnixDatagram>,ipc_extra:Cell<u32>,
     #[cfg(feature="xwayland")] steam:Option<App>,
 }
 fn notification_start()->Option<App>{
-    let config="/etc/ultra/mako.conf";
+    let config=if Path::new("/etc/ultra/grafito-mako.conf").is_file(){"/etc/ultra/grafito-mako.conf"}else{"/etc/ultra/mako.conf"};
     if !Path::new("/usr/bin/mako").is_file()||!Path::new(config).is_file()||std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none(){eprintln!("GRAFITO_NOTIFICATIONS_UNAVAILABLE");return None;}
     match owned_spawn(Command::new("/usr/bin/mako").arg("--config").arg(config).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())){
         Ok(a)=>{println!("GRAFITO_NOTIFICATIONS_STARTED scope=session");Some(a)},Err(e)=>{eprintln!("GRAFITO_NOTIFICATIONS_START_FAIL {e}");None}
@@ -180,9 +185,23 @@ impl AppSet{
             let root=PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("runtime missing")?);
             match UnixDatagram::bind(root.join("grafito-actions")).and_then(|s|{s.set_nonblocking(true)?;Ok(s)}){Ok(s)=>Some(s),Err(e)=>{eprintln!("GRAFITO_LAUNCHER_IPC_UNAVAILABLE {e}");None}}
         }else{None};
-        Ok(Self{children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,history,notifications,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
+        Ok(Self{sound:None,sound_enabled:persistent,children:if persistent{vec![]}else{vec![launch()?]},settings:None,audio,history,notifications,mode,modes,accelerated,actions,ipc_extra:Cell::new(0),
             #[cfg(feature="xwayland")] steam:None,
         })
+    }
+    /// Explicit events only. Never queue, wait, restart audio, or change volume.
+    pub fn sound(&mut self,event:DesktopSound){
+        if !self.sound_enabled{return;}
+        if self.sound.as_mut().is_some_and(|child|!child.finished()){return;}
+        self.sound=None;
+        let helper="/usr/local/bin/ultra-personalizar";
+        if !Path::new(helper).is_file(){return;}
+        match owned_spawn(Command::new(helper).args(["sonar",event.event()])
+            .env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())){
+            Ok(child)=>self.sound=Some(child),
+            Err(e)=>eprintln!("GRAFITO_SOUND_UNAVAILABLE {e}"),
+        }
     }
     pub fn requests(&self)->(u16,Option<u8>){
         let mut flags=0;let mut workspace=None;
@@ -262,7 +281,7 @@ impl AppSet{
                 }else if kind=="browser"&&self.accelerated {browser()}
                 else if kind=="browser" {launch_kind("browser-unavailable",&self.mode,&self.modes)}
                 else{launch_kind(kind,&self.mode,&self.modes)};
-                match result{Ok(a)=>self.children.push(a),Err(e)=>eprintln!("GRAFITO_APP_LAUNCH_FAIL {kind}: {e}")}
+                match result{Ok(a)=>{self.children.push(a);if matches!(kind,"launcher"|"overview"|"games"|"emoji"){self.sound(DesktopSound::Menu);}},Err(e)=>eprintln!("GRAFITO_APP_LAUNCH_FAIL {kind}: {e}")}
             }
         }
         for (bit,args) in [(512,&["maestro","subir"][..]),(1024,&["maestro","bajar"][..]),(2048,&["maestro","silencio"][..])]{
@@ -282,6 +301,13 @@ impl AppSet{
 #[cfg(test)]
 mod shortcut_tests{
     use super::*;
+    #[test]
+    fn desktop_sounds_only_use_known_events(){
+        assert_eq!(DesktopSound::Ready.event(),"inicio");
+        assert_eq!(DesktopSound::Captured.event(),"captura");
+        assert_eq!(DesktopSound::Workspace.event(),"escritorio");
+        assert_eq!(DesktopSound::Menu.event(),"menu");
+    }
     #[test]
     fn extended_app_dispatch_is_fixed_and_uses_real_wrappers(){
         assert_eq!(extended_command(0x51),Some(("/usr/local/bin/ultra-juegos",&["gog"][..])));

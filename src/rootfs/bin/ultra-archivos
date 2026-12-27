@@ -135,7 +135,12 @@ def main():
             super().__init__(title='ULTRA Archivos');self.set_default_size(1050,650);self.set_position(Gtk.WindowPosition.CENTER)
             self.get_style_context().add_class('ultra-files');self.pages=[];self.busy=False;self.local_clip=None;self.query_timer=0;self.updating=False;self.dead=False
             self.connect('delete-event',self.closing);self.connect('destroy',self.destroyed);self.connect('key-press-event',self.key)
-            provider=Gtk.CssProvider();provider.load_from_path('/etc/ultra/archivos.css')
+            provider=Gtk.CssProvider()
+            theme='/etc/ultra/archivos-onix.css'
+            if os.environ.get('WAYLAND_DISPLAY')=='grafito-live' and os.path.isfile(theme):
+                try:provider.load_from_path(theme)
+                except GLib.Error:provider.load_from_path('/etc/ultra/archivos.css')
+            else:provider.load_from_path('/etc/ultra/archivos.css')
             Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_USER+1)
             head=Gtk.HeaderBar();head.set_title('ULTRA Archivos');head.set_subtitle('Motor Rust · Grafito');head.set_show_close_button(True);self.set_titlebar(head)
             root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.add(root)

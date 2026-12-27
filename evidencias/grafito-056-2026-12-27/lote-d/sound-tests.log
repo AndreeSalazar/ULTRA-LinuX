@@ -1,0 +1,18 @@
+test_all_14_assets_exact_and_bounded (__main__.SoundTests.test_all_14_assets_exact_and_bounded) ... ok
+test_all_and_game (__main__.SoundTests.test_all_and_game) ... ok
+test_bad_preference_rejected (__main__.SoundTests.test_bad_preference_rejected) ... ok
+test_bounded_player_and_close (__main__.SoundTests.test_bounded_player_and_close) ... ok
+test_busy_and_recent_drop (__main__.SoundTests.test_busy_and_recent_drop) ... ok
+test_classic_grafito_selection (__main__.SoundTests.test_classic_grafito_selection) ... ok
+test_classic_hyprland_untouched (__main__.SoundTests.test_classic_hyprland_untouched) ... ok
+test_grafito_onix_default (__main__.SoundTests.test_grafito_onix_default) ... ok
+test_mute_and_basic (__main__.SoundTests.test_mute_and_basic) ... ok
+test_onix_missing_falls_back (__main__.SoundTests.test_onix_missing_falls_back) ... ok
+test_preview_only_fixed_bounded_commands (__main__.SoundTests.test_preview_only_fixed_bounded_commands) ... ok
+test_timeout_releases_lock (__main__.SoundTests.test_timeout_releases_lock) ... ok
+test_unknown_event_rejected (__main__.SoundTests.test_unknown_event_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.232s
+
+OK

@@ -1,0 +1,273 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded fastrand v2.5.0
+  Downloaded libloading v0.8.9
+  Downloaded drm v0.14.1
+  Downloaded drm-fourcc v2.2.0
+  Downloaded cursor-icon v1.2.0
+  Downloaded equivalent v1.0.3
+  Downloaded gbm-sys v0.4.0
+  Downloaded drm-sys v0.8.1
+  Downloaded cfg_aliases v0.2.2
+  Downloaded generic-array v0.14.7
+  Downloaded drm-ffi v0.9.1
+  Downloaded block-buffer v0.10.4
+  Downloaded spirv v0.3.0+sdk-1.3.268.0
+  Downloaded termcolor v1.4.1
+  Downloaded sha2 v0.10.9
+  Downloaded tempfile v3.27.0
+  Downloaded tracing-attributes v0.1.32
+  Downloaded bytemuck v1.25.2
+  Downloaded errno v0.3.15
+  Downloaded memmap2 v0.9.12
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded cgmath v0.18.0
+  Downloaded num-traits v0.2.19
+  Downloaded downcast-rs v1.2.1
+  Downloaded approx v0.4.0
+  Downloaded proc-macro2 v1.0.107
+  Downloaded atomic_float v1.1.0
+  Downloaded multiversion_no_op v1.0.0
+  Downloaded rustc-hash v1.1.0
+  Downloaded cpufeatures v0.2.17
+  Downloaded gethostname v1.1.0
+  Downloaded profiling-procmacros v1.0.18
+  Downloaded autocfg v1.5.2
+  Downloaded cfg-if v1.0.5
+  Downloaded scopeguard v1.2.0
+  Downloaded bit-set v0.8.0
+  Downloaded heck v0.5.0
+  Downloaded crypto-common v0.1.7
+  Downloaded appendlist v1.4.0
+  Downloaded pixman v0.2.1
+  Downloaded thiserror-impl v1.0.69
+  Downloaded quote v1.0.47
+  Downloaded gbm v0.18.0
+  Downloaded hexf-parse v0.2.1
+  Downloaded pixman-sys v0.1.0
+  Downloaded profiling v1.0.18
+  Downloaded strum v0.26.3
+  Downloaded rand_chacha v0.9.0
+  Downloaded rand_core v0.9.5
+  Downloaded pkg-config v0.3.34
+  Downloaded thiserror-impl v2.0.24
+  Downloaded foldhash v0.1.5
+  Downloaded khronos-egl v6.0.0
+  Downloaded thiserror v2.0.24
+  Downloaded bit-vec v0.8.0
+  Downloaded indexmap v2.15.0
+  Downloaded once_cell v1.21.4
+  Downloaded paste v1.0.15
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded rustversion v1.0.23
+  Downloaded shlex v2.0.1
+  Downloaded strum_macros v0.26.4
+  Downloaded thiserror v1.0.69
+  Downloaded tracing-core v0.1.37
+  Downloaded arrayvec v0.7.9
+  Downloaded codespan-reporting v0.11.1
+  Downloaded core_detect v1.0.0
+  Downloaded simdutf8 v0.1.5
+  Downloaded log v0.4.35
+  Downloaded smallvec v1.16.7
+  Downloaded digest v0.10.7
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded bitflags v2.13.2
+  Downloaded allocator-api2 v0.2.22
+  Downloaded polling v3.12.0
+  Downloaded cc v1.16.0
+  Downloaded getrandom v0.3.4
+  Downloaded getrandom v0.4.4
+  Downloaded pin-project-lite v0.2.19
+  Downloaded calloop v0.14.5
+  Downloaded tracing v0.1.45
+  Downloaded memchr v2.8.4
+  Downloaded rand v0.9.5
+  Downloaded hashbrown v0.15.5
+  Downloaded fontdue v0.9.3
+  Downloaded hashbrown v0.17.2
+  Downloaded glow v0.16.0
+  Downloaded quick-xml v0.41.0
+  Downloaded syn v2.0.119
+  Downloaded rustix v1.1.7
+  Downloaded syn v3.0.10
+  Downloaded rustix v0.38.44
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded encoding_rs v0.8.44
+  Downloaded naga v24.0.0
+  Downloaded smithay v0.7.0
+  Downloaded libc v0.2.192
+  Downloaded unicode-xid v0.2.6
+  Downloaded version_check v0.9.5
+  Downloaded wayland-protocols-misc v0.3.12
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded unicode-ident v1.0.27
+  Downloaded unicode-width v0.1.14
+  Downloaded wayland-scanner v0.31.11
+  Downloaded wayland-server v0.31.14
+  Downloaded typenum v1.20.1
+  Downloaded zerocopy v0.8.66
+  Downloaded wayland-protocols v0.32.13
+  Downloaded wayland-backend v0.3.17
+  Downloaded xkeysym v0.2.1
+  Downloaded wayland-protocols-wlr v0.3.12
+  Downloaded wayland-sys v0.31.11
+  Downloaded x11rb v0.13.2
+  Downloaded xkbcommon v0.8.0
+  Downloaded x11rb-protocol v0.13.2
+  Downloaded linux-raw-sys v0.9.4
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded ttf-parser v0.21.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling rustix v1.1.7
+   Compiling bitflags v2.13.2
+   Compiling linux-raw-sys v0.12.1
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.5
+   Compiling rustversion v1.0.23
+   Compiling find-msvc-tools v0.1.18
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling shlex v2.0.1
+   Compiling pkg-config v0.3.34
+   Compiling wayland-sys v0.31.11
+   Compiling cc v1.16.0
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling wayland-backend v0.3.17
+   Compiling memchr v2.8.4
+   Compiling equivalent v1.0.3
+   Compiling quick-xml v0.41.0
+   Compiling typenum v1.20.1
+   Compiling zerocopy v0.8.66
+   Compiling autocfg v1.5.2
+   Compiling smallvec v1.16.7
+   Compiling drm-fourcc v2.2.0
+   Compiling log v0.4.35
+   Compiling downcast-rs v1.2.1
+   Compiling thiserror v2.0.24
+   Compiling getrandom v0.3.4
+   Compiling num-traits v0.2.19
+   Compiling wayland-scanner v0.31.11
+   Compiling thiserror-impl v2.0.24
+   Compiling hashbrown v0.17.2
+   Compiling indexmap v2.15.0
+   Compiling wayland-server v0.31.14
+   Compiling thiserror v1.0.69
+   Compiling drm-sys v0.8.1
+   Compiling paste v1.0.15
+   Compiling pixman-sys v0.1.0
+   Compiling getrandom v0.4.4
+   Compiling heck v0.5.0
+   Compiling cfg_aliases v0.2.2
+   Compiling strum_macros v0.26.4
+   Compiling naga v24.0.0
+   Compiling wayland-protocols v0.32.13
+   Compiling rand_core v0.9.5
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling tracing-attributes v0.1.32
+   Compiling thiserror-impl v1.0.69
+   Compiling encoding_rs v0.8.44
+   Compiling bit-vec v0.8.0
+   Compiling cgmath v0.18.0
+   Compiling termcolor v1.4.1
+   Compiling pin-project-lite v0.2.19
+   Compiling tracing-core v0.1.37
+   Compiling ppv-lite86 v0.2.21
+   Compiling unicode-width v0.1.14
+   Compiling rustix v0.38.44
+   Compiling linux-raw-sys v0.9.4
+   Compiling rand_chacha v0.9.0
+   Compiling tracing v0.1.45
+   Compiling codespan-reporting v0.11.1
+   Compiling bit-set v0.8.0
+   Compiling spirv v0.3.0+sdk-1.3.268.0
+   Compiling strum v0.26.3
+   Compiling digest v0.10.7
+   Compiling approx v0.4.0
+   Compiling polling v3.12.0
+   Compiling gethostname v1.1.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling profiling-procmacros v1.0.18
+   Compiling memmap2 v0.9.12
+   Compiling unicode-xid v0.2.6
+   Compiling cpufeatures v0.2.17
+   Compiling linux-raw-sys v0.4.15
+   Compiling x11rb-protocol v0.13.2
+   Compiling once_cell v1.21.4
+   Compiling simdutf8 v0.1.5
+   Compiling xkeysym v0.2.1
+   Compiling smithay v0.7.0
+   Compiling multiversion_no_op v1.0.0
+   Compiling rustc-hash v1.1.0
+   Compiling hexf-parse v0.2.1
+   Compiling fastrand v2.5.0
+   Compiling arrayvec v0.7.9
+   Compiling gbm-sys v0.4.0
+   Compiling scopeguard v1.2.0
+   Compiling core_detect v1.0.0
+   Compiling xkbcommon v0.8.0
+   Compiling tempfile v3.27.0
+   Compiling bytemuck v1.25.2
+   Compiling wayland-protocols-wlr v0.3.12
+   Compiling wayland-protocols-misc v0.3.12
+   Compiling sha2 v0.10.9
+   Compiling profiling v1.0.18
+   Compiling pixman v0.2.1
+   Compiling calloop v0.14.5
+   Compiling x11rb v0.13.2
+   Compiling drm-ffi v0.9.1
+   Compiling rand v0.9.5
+   Compiling errno v0.3.15
+   Compiling libloading v0.8.9
+   Compiling atomic_float v1.1.0
+   Compiling ash v0.38.0+1.3.281
+   Compiling cursor-icon v1.2.0
+   Compiling appendlist v1.4.0
+   Compiling foldhash v0.1.5
+   Compiling allocator-api2 v0.2.22
+   Compiling khronos-egl v6.0.0
+   Compiling hashbrown v0.15.5
+   Compiling drm v0.14.1
+   Compiling grafito-kms-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/grafito056d/kms-lab)
+   Compiling ttf-parser v0.21.1
+   Compiling ultra-compositor-core v0.1.0 (/workspace/scratch/5d7a9f2ad346/grafito056d)
+   Compiling gbm v0.18.0
+   Compiling fontdue v0.9.3
+   Compiling glow v0.16.0
+   Compiling grafito-wayland-lab v0.1.0 (/workspace/scratch/5d7a9f2ad346/grafito056d/wayland-lab)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> /workspace/scratch/5d7a9f2ad346/grafito056d/wayland-lab/src/capture_clipboard.rs:33:20
+   |
+33 |         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |                    ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+33 -         if WRITERS.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+33 +         if WRITERS.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_WRITERS).then_some(n+1)).is_err(){
+   |
+
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+warning: associated function `new` is never used
+  --> src/capture.rs:48:12
+   |
+47 | impl Capture {
+   | ------------ associated function in this implementation
+48 |     pub fn new(
+   |            ^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `grafito-kms-lab` (bin "grafito-kms-lab" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.60s
+     Running unittests src/main.rs (target056d/debug/build/grafito-kms-lab/77fd9ea887899e1d/out/grafito_kms_lab-77fd9ea887899e1d)
+
+running 1 test
+test native_app::shortcut_tests::desktop_sounds_only_use_known_events ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 80 filtered out; finished in 0.00s

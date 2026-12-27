@@ -281,6 +281,7 @@ pub fn test(
         let mut last_report=std::time::Instant::now();
         crate::telemetry::startup_mark("apps_and_buffers_ready");
         let mut waiting_for_flip = false;
+        let mut sound_started=false;
         let mut pending_surface = false;
         let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
         let mut native_generations = 0u64;
@@ -305,6 +306,10 @@ pub fn test(
                 if let Some(s) = server.as_mut() {
                     if waiting_for_flip {
                         s.presented()?;
+                        if persistent&&!sound_started{
+                            sound_started=true;
+                            if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Ready);}
+                        }
                         waiting_for_flip = false;
                         saw_surface |= pending_surface;
                         if pending_dma>0{
@@ -346,6 +351,7 @@ pub fn test(
                     if input.shell.active != s.workspace() {
                         // Physical workspace short-cut and chrome agree; input has priority for this event.
                         s.switch(input.shell.active);
+                        if persistent&&!s.fullscreen(){if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Workspace);}}
                     }
                     if persistent {
                         let now=std::time::Instant::now();
@@ -370,7 +376,10 @@ pub fn test(
                 }
                 if let Some(apps)=apps.as_mut(){
                     let (flags,workspace)=apps.requests();
-                    if let Some(n)=workspace{input.shell.active=n;if let Some(s)=server.as_mut(){s.switch(n);}scene_dirty=true;}
+                    if let Some(n)=workspace{input.shell.active=n;if let Some(s)=server.as_mut(){
+                        let changed=s.workspace()!=n;s.switch(n);
+                        if persistent&&changed&&!s.fullscreen(){apps.sound(crate::native_app::DesktopSound::Workspace);}
+                    }scene_dirty=true;}
                     let mut flags=std::mem::take(&mut input.launches)|flags;
                     if persistent&&flags&8!=0{
                         if let Some(s)=server.as_mut(){if s.activate_dock_app(6){
@@ -547,7 +556,10 @@ pub fn test(
                 }
                 if let Some(cap)=capture.as_mut(){
                     screenshot_copies=screenshot_copies.saturating_add(1);screenshot_bytes=screenshot_bytes.saturating_add(cap.bytes_readback());
-                    if cap.saved{screenshot_files=screenshot_files.saturating_add(1);}
+                    if cap.saved{
+                        screenshot_files=screenshot_files.saturating_add(1);
+                        if persistent{if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Captured);}}
+                    }
                     if let (Some(file),Some(s))=(cap.clipboard_file.take(),server.as_mut()){
                         if let Err(e)=s.screenshot_to_clipboard(file){eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_FAILED {e}");}
                     }
