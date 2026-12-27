@@ -42,9 +42,14 @@ def main():
         experimental.write_text(launcher_source.replace('/usr/local/libexec/grafito-experimental', str(bundle)))
         experimental.chmod(0o755)
         subprocess.run(['bash', '-n', str(experimental)], check=True)
+        identity_layout = 'leer_hyprland()' in source
+        pkgdb = root / 'pkgdb'; pkgdb.mkdir()
+        pkg = pkgdb / 'hyprland-0.57.0-3'; pkg.mkdir()
+        desc = pkg / 'desc'
+        desc.write_text('%NAME%\nhyprland\n\n%VERSION%\n0.57.0-3\n')
         menu = root / 'menu'
         menu.write_text(source.replace('/usr/local/libexec/ultra-sesion', str(backend)).replace('/usr/local/libexec/ultra-grafito-sesion',str(grafito))
-                       .replace('/run/ultra-escritorio', tmp)
+                       .replace('/run/ultra-escritorio', tmp).replace('/var/lib/pacman/local', str(pkgdb))
                         .replace('/usr/bin/nvidia-smi', str(smi)).replace('/usr/local/libexec/grafito/version',str(version))
                        .replace('/usr/local/libexec/grafito-experimental/version',str(experimental_version))
                        .replace('/usr/local/libexec/ultra-grafito-experimental',str(experimental)))
@@ -91,7 +96,16 @@ def main():
                 assert process.wait(timeout=5) == 0
                 drain(master, data)
                 assert reminder in data, data
-                assert b'1 Grafito Estable | 9 Experimental | 2 Hyprland rescate' in data, data
+                if identity_layout:
+                    assert b'GRAFITO' in data and b'HYPRLAND - Onix' in data, data
+                    assert b'1 Estable 0.50 | 9 Experimental' in data, data
+                    assert b'Paquete ' in data and b'2 Diario | 8 Rescate' in data, data
+                    if desc.exists():
+                        assert b'Hyprland NVIDIA [0.57.0-3]' in data, data
+                    else:
+                        assert b'Hyprland NVIDIA [desconocida]' in data, data
+                else:
+                    assert b'1 Grafito Estable | 9 Experimental | 2 Hyprland rescate' in data, data
                 for marker in expected:
                     assert marker in data + (root / 'calls').read_bytes(), (marker, data)
                 for marker in unexpected:
@@ -157,6 +171,10 @@ def main():
         exercise([(b'9', b'Al cerrar'), (b'\r', b'no instalado. Usa la opcion 1'),
                   (b'x', b'Al cerrar')], [b'Grafito Experimental [no instalado]'], [b'BACKEND:experimental', b'BACKEND:grafito'])
         experimental_version.write_text('0.51\n')
+        if identity_layout:
+            desc.unlink()
+            exercise([], [b'Paquete desconocida', b'Grafito Estable [0.50]'])
+            print('ULTRA_HYPRLAND_IDENTITY_PTY_PASS independent_versions=true')
         # Direct launcher rejects non-PTY invocation and arbitrary arguments.
         direct = subprocess.run(['bash', str(experimental)], stdin=subprocess.DEVNULL, capture_output=True)
         assert direct.returncode == 2

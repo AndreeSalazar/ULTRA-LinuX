@@ -19,6 +19,28 @@ leer_version() {
         printf 'desconocida'
     fi
 }
+# Installed package identity, not the Grafito version or a marketing label.
+leer_hyprland() {
+    local f name='' release='' line='' key='' count=0
+    for f in /var/lib/pacman/local/hyprland-[0-9]*/desc; do
+        [[ -f $f && ! -L $f ]] || continue
+        name='' release='' key=''
+        while IFS= read -r line; do
+            case "$line" in
+                %NAME%|%VERSION%) key=$line ;;
+                *) case "$key" in
+                       %NAME%) name=$line ;;
+                       %VERSION%) release=$line ;;
+                   esac; key='' ;;
+            esac
+        done < "$f"
+        [[ $name == hyprland && $release =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+(\.[0-9]+)?)?$ ]] || continue
+        count=$((count+1))
+        valid=$release
+    done
+    if (( count == 1 )); then printf '%s' "$valid"; else printf 'desconocida'; fi
+}
+hyprland_version=$(leer_hyprland)
 version=$(leer_version /usr/local/libexec/grafito/version)
 experimental_version=$(leer_version /usr/local/libexec/grafito-experimental/version)
 experimental_launcher=/usr/local/libexec/ultra-grafito-experimental
@@ -29,11 +51,11 @@ if [[ $experimental_version != desconocida && -x $experimental_launcher && ! -L 
 else
     experimental_label='Grafito Experimental [no instalado]'
 fi
-options=("Grafito Estable [$version]" 'Hyprland NVIDIA (rescate y juegos)' 'Cage software (recuperacion)'
+options=("Grafito Estable [$version]" "Hyprland NVIDIA [$hyprland_version] - diario y juegos" 'Cage software (recuperacion)'
          'Ver ultimo diagnostico' 'Ver estado NVIDIA' 'Volver a la consola'
-         'Revisar y reparar /juegos (Steam y GOG)' 'Hyprland automatico (rescate)' "$experimental_label")
-descriptions=('Escritorio principal: Vulkan nativo, apps Wayland/X11'
-              'Alternativa de rescate con NVIDIA'
+         'Revisar y reparar /juegos (Steam y GOG)' "Hyprland automatico [$hyprland_version] - rescate" "$experimental_label")
+descriptions=('Canal Grafito estable: Vulkan, apps Wayland/X11'
+              'Escritorio diario Hyprland / NVIDIA, independiente de Grafito'
               'Terminal grafica de emergencia'
               'Ultimo informe de la sesion y de la GPU'
               'Tarjeta, driver, temperatura y memoria'
@@ -80,10 +102,15 @@ guardar_fallo_grafito() {
 }
 while :; do
     printf '\033[H\033[2J%sULTRA  //  CENTRO DE ESCRITORIO%s\n' "$cyan" "$reset"
-    printf '%sEstable %s   |   Kernel %s%s\n' "$dim" "$version" "$kernel" "$reset"
+    printf '%sKernel ULTRA: %s%s\n' "$dim" "$kernel" "$reset"
     printf '%s  E  /  Selecciona tu modo de trabajo%s\n' "$violet" "$reset"
-    printf '  1 Grafito Estable | 9 Experimental | 2 Hyprland rescate\n\n'
-    printf '%s SESIONES%s\n' "$violet" "$reset"
+    printf '%s    /\        GRAFITO%s\n' "$cyan" "$reset"
+    printf '%s   /<>\%s       1 Estable %s | 9 Experimental %s\n' "$cyan" "$reset" "$version" "$experimental_version"
+    printf '%s   \<>/%s       Vulkan / Wayland\n' "$cyan" "$reset"
+    printf '%s    \/%s\n' "$cyan" "$reset"
+    printf '%s    [H]       HYPRLAND - Onix r1%s\n' "$violet" "$reset"
+    printf '              Paquete %s | 2 Diario | 8 Rescate\n\n' "$hyprland_version"
+    printf '%s ESCRITORIOS%s\n' "$violet" "$reset"
     for i in "${!options[@]}"; do
         case "$i" in
             3) printf '\n%s SISTEMA Y RECUPERACION%s\n' "$violet" "$reset";;
@@ -148,7 +175,7 @@ while :; do
             ;;
         1|2|7)
             modes=(auto nvidia software)
-            printf 'Abriendo escritorio...\n'
+            if (( selected == 2 )); then printf 'Abriendo Cage software...\n'; else printf 'Abriendo Hyprland %s...\n' "$hyprland_version"; fi
             if (( selected == 7 )); then
                 /usr/bin/bash /usr/local/libexec/ultra-sesion auto --hyprland > /run/ultra-escritorio/lanzador.log 2>&1
             elif (( selected == 1 )); then

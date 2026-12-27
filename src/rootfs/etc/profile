@@ -23,11 +23,43 @@ printf '%s+------------------------------------------------------+%s\n' "$ultra_
 printf '%sBusyBox | PID 1 propio en C | Kernel %s%s\n\n' "$ultra_dim" "$(uname -r)" "$ultra_reset"
 if [ -x /arch/usr/bin/bash ] && [ -r /arch/usr/local/libexec/ultra-menu ] && [ -x /bin/e ]; then
     printf '%s  [ E ]  Escribe E (o e) y pulsa Enter%s\n' "$ultra_cyan" "$ultra_reset"
-    printf '         Abre el centro de escritorio:\n'
-    printf '         1. Grafito Vulkan / Wayland (principal)\n'
-    printf '         2. Hyprland NVIDIA (rescate y juegos)\n'
+    # BusyBox only reads metadata; it does not start a compositor.
+    ultra_grafito_version() {
+        v=''
+        if [ -f "$1" ] && [ ! -L "$1" ]; then IFS= read -r v < "$1" || :; fi
+        if printf '%s\n' "$v" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            printf '%s' "$v"
+        else printf 'desconocida'; fi
+    }
+    ultra_hyprland_version() {
+        count=0
+        for f in /arch/var/lib/pacman/local/hyprland-[0-9]*/desc; do
+            [ -f "$f" ] && [ ! -L "$f" ] || continue
+            name= release= key=
+            while IFS= read -r line; do
+                case "$line" in
+                    %NAME%|%VERSION%) key=$line ;;
+                    *) case "$key" in %NAME%) name=$line;; %VERSION%) release=$line;; esac; key= ;;
+                esac
+            done < "$f"
+            [ "$name" = hyprland ] || continue
+            printf '%s\n' "$release" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+(\.[0-9]+)?)?$' || continue
+            count=$((count+1)); valid=$release
+        done
+        if [ "$count" -eq 1 ]; then printf '%s' "$valid"; else printf 'desconocida'; fi
+    }
+    grafito_stable=$(ultra_grafito_version /arch/usr/local/libexec/grafito/version)
+    grafito_exp=$(ultra_grafito_version /arch/usr/local/libexec/grafito-experimental/version)
+    hyprland_pkg=$(ultra_hyprland_version)
+    printf '%s    /\        GRAFITO%s\n' "$ultra_cyan" "$ultra_reset"
+    printf '%s   /<>\%s       1 Estable %s | 9 Experimental %s\n' "$ultra_cyan" "$ultra_reset" "$grafito_stable" "$grafito_exp"
+    printf '%s   \<>/%s       Vulkan / Wayland\n' "$ultra_cyan" "$ultra_reset"
+    printf '%s    \/%s\n' "$ultra_cyan" "$ultra_reset"
+    printf '%s    [H]       HYPRLAND - Onix r1%s\n' "$ultra_violet" "$ultra_reset"
+    printf '              Paquete %s | 2 Diario | 8 Rescate\n' "$hyprland_pkg"
     printf '         3. Cage software (emergencia)\n'
-    printf '         8. Hyprland automatico (rescate)\n'
+    unset grafito_stable grafito_exp hyprland_pkg
+    unset -f ultra_grafito_version ultra_hyprland_version
 else
     printf '%s  ESCRITORIO NO DISPONIBLE%s\n' "$ultra_violet" "$ultra_reset"
     printf '  La consola BusyBox sigue disponible para recuperacion.\n'
