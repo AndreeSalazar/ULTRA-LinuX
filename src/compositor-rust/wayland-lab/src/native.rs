@@ -453,8 +453,8 @@ impl NativeSession {
         }
         None
     }
-    pub fn dock_status(&self)->[ultra_compositor_core::dock::DockStatus;7]{
-        let mut statuses=[ultra_compositor_core::dock::DockStatus::default();7];
+    pub fn dock_status(&self)->[ultra_compositor_core::dock::DockStatus;ultra_compositor_core::dock::SLOTS]{
+        let mut statuses=[ultra_compositor_core::dock::DockStatus::default();ultra_compositor_core::dock::SLOTS];
         for w in &self.state.windows{
             let Some(index)=Self::dock_identity(&w.window)else{continue;};
             let Some((_,minimized,_))=self.state.policy.dock_window(w.id)else{continue;};

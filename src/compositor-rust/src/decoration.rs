@@ -14,9 +14,11 @@ impl Frame{
         let b=2;let h=36;
         let titlebar=Rect::new(outer.x()+b,outer.y()+b,outer.width()-2*b,h).ok()?;
         let body=Rect::new(outer.x()+b,outer.y()+b+h,outer.width()-2*b,outer.height()-h-2*b).ok()?;
-        let end=titlebar.x()+titlebar.width();
+        let x=titlebar.x()+4;
         let y=titlebar.y()+3;
-        let buttons=[Rect::new(end-105,y,32,30).ok()?,Rect::new(end-70,y,32,30).ok()?,Rect::new(end-35,y,32,30).ok()?];
+        // Logical order stays minimize, maximize, close. The rendered lights
+        // and the pointer dispatcher both use these same physical rectangles.
+        let buttons=[Rect::new(x+28,y,26,30).ok()?,Rect::new(x+56,y,26,30).ok()?,Rect::new(x,y,26,30).ok()?];
         Some(Self{outer,titlebar,body,buttons,border:b})
     }
     pub fn hit(self,x:i32,y:i32)->Option<Hit>{
@@ -48,7 +50,11 @@ mod tests{
         for (i,hit) in [Hit::Minimize,Hit::Maximize,Hit::Close].into_iter().enumerate(){
             let b=frame.buttons[i];assert_eq!(frame.hit((b.x()+16) as i32,(b.y()+15) as i32),Some(hit));
         }
-        assert_eq!(frame.hit(35,50),Some(Hit::Move));assert_eq!(frame.hit(35,100),None);
+        assert_eq!(frame.hit(35,50),Some(Hit::Close));
+        assert_eq!(frame.hit(135,50),Some(Hit::Move));
+        let small=Frame::new(Rect::new(0,0,128,75).unwrap()).unwrap();
+        for b in small.buttons{assert!(small.titlebar.contains(b));}
+        assert_eq!(small.hit(106,16),Some(Hit::Move));assert_eq!(frame.hit(35,100),None);
         assert!(Frame::new(Rect::new(0,0,100,100).unwrap()).is_none());
     }
     #[test]fn subtract_has_exact_area(){

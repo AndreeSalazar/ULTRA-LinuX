@@ -11,6 +11,26 @@ mod tests {
                 .all(|(x, y)| x.pos == y.pos && x.color == y.color && x.uv == y.uv)
     }
     #[test]
+    fn live_dock_draws_all_real_entries_within_budget(){
+        let mut st=Shell::empty();st.prisma=true;st.panel=false;
+        for minimized in [0,12] {
+            let mut status=u::RealStatus::default();
+            for item in &mut status.dock { item.count=12;item.minimized=minimized; }
+            st.real_status=Some(status);
+            let mut scene=build_shell(&st,None,"19:31");
+            for scale in [1.,1.5,2.] {
+                scene.set_raster_scale(scale);
+                for i in 0..ultra_compositor_core::dock::SLOTS {
+                    let r=u::dock_rect(i);st.pointer=Some((r.x+20,r.y+20));
+                    assert_eq!(st.hovered(),Some(i));
+                    render_shell_into(&mut scene,&st,None,None,"19:31");
+                    assert!(scene.vertices.len()<300_000);
+                    assert!(scene.dock_range.1<20_000,"dock={} slot={i} scale={scale}",scene.dock_range.1);
+                }
+            }
+        }
+    }
+    #[test]
     fn graphite_chrome_keeps_shared_hitboxes_and_mesh_budget(){
         let mut state=Shell::empty();state.prisma=true;state.panel=false;
         let mut scene=build_shell(&state,None,"19:31");

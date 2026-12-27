@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A taskbar is a view of real managed windows, never a synthetic preview.
+pub const GAMES: usize = 7;
+pub const SLOTS: usize = GAMES + 1;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DockStatus {
     pub count: u8,
@@ -27,6 +30,7 @@ pub fn identify(app_id:&str,title:&str)->Option<usize>{
         "grafito-editor"=>return Some(4),
         "grafito-monitor"=>return Some(5),
         "grafito-settings"=>return Some(6),
+        "grafito-games"=>return Some(GAMES),
         _=>{}
     }
     match title {
@@ -37,10 +41,12 @@ pub fn identify(app_id:&str,title:&str)->Option<usize>{
         "GRAFITO • Editor Wayland"=>Some(4),
         "Grafito / Equipo"=>Some(5),
         "Grafito / Configuración"=>Some(6),
+        "Grafito / Juegos"=>Some(GAMES),
         _=>None,
     }
 }
 pub fn launch_flag(index:usize)->u16{
+    // Games uses the existing typed extra action, outside the launch bitset.
     [64,4,2,16,1,32,8].get(index).copied().unwrap_or(0)
 }
 #[cfg(test)]
@@ -58,6 +64,15 @@ mod tests {
         assert_eq!(d.dock_window(12).map(|(w,m,_)|(w,m)),Some((b,false)));
         assert_eq!(d.focused(),Some(12));
         assert_eq!(d.dock_window(99),None);
+    }
+    #[test]
+    fn games_is_a_launcher_not_a_guess_at_a_game_title(){
+        assert_eq!(identify("grafito-games",""),Some(GAMES));
+        assert_eq!(identify("","Grafito / Juegos"),Some(GAMES));
+        assert_eq!(identify("","Steam"),None);
+        assert_eq!(identify("","ULTRA / Juegos en vivo"),None);
+        assert_eq!(launch_flag(GAMES),0);
+        assert!(SLOTS<=u8::BITS as usize);
     }
     #[test]
     fn bounded_identity_and_status(){

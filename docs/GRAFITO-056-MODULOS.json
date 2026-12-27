@@ -326,6 +326,10 @@
           "Geometría, texto e iconos"
         ],
         [
+          "vulkan-lab/src/dock_art.rs",
+          "Iconos vectoriales y marcas de actividad del dock"
+        ],
+        [
           "vulkan-lab/src/shell_scene.rs",
           "Composición visual shell"
         ],

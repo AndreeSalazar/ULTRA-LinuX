@@ -1098,7 +1098,7 @@ def settings():
         jobs.put(None)
     win.connect("destroy",close);stack.connect("notify::visible-child-name",lambda *_:poll());GLib.timeout_add_seconds(2,poll)
     for title,keys in [
-        ("Ventanas",[("Super + Q","Cerrar aplicación"),("Alt + Tab","Cambiar ventana"),("Super + Numpad","Acomodar por posición"),("Super + número","Cambiar espacio"),("Super + Alt + F11","Pantalla completa"),("Super + F11","Diagnóstico de juego"),("Super + Shift + número","Mover ventana a espacio")]),
+        ("Ventanas",[("Super + Q","Cerrar aplicación"),("Alt + Tab","Cambiar ventana"),("Super + Numpad","Acomodar por posición"),("Super + número","Cambiar espacio"),("Super + Alt + F11","Pantalla completa"),("Super + J","Biblioteca de juegos"),("Super + F10","Juegos en vivo"),("Super + F11","Diagnóstico de juego"),("Super + Shift + número","Mover ventana a espacio")]),
         ("Escritorio",[("Super + Enter","Terminal"),("Super + E","Archivos"),("Super + B","Brave"),("Super + I","Configuración"),("Super + Shift + A","Alternar efectos visuales"),("Super + S / Impr Pant","Captura de pantalla"),("Alt + Impr Pant","Capturar ventana enfocada"),("Super + .","Emoji y símbolos"),("Super + V","Historial del portapapeles"),("Ctrl + V","Pegar en la aplicación"),("Super + Esc","Tareas del sistema"),("Super + Shift + M","Volver al menú")])]:
         c=card(pages["help"],title)
         for key,desc in keys:
@@ -1564,6 +1564,8 @@ def native_launcher_glyph(code):
       0x5a:("M20 5V19M15 10A13 13 0 1 0 25 10","#e1a7a7"),
       0x5b:("M8 9H32V28H8ZM16 15L25 20 16 25ZM15 32H25","#97d4e5"),
       0x5c:("M8 10H32V30H8ZM13 14H25V26H13ZM28 14V26M10 33H30","#8ed0bf"),
+      0x62:("M7 20H13L16 10 22 30 26 16 29 20H34M7 32H33","#7ddfba"),
+      0x63:("M11 33V7M12 9Q17 5 22 9T33 9V23Q28 27 22 23T12 23","#ffb378"),
       0x66:("M20 7A13 13 0 1 0 33 20M20 7V14M20 20L20 12M20 20L27 23M20 7H27","#bcb5e0"),
       0x67:("M8 9H32V31H8ZM12 15H19M23 15H28M12 20H24M12 25H17M21 25H28","#b3cee0"),
       0x68:("M6 15V11H18L22 15H34V29H6ZM14 22H26M20 17V27","#a8c8e8"),
@@ -1606,10 +1608,21 @@ def launcher_icon(code):
             continue
     return native_launcher_glyph(code)
 
+def steam_unavailable():
+    """Report missing local prerequisites. No startup probes or new processes."""
+    if os.environ.get("GRAFITO_XWAYLAND_BUILT")=="0":
+        return "Esta versión de Grafito se compiló sin XWayland."
+    for program,name in (("/usr/bin/Xwayland","XWayland"),("/usr/local/bin/steam","el lanzador de ULTRA"),("/usr/bin/steam","el cliente de Steam")):
+        if not Path(program).is_file() or not os.access(program,os.X_OK):
+            return "Para abrir Steam falta "+name+"."
+    return ""
+
 def launcher(overview=False,games=False):
     title="Escritorios" if overview else "Juegos" if games else "Aplicaciones"
     win,box=real_window("Grafito / "+title)
-    win.set_default_size(980 if not games else 820,690 if not (overview or games) else 550 if overview else 450)
+    win.set_default_size(980 if not games else 860,690 if not (overview or games) else 550 if overview else 580)
+    steam_reason=steam_unavailable() if not overview else ""
+    game_hint=steam_reason or "Super + F10 abre el monitor de juegos. Super + F11 inicia el diagnóstico."
     status=Gtk.Label(label="Lanzadores y herramientas de la sesión local.")
     status.set_xalign(0);status.set_line_wrap(True);status.get_style_context().add_class("grafito-muted")
     hero=Gtk.Box(spacing=12);hero.get_style_context().add_class("grafito-menu-head")
@@ -1618,6 +1631,11 @@ def launcher(overview=False,games=False):
     words.pack_start(name,False,False,0);words.pack_start(status,False,False,0)
     hero.pack_start(words,True,True,0);box.pack_start(hero,False,False,0)
     def request(_,code):
+        if code==0x41:
+            reason=steam_unavailable()
+            if reason:
+                status.set_text(reason)
+                return
         try:
             with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as s:
                 s.sendto(bytes([code]),str(Path(os.environ["XDG_RUNTIME_DIR"])/"grafito-actions"))
@@ -1627,10 +1645,11 @@ def launcher(overview=False,games=False):
         status.set_text("Selecciona uno de los nueve espacios de trabajo. Super + número.")
         sections=[("Espacios",[(f"Espacio {i+1}  ·  Super+{i+1}",0x80+i) for i in range(9)])]
     elif games:
-        sections=[("Biblioteca",[
-          ("Steam (X11)",0x41),("Heronite",0x51),("Juegos en vivo",0x5b),
-          ("Almacenamiento",0x55),("Diagnóstico gráfico",0x5c)])]
-        status.set_text("Abre tus lanzadores habituales. Steam requiere compatibilidad XWayland.")
+        sections=[
+            ("Biblioteca",[("Steam  ·  XWayland",0x41),("Heronite  ·  GOG",0x51),("Juegos en vivo  ·  Super + F10",0x5b)]),
+            ("Antes de jugar",[("Equipo  ·  Super + F9",6),("Almacenamiento  ·  Super + F7",0x55),("Sonido  ·  Super + A",0x5d)]),
+            ("Rendimiento",[("Iniciar diagnóstico  ·  Super + F11",0x62),("Marcar incidencia  ·  Super + Shift + F11",0x63),("Informe gráfico  ·  Super + Shift + G",0x5c)])]
+        status.set_text(game_hint)
     else:
         sections=[
           ("Anclados", [("Terminal  ·  Super+Enter",3),("Archivos  ·  Super+E",2),
@@ -1642,7 +1661,7 @@ def launcher(overview=False,games=False):
             ("Personal",0x57),("Brave GPU",0x58),("Portapapeles",0x59),("Energía",0x5a),
             ("Diagnóstico gráfico",0x5c),("Sonido",0x5d),("Historial",0x66),("Archivos Windows",0x68)])
         ]
-    search=Gtk.SearchEntry();search.set_placeholder_text("Buscar aplicaciones")
+    search=Gtk.SearchEntry();search.set_placeholder_text("Buscar en Juegos" if games else "Buscar aplicaciones")
     search.set_size_request(270,-1)
     if not overview:hero.pack_end(search,False,False,0)
     scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
@@ -1679,6 +1698,10 @@ def launcher(overview=False,games=False):
             if shortcut:
                 hint=Gtk.Label(label=shortcut);hint.set_xalign(.5 if pinned else 0);hint.get_style_context().add_class("grafito-muted");words.pack_start(hint,False,False,0)
             content.pack_start(words,True,True,0);bt.add(content);bt.set_tooltip_text(label)
+            if code==0x41 and steam_reason:
+                bt.set_tooltip_text(steam_reason)
+                hint=Gtk.Label(label="No disponible");hint.get_style_context().add_class("grafito-muted")
+                words.pack_start(hint,False,False,0)
             bt.connect("clicked",request,code);grid.add(bt)
             by_button[bt]=normalized(label)
         grid.set_filter_func(lambda row, *_, labels=by_button: all(t in labels.get(row.get_child(),"") for t in normalized(search.get_text().strip()).split()))
@@ -1691,7 +1714,7 @@ def launcher(overview=False,games=False):
             matches=sum(all(t in label for t in terms) for label in labels.values())
             section.set_visible(matches>0)
             grid.invalidate_filter();count+=matches
-        status.set_text(f"{count} coincidencia(s)" if terms else ("Abre tus lanzadores habituales. Steam requiere XWayland." if games else "Lanzadores y herramientas de la sesión local."))
+        status.set_text(f"{count} coincidencia(s)" if terms else (game_hint if games else "Lanzadores y herramientas de la sesión local."))
     search.connect("search-changed",filter_apps)
     def submit_search(_):
         terms=normalized(search.get_text().strip()).split()

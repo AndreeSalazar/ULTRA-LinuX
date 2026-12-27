@@ -386,7 +386,14 @@ impl Draw {
 fn mesh_key(shell:&Shell)->Shell{
     let mut key=shell.clone();
     key.changes=0;
-    key.pointer=shell.hovered().map(|i|{let r=crate::shell_state::dock_rect(i);(r.x+r.w/2,r.y+r.h/2)});
+    use crate::shell_state::{dock_rect,workspace_at,workspace_rect,WINDOWS_MENU,PANEL_BUTTON};
+    // Cache one position per actionable target, never per cursor pixel.
+    key.pointer=shell.pointer.and_then(|(x,y)|{
+        let r=shell.hovered().map(dock_rect)
+            .or_else(||workspace_at(x,y).map(workspace_rect))
+            .or_else(||[PANEL_BUTTON,WINDOWS_MENU].into_iter().find(|r|r.contains(x,y)))?;
+        Some((r.x+r.w/2,r.y+r.h/2))
+    });
     key
 }
 #[cfg(test)]
@@ -406,7 +413,9 @@ mod tests {
     #[test]
     fn cursor_motion_does_not_rebuild_base(){
         let mut a=shell();a.pointer=Some((100,100));let mut b=a.clone();b.pointer=Some((300,200));b.changes=99;
-        assert_eq!(mesh_key(&a),mesh_key(&b));b.pointer=Some((460,660));assert_ne!(mesh_key(&a),mesh_key(&b));
+        assert_eq!(mesh_key(&a),mesh_key(&b));b.pointer=Some((440,660));assert_ne!(mesh_key(&a),mesh_key(&b));
+        a.pointer=Some((440,12));b.pointer=Some((450,20));assert_eq!(mesh_key(&a),mesh_key(&b));
+        b.pointer=Some((480,20));assert_ne!(mesh_key(&a),mesh_key(&b));
     }
     #[test]
     fn shared_native_prisma_geometry() {

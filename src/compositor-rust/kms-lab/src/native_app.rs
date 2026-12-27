@@ -38,6 +38,7 @@ fn launch_kind(kind:&str, mode:&str, modes:&str) -> Res<App> {
         .arg(kind)
         .env("GRAFITO_COMPOSITOR_PID",std::process::id().to_string())
         .env("GRAFITO_ACTUAL_MODE",mode)
+        .env("GRAFITO_XWAYLAND_BUILT",if cfg!(feature="xwayland"){"1"}else{"0"})
         .env("GRAFITO_AVAILABLE_MODES",modes)
         .env("WAYLAND_DISPLAY", "grafito-live")
         .env("GDK_BACKEND", "wayland")

@@ -12,16 +12,6 @@ fn mix(a: Col, b: Col, t: f32) -> Col {
 pub fn hue(state: &Shell) -> Col {
     c(PALETTE[state.active as usize])
 }
-fn center(state: &Shell) -> [f32; 2] {
-    state
-        .window()
-        .filter(|w| w.shown)
-        .map(|w| {
-            let r = state.rect_for(w);
-            [r.x as f32 + r.w as f32 * 0.5, r.y as f32 + r.h as f32 * 0.5]
-        })
-        .unwrap_or([850., 350.])
-}
 fn glow(s: &mut Scene, p: [f32; 2], rx: f32, ry: f32, col: Col, strength: f32) {
     for i in 0..48 {
         let a0 = i as f32 * 2. * PI / 48.;
@@ -39,121 +29,46 @@ pub fn wallpaper(
     previous: Option<&Shell>,
     motion: Option<MotionFrame>,
 ) {
-    let base = c(0x070a0e);
-    let slate = c(0x151b25);
-    s.gradient(0., 0., W, H, slate, base);
     if state.gaming {
+        s.gradient(0.,0.,W,H,c(0x151b25),c(0x070a0e));
         return;
     }
-    let t = motion.map_or(1., |f| f.opacity);
-    let current = hue(state);
-    let old = previous.map_or(current, hue);
-    let tint = mix(old, current, t);
-    let p = center(state);
-    let q = previous.map_or(p, center);
-    let pos = [q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t];
-    glow(s, [900., 350.], 550., 470., tint, 0.085);
-    glow(s, pos, 620., 425., tint, 0.09);
-    glow(s, [1110., 565.], 420., 305., c(0x8c79d9), 0.075);
-    // Broad architectural planes and a quiet horizon.
-    s.quad(
-        [[0., 0.], [500., 0.], [1030., 720.], [0., 720.]],
-        [c(0x0d1118), c(0x161c26), c(0x080c12), c(0x090d13)],
-    );
-    s.quad(
-        [[0., 505.], [770., 224.], [1280., 435.], [1280., 720.]],
-        [
-            a(c(0x05080d), 0.15),
-            a(tint, 0.055),
-            a(c(0x172133), 0.40),
-            a(c(0x070a0e), 0.65),
-        ],
-    );
-    s.line([0., 505.], [770., 224.], 0.85, a(tint, 0.15));
-    s.line([770., 224.], [1280., 435.], 0.85, a(c(0xb7c4d4), 0.11));
-    // Folded obsidian ribbon, not a flat icon; different per-face light.
-    let cx = 884.;
-    let cy = 350.;
-    let outer = [
-        [cx - 5., cy - 243.],
-        [cx + 211., cy - 122.],
-        [cx + 216., cy + 122.],
-        [cx + 3., cy + 244.],
-        [cx - 211., cy + 120.],
-        [cx - 216., cy - 122.],
+    // Dusk over a sequence of overlapping ridges. The accents change only
+    // with the workspace. All positions are in the shared 1280x720 space.
+    let tint=mix(previous.map_or(hue(state),hue),hue(state),motion.map_or(1.,|f|f.opacity));
+    s.quad([[0.,0.],[W,0.],[W,H],[0.,H]],
+        [c(0x100e48),c(0xaa386b),c(0xff8071),c(0x813f88)]);
+    glow(s,[1030.,340.],660.,350.,c(0xffab90),0.97);
+    glow(s,[160.,200.],680.,490.,tint,0.29);
+    // Cubic silhouettes. Each ribbon has a separate light-facing edge and
+    // a dark foot. A fixed tessellation keeps the wallpaper under 2500 vertices.
+    let layers=[
+        ([245.,35.,520.,120.],0x9a9aef,0xffc7ae,0x5137a8,0xcd5389),
+        ([155.,155.,720.,276.],0x8345d5,0xff689c,0x170855,0x8e137a),
+        ([540.,580.,240.,327.],0x684af0,0xe096ff,0x160d57,0x4e28be),
+        ([285.,308.,670.,413.],0x359ddd,0x9477ff,0x061740,0x131974),
+        ([668.,586.,562.,340.],0x116bc5,0x53c2fa,0x0b1435,0x122287),
+        ([421.,461.,820.,502.],0x21639f,0x285fe3,0x070e25,0x0f1249),
     ];
-    let inner = [
-        [cx - 45., cy - 146.],
-        [cx + 118., cy - 108.],
-        [cx + 136., cy + 78.],
-        [cx + 34., cy + 147.],
-        [cx - 126., cy + 71.],
-        [cx - 133., cy - 72.],
-    ];
-    let face = [0x19333a, 0x182831, 0x171d30, 0x201e30, 0x101620, 0x233542];
-    let shadow = [0x111820, 0x0d151c, 0x070c12, 0x0b1016, 0x10171f, 0x172029];
-    for i in 0..6 {
-        let j = (i + 1) % 6;
-        let dark = mix(c(shadow[i]), tint, 0.03);
-        let light = mix(
-            c(face[i]),
-            tint,
-            if i == 0 || i == 5 { 0.18 } else { 0.06 },
-        );
-        // Offset rear layer suggests thickness and depth.
-        let rear = |p: [f32; 2]| [p[0] + 16., p[1] + 20.];
-        s.quad(
-            [
-                rear(outer[i]),
-                rear(outer[j]),
-                rear(inner[j]),
-                rear(inner[i]),
-            ],
-            [dark, c(0x080d13), c(0x0b1118), dark],
-        );
-        s.tri(
-            [outer[i], outer[j], inner[i]],
-            [light, dark, mix(dark, light, 0.35)],
-        );
-        s.tri(
-            [outer[j], inner[j], inner[i]],
-            [dark, mix(dark, light, 0.55), mix(dark, light, 0.35)],
-        );
-        // Narrow iridescent bevel across the outer face.
-        let lerp =
-            |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        let bevel = if i == 0 || i == 5 { 0.065 } else { 0.026 };
-        let edge = mix(tint, c(0xb8a8ee), if i == 2 || i == 3 { 0.5 } else { 0.08 });
-        s.quad(
-            [
-                outer[i],
-                outer[j],
-                lerp(outer[j], inner[j], bevel),
-                lerp(outer[i], inner[i], bevel),
-            ],
-            [a(edge, 0.36), a(edge, 0.53), a(edge, 0.), a(edge, 0.)],
-        );
-        s.line(
-            outer[i],
-            outer[j],
-            1.15,
-            a(tint, if i == 0 || i == 5 { 0.65 } else { 0.16 }),
-        );
-        s.line(inner[i], inner[j], 0.9, a(c(0xa9bcc9), 0.16));
-        s.line(outer[i], inner[i], 0.75, a(tint, 0.14));
+    for (idx,(ys,lt,rt,lb,rb)) in layers.into_iter().enumerate() {
+        let point=|i:usize| {
+            let t=i as f32/30.;
+            let u=1.-t;
+            let y=u*u*u*ys[0]+3.*u*u*t*ys[1]+3.*u*t*t*ys[2]+t*t*t*ys[3];
+            let foot=y+(H-y)*(if idx<4 {0.59} else {1.});
+            let edge=mix(c(lt),c(rt),t);
+            let edge=mix(edge,tint,if idx==4{0.20}else{0.035});
+            (t*W,y,foot,edge,mix(c(lb),c(rb),t))
+        };
+        let mut p=point(0);
+        for i in 1..=30 {
+            let q=point(i);
+            s.quad([[p.0,p.1-1.2],[q.0,q.1-1.2],[q.0,q.1],[p.0,p.1]],
+                [a(p.3,0.),a(q.3,0.),q.3,p.3]);
+            s.quad([[p.0,p.1],[q.0,q.1],[q.0,q.2],[p.0,p.2]],[p.3,q.3,q.4,p.4]);
+            p=q;
+        }
     }
-    s.line(
-        [cx - 5., cy - 243.],
-        [cx - 45., cy - 146.],
-        1.6,
-        a(tint, 0.7),
-    );
-    // Leave negative space: the prism is the sole desktop ornament.
-}
-pub fn icon_color(i: usize) -> u32 {
-    [
-        0x21484a, 0x243844, 0x284965, 0x39364f, 0x48395f, 0x214941, 0x3a424f,
-    ][i]
 }
 pub fn brand(s: &mut Scene, tint: Col) {
     s.round(17., 8., 24., 24., 7., c(0x26343b));
@@ -167,16 +82,6 @@ pub fn brand(s: &mut Scene, tint: Col) {
         1.,
         a(tint, 0.55),
     );
-}
-pub fn empty(s: &mut Scene, state: &Shell, accent: Col) {
-    let tint = hue(state);
-    // Editorial hierarchy instead of a giant debug-style workspace number.
-    s.text(84., 260., "GRAFITO   /   PRISMA", 12., true, tint);
-    s.text(82., 319., "Espacio de trabajo", 39., true, c(0xe6ebf1));
-    s.text(84., 351., "Todo en su lugar.", 16., false, c(0xa6b1be));
-    s.round(84., 380., 40., 26., 7., c(0x18242e));
-    s.center(104., 398., &format!("{:02}", state.active + 1), 12., true, accent);
-    s.text(136., 398., "Super + número  ·  Cambiar espacio", 12., false, c(0x92a2b4));
 }
 #[cfg(test)]
 mod tests {

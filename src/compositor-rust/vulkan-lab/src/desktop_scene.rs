@@ -4,6 +4,8 @@
 use crate::motion::MotionFrame;
 #[path = "prisma.rs"]
 mod prisma;
+#[path = "dock_art.rs"]
+mod dock_art;
 #[path = "shell_scene.rs"]
 mod shell_scene;
 use fontdue::{Font, FontSettings, Metrics};
@@ -308,35 +310,41 @@ impl Scene {
         // Only paint frame edges, never the client body.
         self.rect(x,y,ww,b*sy,edge);self.rect(x,y+hh-b*sy,ww,b*sy,edge);
         self.rect(x,y,b*sx,hh,edge);self.rect(x+ww-b*sx,y,b*sx,hh,edge);
-        // Opaque satin header, no sampling behind the window and no new rectangles
-        // inside the client body. Same 36 physical pixels and same hit regions.
+        // Opaque 36 px header, geometry shared with the input policy.
         self.gradient(tx,ty,tw,th,c(if focused{0x303b4a}else{0x252d38}),c(if focused{0x202a36}else{0x1b222c}));
         self.rect(tx,ty,tw,sy,c(if focused{0x4e6273}else{0x3a4654}));
         self.rect(tx,ty+th-sy,tw,sy,c(0x121923));
-        let name_x=tx+12.*sx;let size=14.*sy;
-        let available=frame.buttons[0].x() as f32*sx-name_x-8.*sx;
+        let text_left=tx+98.*sx;
+        let size=14.*sy;
+        let available=tw-112.*sx;
         let mut display=String::new();
         for ch in title.chars().take(60){
             display.push(ch);
             if self.text_width(&display,size,false)>available{display.pop();break;}
         }
-        if !display.is_empty(){self.text(name_x,ty+23.*sy,&display,size,false,c(0xdce3ed));}
+        if !display.is_empty(){
+            let name_x=(tx+(tw-self.text_width(&display,size,false))/2.).max(text_left);
+            self.text(name_x,ty+23.*sy,&display,size,false,c(0xe7eafa));
+        }
         for (i,r) in frame.buttons.into_iter().enumerate(){
             let (bx,by,bw,bh)=rect(r);
             let mx=bx+bw/2.;let my=by+bh/2.;
-            // Keep Windows-like right-hand controls by position, but visually calm.
-            let face=if !focused{[0x485462,0x485462,0x59434b][i]}else{[0x495c71,0x49685e,0x99515c][i]};
-            self.round(bx+3.*sx,by+3.*sy,bw-6.*sx,bh-6.*sy,7.*sy,c(face));
-            let fg=c(if i==2{0xffdde1}else{0xe0e7ee});
-            if i==0{self.line([mx-5.*sx,my+4.*sy],[mx+5.*sx,my+4.*sy],1.6*sy,fg);}
-            else if i==1{
-                let off=if maximized{2.*sx}else{0.};
-                let (a,b)=(mx-5.*sx,my-4.*sy);
-                self.path(&[[a+off,b],[a+10.*sx+off,b],[a+10.*sx+off,b+9.*sy],[a+off,b+9.*sy],[a+off,b]],1.35*sy,fg);
-                if maximized{self.path(&[[a,b+2.*sy],[a,b+11.*sy],[a+8.*sx,b+11.*sy]],1.35*sy,fg);}
-            }else{
-                self.line([mx-4.*sx,my-4.*sy],[mx+4.*sx,my+4.*sy],1.6*sy,fg);
-                self.line([mx+4.*sx,my-4.*sy],[mx-4.*sx,my+4.*sy],1.6*sy,fg);
+            let col=if focused{[0xffc452,0x55d68d,0xff6a70][i]}else{[0x938774,0x728e87,0xa17887][i]};
+            self.round(mx-7.5*sx,my-7.5*sy,15.*sx,15.*sy,7.5*sy,c(col));
+            let fg=c(0x292439);
+            let mut line=|x:f32,y:f32,u:f32,v:f32| self.line([mx+x*sx,my+y*sy],[mx+u*sx,my+v*sy],1.4*sy,fg);
+            match i {
+                0=>line(-3.7,0.,3.7,0.),
+                1=>{
+                    let d=if maximized{-1.}else{1.};
+                    for sign in [-1.,1.] {
+                        let t=d*sign;
+                        let p=if maximized{0.7}else{3.};
+                        line(sign*p,sign*p,sign*p-3.*t,sign*p);
+                        line(sign*p,sign*p,sign*p,sign*p-3.*t);
+                    }
+                }
+                _=>{line(-3.,-3.,3.,3.);line(-3.,3.,3.,-3.);}
             }
         }
         (beginning,self.vertices.len() as u32-beginning)

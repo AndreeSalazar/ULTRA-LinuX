@@ -228,7 +228,7 @@ pub fn test(
         }
         let mut input = crate::native_input::Live::new();
         input.set_monotonic_mask(seat_inputs.monotonic_mask);
-        let mut dock_pending=[None::<std::time::Instant>;7];
+        let mut dock_pending=[None::<std::time::Instant>;ultra_compositor_core::dock::SLOTS];
         if persistent{input.persistent(); input.shell.physical_mode=Some((w as u16,h as u16,mode.vrefresh()));}
         let mut frames = 0u64;
         input.set_display_size(w,h);
@@ -420,6 +420,8 @@ pub fn test(
                     if let Some(s)=server.as_mut(){workspace_sound_pending|=input.route_to_wayland(s);normal_routed=true;}
                     Ok(true)
                 })?{return Ok(Step::Stop);}
+                let (flags,workspace)=apps.as_ref().map(|a|a.requests()).unwrap_or_default();
+                let mut extras=input.take_extra()|apps.as_ref().map_or(0,|a|a.take_extra());
                 if let Some(s) = server.as_mut() {
                     if normal_routed{s.flush_input_events()?;}
                     input.sync_leds(inputs,s.leds());
@@ -429,13 +431,21 @@ pub fn test(
                     }
                     if persistent {
                         let now=std::time::Instant::now();
-                        let clicks=std::mem::take(&mut input.dock_clicked);
-                        for i in 0..7{
+                        // Dock, Super+J and launcher IPC share focus and launch admission.
+                        let mut clicks=std::mem::take(&mut input.dock_clicked);
+                        let games=crate::native_input::shortcut_map::extra_bit(0x65);
+                        if extras & games != 0 {
+                            clicks |= 1 << ultra_compositor_core::dock::GAMES;
+                            extras &= !games;
+                        }
+                        for i in 0..ultra_compositor_core::dock::SLOTS{
                             if clicks&(1<<i)==0{continue;}
                             if s.activate_dock_app(i){
                                 dock_pending[i]=None;input.shell.active=s.workspace();scene_dirty=true;
                             }else if dock_pending[i].is_none_or(|t|now.duration_since(t).as_secs()>=2){
-                                dock_pending[i]=Some(now);input.launches|=ultra_compositor_core::dock::launch_flag(i);
+                                dock_pending[i]=Some(now);
+                                if i==ultra_compositor_core::dock::GAMES { extras |= games; }
+                                else { input.launches|=ultra_compositor_core::dock::launch_flag(i); }
                             }
                         }
                     }
@@ -445,7 +455,6 @@ pub fn test(
                     }
                 }
                 if let Some(apps)=apps.as_mut(){
-                    let (flags,workspace)=apps.requests();
                     if let Some(n)=workspace{input.shell.active=n;if let Some(s)=server.as_mut(){
                         let changed=s.workspace()!=n;s.switch(n);
                         if persistent&&changed&&!s.fullscreen(){apps.sound(crate::native_app::DesktopSound::Workspace);}
@@ -462,7 +471,6 @@ pub fn test(
                         }}
                     }
                     apps.update(flags);
-                    let extras=input.take_extra()|apps.take_extra();
                     apps.update_extra(extras);
                     #[cfg(feature="xwayland")]
                     if persistent {

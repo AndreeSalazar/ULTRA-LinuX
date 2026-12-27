@@ -1,0 +1,13 @@
+rustc 1.99.1 (58cf8f9c3 2026-10-13) / cargo 1.99.1 (5f94df478 2026-08-27)
+cargo test --quiet --lib --locked --offline
+test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+cargo test --quiet --manifest-path vulkan-lab/Cargo.toml --locked --offline
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.78s
+cargo check --all-targets --message-format short --manifest-path kms-lab/Cargo.toml --target x86_64-unknown-linux-gnu --features xwayland --locked --offline
+src\compositor-rust\wayland-lab\src\capture_clipboard.rs:33:20: warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized] target(s) in 0.69s
+cargo check --all-targets --message-format short --manifest-path kms-lab/Cargo.toml --target x86_64-unknown-linux-gnu --no-default-features --locked --offline
+src\compositor-rust\wayland-lab\src\capture_clipboard.rs:33:20: warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+warning: `grafito-wayland-lab` (lib) generated 1 warning (run `cargo fix --lib -p grafito-wayland-lab` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized] target(s) in 0.67s

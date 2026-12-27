@@ -145,7 +145,11 @@ impl Live {
         let old=self.edges;
         self.edges=if !self.constrained&&self.maximized&&!self.fullscreen{
             (y<=2||(old.0&&y<40),
-             (y>=717&&(436..=844).contains(&x))||(old.1&&y>=630&&(415..=866).contains(&x)))
+             {
+                 let tray=shell_state::DOCK;
+                 (y>=717 && (tray.x..tray.x+tray.w).contains(&x))
+                     || (old.1 && y>=tray.y-10 && (tray.x-20..tray.x+tray.w+20).contains(&x))
+             })
         }else{(false,false)};
         self.dirty|=old!=self.edges;
     }
@@ -254,7 +258,7 @@ impl Live {
         if kind==1&&(272..=279).contains(&code){
             let mask=1u8<<(code-272);
             if value==1&&!self.constrained&&!self.top_layer_hit()&&(self.edge_hit()||(self.persistent&&!self.fullscreen&&self.super_keys==0&&!self.maximized&&{
-                let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)||shell_state::PANEL_BUTTON.contains(x,y)||shell_state::WINDOWS_MENU.contains(x,y)
+                let (x,y)=self.chrome_pos();shell_state::DOCK.contains(x,y)||shell_state::workspace_at(x,y).is_some()||shell_state::PANEL_BUTTON.contains(x,y)||shell_state::WINDOWS_MENU.contains(x,y)
             })){self.edge_buttons|=mask;}
             if self.edge_buttons&mask!=0{suppress=true;if value==0{self.edge_buttons&=!mask;}}
         }
@@ -333,7 +337,7 @@ impl Live {
                 let (x,y)=self.chrome_pos();
                 if self.persistent {
                     if self.constrained||self.fullscreen||self.super_keys!=0||(self.maximized&&!self.edge_hit()){return;}
-                    if let Some(i)=(0..7).find(|&i|shell_state::dock_rect(i).contains(x,y)){self.dock_clicked|=1<<i;return;}
+                    if let Some(i)=shell_state::dock_at(x,y){self.dock_clicked|=1<<i;return;}
                     if shell_state::WINDOWS_MENU.contains(x,y){self.launches|=256;return;}
                     if shell_state::PANEL_BUTTON.contains(x,y){self.launches|=32768;return;}
                 }
@@ -369,7 +373,7 @@ impl Live {
             if syn{
                 self.event(i,0,0,0);
                 let mut bits=[0u8;96];
-                if unsafe{libc::ioctl(fd,0x80604518u64,bits.as_mut_ptr())}>=0{self.resync_keys(i,bits);}
+                if unsafe{libc::ioctl(fd,0x80604518u32 as libc::Ioctl,bits.as_mut_ptr())}>=0{self.resync_keys(i,bits);}
                 else{eprintln!("GRAFITO_INPUT_RESYNC_QUERY_FAIL session_preserved=true");}
             }
             return false;
@@ -513,7 +517,7 @@ impl Live {
         for f in files {
             let mut bits=0u8;
             // Linux EVIOCGBIT(EV_LED, 1), x86_64 ABI. Ignore non-LED devices.
-            if unsafe{libc::ioctl(f.as_raw_fd(),0x80014531u64,&mut bits)}<0||bits&7==0{continue;}
+            if unsafe{libc::ioctl(f.as_raw_fd(),0x80014531u32 as libc::Ioctl,&mut bits)}<0||bits&7==0{continue;}
             supported+=1;
             let mut events:Vec<libc::input_event>=Vec::with_capacity(4);
             for(code,value)in leds.iter().enumerate(){
@@ -721,7 +725,7 @@ mod tests {
     fn persistent_exit_and_real_launch(){
         let mut s=Live::new();s.persistent();s.capture_events();
         s.event(0,1,1,1);assert!(!s.exit);assert_eq!(s.shell.active,0);
-        s.x=460;s.y=660;s.event(0,1,272,1);assert_eq!(s.dock_clicked,1);assert_eq!(s.launches,0);
+        s.x=440;s.y=660;s.event(0,1,272,1);assert_eq!(s.dock_clicked,1);assert_eq!(s.launches,0);
         s.event(0,1,125,1);s.event(0,1,42,1);s.event(0,1,50,1);assert!(s.exit);
     }
     #[test]
@@ -739,9 +743,18 @@ mod tests {
         assert_eq!(l.dock_clicked,1<<3);assert_eq!(l.drain_events().count(),0);
     }
     #[test]
+    fn workspace_click_and_release_stay_in_shell() {
+        let mut l=Live::new();l.persistent();l.capture_events();
+        let r=shell_state::workspace_rect(4);
+        l.x=i32::from(r.x+8);l.y=i32::from(r.y+8);
+        l.event(0,1,272,1);l.x=128;l.y=220;l.event(0,1,272,0);
+        assert_eq!(l.shell.active,4);
+        assert_eq!(l.drain_events().count(),0);
+    }
+    #[test]
     fn daily_controls_launch_real_apps() {
         let mut l=Live::new();l.persistent();
-        for i in 1..7 {
+        for i in 1..ultra_compositor_core::dock::SLOTS {
             let r=shell_state::dock_rect(i);l.x=(r.x+r.w/2) as i32;l.y=(r.y+r.h/2) as i32;
             l.event(0,1,272,1);
             assert_eq!(std::mem::take(&mut l.dock_clicked),1<<i);

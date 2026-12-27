@@ -63,7 +63,7 @@ pub enum WindowStatus {
     Minimized,
 }
 pub const PANEL_BUTTON: Rect = Rect::new(1154, 5, 110, 30);
-pub const DOCK: Rect = Rect::new(436, 640, 408, 65);
+pub const DOCK: Rect = Rect::new(404, 640, 472, 65);
 pub const MUTE: Rect = Rect::new(886, 126, 164, 62);
 pub const GAME: Rect = Rect::new(1062, 126, 166, 62);
 pub const NETWORK: Rect = Rect::new(886, 200, 164, 62);
@@ -78,15 +78,18 @@ pub fn accent_rect(i: usize) -> Rect {
 pub fn workspace_rect(i: usize) -> Rect {
     Rect::new(436 + i as u16 * 36, 8, 31, 24)
 }
+/// The seven lab previews retain their IDs. The real Games launcher sits
+/// between the editor and system tools, without inventing a preview window.
 pub fn dock_rect(i: usize) -> Rect {
-    let extra = if i == 0 {
-        0
-    } else if i >= 5 {
-        36
-    } else {
-        18
-    };
-    Rect::new(450 + i as u16 * 50 + extra, 649, 43, 43)
+    const LEFT: [u16; ultra_compositor_core::dock::SLOTS] = [418, 484, 538, 592, 646, 770, 824, 700];
+    Rect::new(LEFT[i], 649, 43, 43)
+}
+pub fn dock_at(x: u16, y: u16) -> Option<usize> {
+    if !DOCK.contains(x,y) { return None; }
+    (0..ultra_compositor_core::dock::SLOTS).find(|&i|dock_rect(i).contains(x,y))
+}
+pub fn workspace_at(x: u16, y: u16) -> Option<usize> {
+    (0..9).find(|&i|workspace_rect(i).contains(x,y))
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Window {
@@ -112,7 +115,7 @@ pub enum Event {
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub struct RealStatus{
     pub occupied:u16,pub windows:u8,pub visible:u8,pub minimized:u8,
-    pub cpu:Option<u8>,pub ram_mib:Option<u32>,pub dock:[ultra_compositor_core::dock::DockStatus;7]
+    pub cpu:Option<u8>,pub ram_mib:Option<u32>,pub dock:[ultra_compositor_core::dock::DockStatus;ultra_compositor_core::dock::SLOTS]
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shell {
@@ -335,7 +338,7 @@ impl Shell {
             return None;
         }
         let (x, y) = self.pointer?;
-        (0..7).find(|i| dock_rect(*i).contains(x, y))
+        dock_at(x,y)
     }
     fn select(&mut self, i: usize) {
         let ws = self.active as usize;
@@ -487,7 +490,7 @@ impl Shell {
             self.panel = !self.panel;
             return;
         }
-        if let Some(i) = (0..9).find(|i| !self.full() && workspace_rect(*i).contains(x, y)) {
+        if let Some(i) = workspace_at(x,y).filter(|_|!self.full()) {
             self.active = i as u8;
             return;
         }
@@ -675,6 +678,19 @@ mod tests {
         assert!(s.window().unwrap().shown);
         s.dispatch(Event::Workspace(0));
         assert_eq!(s.window().unwrap().app, App::Library);
+    }
+    #[test]
+    fn dock_targets_are_unique_and_surrounded_by_the_tray() {
+        for i in 0..ultra_compositor_core::dock::SLOTS {
+            let r=dock_rect(i);
+            for x in r.x..r.x+r.w {
+                assert_eq!(dock_at(x,r.y),Some(i));
+                assert_eq!(dock_at(x,r.y+r.h-1),Some(i));
+            }
+        }
+        assert_eq!(dock_at(755,665),None);
+        assert_eq!(workspace_at(436,10),Some(0));
+        assert_eq!(workspace_at(435,10),None);
     }
     #[test]
     fn reduced_effects_preserve_material_and_game_choice() {

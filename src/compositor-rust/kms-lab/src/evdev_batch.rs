@@ -73,7 +73,7 @@ pub fn ready_mask(files:&[std::fs::File])->io::Result<u32>{
 /// treated as a comparable monotonic timestamp domain.
 pub fn set_monotonic_clock(fd:RawFd)->bool{
     let id:libc::c_int=libc::CLOCK_MONOTONIC;
-    (unsafe{libc::ioctl(fd,0x400445a0u64,&id)})==0
+    (unsafe{libc::ioctl(fd,0x400445a0u32 as libc::Ioctl,&id)})==0
 }
 pub fn monotonic_us()->Option<u64>{
     let mut ts:libc::timespec=unsafe{std::mem::zeroed()};

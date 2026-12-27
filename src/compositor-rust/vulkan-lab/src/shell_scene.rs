@@ -16,34 +16,6 @@ fn chrome_capsule(s:&mut Scene, r:Rect, fill:Col, rim:Col, radius:f32){
 fn chrome_hover(state:&Shell,r:Rect)->bool{
     state.pointer.is_some_and(|(x,y)|r.contains(x,y))
 }
-/// Original monochrome glyphs drawn over a quiet, compact matte dock.
-/// All seven icons retain the 43x43 shared action rectangle; no fake apps.
-fn dock_symbol(s:&mut Scene,x:f32,y:f32,kind:usize,fg:Col){
-    let cx=x+21.5;let cy=y+21.5;
-    match kind{
-        0=>{for i in 0..2{for j in 0..2{s.round(cx-10.+i as f32*12.,cy-10.+j as f32*12.,8.,8.,2.,fg);}}}
-        1=>{
-            s.path(&[[cx-12.,cy-10.],[cx+12.,cy-10.],[cx+12.,cy+10.],[cx-12.,cy+10.],[cx-12.,cy-10.]],1.65,fg);
-            s.path(&[[cx-7.,cy-4.],[cx-2.,cy],[cx-7.,cy+4.]],1.8,fg);
-            s.line([cx+2.,cy+4.],[cx+7.,cy+4.],1.7,fg);
-        }
-        2=>s.path(&[[cx-12.,cy+10.],[cx-12.,cy-9.],[cx-3.,cy-9.],[cx,cy-5.],[cx+12.,cy-5.],[cx+12.,cy+10.],[cx-12.,cy+10.]],1.8,fg),
-        3=>{
-            s.circle(cx,cy,11.5,fg);s.circle(cx,cy,9.5,c(0x151921));
-            s.tri([[cx+6.,cy-7.],[cx+2.,cy+2.],[cx-7.,cy+6.]],[fg,c(0xd7ceef),fg]);
-        }
-        4=>{
-            s.path(&[[cx-9.,cy-13.],[cx+4.,cy-13.],[cx+9.,cy-8.],[cx+9.,cy+13.],[cx-9.,cy+13.],[cx-9.,cy-13.]],1.6,fg);
-            s.path(&[[cx+4.,cy-13.],[cx+4.,cy-8.],[cx+9.,cy-8.]],1.2,fg);
-            for yy in [-3.,2.,7.]{s.line([cx-5.,cy+yy],[cx+5.,cy+yy],1.4,fg);}
-        }
-        5=>s.path(&[[cx-13.,cy],[cx-7.,cy],[cx-4.,cy-9.],[cx+2.,cy+10.],[cx+6.,cy],[cx+13.,cy]],1.9,fg),
-        _=>{
-            for i in 0..8{let t=i as f32*PI/4.;s.line([cx+t.cos()*8.5,cy+t.sin()*8.5],[cx+t.cos()*12.,cy+t.sin()*12.],3.2,fg);}
-            s.circle(cx,cy,9.0,fg);s.circle(cx,cy,5.0,c(0x151921));
-        }
-    }
-}
 fn panel_tile(s: &mut Scene, r: Rect, title: &str, status: &str, enabled: bool, accent: Col) {
     let (x, y, w, h) = xy(r);
     s.glass_round(
@@ -731,9 +703,9 @@ pub fn render_shell_into(
     if !state.full() {
         let start=s.vertices.len() as u32;
         // A single matte/satin desk surface instead of a row of floating pills.
-        // Opaque strip retains the existing reveal policy and shared hitboxes.
+        // The top rail and its reveal policy share the input rectangles.
         let satin=s.glass&&!state.reduced;
-        if satin{s.gradient(0.,0.,W,40.,c(0x252e3a),c(0x151d28));}
+        if satin{s.gradient(0.,0.,W,40.,a(c(0x17172c),0.72),a(c(0x111427),0.82));}
         else{s.rect(0.,0.,W,40.,c(0x10151d));}
         s.rect(0.,39.,W,1.,c(if satin{0x465363}else{0x28303b}));
         if satin{s.rect(0.,0.,W,1.,a(c(0xffffff),0.10));}
@@ -743,7 +715,7 @@ pub fn render_shell_into(
             s.round(17.,8.,24.,24.,7.,c(0x27363d));s.center(29.,25.,"G",15.,true,accent);
         }
         s.text(51.,25.,"Grafito",16.,true,white);
-        s.text(144.,25.,"Escritorio",12.,false,muted);
+        s.text(142.,25.,"Escritorio",12.,false,white);
         let menu_hot=chrome_hover(state,u::WINDOWS_MENU);
         if state.window_menu||menu_hot{
             chrome_capsule(s,u::WINDOWS_MENU,c(0x242b37),if state.window_menu{a(accent,0.48)}else{c(0x3b4653)},8.);
@@ -754,38 +726,36 @@ pub fn render_shell_into(
         s.rect(319.,11.,1.,18.,c(0x3d495a));
         s.center(369.,25.,clock,15.,true,white);
         // Quiet continuous workspace rail; only the current/hovered slot has a fill.
-        s.round(427.,6.,340.,28.,8.,c(if satin{0x202a37}else{0x121720}));
+        s.round(427.,5.,340.,30.,14.,a(c(0x05081d),0.32));
         for i in 0..9{
             let rr=u::workspace_rect(i);let (x,y,w,h)=xy(rr);
             let active=i==state.active as usize;
             let occupied=state.occupied(i);
             let hot=chrome_hover(state,rr);
             if active||hot{
-                s.round(x,y,w,h,6.,c(if active{0x374d5d}else{0x303a48}));
+                s.round(x,y,w,h,11.,if active{accent}else{a(white,0.18)});
             }
-            s.center(x+w/2.,y+15.,&format!("{:02}",i+1),11.,active,
-                if active{accent}else if occupied{white}else{c(0x8793a2)});
-            if active{
-                s.round(x+8.,y+h-4.,w-16.,2.,1.,accent);
-            }else if occupied{
-                s.circle(x+w/2.,y+h-3.,1.6,c(0xa49ac6));
+            s.center(x+w/2.,y+16.,&(i+1).to_string(),12.,active,
+                if active{c(0x101629)}else if occupied||hot{white}else{c(0xb2bad1)});
+            if occupied&&!active{
+                s.circle(x+w/2.,y+h-3.,1.6,accent);
             }
         }
         // Only actual system readings are shown here; unknowns stay explicit.
         if let Some(r)=state.real_status{
             s.rect(776.,11.,1.,18.,c(0x3d495a));
             let text=match(r.cpu,r.ram_mib){
-                (Some(cpu),Some(ram))=>format!("{}% · {}M",cpu,ram),
-                (None,Some(ram))=>format!("CPU -- · {}M",ram),
+                (Some(cpu),Some(ram))=>format!("{}% · {:.1} GiB",cpu,ram as f32/1024.),
+                (None,Some(ram))=>format!("{:.1} GiB",ram as f32/1024.),
                 _=>"CPU/RAM --".into(),
             };
-            s.center(833.,24.,&text,10.,true,muted);
+            s.center(833.,24.,&text,11.,true,white);
         }else if state.stacked_count()>0{
             chrome_capsule(s,u::STACK_BADGE,c(0x312a21),c(0x584431),8.);
             s.center(833.,24.,&format!("+{} agrupadas",state.stacked_count()),11.,true,c(0xf5d39a));
         }
         s.rect(894.,11.,1.,18.,c(0x3d495a));
-        s.center(941.,24.,&state.physical_mode.map(|(w,h,_)|format!("{w}x{h}")).unwrap_or_else(||"VULKAN".into()),10.,true,accent);
+        s.center(941.,24.,&state.physical_mode.map(|(w,h,_)|format!("{w} × {h}")).unwrap_or_else(||"VULKAN".into()),11.,true,accent);
         s.rect(990.,13.,1.,14.,c(0x3b4554));
         s.center(1027.,25.,&state.physical_mode.map(|(_,_,hz)|format!("{hz} Hz")).unwrap_or_else(||if state.gaming{"JUEGO".into()}else{"LAB".into()}),11.,true,muted);
         s.circle(1085.,20.,3.,accent);s.text(1096.,25.,"ULTRA",11.,true,white);
@@ -888,11 +858,7 @@ pub fn render_shell_into(
                 }
             }
         }
-    } else if state.prisma {
-        let start=s.vertices.len() as u32;
-        super::prisma::empty(s, state, accent);
-        s.empty_range=(start,s.vertices.len() as u32-start);
-    } else {
+    } else if !state.prisma {
         let start=s.vertices.len() as u32;
         s.center(
             640.,
@@ -924,81 +890,58 @@ pub fn render_shell_into(
         let start=s.vertices.len() as u32;
         let (dx, dy, dw, dh) = xy(u::DOCK);
         let glass=s.glass;let satin=glass&&!state.reduced;s.glass=false; // Satin tray is bounded alpha geometry, never a backdrop blur.
-        // Same 65px action band and original 43px app hitboxes.
-        s.round(dx+2.,dy+5.,dw-4.,dh-4.,18.,a(c(0x000000),0.34));
-        if satin {
-            s.round(dx,dy+3.,dw,dh-6.,16.,a(c(0x6f8195),0.76));
-            s.round(dx+1.,dy+4.,dw-2.,dh-8.,15.,a(c(0x1e2936),0.91));
-            s.rect(dx+24.,dy+4.,dw-48.,1.,a(c(0xc6d4eb),0.34));
-        } else {
-            s.round(dx,dy+3.,dw,dh-6.,18.,c(0x353d49));
-            s.round(dx+1.,dy+4.,dw-2.,dh-8.,17.,c(0x10141c));
-            s.rect(dx+24.,dy+4.,dw-48.,1.,a(c(0x8a96ad),0.18));
-        }
-        let hover = state.hovered();
-        let entries = state.window_entries();
-        for i in 0..7 {
+        s.round(dx+2.,dy+5.,dw-4.,dh-4.,21.,a(c(0x07091a),0.32));
+        s.round(dx,dy,dw,dh-1.,21.,a(c(0xf3f4ff),if satin{0.52}else{0.23}));
+        s.round(dx+1.,dy+1.,dw-2.,dh-3.,20.,if satin{a(c(0x22223b),0.78)}else{c(0x151a26)});
+        if satin { s.rect(dx+21.,dy+1.,dw-42.,1.,a(c(0xffffff),0.22)); }
+        let hover=state.hovered();
+        let entries=if state.real_status.is_none(){state.window_entries()}else{Vec::new()};
+        for i in 0..ultra_compositor_core::dock::SLOTS {
             let real=state.real_status.map(|r|r.dock[i]);
-            let focused=real.map_or_else(||state.focused(u::APPS[i]),|r|r.focused);
-            let (x, y, _, _) = xy(u::dock_rect(i));
-            let lift = if hover == Some(i) {
-                if state.reduced || state.gaming {
-                    0.
-                } else {
-                    transition.map_or(5., |f| f.dock_lift)
-                }
-            } else {
-                0.
-            };
+            let (x,y,_,_)=xy(u::dock_rect(i));
             let hot=hover==Some(i);
-            let present=real.map_or_else(||entries.iter().any(|(w,_)|w.app==u::APPS[i]),|r|r.count>0);
-            let tint=c([0x8dd4cc,0xc6d4e5,0xa4b8e4,0xc5b3e7,0xbcb3df,0x9ec9b9,0xc2cbd8][i]);
-            if satin {
-                let tile=c([0x273f40,0x2c3543,0x324450,0x39374f,0x34384b,0x2e4241,0x353e4b][i]);
-                // Consistent desktop icons: subtle enamel with a stronger only-active rim.
-                // No textures, screenshots, or per-app I/O.
-                s.round(x+1.,y-lift+1.,41.,41.,9.,if focused{a(accent,0.9)}else{a(c(0xbccbe2),if hot{0.66}else{0.21})});
-                s.round(x+2.,y-lift+2.,39.,39.,8.,tile);
-                s.rect(x+11.,y-lift+3.,21.,1.,a(c(0xe0e9fa),0.20));
-            }else if focused||hot||present{
-                s.round(x+2.,y-lift+2.,39.,39.,11.,if focused{a(accent,0.65)}else{c(0x333e4e)});
-                s.round(x+3.,y-lift+3.,37.,37.,10.,c(if hot{0x252c38}else{0x151921}));
-            }
-            dock_symbol(s,x,y-lift,i,if focused{accent}else{tint});
-            let status = if let Some(r)=real{
-                if r.focused{Some(u::WindowStatus::Focused)}
-                else if r.count==0{None}
-                else if r.minimized==r.count{Some(u::WindowStatus::Minimized)}
-                else{Some(u::WindowStatus::Visible)}
-            }else{entries.iter().find(|(w,_)|w.app==u::APPS[i]).map(|(_,status)|*status)};
-
+            let lift=if hot && !state.reduced && !state.gaming { transition.map_or(4.,|f|f.dock_lift) } else {0.};
+            super::dock_art::icon(s,x,y-lift,i,satin,hot);
+            let status=if let Some(r)=real {
+                if r.focused {Some(u::WindowStatus::Focused)}
+                else if r.count==0 {None}
+                else if r.minimized==r.count {Some(u::WindowStatus::Minimized)}
+                else {Some(u::WindowStatus::Visible)}
+            } else {
+                u::APPS.get(i).and_then(|app| entries.iter().find(|(w,_)|w.app==*app).map(|(_,status)|*status))
+            };
             let (detail, indicator) = match status {
                 Some(u::WindowStatus::Focused) => ("En foco", accent),
                 Some(u::WindowStatus::Visible) => ("En ejecución", muted),
                 Some(u::WindowStatus::Grouped) => ("Agrupada", c(0xf5d39a)),
                 Some(u::WindowStatus::Minimized) => ("Minimizada", c(0xb7a0e8)),
                 None if i == 6 && state.panel => ("Abierto", accent),
+                None if i==ultra_compositor_core::dock::GAMES => ("Super + J", accent),
                 None => ("Abrir", muted),
             };
+            let center=x+21.5;
+            let multi=real.is_some_and(|r|r.count>1);
             match status {
                 Some(u::WindowStatus::Focused) => {
-                    s.round(x+13.5,dy+55.,16.,3.,1.5,indicator)
+                    super::dock_art::mark(s,center,dy+56.,14.,indicator);
                 }
                 Some(u::WindowStatus::Minimized) => {
-                    s.circle(x+21.5,dy+56.5,3.,indicator);
-                    s.circle(x+21.5,dy+56.5,1.5,c(0x10141c));
+                    s.rect(center-3.,dy+55.,6.,2.,indicator);
                 }
-                Some(_) => s.circle(x+21.5,dy+56.5,2.2,indicator),
-                None if i == 6 && state.panel => s.circle(x+21.5,dy+56.5,2.2,indicator),
-                _ => {}
-            }
-            if let Some(r)=real.filter(|r|r.count>1){
-                let count=if r.count>9{"9+".into()}else{r.count.to_string()};
-                s.round(x+29.,y-lift-3.,16.,14.,5.,c(0x3b324c));
-                s.center(x+37.,y-lift+7.,&count,9.,true,c(0xe0d2f7));
+                Some(_) if multi => {
+                    for d in [-3.,3.] { super::dock_art::mark(s,center+d,dy+56.,3.6,indicator); }
+                }
+                Some(_)=>super::dock_art::mark(s,center,dy+56.,4.,indicator),
+                None if i==6 && state.panel=>super::dock_art::mark(s,center,dy+56.,4.,indicator),
+                _=>{}
             }
             if hover == Some(i) {
-                let label = u::APPS[i].label();
+                let label = ["Aplicaciones","Terminal","Archivos","Navegador","Editor","Equipo","Ajustes","Juegos"][i];
+                let count;
+                let detail=if let Some(r)=real.filter(|r|r.count>1) {
+                    count=format!("{} ventanas",r.count);
+                    &count
+                }else{detail};
                 let tw = s
                     .text_width(label, 13., true)
                     .max(s.text_width(detail, 11., false))
@@ -1009,8 +952,8 @@ pub fn render_shell_into(
                 s.center(x + 21.5, dy - 19., detail, 11., false, indicator);
             }
         }
-        s.rect(dx+69.,dy+19.,1.,24.,c(0x394454));
-        s.rect(dx+287.,dy+19.,1.,24.,c(0x394454));
+        s.rect(472.,dy+16.,1.,30.,a(white,0.28));
+        s.rect(756.,dy+16.,1.,30.,a(white,0.28));
         s.glass=glass;
         s.dock_range=(start,s.vertices.len() as u32-start);
     }

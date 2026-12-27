@@ -1,0 +1,11 @@
+GRAFITO_SHELL_STATE workspace=1 window=None panel=false volume=65 muted=false brightness=80 gaming=false reduced=false glass=true accent=0 list=false section=0 changes=1 scope=LAB
+GRAFITO_CAPACITY open=0 stacked=2
+GRAFITO_OVERVIEW open=false entries=[]
+VULKAN_DEVICE NVIDIA GeForce RTX 3060 type=DISCRETE_GPU vendor=0x10de device=0x2504 api=1.4.341
+VULKAN_INTEROP dma_buf=false drm_modifier=false memory_fd=false semaphore_fd=false drm_id=false pci_bus=true
+VULKAN_PCI 0000:29:00.0
+GRAFITO_READBACK_MEMORY index=4 cached=true
+GRAFITO_GLYPHS GlyphStats { hits: 22, misses: 76, runs: 2960, rects: 2236 }
+VULKAN_DESKTOP_MESH vertices=28068 bytes=785904 glass=true
+VULKAN_DESKTOP_CAPTURE grafito-desktop.ppm pixels=921600 draw_calls=1
+VULKAN_DESKTOP_PASS device=NVIDIA GeForce RTX 3060 hardware=true pixels=921600 elapsed_ms=289.122 (setup+render+diagnostic readback, not FPS)
