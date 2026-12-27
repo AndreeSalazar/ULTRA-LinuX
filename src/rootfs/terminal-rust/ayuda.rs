@@ -58,8 +58,34 @@ pub fn text(){
         for e in rows.iter().filter(|e|e.page==i+1){println!("  {} — {}: {}",e.key,e.title,e.detail);}
     }
 }
+// Only the terminal we own is adjusted. Save/restore its exact mode.
+struct EchoGuard(Option<String>);
+impl EchoGuard {
+    fn enter()->Self {
+        if !io::stdin().is_terminal() || !io::stdout().is_terminal(){return Self(None)}
+        let saved=Command::new("/usr/bin/stty").arg("-g").stdin(Stdio::inherit())
+            .stderr(Stdio::null()).output().ok()
+            .filter(|o|o.status.success()).and_then(|o|String::from_utf8(o.stdout).ok())
+            .map(|s|s.trim().to_owned()).filter(|s|!s.is_empty());
+        if saved.is_some(){
+            let _=Command::new("/usr/bin/stty").args(["echo","icanon"]).stdin(Stdio::inherit())
+                .stdout(Stdio::null()).stderr(Stdio::null()).status();
+        }
+        Self(saved)
+    }
+}
+impl Drop for EchoGuard {
+    fn drop(&mut self){
+        if let Some(saved)=&self.0 {
+            let _=Command::new("/usr/bin/stty").arg(saved).stdin(Stdio::inherit())
+                .stdout(Stdio::null()).stderr(Stdio::null()).status();
+        }
+    }
+}
 pub fn ui()->io::Result<()>{
-    if !io::stdout().is_terminal(){text();return Ok(())}
+
+    if !io::stdout().is_terminal() || !io::stdin().is_terminal(){text();return Ok(())}
+    let _echo=EchoGuard::enter();
     let rows=entries();let mut state=String::new();
     loop{
         let w=width();print!("\x1b[2J\x1b[H");
@@ -81,7 +107,7 @@ pub fn ui()->io::Result<()>{
             if matches.is_empty(){println!("  No hay coincidencias. Prueba otra palabra.");}
             for e in matches.into_iter().take(10){print_entry(e,w,true);}
         }
-        print!("\n  {C}[1-6]{R} sección  {C}[/ texto]{R} buscar  {C}[0]{R} inicio  {C}[Q]{R} salir\n  {V}❯{R} ");
+        print!("\n  {C}[1-6]{R} sección + Enter  {C}[/ texto]{R} buscar  {C}[0]{R} inicio  {C}[Q]{R} salir\n  {V}❯{R} ");
         io::stdout().flush()?;
         let mut input=String::new();if io::stdin().read_line(&mut input)?==0{break}
         let input=input.trim();

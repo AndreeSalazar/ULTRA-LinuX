@@ -25,6 +25,27 @@ hl.config({
     },
     misc = { disable_hyprland_logo = true, force_default_wallpaper = 0 },
 })
+-- Dominio inicial por perfil; no se vigila CPU/GPU ni se reimpone al restaurar.
+-- Games only: known classes, not every Wine .exe, Steam client or a launcher.
+hl.window_rule({
+    name = "ultra-dominio-juego",
+    match = { class = "^(steam_app_[0-9]+|dota2|dota_linux64|gamescope|DyingLightGame_x64_rwdi[.]exe|Cyberpunk2077[.]exe|Warframe[.]x64[.]exe)$",
+              modal = false, float = false },
+    fullscreen = true, content = "game",
+})
+-- Full work area for heavy native editors; normal panel stays visible.
+hl.window_rule({
+    name = "ultra-dominio-taller",
+    match = { class = "^(blender|Blender|org[.]blender[.]Blender|Godot|godot|UnrealEditor)$",
+              modal = false, float = false },
+    maximize = true,
+})
+-- Known Steam informational popups do not initiate focus; normal Steam stays usable.
+hl.window_rule({
+    name = "ultra-steam-aviso",
+    match = { class = "^(steam|Steam)$", title = "^(Steam - News|Steam News|Friends List|Lista de amigos|Noticias de Steam)$", modal = false },
+    no_initial_focus = true,
+})
 -- Solo el lanzador: el juego conserva su geometria y pantalla completa.
 hl.window_rule({
     name = "ultra-redlauncher",

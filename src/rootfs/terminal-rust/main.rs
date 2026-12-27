@@ -28,13 +28,22 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Options, &'static s
     Ok(out)
 }
 
+// A held Alacritty window after child exit is read-only; keep an actual shell.
+const HOLD_SHELL: &str = r#""$@"
+rc=$?
+printf '\n[ULTRA] Comando finalizado (codigo %d). Terminal lista.\n' "$rc"
+if [ -t 0 ] && [ -t 1 ]; then /usr/bin/stty sane </dev/tty 2>/dev/null || :; fi
+exec /usr/bin/bash --rcfile /etc/ultra/terminal-bashrc -i"#;
+
 fn alacritty_args(o: &Options, config: &Path) -> Vec<OsString> {
     let mut a: Vec<OsString> = vec!["--config-file".into(), config.as_os_str().into()];
-    if o.hold { a.push("--hold".into()); }
     if o.fullscreen { a.extend(["-o".into(), "window.startup_mode=\"Fullscreen\"".into()]); }
     if let Some(t) = &o.title { a.extend(["--title".into(), t.clone()]); }
     if !o.command.is_empty() {
         a.push("-e".into());
+        if o.hold {
+            a.extend(["/usr/bin/bash".into(), "-c".into(), HOLD_SHELL.into(), "ultra-hold".into()]);
+        }
         a.extend(o.command.iter().cloned());
     }
     a
@@ -112,7 +121,7 @@ mod tests {
     fn a(args: &[&str]) -> Vec<OsString> { args.iter().map(OsString::from).collect() }
     #[test] fn preserves_argument_boundaries() {
         let o = parse(a(&["--hold","--title=ULTRA / Juegos","printf","%s","a b; $(x)"])).unwrap();
-        assert_eq!(alacritty_args(&o,Path::new("/tmp/conf")),a(&["--config-file","/tmp/conf","--hold","--title","ULTRA / Juegos","-e","printf","%s","a b; $(x)"]));
+        assert_eq!(alacritty_args(&o,Path::new("/tmp/conf")),a(&["--config-file","/tmp/conf","--title","ULTRA / Juegos","-e","/usr/bin/bash","-c",HOLD_SHELL,"ultra-hold","printf","%s","a b; $(x)"]));
     }
     #[test] fn fullscreen_and_title() {
         let o = parse(a(&["--fullscreen","--title","Ayuda","less","/etc/ultra/AYUDA.txt"])).unwrap();
@@ -131,6 +140,7 @@ mod tests {
     #[test] fn no_command_uses_interactive_shell() {
         let o=parse(a(&[])).unwrap();
         assert_eq!(alacritty_args(&o,Path::new("/etc/a")),a(&["--config-file","/etc/a"]));
+        assert_eq!(alacritty_args(&parse(a(&["--hold"])).unwrap(),Path::new("/etc/a")),a(&["--config-file","/etc/a"]));
     }
     #[test] fn reads_real_memory_fields() {
         assert_eq!(memory_gib("MemTotal: 2097152 kB\nMemAvailable: 1048576 kB", "MemAvailable"),Some(1.0));

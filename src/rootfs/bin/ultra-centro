@@ -148,7 +148,7 @@ def main():
             viewport=Gtk.ScrolledWindow(); viewport.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
             self.body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12); self.body.get_style_context().add_class('ultra-body')
             viewport.add(self.body); main.pack_start(viewport,True,True,0)
-            self.page=page; self.actions=[]; self.app_entries=[]
+            self.page=page; self.actions=[]; self.cards=[]; self.launch_pending=False; self.app_entries=[]
             for app in Gio.AppInfo.get_all():
                 try:
                     name=app.get_display_name()
@@ -176,14 +176,22 @@ def main():
             self.page=name; self.search.set_text(''); self.render()
 
         def run(self,argv):
+            if self.launch_pending: return
+            self.launch_pending=True
             try:
                 subprocess.Popen(argv,stdin=subprocess.DEVNULL,start_new_session=True)
                 self.destroy()
-            except OSError as err: self.error(str(err))
+            except OSError as err:
+                self.launch_pending=False
+                self.error(str(err))
 
         def launch(self,app):
+            if self.launch_pending: return
+            self.launch_pending=True
             try: app.launch([],None)
-            except GLib.Error as err: self.error(str(err)); return
+            except GLib.Error as err:
+                self.launch_pending=False
+                self.error(str(err)); return
             self.destroy()
 
         def error(self,message):
@@ -212,7 +220,7 @@ def main():
             lab=self.label(description,'ultra-muted'); lab.set_lines(3); lab.set_ellipsize(Pango.EllipsizeMode.END)
             box.pack_start(lab,False,False,0)
             if key: box.pack_start(self.label(key,'ultra-key'),False,False,0)
-            btn.add(box); btn.connect('clicked',lambda _:action()); grid.add(btn); self.actions.append(action)
+            btn.add(box); btn.connect('clicked',lambda _:action()); grid.add(btn); self.actions.append(action); self.cards.append(btn)
 
         def fixed(self,rows,columns):
             grid=self.grid(columns)
@@ -234,7 +242,7 @@ def main():
                 ctx=button.get_style_context()
                 if name==self.page: ctx.add_class('ultra-selected')
                 else: ctx.remove_class('ultra-selected')
-            self.actions=[]; query=self.search.get_text().strip()
+            self.actions=[]; self.cards=[]; query=self.search.get_text().strip()
             if query:
                 self.title('Buscar','Resultados en aplicaciones, configuración y atajos')
                 found=[row for row in APPS+SETTINGS if matches(query,row[1:4])]
@@ -271,7 +279,11 @@ def main():
                 self.body.pack_start(line,False,False,0)
 
         def first(self):
-            if self.actions: self.actions[0]()
+            # Enter in search commits a unique match; ambiguous results move focus
+            # to the first actual card, instead of accidentally launching it.
+            if not self.search.get_text().strip() or not self.actions or self.launch_pending: return
+            if len(self.actions)==1: self.actions[0]()
+            else: self.cards[0].grab_focus()
 
     Center()
     Gtk.main()
