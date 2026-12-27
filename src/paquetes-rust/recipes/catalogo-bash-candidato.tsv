@@ -1,0 +1,5 @@
+# Isolated candidate: keep existing /etc configuration and do not promote ABI.
+glibc	2.44+r50+g1848099f063e-1	arch	-	-	-	-	-
+readline	8.3.6-1	arch	-	-	-	glibc=2.44+r50+g1848099f063e-1	-
+ncurses	6.6-2	arch	-	-	-	glibc=2.44+r50+g1848099f063e-1	-
+bash	5.3.20-u1	upstream	https://ftp.gnu.org/gnu/bash/	33a97d9e2fa006125ad9fbc670786da162887f4690bacbd7dea274a77e97c0cb	GPL-3.0-or-later	glibc=2.44+r50+g1848099f063e-1,readline=8.3.6-1,ncurses=6.6-2	-

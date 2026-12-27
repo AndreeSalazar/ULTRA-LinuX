@@ -1,0 +1,15 @@
+{
+  "version": "5.3.20-u1",
+  "entries": 168,
+  "bytes": 11281893,
+  "sha256": "6d58618c7acb93ca40ee1b30e9324372c67e95c44bcd5fad8ea72875fe09f3d5",
+  "source_signatures": 21,
+  "reference_tests_pass": 13,
+  "ultra_script_syntax_pass": 36,
+  "full_suite": "headless full harness stalled; not passed",
+  "rust_tests": 31,
+  "clippy": "clean",
+  "signed_generation": 5,
+  "staging": "nonroot; Bash and loadable basename work; locale @quot retained; five /etc files and original executable checksums unchanged",
+  "scope": "candidate only"
+}

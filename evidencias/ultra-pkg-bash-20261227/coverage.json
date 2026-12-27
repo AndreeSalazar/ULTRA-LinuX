@@ -1,0 +1,19 @@
+{
+  "original_owned": 169,
+  "new_entries": 168,
+  "covered": 164,
+  "missing": [
+    "etc/bash.bash_logout",
+    "etc/bash.bashrc",
+    "etc/skel/.bash_logout",
+    "etc/skel/.bash_profile",
+    "etc/skel/.bashrc"
+  ],
+  "added": [
+    "usr/share/info/bash.info",
+    "usr/share/licenses/bash/COPYING",
+    "usr/share/man/man1/bash.1",
+    "usr/share/man/man1/bashbug.1"
+  ],
+  "scope": "all old usr/ paths preserved; five existing etc paths deliberately outside package"
+}

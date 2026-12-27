@@ -1,4 +1,4 @@
-# ULTRA PKG 0.5.0 (experimental)
+# ULTRA PKG 0.5.1 (experimental)
 
 Motor Rust con SHA-256 de sha2, sin unsafe en el código ULTRA. No llama a pacman ni modifica el sistema activo. El staging únicamente crea un directorio nuevo.
 
@@ -56,3 +56,5 @@ Valida toda la familia antes de crear staging: arquitectura homogénea, nombres 
 - Entrada de sistema futura: ultra paquetes --version / ultra paquetes transicion CATALOGO SNAPSHOT_TSV RAICES. La ruta está limitada a lectura y planificación; sin activar ni componer por esa interfaz.
 
 Resultado real: seis artefactos nativos autenticados (cinco sustituciones y una adición); cuatro dependencias exactas prestadas. 30 pruebas Cargo, Clippy limpio, 1 caso firmado positivo y 7 negativos tanto Windows como Linux QEMU.
+
+0.5.1: los modificadores de locale POSIX (por ejemplo en@quot) están permitidos como componentes de ruta ASCII; las prohibiciones de rutas absolutas, .., symlinks externos y tipos especiales siguen intactas.

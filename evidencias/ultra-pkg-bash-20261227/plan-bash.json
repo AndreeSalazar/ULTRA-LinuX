@@ -1,0 +1,36 @@
+{
+  "schema": "ULTRA-TRANSITION-PREVIEW-1",
+  "generation": 5,
+  "expires_utc": "2027-01-02T10:04:04Z",
+  "index_sha256": "c566c3ad76404dea3da0ef80c3751abb6a7a1c23eab62989dc79c38a858fba32",
+  "key_sha256": "d4690944a6cfd34c0f19bdb56c59fa4aec655cbf248036fe931c219c0d59a140",
+  "catalog_sha256": "5b2eba8143d7245b9b3fd10c91b71ab85da4c3c33460e9ceb23c0ce40b891e46",
+  "snapshot_sha256": "c17513db3cb82e09968bce5c5690fa26c6458f63f69a1d4b513c9b933fa50bda",
+  "candidates": [
+    {
+      "name": "bash",
+      "from": "5.3.20-1",
+      "version": "5.3.20-u1",
+      "action": "REPLACE_CANDIDATE",
+      "artifact": "bash-5.3.20-u1-x86_64.upkg",
+      "sha256": "6d58618c7acb93ca40ee1b30e9324372c67e95c44bcd5fad8ea72875fe09f3d5",
+      "bytes": 11281893
+    }
+  ],
+  "borrowed_exact": [
+    {
+      "name": "glibc",
+      "version": "2.44+r50+g1848099f063e-1"
+    },
+    {
+      "name": "ncurses",
+      "version": "6.6-2"
+    },
+    {
+      "name": "readline",
+      "version": "8.3.6-1"
+    }
+  ],
+  "candidate_bytes": 11281893,
+  "scope": "authenticated lab artifacts; declared dependency frontier only; no activation or ABI guarantee"
+}

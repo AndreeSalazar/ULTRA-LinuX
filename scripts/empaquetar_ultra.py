@@ -2,7 +2,7 @@
 """Convert an isolated stage tar to canonical UPKG v1 without extracting entries."""
 import argparse, hashlib, pathlib, re, struct, tarfile
 LIMIT=256*1024*1024
-COMPONENT=re.compile(r"[A-Za-z0-9._+-]{1,128}")
+COMPONENT=re.compile(r"[A-Za-z0-9._+@-]{1,128}")
 def component(x):
     return x not in (".","..") and COMPONENT.fullmatch(x) is not None
 def path_ok(x):

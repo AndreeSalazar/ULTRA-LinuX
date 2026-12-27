@@ -33,7 +33,7 @@ fn component(s: &str) -> bool {
         && s != "."
         && s != ".."
         && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"._+-@".contains(&b))
 }
 fn path_ok(s: &str) -> bool {
     s.starts_with("usr/") && s.len() <= 512 && s.split('/').all(component)
@@ -399,6 +399,16 @@ mod tests {
         for payload in [b"abd".as_slice(), b"ab", b"abcd"] {
             assert!(verify(&mut blob(&file("usr/lib/a"), payload).as_slice()).is_err())
         }
+    }
+    #[test]
+    fn accepts_locale_modifier_without_relaxing_path_boundaries() {
+        let data = blob(
+            &file("usr/share/locale/en@quot/LC_MESSAGES/bash.mo"),
+            b"abc",
+        );
+        assert!(verify(&mut data.as_slice()).is_ok());
+        let bad = blob(&file("usr/share/locale/en@quot/../outside"), b"abc");
+        assert!(verify(&mut bad.as_slice()).is_err());
     }
     #[test]
     fn rejects_paths_and_modes() {
