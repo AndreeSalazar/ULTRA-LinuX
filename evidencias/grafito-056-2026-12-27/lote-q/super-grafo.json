@@ -1,0 +1,279 @@
+{
+  "base": "8fbd8ef229547db53f836465233ea9b3d03a5058",
+  "binary_sha256": "3BCCFFA375EEB8F27386511A0FA872A989BBBA8F57D4B624CBB5EEFEBB9D3A25",
+  "scope": "src/compositor-rust",
+  "plans": {
+    "presentacion": [
+      {
+        "grupo": "consumidor:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "18161c92b560b2ef961ca7d1c300a7f15b3efd2993cce2808c62c331d650c720"
+      },
+      {
+        "grupo": "consumidor:kms-lab/src/vulkan_bridge",
+        "estado": "pendiente",
+        "huella": "c3bc96021b6d7928a7d8bd75f7051a7f4358ce52c3da50f79ea7467a46a12e50"
+      },
+      {
+        "grupo": "origen:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "c3bc96021b6d7928a7d8bd75f7051a7f4358ce52c3da50f79ea7467a46a12e50"
+      },
+      {
+        "grupo": "referencia:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "5fbdb563ec402ba166d9b26da5c0e21018b2feb4fdb9804227994e8d544a73f2"
+      },
+      {
+        "grupo": "referencia:kms-lab/src/vulkan_bridge",
+        "estado": "pendiente",
+        "huella": "328810eb7ea656992a3d9d9939b61ae982d81408af48df8057a3829cf5d36a5f"
+      }
+    ],
+    "buffers": [
+      {
+        "grupo": "consumidor:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "a0c9306e4790bc814c6407a546a5397ba68b92586a6266dd8907017cbaf0cf9c"
+      },
+      {
+        "grupo": "consumidor:kms-lab/src/vulkan_bridge",
+        "estado": "pendiente",
+        "huella": "fe3f763520a7ce0b695849445329c98c70f8029f2d7331be314fdacecb34e9d3"
+      },
+      {
+        "grupo": "origen:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "1e8c08f77888b5ac41046c7040bd6d37877f949f12fa2e850869b37b0d82b86b"
+      }
+    ],
+    "escritorio": [
+      {
+        "grupo": "consumidor:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "c6efe6901c5bc7ca449dd0836bc88c03696a600de8b63f19c7c6cbca82c33acb"
+      },
+      {
+        "grupo": "consumidor:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "4c9c3ba47a0d79a40b1559bf7beb4599c4fe86037949e5dff2bd7ac930cde760"
+      },
+      {
+        "grupo": "origen:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "65d9480fd68429efbc5a8e245b686117947c2da48798630acd91723c5c4f34ba"
+      },
+      {
+        "grupo": "origen:wayland-lab",
+        "estado": "pendiente",
+        "huella": "6316d7b9f50f64038145cc5a05f15fadadf1ace880083735f4c68b96a9293762"
+      },
+      {
+        "grupo": "origen:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "10cda182e2f3add6a664aa8e67dbdaab3bd250111881769757f8a6048863145b"
+      },
+      {
+        "grupo": "referencia:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "9d86a4db7cf9e9a8a7b14ae37b0ea2f49be55ab0fa37631af652df7fa4240fce"
+      }
+    ],
+    "recuperacion": [
+      {
+        "grupo": "consumidor:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "2fca1a0dbcd7cfb5d8add392770a0fd75a44b3e155a775bf13298aa77291d667"
+      },
+      {
+        "grupo": "consumidor:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "2685fc27f4c2cb186dfb957ea0b9505e9e4822300b50e3c49125364579ae4d5e"
+      },
+      {
+        "grupo": "origen:kms-lab",
+        "estado": "pendiente",
+        "huella": "b1dcafca87408da2c1ab2979cf000c4610af4688958277665ab56e52a8207a37"
+      },
+      {
+        "grupo": "origen:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "d32dbcd1fce31d7bd4047c426c7f19be0244a226e9ac240d4fb4b32f818360e9"
+      },
+      {
+        "grupo": "origen:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "467e73235b0d845753a35a8be687eaa5bff6c1cc49eea7b7e5c38cbec9aaefff"
+      },
+      {
+        "grupo": "referencia:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "de79b6cc66e5d8de8f5113922dc851e63e2e043a75a00154bc6f466e6f2c8cd2"
+      }
+    ],
+    "entrada": [
+      {
+        "grupo": "consumidor:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "69e0d2ce687957a0683693506b49c29e0767f698520cb9f346d93fb77312c09c"
+      },
+      {
+        "grupo": "origen:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "b3f3bdd1946a951267903f348a5ff40e73e8f589e87ca0cd0ca706e9a1265364"
+      },
+      {
+        "grupo": "origen:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "c4c482236883956518ae4af7fe538418414c4f18f6fb5553e6e92a4bb780cf78"
+      },
+      {
+        "grupo": "referencia:kms-lab/src",
+        "estado": "pendiente",
+        "huella": "a5bad8ae6cdc0296384f0759acbf770e3f6c9aed7c9696d4284c77dbce98824a"
+      },
+      {
+        "grupo": "referencia:wayland-lab/src",
+        "estado": "pendiente",
+        "huella": "e5b96797635b391c0bddccd2b0cf97f11c01f6b54c67e46400b7c053866d9448"
+      },
+      {
+        "grupo": "referencia:wayland-lab/src/native",
+        "estado": "pendiente",
+        "huella": "be8c6a5f0b844668a9e37618ba2ab869fffc2c28464fe4c96eff074b70cd2967"
+      }
+    ]
+  },
+  "resumen": {
+    "analisis_ms": 11,
+    "analisis_recortado": false,
+    "archivos_indexados": 114,
+    "archivos_leidos": 92,
+    "cabeceras_exportadas": null,
+    "carpeta": "src/compositor-rust",
+    "ciclos": {
+      "archivos": 0,
+      "dependen_de_un_if": 0,
+      "total": 0
+    },
+    "compile_commands": null,
+    "dependencias": 87,
+    "diagnosticos_gcc": 0,
+    "diagnosticos_marcados": {
+      "archivos": 0,
+      "sarif_del_proyecto": [],
+      "total": 0
+    },
+    "enlaces_ambiguos_por_sufijo": 0,
+    "entradas_indexadas": 129,
+    "fallo_conectado": {
+      "archivos_que_fallan": 7,
+      "causas": 7,
+      "se_pueden_romper": 4
+    },
+    "guardianes": null,
+    "indice_recortado": false,
+    "limite_entradas": 2000000,
+    "megabytes": 1.2,
+    "recortado": false,
+    "referencias_sin_destino_local": 929,
+    "reutilizados_de_la_cache": 0,
+    "revisiones_gcc": {
+      "archivos": 0,
+      "pendientes": 0
+    },
+    "siguiente": "fallos, ciclos o senales para ver lo peor; camino/peso/archivo para bajar a un archivo",
+    "sospechas": {
+      "Elegancia": 217,
+      "Rendimiento": 0,
+      "Seguridad": 22,
+      "a_proposito": 0
+    },
+    "version": 1
+  },
+  "impacto_consulta": [
+    "kms-lab/src/capture.rs",
+    "kms-lab/src/capture_writer.rs",
+    "kms-lab/src/dma_client.rs",
+    "kms-lab/src/vulkan_bridge/frame_render.rs",
+    "kms-lab/src/vulkan_bridge/session.rs",
+    "kms-lab/src/native_input.rs",
+    "kms-lab/src/shortcut_map.rs",
+    "vulkan-lab/src/shell_state.rs",
+    "wayland-lab/native-editor.py",
+    "wayland-lab/src/lib.rs",
+    "wayland-lab/src/native.rs",
+    "wayland-lab/src/selection_protocol.rs",
+    "wayland-lab/src/lab_runtime.rs",
+    "wayland-lab/src/x11.rs"
+  ],
+  "impacto": {
+    "afectados": [
+      {
+        "ruta": "kms-lab/src/main.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "kms-lab/src/native_app.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "kms-lab/src/vulkan_bridge.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/main.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/motion.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/options.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/prisma.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/shell_scene.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/stream.rs",
+        "saltos": 1
+      },
+      {
+        "ruta": "vulkan-lab/src/desktop_scene.rs",
+        "saltos": 2
+      }
+    ],
+    "directos": 9,
+    "indirectos": 1,
+    "nota": "Impacto potencial segun el grafo lexico. Excluye los archivos de origen.",
+    "quedan": 0,
+    "recortado": false,
+    "sin_enlaces_conocidos": [
+      "wayland-lab/native-editor.py"
+    ],
+    "total": 10
+  },
+  "hashes": {
+    "wayland-lab/src/lib.rs": "2B507611D5E8386C023466F68E66AFE0D09A2B66F7D5F7E4C035E213B6A4362B",
+    "wayland-lab/src/lab_runtime.rs": "F725C631B631F898A611F9AF8B96B8061A0A32759D5C98F0B0DD979F97221305",
+    "wayland-lab/src/selection_protocol.rs": "01B54D2526D65862842D1B469006D54C08364B65D3EA9D744CB81A1F3E05BCAA",
+    "kms-lab/src/dma_client.rs": "87D4C29DAA9E0A3ECD3D5D4608DCD57C892D7E35469C039B58CA154EA0FA1052",
+    "wayland-lab/native-editor.py": "AC5A82E8C0E0990916228DEC8E331EDEEEF30E596D1F67EBC0D144683DDF3CBE",
+    "kms-lab/src/shortcut_map.rs": "404DB1EC2A9700E7F267532A435E7C3821DC51809BCE167D2A0DCAE04DF5492B",
+    "wayland-lab/src/x11.rs": "8677B3F8A2EDB4A8AB11D69711F95BB44A23BFB39225EDF1C45A2998BE83B49E",
+    "kms-lab/src/vulkan_bridge/session.rs": "592BB3E5B891E6AE0035E12C821F5E0DE1FE5BDE5CD0066CF797586414ACAE9E",
+    "kms-lab/src/vulkan_bridge/frame_render.rs": "EB8260ACF3DC62B7F40933ACCA9F824B96EBCE7A2794D06E68DE08CE3D6D75C3",
+    "kms-lab/src/capture.rs": "B58783203317D2EF066CEB20906D79E9CD164310F92EEAF9AC03CEFE2ED5BF79",
+    "kms-lab/src/capture_writer.rs": "53AFF28CCD21234ADE26242E2BDF43868C40B8CF6A8B05FA91747B5B67D28E7D",
+    "wayland-lab/src/native.rs": "453B0FFE4D8AAE2407B6296C58CDC19DDE928AC91C976DC6A749D25024EDA3DF",
+    "kms-lab/src/native_input.rs": "398AEA51E64A22319ED20A896C85F6706666DB8355F6BF7ABDC96DE3AB5A5C7F",
+    "vulkan-lab/src/shell_state.rs": "83C451F2155DA7FF532CCD1C702204953E08CBB81212375243ED2CCE5E906795"
+  }
+}

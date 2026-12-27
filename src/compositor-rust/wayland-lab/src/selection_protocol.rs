@@ -27,10 +27,15 @@ impl SelectionHandler for State {
     // X selections carry their generation, captures carry the actual saved file.
     // Stale screenshot offers never accidentally read the newest image.
     type SelectionUserData = capture_clipboard::Selection;
-    #[cfg(feature="xwayland")]
     fn new_selection(&mut self, target:smithay::wayland::selection::SelectionTarget,
                      source:Option<smithay::wayland::selection::SelectionSource>,_seat:Seat<Self>){
+        if target==smithay::wayland::selection::SelectionTarget::Clipboard {
+            self.clipboard_epoch=self.clipboard_epoch.wrapping_add(1);
+        }
+        #[cfg(feature="xwayland")]
         self.native_clipboard_changed(target,source);
+        #[cfg(not(feature="xwayland"))]
+        let _=source;
     }
     fn send_selection(&mut self,target:smithay::wayland::selection::SelectionTarget,
                       mime:String,fd:std::os::fd::OwnedFd,_seat:Seat<Self>,selection:&capture_clipboard::Selection){

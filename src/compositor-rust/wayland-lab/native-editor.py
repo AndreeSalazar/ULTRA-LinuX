@@ -1098,8 +1098,8 @@ def settings():
         jobs.put(None)
     win.connect("destroy",close);stack.connect("notify::visible-child-name",lambda *_:poll());GLib.timeout_add_seconds(2,poll)
     for title,keys in [
-        ("Ventanas",[("Super + Q","Cerrar aplicación"),("Alt + Tab","Cambiar ventana"),("Super + Numpad","Acomodar por posición"),("Super + número","Cambiar espacio"),("Super + F11","Pantalla completa"),("Super + Shift + número","Mover ventana a espacio")]),
-        ("Escritorio",[("Super + Enter","Terminal"),("Super + E","Archivos"),("Super + B","Brave"),("Super + I","Configuración"),("Super + S / Impr Pant","Captura de pantalla"),("Super + .","Emoji y símbolos"),("Super + V","Historial del portapapeles"),("Ctrl + V","Pegar en la aplicación"),("Super + Esc","Tareas del sistema"),("Super + Shift + M","Volver al menú")])]:
+        ("Ventanas",[("Super + Q","Cerrar aplicación"),("Alt + Tab","Cambiar ventana"),("Super + Numpad","Acomodar por posición"),("Super + número","Cambiar espacio"),("Super + Alt + F11","Pantalla completa"),("Super + F11","Diagnóstico de juego"),("Super + Shift + número","Mover ventana a espacio")]),
+        ("Escritorio",[("Super + Enter","Terminal"),("Super + E","Archivos"),("Super + B","Brave"),("Super + I","Configuración"),("Super + Shift + A","Alternar efectos visuales"),("Super + S / Impr Pant","Captura de pantalla"),("Alt + Impr Pant","Capturar ventana enfocada"),("Super + .","Emoji y símbolos"),("Super + V","Historial del portapapeles"),("Ctrl + V","Pegar en la aplicación"),("Super + Esc","Tareas del sistema"),("Super + Shift + M","Volver al menú")])]:
         c=card(pages["help"],title)
         for key,desc in keys:
             row=Gtk.Box(spacing=12);k=text(key,"gs-kicker");k.set_size_request(171,-1);row.pack_start(k,False,False,0);row.pack_start(text(desc),True,True,0);add(c,row)

@@ -65,6 +65,28 @@ static void summary_tests(void) {
     put(source, "not telemetry\n");
     assert(snapshot_grafito_metrics(source, tmp, name, owner) == 0);
     result = get(dest); assert(strstr(result, "flips=5")); free(result);
+    put(source,
+        "GRAFITO_GUARDIAN_STALL stage=kms elapsed_ms=3050 action=report_only recovery=existing_seat_supervisor\n"
+        "GRAFITO_GUARDIAN_PROGRESS_RESUMED previous_stage=kms now_stage=dispatch\n"
+        "GRAFITO_VULKAN_GPU_STATS enabled=true samples=9 unavailable=1 mean_us=1200 p95_ms=Some(2) scope=compositor_gpu_commands_excluding_capture\n"
+        "GRAFITO_VULKAN_GPU_WINDOW enabled=false samples=0 unavailable=0 mean_us=0 p95_ms=None scope=compositor_gpu_commands_excluding_capture\n"
+        "GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts=1 seat_services=1 early_timeouts=0 quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=readiness_only\n"
+        "GRAFITO_VULKAN_WAIT_WINDOW driver_wait_timeouts=0 seat_services=0 early_timeouts=0 scope=cumulative\n"
+        "GRAFITO_SHM_TRANSFER_STATS full=2 partial=3 bytes=128 scope=main_atlas\n"
+        "GRAFITO_SCREENSHOT_STATS copies=1 files=1 bytes=16 continuous_readback=0 busy=0 post_flip_copy_max_us=11 async_png=true\n"
+        "GRAFITO_DESKTOP_WORK skipped_hidden_rounds=42\n"
+        "GRAFITO_DESKTOP_WORK skipped_hidden_rounds=18446744073709551616\n"
+        "GRAFITO_GUARDIAN_STALL stage=private elapsed_ms=3050 action=report_only recovery=existing_seat_supervisor\n"
+        "GRAFITO_VULKAN_GPU_STATS enabled=true samples=9 unavailable=1 mean_us=1200 p95_ms=Some(129) scope=compositor_gpu_commands_excluding_capture\n"
+        "GRAFITO_SHM_TRANSFER_STATS full=2 partial=3 bytes=128 scope=main_atlas private\n"
+        "GRAFITO_SCREENSHOT_SAVED /private/capture.png\n");
+    assert(snapshot_grafito_metrics(source, tmp, name, owner) == 1);
+    result = get(dest);
+    assert(strstr(result, "lines=9") && strstr(result, "stage=kms") && strstr(result, "Some(2)"));
+    assert(strstr(result, "skipped_hidden_rounds=42") && strstr(result, "p95_ms=None"));
+    assert(!strstr(result, "private") && !strstr(result, "Some(129)") && !strstr(result, "184467440"));
+    free(result);
+    puts("GRAFITO_METRICS_PASS schemas=9 invalid_rejected=5");
     FILE *big = fopen(source, "w");
     assert(big);
     for (unsigned i = 0; i < 20000; ++i)

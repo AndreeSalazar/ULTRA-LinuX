@@ -6,6 +6,31 @@ use ash::vk;
 use drm::{control::{self,Device as _},Device as _,DriverCapability};
 use std::{collections::BTreeSet,ffi::CStr,fs,path::Path};
 
+// Never scan titles, lock XDG state, or sample /proc for an obscured dock.
+// This helper has no role in deciding buffer readiness or client ownership.
+fn refresh_desktop(
+    input: &mut crate::native_input::Live,
+    server: &grafito_wayland_lab::native::NativeSession,
+    telemetry: &mut crate::telemetry::Sampler,
+) -> bool {
+    telemetry.poll();
+    input.set_sensitivity(telemetry.sensitivity);
+    let mut changed = false;
+    if let Some((glass, accent)) = telemetry.appearance {
+        changed = (input.shell.glass, input.shell.accent) != (glass, accent);
+        input.shell.glass = glass;
+        input.shell.accent = accent;
+    }
+    let (occupied, total, visible, minimized) = server.workspace_status();
+    let real = crate::shell_state::RealStatus {
+        occupied, windows: total as u8, visible: visible as u8, minimized: minimized as u8,
+        cpu: telemetry.cpu_percent, ram_mib: telemetry.used_mib, dock: server.dock_status(),
+    };
+    changed |= input.shell.real_status != Some(real);
+    input.shell.real_status = Some(real);
+    changed
+}
+
 pub fn test(
     card: &Card,
     path: &Path,
@@ -300,8 +325,18 @@ pub fn test(
         let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
         let mut native_generations = 0u64;
         let mut saw_surface = false;
+        // Reuse host-side draw storage only. No readiness survives an attempt.
+        let mut clients=Vec::with_capacity(crate::dma_client::MAX_IMAGES);
+        let mut desktop_hidden=false;
+        let mut deferred_desktop_rounds=0u64;
+        let mut transfers=crate::dma_client::Transfers::new();
         let mut scene_dirty = true;
         let mut screenshot_pending:Option<ultra_compositor_core::Rect>=None;
+        let mut writer=crate::capture::Writer::default();
+        let mut confirmed_capture:Option<crate::capture::Capture>=None;
+        let mut capture_epoch=None;
+        let mut capture_busy=0u64;
+        let mut capture_copy_time=crate::direct_present::Timing::default();
         let mut screenshot_copies=0u64;let mut screenshot_files=0u64;let mut screenshot_bytes=0u64;
         let mut telemetry=crate::telemetry::Sampler::new();
         crate::direct_present::loop_frames(
@@ -340,6 +375,14 @@ pub fn test(
                                 dma_presented+=pending_dma as u64;pending_dma=0;
                             }
                         }
+                        // Only confirmed frames can reach the disk. The GPU fence has
+                        // already retired, and Wayland callbacks have been completed.
+                        if let Some(cap)=confirmed_capture.take() {
+                            let started=std::time::Instant::now();
+                            let saved=cap.snapshot().and_then(|pixels| Ok(writer.start(pixels)?));
+                            capture_copy_time.record(started.elapsed());
+                            if let Err(e)=saved { eprintln!("GRAFITO_SCREENSHOT_COPY_FAILED {e}"); }
+                        }
                         return Ok(Step::Observed);
                     }
                 };
@@ -348,6 +391,22 @@ pub fn test(
                     if s.pump()? {
                         scene_dirty = true;
                         native_generations += 1;
+                    }
+                }
+                // Pump clients first: a newer copy takes priority over a late PNG.
+                if let Some(result)=writer.poll() {
+                    match result {
+                        Ok(file)=>{
+                            screenshot_files+=1;
+                            println!("GRAFITO_SCREENSHOT_SAVED async=true");
+                            if persistent { if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Captured);} }
+                            if let Some(s)=server.as_mut() {
+                                if capture_epoch==Some(s.clipboard_epoch()) {
+                                    if let Err(e)=s.screenshot_to_clipboard(file){eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_FAILED {e}");}
+                                } else { eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_SKIPPED newer_selection=true"); }
+                            }
+                        }
+                        Err(e)=>eprintln!("GRAFITO_SCREENSHOT_SAVE_FAILED {e}"),
                     }
                 }
                 // The previous frame completed its GPU fence; do not retire imported textures
@@ -381,12 +440,8 @@ pub fn test(
                         }
                     }
                     if s.surfaces > 0 {input.shell.panel = false;}
-                    if persistent{
-                        telemetry.poll();input.set_sensitivity(telemetry.sensitivity);
-                        if let Some((glass,accent))=telemetry.appearance{if input.shell.glass!=glass||input.shell.accent!=accent{input.shell.glass=glass;input.shell.accent=accent;scene_dirty=true;}}
-                        let (occupied,total,visible,minimized)=s.workspace_status();
-                        let real=crate::shell_state::RealStatus{occupied,windows:total as u8,visible:visible as u8,minimized:minimized as u8,cpu:telemetry.cpu_percent,ram_mib:telemetry.used_mib,dock:s.dock_status()};
-                        if input.shell.real_status!=Some(real){input.shell.real_status=Some(real);scene_dirty=true;}
+                    if persistent && !desktop_hidden {
+                        scene_dirty |= refresh_desktop(&mut input,s,&mut telemetry);
                     }
                 }
                 if let Some(apps)=apps.as_mut(){
@@ -432,10 +487,17 @@ pub fn test(
                 let capture_window=input.take_screenshot_window();
                 let capture_screen=input.take_screenshot_request();
                 if capture_window||capture_screen{
-                    if c.capture{
+                    if writer.busy() || screenshot_pending.is_some() {
+                        capture_busy+=1;
+                        eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=busy");
+                    }else if c.capture{
                         let full=ultra_compositor_core::Rect::new(0,0,w,h).ok();
                         let chosen=if capture_window{server.as_ref().and_then(|s|s.focused_rect()).and_then(|r|full.and_then(|f|ultra_compositor_core::shm_blit::intersect(r,f)))}else{full};
-                        if let Some(rect)=chosen{screenshot_pending=Some(rect);scene_dirty=true;}
+                        if let Some(rect)=chosen{
+                            capture_epoch=server.as_ref().map(|s|s.clipboard_epoch());
+                            screenshot_pending=Some(rect);
+                            scene_dirty=true;
+                        }
                         else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=no_focused_window");}
                     }else{eprintln!("GRAFITO_SCREENSHOT_UNAVAILABLE reason=transfer_src");}
                 }
@@ -455,9 +517,9 @@ pub fn test(
                 let prepare_begin=std::time::Instant::now();
                 let show_shm=server.as_ref().is_some_and(|s|s.has_shm_clients());
                 use crate::dma_client::Blocked;
-                let (clients,ready_dma,blocked)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){
-                    d.borrow_mut().prepare(s.dma_windows(),s.generation)
-                }else{(Vec::new(),0,server.as_ref().and_then(|s|s.dma_windows().iter().find(|w|!w.visible.is_empty())).map(|w|Blocked::Invalid(w.id)))};
+                let (ready_dma,blocked)=if let (Some(d),Some(s))=(importer.as_ref(),server.as_ref()){
+                    d.borrow_mut().prepare(s.dma_windows(),s.generation,&mut clients)
+                }else{clients.clear();(0,server.as_ref().and_then(|s|s.dma_windows().iter().find(|w|!w.visible.is_empty())).map(|w|Blocked::Invalid(w.id)))};
                 let prepare_elapsed=prepare_begin.elapsed();
                 let setup_begin=std::time::Instant::now();
                 // Front remains unchanged and no callback for an unseen scene.
@@ -525,6 +587,14 @@ pub fn test(
                 // Edges were always composited even when wallpaper was hidden.
                 // Conservative admission: no skipped mesh unless all shell content is obscured.
                 let opaque_cover=scene.desktop_mesh_hidden();
+                // The prior decision suppresses only desktop bookkeeping. The
+                // CURRENT scene always decides composition. Restore the model
+                // before the first visible mesh, including an edge reveal.
+                if persistent && desktop_hidden {
+                    if opaque_cover { deferred_desktop_rounds+=1; }
+                    else if let Some(s)=server.as_ref() { refresh_desktop(&mut input,s,&mut telemetry); }
+                }
+                desktop_hidden=opaque_cover;
                 let blocker=scene.blocker();
                 if blocker==ScanoutBlocker::TransactionUnavailable{
                     candidate_without_transaction=candidate_without_transaction.saturating_add(1);
@@ -556,7 +626,7 @@ pub fn test(
                 crate::guardian::mark(crate::guardian::Stage::Vulkan);
                 let use_wallpaper=!input.shell.gaming&&!opaque_cover;
                 record_submit(back,q,w,h,&input.shell,if use_wallpaper{wallpaper.as_mut()}else{None},
-                    texture,&clients,opaque_cover,top_texture,capture.as_mut(),timer.as_ref())?;
+                    texture,&clients,&mut transfers,opaque_cover,top_texture,capture.as_mut(),timer.as_ref())?;
                 // Import callbacks may allocate new textures now, but the cache
                 // must not release any texture until the submitted GPU fence.
                 if let Some(d)=importer.as_ref(){d.borrow_mut().set_gpu_pending(true);}
@@ -600,17 +670,11 @@ pub fn test(
                     println!("GRAFITO_SCANOUT_ROUTE mode=composite reason={} candidate_without_transaction={candidate_without_transaction} active=false scope=current_frame",blocker.label());
                     last_report=std::time::Instant::now();
                 }
-                if let Some(cap)=capture.as_mut(){
-                    screenshot_copies=screenshot_copies.saturating_add(1);screenshot_bytes=screenshot_bytes.saturating_add(cap.bytes_readback());
-                    if cap.saved{
-                        screenshot_files=screenshot_files.saturating_add(1);
-                        if persistent{if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Captured);}}
-                    }
-                    if let (Some(file),Some(s))=(cap.clipboard_file.take(),server.as_mut()){
-                        if let Err(e)=s.screenshot_to_clipboard(file){eprintln!("GRAFITO_SCREENSHOT_CLIPBOARD_FAILED {e}");}
-                    }
+                if let Some(cap)=capture {
+                    screenshot_copies+=1;
+                    screenshot_bytes=screenshot_bytes.saturating_add(cap.bytes_readback());
+                    confirmed_capture=Some(cap);
                 }
-
                 scene_dirty = false;
                 frames += 1;
                 pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
@@ -618,6 +682,12 @@ pub fn test(
                 Ok(Step::Flip(tx))
             },
         )?;
+        if let Some(result)=writer.finish() {
+            match result {
+                Ok(_)=>screenshot_files+=1,
+                Err(e)=>eprintln!("GRAFITO_SCREENSHOT_EXIT_PENDING_OR_FAILED {e}"),
+            }
+        }
         if let Some(o)=overlay.as_ref(){let s=o.upload_stats();println!("GRAFITO_SHM_TRANSFER_STATS full={} partial={} bytes={} scope=main_atlas",s.full,s.partial,s.bytes);}
         println!("GRAFITO_RENDER_STATS hidden_base_skips={hidden_base_skips} fullscreen_frames={fullscreen_frames} dma_frames={dma_frames} no_shm_frames={no_shm_frames} atlas_uploads={atlas_uploads} atlas_upload_bytes={atlas_bytes} redraw_wall_mean_us={} redraw_wall_p95_ms={:?} fence_wait_mean_us={} fence_wait_p95_ms={:?} client_scanout_tests={preflight_attempts} client_scanout_test_pass={preflight_pass} client_scanout_active=false scope=composite_host_timing_excluding_screenshot",redraw_wall.mean_us(),redraw_wall.percentile_ms(95),fence_wall.mean_us(),fence_wall.percentile_ms(95));
         println!("GRAFITO_RENDER_PHASES draws={} dispatch_mean_us={} dispatch_p95_ms={:?} input_control_mean_us={} input_control_p95_ms={:?} dma_prepare_mean_us={} dma_prepare_p95_ms={:?} setup_mean_us={} setup_p95_ms={:?} command_host_mean_us={} command_host_p95_ms={:?} event_wait_count={} event_wait_mean_us={} dma_retry_count={} dma_retry_prepare_mean_us={} scope=host_cumulative_non_screenshot_draws",
@@ -627,7 +697,7 @@ pub fn test(
             event_wait_wall.count,event_wait_wall.mean_us(),dma_retry_wall.count,dma_retry_wall.mean_us());
         println!("GRAFITO_VULKAN_GPU_STATS enabled={} samples={} unavailable={gpu_unavailable} mean_us={} p95_ms={:?} scope=compositor_gpu_commands_excluding_capture",timer.is_some(),gpu_wall.count,gpu_wall.mean_us(),gpu_wall.percentile_ms(95));
         println!("GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts={fence_timeouts} seat_services={fence_seat_services} early_timeouts={fence_early_timeouts} quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=readiness_only");
-        println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_bytes);
+        println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0 busy={capture_busy} post_flip_copy_max_us={} async_png=true",screenshot_bytes,capture_copy_time.max_us);
         input.report_input();
         println!("GRAFITO_PENDING_PROTOCOL_STATS gpu_dispatches={gpu_pending_dispatches} gpu_dispatch_mean_us={} gpu_dispatch_max_us={} kms_dispatches={kms_pending_dispatches} kms_dispatch_mean_us={} kms_dispatch_max_us={} scope=host_protocol_dispatch",gpu_pending_service.mean_us(),gpu_pending_service.max_us,kms_pending_service.mean_us(),kms_pending_service.max_us);
         if let Some(s) = server.as_ref() {
@@ -646,6 +716,10 @@ pub fn test(
         }
         let a=first.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
         let b=second.gpu.ui.as_ref().map(|x|x.stats()).unwrap_or_default();
+        if persistent {
+            telemetry.poll();
+            println!("GRAFITO_DESKTOP_WORK skipped_hidden_rounds={deferred_desktop_rounds}");
+        }
         if persistent{println!("GRAFITO_TELEMETRY compositor_pss_kib={:?} system_used_mib={:?} cpu_percent={:?}",crate::telemetry::snapshot_pss(),telemetry.used_mib,telemetry.cpu_percent);}
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
         let hidden_rounds=first.gpu.ui.as_ref().map_or(0,|x|x.hidden_mesh_rounds())+second.gpu.ui.as_ref().map_or(0,|x|x.hidden_mesh_rounds());

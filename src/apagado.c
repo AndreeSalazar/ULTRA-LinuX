@@ -46,7 +46,58 @@ bool reap_until(unsigned timeout_ms) {
     }
 }
 
+/* Match a complete bounded record, including field names, order and units.
+ * # is a decimal u64, ? an optional histogram bucket, ! a bool, @ a stage. */
+static bool metric_schema(const char *p, size_t n, const char *fmt) {
+    static const char *const stages[] = {
+        "idle", "setup", "dispatch", "vulkan", "kms", "restore", "cleanup"
+    };
+    const char *end = p + n;
+    while (*fmt) {
+        char kind = *fmt++;
+        if (kind == '#' || kind == '?') {
+            if (kind == '?') {
+                if (end-p >= 4 && !memcmp(p, "None", 4)) { p += 4; continue; }
+                if (end-p < 5 || memcmp(p, "Some(", 5)) return false;
+                p += 5;
+            }
+            const char *start = p;
+            uint64_t value = 0;
+            while (p < end && *p >= '0' && *p <= '9') {
+                unsigned d = (unsigned)(*p++ - '0');
+                if (p-start > 20 || value > (UINT64_MAX-d)/10) return false;
+                value = value*10 + d;
+            }
+            if (p == start) return false;
+            if (kind == '?' && (value > 128 || p == end || *p++ != ')')) return false;
+        } else if (kind == '!') {
+            if (end-p >= 4 && !memcmp(p, "true", 4)) p += 4;
+            else if (end-p >= 5 && !memcmp(p, "false", 5)) p += 5;
+            else return false;
+        } else if (kind == '@') {
+            size_t i = 0;
+            for (; i < ULTRA_LEN(stages); ++i) {
+                size_t len = strlen(stages[i]);
+                if ((size_t)(end-p) >= len && !memcmp(p, stages[i], len)) { p += len; break; }
+            }
+            if (i == ULTRA_LEN(stages)) return false;
+        } else if (p == end || *p++ != kind) return false;
+    }
+    return p == end;
+}
+
 static bool metric_line(const char *p, size_t n) {
+    static const char *const schemas[] = {
+        "GRAFITO_GUARDIAN_STALL stage=@ elapsed_ms=# action=report_only recovery=existing_seat_supervisor",
+        "GRAFITO_GUARDIAN_PROGRESS_RESUMED previous_stage=@ now_stage=@",
+        "GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts=# seat_services=# early_timeouts=# quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=readiness_only",
+        "GRAFITO_VULKAN_WAIT_WINDOW driver_wait_timeouts=# seat_services=# early_timeouts=# scope=cumulative",
+        "GRAFITO_VULKAN_GPU_STATS enabled=! samples=# unavailable=# mean_us=# p95_ms=? scope=compositor_gpu_commands_excluding_capture",
+        "GRAFITO_VULKAN_GPU_WINDOW enabled=! samples=# unavailable=# mean_us=# p95_ms=? scope=compositor_gpu_commands_excluding_capture",
+        "GRAFITO_SHM_TRANSFER_STATS full=# partial=# bytes=# scope=main_atlas",
+        "GRAFITO_SCREENSHOT_STATS copies=# files=# bytes=# continuous_readback=0 busy=# post_flip_copy_max_us=# async_png=true",
+        "GRAFITO_DESKTOP_WORK skipped_hidden_rounds=#"
+    };
     static const char *const keys[] = {
         "GRAFITO_STARTUP_STAGE", "GRAFITO_FRAME_WINDOW", "GRAFITO_CADENCE",
         "GRAFITO_FRAME_TIMING", "GRAFITO_PRESENT_PHASES", "GRAFITO_RENDER_PHASES",
@@ -56,6 +107,9 @@ static bool metric_line(const char *p, size_t n) {
         "GRAFITO_GUARDIAN_STOP"
     };
     if (!n || n > MAX_LINE) return false;
+    for (size_t i = 0; i < ULTRA_LEN(schemas); ++i) {
+        if (metric_schema(p, n, schemas[i])) return true;
+    }
     bool known = false;
     for (size_t i = 0; i < ULTRA_LEN(keys); ++i) {
         size_t k = strlen(keys[i]);

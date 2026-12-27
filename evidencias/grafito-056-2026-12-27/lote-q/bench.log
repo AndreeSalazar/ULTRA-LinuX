@@ -1,0 +1,2 @@
+PNG_AB bgra=true output_bytes=6240315 byte_identical=true median_old_us=43023 median_new_us=28022 iterations=11 size=1920x1080 scope=encode_memory_only
+PNG_AB bgra=false output_bytes=6240315 byte_identical=true median_old_us=43258 median_new_us=28179 iterations=11 size=1920x1080 scope=encode_memory_only

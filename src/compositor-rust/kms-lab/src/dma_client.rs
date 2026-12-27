@@ -8,7 +8,7 @@ use std::{collections::HashMap,os::fd::{AsFd,AsRawFd,BorrowedFd,FromRawFd,IntoRa
 use crate::Res;
 const DMA:vk::ExternalMemoryHandleTypeFlags=vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
 const MAX_BYTES:u64=256*1024*1024;
-const MAX_IMAGES:usize=48;
+pub(crate) const MAX_IMAGES:usize=48;
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub struct CacheStats {
     pub live:usize,
@@ -280,14 +280,15 @@ impl Importer {
     pub fn pending_fds(&self)->impl Iterator<Item=BorrowedFd<'_>>{
         self.pending.values().map(|fd|fd.as_fd())
     }
-    pub fn prepare(&mut self,windows:&[DmaWindow],generation:u64)->(Vec<DrawClient>,usize,Option<Blocked>){
+    pub fn prepare(&mut self,windows:&[DmaWindow],generation:u64,draws:&mut Vec<DrawClient>)->(usize,Option<Blocked>){
+        draws.clear();
         if self.pending_generation!=Some(generation){self.pending.clear();self.pending_generation=Some(generation);}
         self.attempt.clear(); // no Ready state survives a call
-        let mut draws=Vec::new();let mut ready_surfaces=0;let mut pending_id=None;
+        let mut ready_surfaces=0;let mut pending_id=None;
         for w in windows {
             if w.visible.is_empty(){continue;}
             let key=w.buffer.weak();
-            let Some(t)=self.images.get(&key) else{self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));};
+            let Some(t)=self.images.get(&key) else{self.pending.clear();self.blocked=None;draws.clear();return (0,Some(Blocked::Invalid(w.id)));};
             let (state,reused)=attempt_state(&mut self.attempt,key.clone(),||{
                 if !self.pending.contains_key(&key){
                     match dma_fence(&w.buffer){
@@ -307,7 +308,7 @@ impl Importer {
             if reused{self.attempt_reuses=self.attempt_reuses.saturating_add(1);}
             match state{
                 FenceState::Pending=>{pending_id.get_or_insert(w.id);continue;}
-                FenceState::Invalid=>{self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));}
+                FenceState::Invalid=>{self.pending.clear();self.blocked=None;draws.clear();return (0,Some(Blocked::Invalid(w.id)));}
                 FenceState::Ready=>{}
             }
             ready_surfaces+=1;
@@ -318,24 +319,105 @@ impl Importer {
         if let Some(id)=pending_id {
             let outcome=pending_outcome(&mut self.blocked,id,Instant::now());
             if matches!(outcome,Blocked::TimedOut(_)){self.pending.clear();self.blocked=None;}
-            return (Vec::new(),0,Some(outcome));
+            draws.clear();return (0,Some(outcome));
         }
         self.blocked=None;self.pending.clear();
-        self.draws+=draws.len() as u64;(draws,ready_surfaces,None)
+        self.draws+=draws.len() as u64;(ready_surfaces,None)
     }
 
 }
 pub struct DrawClient{image:vk::Image,pub set:vk::DescriptorSet,origin:(i32,i32),size:(i32,i32),clip:(u32,u32,u32,u32)}
 fn range()->vk::ImageSubresourceRange{vk::ImageSubresourceRange::default().aspect_mask(vk::ImageAspectFlags::COLOR).level_count(1).layer_count(1)}
-pub unsafe fn barriers(dev:&ash::Device,cmd:vk::CommandBuffer,q:u32,draws:&[DrawClient],acquire:bool){
-    // A buffer may be attached to multiple surfaces; one ownership transfer per image.
-    let mut seen=std::collections::HashSet::new();
-    let b:Vec<_>=draws.iter().filter(|d|seen.insert(d.image)).map(|d|{
-        let v=vk::ImageMemoryBarrier::default().image(d.image).subresource_range(range());
-        if acquire{v.old_layout(vk::ImageLayout::GENERAL).new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL).src_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT).dst_queue_family_index(q).dst_access_mask(vk::AccessFlags::SHADER_READ)}
-        else{v.old_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL).new_layout(vk::ImageLayout::GENERAL).src_queue_family_index(q).dst_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT).src_access_mask(vk::AccessFlags::SHADER_READ)}
-    }).collect();
-    if !b.is_empty(){dev.cmd_pipeline_barrier(cmd,if acquire{vk::PipelineStageFlags::TOP_OF_PIPE}else{vk::PipelineStageFlags::FRAGMENT_SHADER},if acquire{vk::PipelineStageFlags::FRAGMENT_SHADER}else{vk::PipelineStageFlags::BOTTOM_OF_PIPE},vk::DependencyFlags::empty(),&[],&[],&b);}
+/// Build the ownership list once per submission. The same imported image
+/// can appear in many visible clips. Keep the original order of first use.
+pub struct Transfers {
+    barriers: Vec<vk::ImageMemoryBarrier<'static>>,
+    seen: std::collections::HashSet<vk::Image>,
+}
+impl Transfers {
+    pub fn new() -> Self {
+        Self { barriers: Vec::with_capacity(MAX_IMAGES), seen: std::collections::HashSet::with_capacity(MAX_IMAGES) }
+    }
+    pub fn prepare(&mut self, q: u32, draws: &[DrawClient]) -> Res<()> {
+        self.barriers.clear();
+        self.seen.clear();
+        // Single-image fullscreen frames need no hash table operations.
+        for d in draws {
+            if self.barriers.last().is_some_and(|b| b.image == d.image) { continue; }
+            if draws.len() > 1 && !self.seen.insert(d.image) { continue; }
+            if self.barriers.len() == MAX_IMAGES {
+                self.barriers.clear();
+                return Err("DMA image count exceeds importer capacity".into());
+            }
+            self.barriers.push(vk::ImageMemoryBarrier::default()
+                .image(d.image).subresource_range(range())
+                .old_layout(vk::ImageLayout::GENERAL)
+                .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+                .src_queue_family_index(vk::QUEUE_FAMILY_FOREIGN_EXT)
+                .dst_queue_family_index(q).dst_access_mask(vk::AccessFlags::SHADER_READ));
+        }
+        Ok(())
+    }
+    fn reverse(&mut self) {
+        for b in &mut self.barriers {
+            std::mem::swap(&mut b.old_layout, &mut b.new_layout);
+            std::mem::swap(&mut b.src_queue_family_index, &mut b.dst_queue_family_index);
+            std::mem::swap(&mut b.src_access_mask, &mut b.dst_access_mask);
+        }
+    }
+    /// SAFETY: these are host-side parameters copied during command recording.
+    /// Texture lifetime remains pinned by the importer until GPU retirement.
+    pub unsafe fn record(&mut self, dev:&ash::Device, cmd:vk::CommandBuffer, acquire:bool) {
+        if self.barriers.is_empty() { return; }
+        use vk::PipelineStageFlags as Stage;
+        let (src,dst) = if acquire {
+            (Stage::TOP_OF_PIPE, Stage::FRAGMENT_SHADER)
+        } else {
+            self.reverse();
+            (Stage::FRAGMENT_SHADER, Stage::BOTTOM_OF_PIPE)
+        };
+        dev.cmd_pipeline_barrier(cmd,src,dst,vk::DependencyFlags::empty(),&[],&[],&self.barriers);
+    }
+}
+
+#[cfg(test)]
+mod transfer_tests {
+    use super::*;
+    use ash::vk::Handle;
+    fn draw(id:u64)->DrawClient {
+        let mut d=DrawClient::fixture(vk::DescriptorSet::null());
+        d.image=vk::Image::from_raw(id);
+        d
+    }
+    #[test]
+    fn duplicate_clips_reverse_exactly_once_and_do_not_leak_between_frames() {
+        let mut t=Transfers::new();
+        let base=t.barriers.as_ptr();
+        t.prepare(7,&[draw(4),draw(4),draw(9),draw(4)]).unwrap();
+        assert_eq!(t.barriers.iter().map(|b|b.image.as_raw()).collect::<Vec<_>>(),[4,9]);
+        assert_eq!(t.barriers[0].dst_access_mask,vk::AccessFlags::SHADER_READ);
+        t.reverse();
+        for b in &t.barriers {
+            assert_eq!((b.src_queue_family_index,b.dst_queue_family_index),(7,vk::QUEUE_FAMILY_FOREIGN_EXT));
+            assert_eq!((b.old_layout,b.new_layout),(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,vk::ImageLayout::GENERAL));
+            assert_eq!((b.src_access_mask,b.dst_access_mask),(vk::AccessFlags::SHADER_READ,vk::AccessFlags::empty()));
+        }
+        t.prepare(2,&[draw(9)]).unwrap();
+        assert_eq!(t.barriers[0].dst_queue_family_index,2);
+        assert!(t.seen.is_empty());
+        t.prepare(7,&[]).unwrap();
+        assert!(t.barriers.is_empty());
+        assert_eq!(base,t.barriers.as_ptr());
+    }
+    #[test]
+    fn fail_closed_above_import_budget() {
+        let mut t=Transfers::new();
+        let all:Vec<_>=(1..=MAX_IMAGES as u64+1).map(draw).collect();
+        t.prepare(0,&all[..MAX_IMAGES]).unwrap();
+        assert_eq!(t.barriers.len(),MAX_IMAGES);
+        assert!(t.prepare(0,&all).is_err());
+        assert!(t.barriers.is_empty());
+    }
 }
 impl DrawClient{
     #[cfg(test)]

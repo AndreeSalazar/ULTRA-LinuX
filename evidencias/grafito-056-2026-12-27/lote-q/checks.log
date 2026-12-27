@@ -1,0 +1,21 @@
+cargo check --locked --offline --target x86_64-unknown-linux-gnu --manifest-path src/compositor-rust/kms-lab/Cargo.toml --all-targets --features xwayland PASS
+cargo check --locked --offline --target x86_64-unknown-linux-gnu --manifest-path src/compositor-rust/kms-lab/Cargo.toml --all-targets --no-default-features PASS
+probar_grafito_reglas_054.py Ran 4 tests in 0.012s PASS
+probar_grafito_equipo_056.py Ran 14 tests in 0.004s PASS
+probar_grafito_sonidos_056.py Ran 13 tests in 0.225s PASS
+probar_grafito_settings_053.py Ran 9 tests in 0.006s PASS
+probar_grafito_audio_053.py Ran 10 tests in 0.001s PASS
+GRAFITO_MAP_PASS files=119 groups=9 unclassified=0 duplicates=0
+H0: 4 archivos
+H1: 7 archivos
+H2: 13 archivos
+H3: 4 archivos
+H4: 17 archivos
+H5: 9 archivos
+H6: 8 archivos
+H7: 12 archivos
+AUX: 45 archivos
+GRAFITO_MAP_DEBT wayland-lab/native-editor.py lines=1738
+GRAFITO_MAP_DEBT kms-lab/src/vulkan_bridge/regression_tests.rs lines=1348
+GRAFITO_MAP_DEBT vulkan-lab/src/shell_scene.rs lines=1040
+GRAFITO_MAP_DEBT vulkan-lab/src/desktop_scene.rs lines=1006

@@ -3,14 +3,12 @@
 //! allocation, screen scraping service, continuous GPU readback or networking.
 use crate::Res;
 use ash::vk;
-use std::{
-    fs::{self, File, OpenOptions},
-    io::{self, Write},
-    os::unix::fs::OpenOptionsExt,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
-const MAX_PIXELS: u64 = 3840 * 2160;
+#[path = "capture_writer.rs"]
+mod writer;
+pub use writer::Writer;
+#[cfg(test)]
+pub(crate) use writer::png;
+use writer::{Pixels, pixel_bytes, MAX_PIXELS};
 
 pub struct Capture {
     dev: ash::Device,
@@ -24,8 +22,6 @@ pub struct Capture {
     len: usize,
     /// Protect against destruction if the submission's bounded wait failed.
     pub in_flight: bool,
-    pub saved: bool,
-    pub clipboard_file: Option<File>,
 }
 
 impl Drop for Capture {
@@ -45,17 +41,6 @@ impl Drop for Capture {
 }
 
 impl Capture {
-    pub fn new(
-        dev: &ash::Device,
-        memory: &vk::PhysicalDeviceMemoryProperties,
-        w: u32,
-        h: u32,
-        format: vk::Format,
-    ) -> Res<Self> {
-        let rect=ultra_compositor_core::Rect::new(0,0,w,h).map_err(|_|"bad capture extent")?;
-        Self::new_region(dev,memory,w,h,format,rect)
-    }
-    pub fn dimensions(&self)->(u32,u32){(self.w,self.h)}
     pub fn bytes_readback(&self)->u64{self.len as u64}
     pub fn new_region(dev:&ash::Device,memory:&vk::PhysicalDeviceMemoryProperties,screen_w:u32,screen_h:u32,format:vk::Format,rect:ultra_compositor_core::Rect)->Res<Self>{
         let full=ultra_compositor_core::Rect::new(0,0,screen_w,screen_h).map_err(|_|"bad capture screen")?;
@@ -75,8 +60,6 @@ impl Capture {
             bgra,
             len,
             in_flight: false,
-            saved: false,
-            clipboard_file:None,
         };
         unsafe {
             this.buffer = dev.create_buffer(
@@ -170,164 +153,21 @@ impl Capture {
             &[],
         );
     }
-    #[cfg(test)]
-    pub fn test_pixels(&self)->Res<Vec<u8>>{
-        if self.in_flight{return Err("capture fence not completed".into());}
-        unsafe{
-            let ptr=self.dev.map_memory(self.memory,0,self.len as u64,vk::MemoryMapFlags::empty())?;
-            let bytes=std::slice::from_raw_parts(ptr.cast::<u8>(),self.len).to_vec();
-            self.dev.unmap_memory(self.memory);Ok(bytes)
-        }
-    }
-    /// Save only when the command submission's fence signalled successfully.
-    pub fn save(&self) -> Res<(PathBuf,File)> {
-        if self.in_flight {
-            return Err("capture fence has not completed".into());
-        }
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute() && p.is_dir())
-            .ok_or("absolute HOME unavailable")?;
-        let preferred = if home.join("Imágenes").is_dir() || !home.join("Pictures").is_dir() {
-            home.join("Imágenes")
-        } else {
-            home.join("Pictures")
-        };
-        let dir = preferred.join("Capturas");
-        fs::create_dir_all(&dir)?;
-        let n = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-        let path = dir.join(format!("captura_grafito_{n}.png"));
-        let mut file = OpenOptions::new()
-            .mode(0o600)
-            .write(true)
-            .read(true)
-            .create_new(true)
-            .open(&path)?;
-        let result = (|| -> Res<()> {
-            // SAFETY: bound host-coherent allocation and signalled submission.
-            let ptr = unsafe {
-                self.dev.map_memory(
-                    self.memory,
-                    0,
-                    self.len as u64,
-                    vk::MemoryMapFlags::empty(),
-                )?
-            };
-            let bytes = unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), self.len) };
-            let result = png(&mut file, bytes, self.w, self.h, self.bgra);
-            unsafe { self.dev.unmap_memory(self.memory) };
-            result?;
-            file.flush()?;
-            Ok(())
-        })();
-        if let Err(e) = result {
-            drop(file);
-            let _ = fs::remove_file(&path);
-            return Err(e);
-        }
-        Ok((path,file))
-    }
-}
-
-fn pixel_bytes(w: u32, h: u32) -> Res<usize> {
-    if w == 0 || h == 0 || w > 3840 || h > 2160 || u64::from(w) * u64::from(h) > MAX_PIXELS {
-        return Err("capture dimensions outside bound".into());
-    }
-    Ok(w as usize * h as usize * 4)
-}
-
-fn crc32(parts: &[&[u8]]) -> u32 {
-    let mut crc = !0u32;
-    for &part in parts {
-        for &byte in part {
-            crc ^= u32::from(byte);
-            for _ in 0..8 {
-                crc = (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1));
-            }
-        }
-    }
-    !crc
-}
-
-fn chunk(out: &mut impl Write, kind: &[u8; 4], data: &[u8]) -> io::Result<()> {
-    out.write_all(&(data.len() as u32).to_be_bytes())?;
-    out.write_all(kind)?;
-    out.write_all(data)?;
-    out.write_all(&crc32(&[kind, data]).to_be_bytes())
-}
-
-/// RGB PNG (opaque scanout; ignore unused X/alpha). Streaming zlib stored
-/// DEFLATE blocks: one scanline temporary buffer, no new package dependency.
-pub(crate) fn png(
-    out: &mut impl Write,
-    pixels: &[u8],
-    w: u32,
-    h: u32,
-    bgra: bool,
-) -> io::Result<()> {
-    if pixel_bytes(w, h).ok() != Some(pixels.len()) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "capture image bounds"));
-    }
-    out.write_all(b"\x89PNG\r\n\x1a\n")?;
-    let mut header = [0u8; 13];
-    header[0..4].copy_from_slice(&w.to_be_bytes());
-    header[4..8].copy_from_slice(&h.to_be_bytes());
-    header[8] = 8;
-    header[9] = 2; // truecolor RGB
-    chunk(out, b"IHDR", &header)?;
-    chunk(out, b"IDAT", &[0x78, 0x01])?; // zlib, fastest / stored
-    let mut a = 1u32;
-    let mut b = 0u32;
-    let row_len = 1 + w as usize * 3;
-    let mut block = Vec::with_capacity(row_len + 5);
-    for (i, row) in pixels.chunks_exact(w as usize * 4).enumerate() {
-        block.clear();
-        block.push(u8::from(i + 1 == h as usize)); // BFINAL, BTYPE=00
-        let len = row_len as u16;
-        block.extend_from_slice(&len.to_le_bytes());
-        block.extend_from_slice(&(!len).to_le_bytes());
-        block.push(0); // PNG filter None
-        for px in row.chunks_exact(4) {
-            let rgb=if bgra { [px[2], px[1], px[0]] } else { [px[0], px[1], px[2]] }; block.extend_from_slice(&rgb);
-        }
-        for &byte in &block[5..] {
-            a = (a + u32::from(byte)) % 65521;
-            b = (b + a) % 65521;
-        }
-        chunk(out, b"IDAT", &block)?;
-    }
-    chunk(out, b"IDAT", &((b << 16) | a).to_be_bytes())?;
-    chunk(out, b"IEND", &[])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn png_check_scanline_order_and_crc() {
+    /// Called only after GPU completion and framebuffer confirmation. Never
+    /// lend the worker a pointer, Vulkan device, or client-owned storage.
+    pub fn snapshot(&self) -> Res<Pixels> {
+        if self.in_flight { return Err("capture fence pending".into()); }
         let mut bytes = Vec::new();
-        png(&mut bytes, &[1, 2, 3, 0, 4, 5, 6, 255], 2, 1, true).unwrap();
-        assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
-        assert_eq!(crc32(&[b"123456789"]), 0xcbf4_3926);
-        let mut pos = 8;
-        let mut idat = Vec::new();
-        while pos < bytes.len() {
-            let n = u32::from_be_bytes(bytes[pos..pos + 4].try_into().unwrap()) as usize;
-            let kind = &bytes[pos + 4..pos + 8];
-            let data = &bytes[pos + 8..pos + 8 + n];
-            let crc = u32::from_be_bytes(bytes[pos + 8 + n..pos + 12 + n].try_into().unwrap());
-            assert_eq!(crc, crc32(&[kind, data]));
-            if kind == b"IDAT" {
-                idat.extend_from_slice(data);
-            }
-            pos += 12 + n;
+        bytes.try_reserve_exact(self.len)?;
+        // SAFETY: coherent allocation bound for exactly the validated region.
+        // The transfer and host barrier completed before this mapping.
+        unsafe {
+            let ptr=self.dev.map_memory(self.memory,0,self.len as u64,vk::MemoryMapFlags::empty())?;
+            bytes.extend_from_slice(std::slice::from_raw_parts(ptr.cast::<u8>(),self.len));
+            self.dev.unmap_memory(self.memory);
         }
-        assert_eq!(&idat[..7], &[0x78, 0x01, 1, 7, 0, 248, 255]);
-        assert_eq!(&idat[7..14], &[0, 3, 2, 1, 6, 5, 4]);
-        assert_eq!(&idat[14..], &[0, 71, 0, 22]); // Adler32
-        let mut rgba = Vec::new();
-        png(&mut rgba, &[1, 2, 3, 255], 1, 1, false).unwrap();
-        assert!(rgba.windows(4).any(|w| w == [0, 1, 2, 3]));
-        assert!(png(&mut rgba, &[1, 2, 3], 1, 1, false).is_err());
+        Ok(Pixels { bytes, w:self.w, h:self.h, bgra:self.bgra })
     }
+    #[cfg(test)]
+    pub fn test_pixels(&self)->Res<Vec<u8>> { Ok(self.snapshot()?.bytes) }
 }

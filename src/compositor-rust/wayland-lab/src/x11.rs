@@ -584,6 +584,7 @@ impl XwmHandler for State {
         if mimes.is_empty(){return;}
         let Some(generation)=self.clipboard_bridge.advance()else{return;};
         self.clipboard_bridge.native_mimes=None;
+        self.clipboard_epoch=self.clipboard_epoch.wrapping_add(1);
         self.clipboard_bridge.imported=Some((xwm,generation));
         set_data_device_selection(&self.display_handle,&self.seat,mimes,super::capture_clipboard::Selection::X11(generation));
         eprintln!("GRAFITO_X11_CLIPBOARD_IMPORTED");

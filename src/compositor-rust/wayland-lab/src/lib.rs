@@ -134,6 +134,7 @@ struct State {
     _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState,
     #[cfg(feature="xwayland")]
     clipboard_bridge: x11::ClipboardBridge,
+    clipboard_epoch: u64,
     _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState,
     data_device: DataDeviceState,
     primary:PrimarySelectionState,

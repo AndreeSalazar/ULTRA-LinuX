@@ -1,0 +1,125 @@
+VERDE [MONTAJE]: devtmpfs en /dev
+VERDE [MONTAJE]: proc en /proc
+VERDE [MONTAJE]: sysfs en /sys
+VERDE [MONTAJE]: tmpfs en /tmp
+VERDE [MONTAJE]: tmpfs en /run
+VERDE [MONTAJE]: devpts en /dev/pts
+VERDE [MONTAJE]: tmpfs en /dev/shm
+
+ULTRA LinuX: INIT C READY
+ULTRA LinuX - Influencia BMO-X
+Eddi Salazar: creador de un sistema propio, sin ser un OS
+
+VERDE [KERNEL]: Linux 7.3.0-rc7-g32c52ec87d62 x86_64
+AMARILLO [PARTICION]: discos buscados durante 10000 ms
+AMARILLO [PARTICION]: ni particiones ULTRA-SISTEMA-A/ULTRA-DATOS ni FAT32 BMO o BMO-X2: /sistema y /datos quedan sin montar
+AMARILLO [HARDWARE]: sin modulos para el kernel 7.3.0-rc7-g32c52ec87d62 en ULTRA-SISTEMA-A; no se carga ninguno
+AMARILLO [INTRO]: intro omitida (/dev/fb0: No such file or directory)
+AMARILLO [TARJETA]: QEMU TCG CPU version 2.5+ | sin sensor | 711 MiB | 7.3.0-rc7-g32c52ec87d62 | -1 ms (antes -1) | sin-CET Landlock seccomp FORTIFY
+AMARILLO [LOGO]: sin pantalla de 32 bits para el logo (/dev/fb0: No such file or directory)
+VERDE [CONSOLA]: shell en /dev/tty1
+VERDE [CONSOLA]: shell en /dev/ttyS0
+ULTRA LinuX 0.1 - shell BusyBox supervisada por init C (PID 1).
+Prueba: uname -a, cat /etc/os-release, ps, free, ls /proc. Apagar: poweroff
+ultra:~# cd /tmp; tar xf /dev/sda && ./test-report && ./test-graphics --test-thr
+eads=1 && ./test-core --test-threads=1 && echo QEMU_OK; poweroff
+GRAFITO_METRICS_PASS schemas=9 invalid_rejected=5
+ULTRA_SHUTDOWN_SUMMARY_PASS bounded=128 arbitrary_text_rejected=true partial_rejected=true previous_preserved=true symlink_rejected=true
+ULTRA_SHUTDOWN_REAP_PASS timeout_bounded=true cooperative_child_reaped=true forced_child_reaped=true
+
+running 15 tests
+test shell_state::tests::adaptive_tab_stack ... ok
+test shell_state::tests::exact_snap_and_restore_two_windows ... ok
+test shell_state::tests::library_and_theme ... ok
+test shell_state::tests::overview_cancel_is_modal_and_workspace_local ... ok
+test shell_state::tests::overview_recovers_grouped_and_minimized_without_losing_snap ... ok
+test shell_state::tests::reduced_effects_preserve_material_and_game_choice ... ok
+test shell_state::tests::reject_bad_input ... ok
+test shell_state::tests::state_changes_only_on_events ... ok
+test shell_state::tests::windows_and_keypad ... ok
+test shortcuts::tests::global_chords_are_exact_and_do_not_capture_window_actions ... ok
+test transfer_tests::duplicate_clips_reverse_exactly_once_and_do_not_leak_between_frames ... ok
+test transfer_tests::fail_closed_above_import_budget ... ok
+test writer::tests::png_check_scanline_order_and_crc ... ok
+test writer::tests::publishes_only_complete_images ... ok
+test writer::tests::queue_rejects_a_second_request_and_recovers_from_error ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+
+running 69 tests
+test adaptive::tests::adapts_to_resized_and_portrait ... ok
+test adaptive::tests::crowded_workspace_caps_tiles ... ok
+test controls::desktop_standard_tests::super_q_consumes_both_transitions ... ok
+test controls::tests::control_moves_and_returns_window_then_requests_close ... ok
+test controls::tests::explicit_boost_not_accidental ... ok
+test controls::tests::mute_and_zero_are_independent ... ok
+test controls::tests::numpad_snap_chords_and_ordinary_input ... ok
+test controls::tests::shortcut_press_release_consumed_only_on_matching_chord ... ok
+test controls::tests::shortcuts_move_and_media ... ok
+test daily_windows_tests::minimize_retains_and_cycle_restores_client ... ok
+test decoration::tests::body_and_buttons_share_exact_geometry ... ok
+test decoration::tests::subtract_has_exact_area ... ok
+test dock::tests::bounded_identity_and_status ... ok
+test dock::tests::task_view_tracks_other_workspaces_and_minimized_clients ... ok
+test frame_mailbox::tests::adaptive_hysteresis_does_not_react_to_content_cadence ... ok
+test frame_mailbox::tests::cancellation_only_reclaims_ready ... ok
+test frame_mailbox::tests::later_ready_discards_only_resolved_old_image ... ok
+test frame_mailbox::tests::out_of_order_producer_after_newer_present_never_rolls_back ... ok
+test frame_mailbox::tests::pending_and_visible_are_protected_until_exact_event ... ok
+test frame_mailbox::tests::rejected_commit_releases_no_visible_and_can_supersede ... ok
+test frame_mailbox::tests::repeated_ticket_and_old_epoch_cannot_touch_reused_slot ... ok
+test frame_pacing::tests::exact_boundary_is_not_missed_if_future_and_ready ... ok
+test frame_pacing::tests::native_noninteger_refresh_does_not_round_to_seventy_five ... ok
+test frame_pacing::tests::no_double_booking_a_pending_refresh ... ok
+test frame_pacing::tests::overflow_invalid_rate_and_clock_are_rejected ... ok
+test frame_pacing::tests::sixty_on_seventy_five_has_expected_one_two_slot_cadence ... ok
+test frame_pacing::tests::stale_or_old_epoch_feedback_cannot_move_clock ... ok
+test frame_pacing::tests::thirty_on_sixty_and_one_twenty_has_exact_multiples ... ok
+test frame_pacing::tests::variable_refresh_never_fakes_a_fixed_prediction ... ok
+test frame_transaction::tests::complete_transaction_retires_only_previous_front ... ok
+test frame_transaction::tests::discard_only_when_gpu_done ... ok
+test frame_transaction::tests::stale_event_cannot_retire_new_buffer ... ok
+test frame_transaction::tests::timeout_has_no_release_transition ... ok
+test input::drag_tests::move_and_resize_stay_in_work_area ... ok
+test input::tests::buttons_validate_and_release ... ok
+test input::tests::cached_route_matches_rebuilt_layout ... ok
+test input::tests::key_tracks_focus_and_rejects_repeats_or_invalid_codes ... ok
+test input::tests::motion_clamps_and_routes_to_visible_tile ... ok
+test input::tests::nonactive_workspace_cannot_receive_pointer ... ok
+test invoke_wait::tests::admission_rejects_bad_inputs_and_overflow ... ok
+test invoke_wait::tests::cancellation_does_not_release ... ok
+test invoke_wait::tests::success_and_duplicate ... ok
+test invoke_wait::tests::timeout_does_not_release ... ok
+test render_policy::tests::composited_cursor_capture_and_plane_rejection ... ok
+test render_policy::tests::opaque_game_never_claims_live_bypass ... ok
+test render_policy::tests::visible_shell_revokes_hidden_mesh ... ok
+test shm_blit::tests::alpha_and_opaque_exact ... ok
+test shm_blit::tests::clipping_negative_edges_and_empty ... ok
+test shm_blit::tests::partial_only_if_predecessor_and_bounds_match ... ok
+test shm_blit::tests::region_includes_old_and_new_geometry_and_clips ... ok
+test tests::alloc_compatibility_matches_fixed_layout ... ok
+test tests::crowded_auto_focus_and_snap_conflicts ... ok
+test tests::dense_remove_keeps_order_and_reuses_slot ... ok
+test tests::dialog_cycles_and_family_workspace_invariants ... ok
+test tests::floating_clips_to_output ... ok
+test tests::focus_cycle_wraps ... ok
+test tests::frame_gate_coalesces_and_idle_sleeps ... ok
+test tests::fullscreen_dialogs_center_and_restore_focus ... ok
+test tests::fullscreen_only_visible_and_per_workspace ... ok
+test tests::hidden_workspace_does_not_render ... ok
+test tests::keypad_snap_exact_and_resize_safe ... ok
+test tests::layout_recovers_after_capacity_and_geometry_errors ... ok
+test tests::map_rejects_invalid_duplicate_and_capacity ... ok
+test tests::maximize_is_not_fullscreen_and_restores_layout ... ok
+test tests::maximized_dialog_keeps_parent_and_chrome_state ... ok
+test tests::move_and_unmap_restore_focus ... ok
+test tests::nine_workspaces ... ok
+test tests::tiled_geometry_is_bounded_and_disjoint ... ok
+test tests::too_small_output_fails_without_panic ... ok
+
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+QEMU_OK
+AMARILLO [APAGADO]: apagado
+ultra:/tmp# [   19.181746] reboot: Power down

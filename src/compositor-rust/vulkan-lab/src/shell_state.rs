@@ -328,7 +328,7 @@ impl Shell {
             .unwrap_or(Rect::new(42, 64, 796, 552))
     }
     pub fn effective_glass(&self) -> bool {
-        self.glass && !self.gaming
+        self.glass && !self.gaming && !self.reduced
     }
     pub fn hovered(&self) -> Option<usize> {
         if self.full() {
@@ -675,6 +675,20 @@ mod tests {
         assert!(s.window().unwrap().shown);
         s.dispatch(Event::Workspace(0));
         assert_eq!(s.window().unwrap().app, App::Library);
+    }
+    #[test]
+    fn reduced_effects_preserve_material_and_game_choice() {
+        let mut s=Shell::default();
+        for glass in [true,false] {
+            s.glass=glass;
+            for gaming in [true,false] {
+                s.gaming=gaming;
+                s.reduced=true;
+                assert!(!s.effective_glass());
+                s.reduced=false;
+                assert_eq!(s.effective_glass(),glass && !gaming);
+            }
+        }
     }
     #[test]
     fn library_and_theme() {

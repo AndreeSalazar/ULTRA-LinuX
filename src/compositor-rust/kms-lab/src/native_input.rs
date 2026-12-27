@@ -238,6 +238,10 @@ impl Live {
                     match action {
                         shortcut_map::Action::Launch(flags)=>self.launches|=flags,
                         shortcut_map::Action::Extra(code)=>self.extra|=shortcut_map::extra_bit(code),
+                        shortcut_map::Action::ToggleEffects=>{
+                            self.shell.reduced = !self.shell.reduced;
+                            self.dirty = true;
+                        }
                         shortcut_map::Action::Screenshot=>self.screenshot_requested=true,
                         shortcut_map::Action::ScreenshotWindow=>self.screenshot_window=true,
                         shortcut_map::Action::Exit=>{println!("GRAFITO_SESSION_INPUT_EXIT reason=shortcut");self.exit=true;},
@@ -767,6 +771,20 @@ mod tests {
         assert_eq!(l.take_extra(),0);
         l.event(0,1,49,1);l.event(0,1,49,0);
         assert_eq!(l.launches,1); // real editor
+    }
+    #[test]
+    fn effects_toggle_once_and_restore_configured_material(){
+        let mut l=Live::new();l.persistent();l.capture_events();
+        l.shell.glass=true;
+        for reduced in [true,false] {
+            l.event(0,1,125,1);l.event(0,1,42,1);
+            l.event(0,1,30,1);l.event(0,1,30,2);
+            l.event(0,1,42,0);l.event(0,1,125,0);l.event(0,1,30,0);
+            assert_eq!(l.shell.reduced,reduced);
+            assert_eq!(l.shell.effective_glass(),!reduced);
+            assert!(l.shell.glass && l.take_dirty());
+            assert!(!l.drain_events().any(|e|matches!(e,ultra_compositor_core::input::InputEvent::Key{code:30,..})));
+        }
     }
     #[test]
     fn screenshot_is_one_shot_and_consumed(){

@@ -153,6 +153,7 @@ impl NativeSession {
             seat,
             cursor_image:CursorImageStatus::default_named(),
             _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState::new::<State>(&dh),
+            clipboard_epoch: 0,
             _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState::new::<State>(&dh),
             data_device: DataDeviceState::new::<State>(&dh),
             primary,data_control,client_drag:false,
@@ -410,8 +411,11 @@ impl NativeSession {
         accepted
     }
     /// Publish the exact just-saved composed frame, independent of client focus.
+    pub fn clipboard_epoch(&self) -> u64 { self.state.clipboard_epoch }
+
     pub fn screenshot_to_clipboard(&mut self,file:std::fs::File)->Result<()> {
         let screenshot=super::capture_clipboard::Screenshot::new(file)?;
+        self.state.clipboard_epoch=self.state.clipboard_epoch.wrapping_add(1);
         #[cfg(feature="xwayland")]
         self.state.screenshot_x11_offer();
         smithay::wayland::selection::data_device::set_data_device_selection(

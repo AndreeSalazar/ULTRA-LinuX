@@ -118,6 +118,7 @@ pub fn run() -> Result<()> {
         seat,
         cursor_image:CursorImageStatus::default_named(),
         _pointer_constraints:smithay::wayland::pointer_constraints::PointerConstraintsState::new::<State>(&dh),
+        clipboard_epoch: 0,
         _relative_pointer:smithay::wayland::relative_pointer::RelativePointerManagerState::new::<State>(&dh),
         data_device: DataDeviceState::new::<State>(&dh),
         primary,data_control,client_drag:false,

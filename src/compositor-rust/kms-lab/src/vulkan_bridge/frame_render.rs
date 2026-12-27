@@ -286,6 +286,7 @@ pub(super) fn record_submit(
     mut wallpaper:Option<&mut crate::wallpaper::Wallpaper>,
     texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64,bool,Option<(u64,ultra_compositor_core::Rect)>)>,
     clients:&[crate::dma_client::DrawClient],
+    transfers:&mut crate::dma_client::Transfers,
     opaque_cover:bool,
     top_texture:Option<(&mut crate::client_overlay::Overlay,&[u8],u64,ultra_compositor_core::Rect)>,
     mut capture:Option<&mut crate::capture::Capture>,
@@ -333,10 +334,11 @@ pub(super) fn record_submit(
             None
         };
         if let Some(wall)=wallpaper.as_deref_mut(){wall.upload(cmd)?;}
-        crate::dma_client::barriers(&gpu.dev,cmd,q,clients,true);
+        transfers.prepare(q,clients)?;
+        transfers.record(&gpu.dev,cmd,true);
         let top=if let Some((o,pixels,generation,r))=top_texture{o.upload(cmd,pixels,generation)?;Some((&*o,r))}else{None};
         record_pattern(gpu, cmd, w, h, wallpaper.as_deref(),overlay,clients,opaque_cover,top)?;
-        crate::dma_client::barriers(&gpu.dev,cmd,q,clients,false);
+        transfers.record(&gpu.dev,cmd,false);
         if let Some(cap)=capture.as_ref(){cap.record(cmd,gpu.img,range);}
         let (old_layout,src_access,src_stage)=if capture.is_some(){
             (vk::ImageLayout::TRANSFER_SRC_OPTIMAL,vk::AccessFlags::COLOR_ATTACHMENT_WRITE|vk::AccessFlags::TRANSFER_READ,
@@ -391,12 +393,7 @@ pub(super) fn finish_frame(
     unsafe {
         if let Some(wall)=wallpaper.as_deref_mut(){wall.finish_upload();}
         if let Some(e)=retired.control_error{return Err(e);}
-        if let Some(cap)=capture{
-            match cap.save(){
-                Ok((path,file))=>{cap.saved=true;cap.clipboard_file=Some(file);let (cw,ch)=cap.dimensions();println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",cw,ch,path.display());},
-                Err(e)=>eprintln!("GRAFITO_SCREENSHOT_SAVE_FAILED {e}"),
-            }
-        }
+
     }
     let mut stats=retired.stats;
     stats.gpu_elapsed=if let Some(t)=timer{t.read()?}else{None};
