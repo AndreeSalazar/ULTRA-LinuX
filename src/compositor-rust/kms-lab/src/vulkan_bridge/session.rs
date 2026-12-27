@@ -16,7 +16,7 @@ pub fn test(
     present: bool,
     prisma: bool,
     pump: &dyn Fn(i32) -> Res<()>,
-    live: Option<&[std::fs::File]>,
+    live: Option<crate::seat::SeatInputs<'_>>,
     native_wayland: bool,
     persistent:bool,
 ) -> Res<()> {
@@ -183,7 +183,8 @@ pub fn test(
         Err(e) => return Err(e),
     };
     let fb = first.imported.fb.ok_or("framebuffer missing")?;
-    if let Some(inputs) = live {
+    if let Some(seat_inputs) = live {
+        let inputs=seat_inputs.files;
         let mut second = match make_frame(
             &ctx, &owner.0, physical, q, c, card, con, crtc, plane, mode, blob, true, true,
         ) {
@@ -201,6 +202,7 @@ pub fn test(
             return Err("duplicate GEM handle".into());
         }
         let mut input = crate::native_input::Live::new();
+        input.set_monotonic_mask(seat_inputs.monotonic_mask);
         let mut dock_pending=[None::<std::time::Instant>;7];
         if persistent{input.persistent(); input.shell.physical_mode=Some((w as u16,h as u16,mode.vrefresh()));}
         let mut frames = 0u64;
@@ -293,6 +295,7 @@ pub fn test(
         let mut gpu_pending_service=crate::direct_present::Timing::default();
         let mut kms_pending_service=crate::direct_present::Timing::default();
         let mut sound_started=false;
+        let mut workspace_sound_pending=false;
         let mut pending_surface = false;
         let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
         let mut native_generations = 0u64;
@@ -318,6 +321,7 @@ pub fn test(
                     FramePhase::Prepare{front}=>front,
                     FramePhase::WaitingForFlip=>{
                         if let Some(s)=server.as_mut(){
+                            workspace_sound_pending|=input.poll_pending(inputs,s)?;
                             let started=std::time::Instant::now();
                             if s.dispatch_pending_frame()?{kms_pending_dispatches=kms_pending_dispatches.saturating_add(1);kms_pending_service.record(started.elapsed());}
                         }
@@ -351,29 +355,17 @@ pub fn test(
                 if let Some(d)=importer.as_ref(){d.borrow_mut().prune_completed(!first.gpu.submitted && !second.gpu.submitted);}
                 let dispatch_elapsed=dispatch_begin.elapsed();
                 let control_begin=std::time::Instant::now();
-                if let Some(s)=server.as_ref(){
-                    input.set_top_layer_rects(s.top_layer_rects());
-                    input.set_window_state(s.fullscreen(),s.maximized());
-                    input.pointer_state(s.pointer_position(),s.pointer_constrained());
-                }
-                if !input.poll(inputs)? {
-                    return Ok(Step::Stop);
-                }
+                if let Some(s)=server.as_ref(){input.synchronize_wayland(s);}
+                let mut normal_routed=false;
+                if !input.poll(inputs,|input|{
+                    if let Some(s)=server.as_mut(){workspace_sound_pending|=input.route_to_wayland(s);normal_routed=true;}
+                    Ok(true)
+                })?{return Ok(Step::Stop);}
                 if let Some(s) = server.as_mut() {
-                    for event in input.drain_packets() {
-                        match event{
-                            crate::native_input::PhysicalEvent::Logical(event)=>{s.route(event);}
-                            crate::native_input::PhysicalEvent::Relative{raw,delta,gain}=>{s.route_relative(raw,delta,gain);}
-                        }
-                    }
-                    input.pointer_state(s.pointer_position(),s.pointer_constrained());
-                    let (hscroll,vscroll)=input.take_scroll();s.scroll(hscroll,vscroll);
+                    if normal_routed{s.flush_input_events()?;}
                     input.sync_leds(inputs,s.leds());
-                    // Clicking a workspace in the chrome or using Super+number operates real window placement.
-                    // Route decisions are synchronized rather than creating preview windows.
-                    if input.shell.active != s.workspace() {
-                        // Physical workspace short-cut and chrome agree; input has priority for this event.
-                        s.switch(input.shell.active);
+                    if workspace_sound_pending{
+                        workspace_sound_pending=false;
                         if persistent&&!s.fullscreen(){if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Workspace);}}
                     }
                     if persistent {
@@ -572,6 +564,7 @@ pub fn test(
                     &mut |timeout| {
                         pump(timeout)?;
                         if let Some(s)=server.as_mut(){
+                            workspace_sound_pending|=input.poll_pending(inputs,s)?;
                             let started=std::time::Instant::now();
                             if s.dispatch_pending_frame()?{gpu_pending_dispatches=gpu_pending_dispatches.saturating_add(1);gpu_pending_service.record(started.elapsed());}
                         }
@@ -635,6 +628,7 @@ pub fn test(
         println!("GRAFITO_VULKAN_GPU_STATS enabled={} samples={} unavailable={gpu_unavailable} mean_us={} p95_ms={:?} scope=compositor_gpu_commands_excluding_capture",timer.is_some(),gpu_wall.count,gpu_wall.mean_us(),gpu_wall.percentile_ms(95));
         println!("GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts={fence_timeouts} seat_services={fence_seat_services} early_timeouts={fence_early_timeouts} quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=readiness_only");
         println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_bytes);
+        input.report_input();
         println!("GRAFITO_PENDING_PROTOCOL_STATS gpu_dispatches={gpu_pending_dispatches} gpu_dispatch_mean_us={} gpu_dispatch_max_us={} kms_dispatches={kms_pending_dispatches} kms_dispatch_mean_us={} kms_dispatch_max_us={} scope=host_protocol_dispatch",gpu_pending_service.mean_us(),gpu_pending_service.max_us,kms_pending_service.mean_us(),kms_pending_service.max_us);
         if let Some(s) = server.as_ref() {
             let lease=s.frame_lease_stats();

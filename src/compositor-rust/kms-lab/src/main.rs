@@ -321,7 +321,7 @@ fn run_card(
     vm: bool,
     mediated: bool,
     pump: &dyn Fn(i32) -> Res<()>,
-    live: Option<&[File]>,
+    live: Option<seat::SeatInputs<'_>>,
 ) -> Res<()> {
     println!(
         "KMS_CARD {} DRIVER {:?} DUMB={:?}",

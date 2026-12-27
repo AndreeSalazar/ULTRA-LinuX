@@ -651,6 +651,22 @@ impl NativeSession {
     /// Wait-free readiness probe while GPU/KMS owns a frame. Process client
     /// protocol requests but never rebuild atlases or send frame callbacks.
     /// XWM startup/teardown and expensive scene reconstruction remain in pump.
+    /// Do not target a layout/commit that is newer than the rendered scene.
+    /// During waits this is a conservative gate, not a claim every surface is
+    /// visibly presented yet. Once a client or user action invalidates the
+    /// scene, the next Prepare processes remaining physical input normally.
+    pub fn pending_input_allowed(&self)->bool{
+        self.pending_frame.is_some()&&!self.dirty&&!self.state.policy.pending_frame()
+    }
+    /// Input generated in Prepare must reach clients before GPU submission;
+    /// do not consume the policy's pending redraw here.
+    pub fn flush_input_events(&mut self)->Result<()>{self.display.flush_clients()?;Ok(())}
+    pub fn flush_pending_input(&mut self)->Result<()>{
+        if self.pending_frame.is_none(){return Err("input service without pending frame".into());}
+        self.display.flush_clients()?;
+        if self.state.policy.take_frame().is_some(){self.dirty=true;}
+        Ok(())
+    }
     pub fn dispatch_pending_frame(&mut self)->Result<bool>{
         if self.pending_frame.is_none(){return Err("pending dispatch without frame identity".into());}
         use rustix::event::{poll,PollFd,PollFlags,Timespec};

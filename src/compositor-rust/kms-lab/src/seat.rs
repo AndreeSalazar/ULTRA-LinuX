@@ -121,10 +121,12 @@ fn eligible(status: &str) -> bool {
         })
         && field("NoNewPrivs:").is_some_and(|x| x.trim() == "1")
 }
+#[derive(Clone,Copy)]
+pub(crate) struct SeatInputs<'a>{pub files:&'a[File],pub monotonic_mask:u32}
 pub(crate) fn with_card(
     path: &Path,
     live: bool,
-    run: impl FnOnce(File, &dyn Fn(i32) -> Res<()>, &[File]) -> Res<()>,
+    run: impl FnOnce(File, &dyn Fn(i32) -> Res<()>, SeatInputs<'_>) -> Res<()>,
 ) -> Res<()> {
     if !eligible(&fs::read_to_string("/proc/self/status")?) {
         return Err("seat probe requires UID/GID 1000, all capabilities zero, NoNewPrivs".into());
@@ -154,7 +156,7 @@ pub(crate) fn with_card(
     println!("GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session");
     let mut inputs = InputDevices {
         seat: &seat,
-        devices: Vec::new(),
+        devices: Vec::new(),monotonic_mask:0,
     };
     let result = seat.pump(0).and_then(|_| {
         if live {
@@ -165,7 +167,7 @@ pub(crate) fn with_card(
             .iter()
             .map(|(_, f)| f.try_clone())
             .collect::<Result<_, _>>()?;
-        run(file, &|timeout| seat.pump(timeout), &files)
+        run(file, &|timeout| seat.pump(timeout), SeatInputs{files:&files,monotonic_mask:inputs.monotonic_mask})
     });
     drop(inputs);
     let close_result = unsafe { (seat.close_device)(seat.raw, id) };
@@ -181,6 +183,7 @@ pub(crate) fn with_card(
 struct InputDevices<'a> {
     seat: &'a Seat,
     devices: Vec<(c_int, File)>,
+    monotonic_mask:u32,
 }
 impl Drop for InputDevices<'_> {
     fn drop(&mut self) {
@@ -241,6 +244,7 @@ impl InputDevices<'_> {
             {
                 return Err(io::Error::last_os_error().into());
             }
+            if crate::native_input::set_event_clock(fd){self.monotonic_mask|=1u32<<(self.devices.len()-1);}
             kinds.0 += usize::from(keyboard);
             kinds.1 += usize::from(mouse);
         }
@@ -248,8 +252,8 @@ impl InputDevices<'_> {
             return Err("require seat keyboard and relative pointer".into());
         }
         println!(
-            "GRAFITO_INPUT_SEAT_PASS keyboards={} pointers={} key_logging=false",
-            kinds.0, kinds.1
+            "GRAFITO_INPUT_SEAT_PASS keyboards={} pointers={} monotonic_fds={} key_logging=false",
+            kinds.0, kinds.1,self.monotonic_mask.count_ones()
         );
         Ok(())
     }

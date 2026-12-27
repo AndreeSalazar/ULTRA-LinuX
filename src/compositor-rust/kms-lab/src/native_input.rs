@@ -10,11 +10,27 @@ use std::{fs::File, os::fd::AsRawFd, time::Instant};
 pub(crate) mod shortcut_map;
 #[path="evdev_batch.rs"]
 mod evdev_batch;
+pub(crate) fn set_event_clock(fd:std::os::fd::RawFd)->bool{evdev_batch::set_monotonic_clock(fd)}
 /// Keep the raw evdev deltas independent of the clipped screen coordinates.
 #[derive(Clone,Copy,Debug)]
 pub enum PhysicalEvent{
     Logical(ultra_compositor_core::input::InputEvent),
     Relative{raw:(i32,i32),delta:(i32,i32),gain:u16},
+    Scroll{h:i32,v:i32},
+}
+
+const PACKET_CAPACITY:usize=256;
+const URGENT_RECORD_BUDGET:usize=128;
+#[derive(Clone,Copy,Default)]
+struct RawRecord{kind:u16,code:u16,value:i32}
+#[derive(Clone,Copy)]
+struct Packet{records:[RawRecord;PACKET_CAPACITY],len:usize}
+impl Default for Packet{fn default()->Self{Self{records:[RawRecord::default();PACKET_CAPACITY],len:0}}}
+#[derive(Default)]
+struct InputStats{
+    normal_records:u64,urgent_records:u64,urgent_packets:u64,urgent_rounds:u64,
+    scene_gate_deferrals:u64,deferred_records:u64,packet_overflows:u64,
+    kernel_age:crate::direct_present::Timing,unknown_age:u64,
 }
 
 pub struct Live {
@@ -53,6 +69,10 @@ pub struct Live {
     adjusted_motion:[(i32,i32);32],
     constrained:bool,
     top_layers:Vec<ultra_compositor_core::Rect>,
+    packets:[Packet;32],
+    deferred:[RawRecord;evdev_batch::CAPACITY],
+    deferred_len:usize,deferred_device:usize,pending_cursor:usize,
+    monotonic_mask:u32,stats:InputStats,
 }
 impl Live {
     pub fn new() -> Self {
@@ -73,6 +93,7 @@ impl Live {
             screenshot_requested:false,screenshot_window:false,
             persistent:false,launches:0,extra:0,dock_clicked:0,scroll:(0,0),launch_keys:[false;768],alt_keys:0,ctrl_keys:0,fullscreen:false,maximized:false,edges:(false,false),edge_buttons:0,leds:None,
             events: Vec::with_capacity(1024),raw_motion:[(0,0);32],adjusted_motion:[(0,0);32],constrained:false,top_layers:Vec::new(),
+            packets:[Packet::default();32],deferred:[RawRecord::default();evdev_batch::CAPACITY],deferred_len:0,deferred_device:0,pending_cursor:0,monotonic_mask:0,stats:InputStats::default(),
         }
     }
     pub fn set_display_size(&mut self,w:u32,h:u32){
@@ -133,6 +154,7 @@ impl Live {
         !self.constrained&&!self.top_layer_hit()&&((self.edges.0&&y<40)||(self.edges.1&&shell_state::DOCK.contains(x,y)))
     }
     pub fn persistent(&mut self){self.persistent=true;self.set_sensitivity(150);self.shell.active=0;self.shell.panel=false;self.dirty=true;}
+    pub fn set_monotonic_mask(&mut self,mask:u32){self.monotonic_mask=mask;}
     pub fn capture_events(&mut self) {
         self.capture = true;
     }
@@ -145,6 +167,7 @@ impl Live {
     }
     pub fn take_screenshot_request(&mut self)->bool{std::mem::take(&mut self.screenshot_requested)}
     pub fn take_screenshot_window(&mut self)->bool{std::mem::take(&mut self.screenshot_window)}
+    #[cfg(test)]
     pub fn take_scroll(&mut self)->(i32,i32){std::mem::take(&mut self.scroll)}
     pub fn take_extra(&mut self)->u32{std::mem::take(&mut self.extra)}
     fn modifiers(&self)->u8{
@@ -173,6 +196,7 @@ impl Live {
         self.launch_keys.fill(false);self.edge_buttons=0;self.launches=0;self.extra=0;
         self.dock_clicked=0;self.screenshot_requested=false;self.screenshot_window=false;self.scroll=(0,0);
         self.raw_motion.fill((0,0));self.adjusted_motion.fill((0,0));
+        for(j,p) in self.packets.iter_mut().enumerate(){if p.len>0{self.dropped[j]=true;}p.len=0;}
         self.remainder=(0,0);
         // Report counts only, never actual keycodes or text.
         eprintln!("GRAFITO_INPUT_OVERRUN recovered_immediately=false release_count={released} session_preserved=true");
@@ -234,9 +258,7 @@ impl Live {
             use ultra_compositor_core::input::InputEvent as I;
             let event = match (kind, code, value) {
                 (0, 0, _) => {
-                    let raw=std::mem::take(&mut self.raw_motion[i]);
-                    let delta=std::mem::take(&mut self.adjusted_motion[i]);
-                    if raw!=(0,0){self.events.push(PhysicalEvent::Relative{raw,delta,gain:self.sensitivity});}
+                    self.flush_motion(i);
                     None
                 },
                 (1, 272..=279, 0 | 1) => Some(I::Button {
@@ -324,46 +346,159 @@ impl Live {
             _ => {}
         }
     }
-    pub fn poll(&mut self, files: &[File]) -> Res<bool> {
-        if files.is_empty() || files.len() > self.dropped.len() {
-            return Err("input devices outside bounds".into());
+    fn flush_motion(&mut self,i:usize){
+        if !self.capture{return;}
+        let raw=std::mem::take(&mut self.raw_motion[i]);
+        let delta=std::mem::take(&mut self.adjusted_motion[i]);
+        if raw!=(0,0){self.events.push(PhysicalEvent::Relative{raw,delta,gain:self.sensitivity});}
+        let(h,v)=std::mem::take(&mut self.scroll);
+        if h!=0||v!=0{self.events.push(PhysicalEvent::Scroll{h,v});}
+    }
+    /// Only complete SYN_REPORT packets can change focus, cursor or shortcuts.
+    /// A read budget or timeout may split an evdev report; keep its tail private
+    /// until the report ends. Overflow enters the same conservative resync as
+    /// SYN_DROPPED, instead of synthesizing a press.
+    fn ingest(&mut self,i:usize,fd:std::os::fd::RawFd,r:RawRecord)->bool{
+        let syn=r.kind==0&&r.code==0;
+        if r.kind==0&&r.code==3{self.reset_after_drop(i);return true;}
+        if self.dropped[i]{
+            if syn{
+                self.event(i,0,0,0);
+                let mut bits=[0u8;96];
+                if unsafe{libc::ioctl(fd,0x80604518u64,bits.as_mut_ptr())}>=0{self.resync_keys(i,bits);}
+                else{eprintln!("GRAFITO_INPUT_RESYNC_QUERY_FAIL session_preserved=true");}
+            }
+            return false;
         }
+        if syn{
+            let n=self.packets[i].len;self.packets[i].len=0;
+            if n==0{return false;}
+            for j in 0..n{
+                let e=self.packets[i].records[j];
+                // Motion before a click/key stays before it on the wire.
+                if e.kind==1{self.flush_motion(i);}
+                self.event(i,e.kind,e.code,e.value);
+                if self.exit{break;}
+            }
+            if !self.exit{self.event(i,0,0,0);}
+            return true;
+        }
+        let p=&mut self.packets[i];
+        if p.len>=PACKET_CAPACITY{
+            self.stats.packet_overflows=self.stats.packet_overflows.saturating_add(1);
+            self.reset_after_drop(i);return true;
+        }
+        p.records[p.len]=r;p.len+=1;false
+    }
+    fn refresh_clock(&mut self){
+        if self.clock.elapsed().as_secs()>=60{self.clock=Instant::now();self.dirty=true;}
+    }
+    /// Drain routed packets in order; update the accepted cursor and focus
+    /// before admitting another hardware report. App launches, disk reads,
+    /// screenshot encoding, and LEDs remain in the ordinary Prepare phase.
+    pub fn route_to_wayland(&mut self,s:&mut grafito_wayland_lab::native::NativeSession)->bool{
+        let before=s.workspace();
+        for e in self.drain_packets(){
+            match e{
+                PhysicalEvent::Logical(event)=>{s.route(event);}
+                PhysicalEvent::Relative{raw,delta,gain}=>{s.route_relative(raw,delta,gain);}
+                PhysicalEvent::Scroll{h,v}=>s.scroll(h,v),
+            }
+        }
+        if self.shell.active!=s.workspace(){s.switch(self.shell.active);}
+        self.pointer_state(s.pointer_position(),s.pointer_constrained());
+        self.set_window_state(s.fullscreen(),s.maximized());
+        before!=s.workspace()
+    }
+    pub fn synchronize_wayland(&mut self,s:&grafito_wayland_lab::native::NativeSession){
+        self.set_top_layer_rects(s.top_layer_rects());
+        self.set_window_state(s.fullscreen(),s.maximized());
+        self.pointer_state(s.pointer_position(),s.pointer_constrained());
+    }
+    pub fn poll(&mut self,files:&[File],mut on_packet:impl FnMut(&mut Self)->Res<bool>)->Res<bool>{
+        self.poll_inner(files,u32::MAX,false,&mut on_packet)
+    }
+    pub fn poll_pending(&mut self,files:&[File],s:&mut grafito_wayland_lab::native::NativeSession)->Res<bool>{
+        if self.exit||self.deferred_len!=0{return Ok(false);}
+        if !s.pending_input_allowed(){
+            self.stats.scene_gate_deferrals=self.stats.scene_gate_deferrals.saturating_add(1);
+            return Ok(false);
+        }
+        let mask=evdev_batch::ready_mask(files)?;
+        if mask==0{return Ok(false);}
+        self.synchronize_wayland(s);
+        let mut changed=false;let mut routed=false;
+        self.stats.urgent_rounds=self.stats.urgent_rounds.saturating_add(1);
+        self.poll_inner(files,mask,true,&mut |input|{
+            changed|=input.route_to_wayland(s);routed=true;
+            Ok(s.pending_input_allowed())
+        })?;
+        if routed{s.flush_pending_input()?;}
+        Ok(changed)
+    }
+    fn poll_inner(&mut self,files:&[File],mask:u32,urgent:bool,on_packet:&mut dyn FnMut(&mut Self)->Res<bool>)->Res<bool>{
+        if files.is_empty()||files.len()>32{return Err("input devices outside bounds".into());}
+        if self.exit{return Ok(false);}
         use evdev_batch::{Batch,Read,DEVICE_BUDGET};
-        let mut batch=Batch::new();
-        for (i,f) in files.iter().enumerate() {
-            let mut remaining=DEVICE_BUDGET;
-            // Keep both the record and EINTR attempt budgets. Every received
-            // record is dispatched in original order, including SYN_DROPPED.
-            for _ in 0..DEVICE_BUDGET {
-                if remaining==0{break;}
-                let count=match batch.read(f.as_raw_fd(),remaining)? {
-                    Read::Records(n)=>n,
-                    Read::WouldBlock=>break,
-                    Read::Interrupted=>continue,
-                };
-                remaining-=count;
-                for ev in batch.records(count) {
-                    let resync=self.dropped[i]&&ev.type_==0&&ev.code==0;
-                    self.event(i, ev.type_, ev.code, ev.value);
-                    if resync{
-                        // EVIOCGKEY(96), Linux x86_64: all 768 supported key codes.
-                        let mut bits=[0u8;96];
-                        if unsafe{libc::ioctl(f.as_raw_fd(),0x80604518u64,bits.as_mut_ptr())}>=0{
-                            self.resync_keys(i,bits);
-                        }else{
-                            // Keep conservative release quarantine; no synthetic presses.
-                            eprintln!("GRAFITO_INPUT_RESYNC_QUERY_FAIL session_preserved=true");
-                        }
-                    }
+        if !urgent&&self.deferred_len>0{
+            let n=self.deferred_len;let i=self.deferred_device;self.deferred_len=0;
+            for j in 0..n{
+                if self.ingest(i,files[i].as_raw_fd(),self.deferred[j]){
+                    if !on_packet(self)?{return Err("prepare callback refused packet".into());}
                     if self.exit{return Ok(false);}
                 }
             }
         }
-        if self.clock.elapsed().as_secs() >= 60 {
-            self.clock = Instant::now();
-            self.dirty = true;
+        let mut batch=Batch::new();
+        let mut total=if urgent{URGENT_RECORD_BUDGET}else{usize::MAX};
+        let start=if urgent{self.pending_cursor%files.len()}else{0};
+        for k in 0..files.len(){
+            if total==0{break;}
+            let i=(start+k)%files.len();
+            if mask&(1u32<<i)==0{continue;}
+            let fd=files[i].as_raw_fd();
+            let mut remaining=if urgent{evdev_batch::CAPACITY.min(total)}else{DEVICE_BUDGET};
+            for _ in 0..DEVICE_BUDGET {
+                if remaining==0||total==0{break;}
+                let count=match batch.read(fd,remaining.min(total))?{
+                    Read::Records(n)=>n,Read::WouldBlock=>break,Read::Interrupted=>continue,
+                };
+                remaining-=count;total=total.saturating_sub(count);
+                if urgent{self.stats.urgent_records=self.stats.urgent_records.saturating_add(count as u64);}
+                else{self.stats.normal_records=self.stats.normal_records.saturating_add(count as u64);}
+                let now=if self.monotonic_mask&(1u32<<i)!=0{evdev_batch::monotonic_us()}else{None};
+                for ev in batch.records(count).iter().filter(|ev|ev.type_==0&&ev.code==0){
+                    if let Some(age)=now.and_then(|t|evdev_batch::event_age_us(ev,t)){self.stats.kernel_age.record_us(age);}
+                    else{self.stats.unknown_age=self.stats.unknown_age.saturating_add(1);}
+                }
+                for (j,ev) in batch.records(count).iter().enumerate(){
+                    let r=RawRecord{kind:ev.type_,code:ev.code,value:ev.value};
+                    if self.ingest(i,fd,r){
+                        if urgent{self.stats.urgent_packets=self.stats.urgent_packets.saturating_add(1);}
+                        let proceed=on_packet(self)?;
+                        if self.exit{return Ok(false);}
+                        if !proceed{
+                            if !urgent{return Err("prepare callback refused packet".into());}
+                            // We already read a bounded batch from the kernel.
+                            // Keep every unprocessed record for normal Prepare.
+                            self.deferred_len=count-j-1;self.deferred_device=i;
+                            for (dst,src) in self.deferred.iter_mut().zip(&batch.records(count)[j+1..]){
+                                *dst=RawRecord{kind:src.type_,code:src.code,value:src.value};
+                            }
+                            self.stats.deferred_records=self.stats.deferred_records.saturating_add(self.deferred_len as u64);
+                            self.pending_cursor=(i+1)%files.len();return Ok(true);
+                        }
+                    }
+                }
+            }
+            if urgent{self.pending_cursor=(i+1)%files.len();}
         }
+        if !urgent{self.refresh_clock();}
         Ok(!self.exit)
+    }
+    pub fn report_input(&self){
+        let s=&self.stats;
+        println!("GRAFITO_INPUT_PHASES normal_records={} urgent_records={} urgent_packets={} urgent_rounds={} scene_gate_deferrals={} deferred_records={} packet_overflows={} kernel_age_samples={} kernel_age_unavailable={} kernel_age_mean_us={} kernel_age_p95_ms={:?} kernel_age_max_us={} scope=evdev_packet_read_age_not_end_to_end",s.normal_records,s.urgent_records,s.urgent_packets,s.urgent_rounds,s.scene_gate_deferrals,s.deferred_records,s.packet_overflows,s.kernel_age.count,s.unknown_age,s.kernel_age.mean_us(),s.kernel_age.percentile_ms(95),s.kernel_age.max_us);
     }
     /// Synchronize only supported lock LEDs on active, seat-owned evdev nodes.
     /// Writes are bounded, best effort, and never affect ordinary input routing.
@@ -399,6 +534,108 @@ impl Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn pair()->(std::os::unix::net::UnixStream,File){
+        use std::os::fd::OwnedFd;
+        let(tx,rx)=std::os::unix::net::UnixStream::pair().unwrap();rx.set_nonblocking(true).unwrap();
+        (tx,File::from(OwnedFd::from(rx)))
+    }
+    fn write_records(tx:&mut std::os::unix::net::UnixStream,records:&[(u16,u16,i32)]){
+        use std::io::Write;
+        let mut events=Vec::new();
+        for &(kind,code,value) in records{
+            let mut e:libc::input_event=unsafe{std::mem::zeroed()};
+            e.type_=kind;e.code=code;e.value=value;events.push(e);
+        }
+        let bytes=unsafe{std::slice::from_raw_parts(events.as_ptr().cast::<u8>(),events.len()*std::mem::size_of::<libc::input_event>())};
+        tx.write_all(bytes).unwrap();
+    }
+    #[test]
+    fn partial_report_does_not_move_or_emit_and_motion_precedes_click(){
+        let(mut tx,rx)=pair();let f=[rx];let mut l=Live::new();l.capture_events();
+        let original=l.position_pixels();let mut out=Vec::new();
+        write_records(&mut tx,&[(2,0,5)]);
+        l.poll(&f,|l|{out.extend(l.drain_packets());Ok(true)}).unwrap();
+        assert_eq!(l.position_pixels(),original);assert!(out.is_empty());
+        write_records(&mut tx,&[(2,1,-3),(1,272,1),(0,0,0)]);
+        l.poll(&f,|l|{out.extend(l.drain_packets());Ok(true)}).unwrap();
+        assert!(matches!(out.as_slice(),[PhysicalEvent::Relative{raw:(5,-3),..},PhysicalEvent::Logical(ultra_compositor_core::input::InputEvent::Button{code:272,pressed:true})]));
+        assert_eq!(l.position_pixels(),(original.0+5,original.1-3));
+    }
+    #[test]
+    fn urgent_deferral_preserves_consumed_tail_and_order(){
+        use ultra_compositor_core::input::InputEvent as I;
+        let(mut tx,rx)=pair();let f=[rx];let mut l=Live::new();l.capture_events();
+        write_records(&mut tx,&[(1,30,1),(0,0,0),(1,30,0),(0,0,0),(2,0,6),(0,0,0)]);
+        assert_eq!(evdev_batch::ready_mask(&f).unwrap(),1);
+        let mut out=Vec::new();
+        assert!(l.poll_inner(&f,1,true,&mut|l|{out.extend(l.drain_packets());Ok(false)}).unwrap());
+        assert!(matches!(out.as_slice(),[PhysicalEvent::Logical(I::Key{code:30,pressed:true})]));
+        assert_eq!(l.deferred_len,4);
+        l.poll(&f,|l|{out.extend(l.drain_packets());Ok(true)}).unwrap();
+        assert!(matches!(out.as_slice(),[PhysicalEvent::Logical(I::Key{pressed:true,..}),PhysicalEvent::Logical(I::Key{pressed:false,..}),PhysicalEvent::Relative{raw:(6,0),..}]));
+        assert_eq!(l.deferred_len,0);assert_eq!(l.stats.deferred_records,4);
+        assert_eq!(evdev_batch::ready_mask(&f).unwrap(),0);
+    }
+    #[test]
+    fn incomplete_report_overflow_and_cross_device_drop_quarantine(){
+        let mut l=Live::new();l.persistent();l.capture_events();
+        assert!(!l.ingest(1,-1,RawRecord{kind:1,code:30,value:1}));
+        assert!(l.ingest(0,-1,RawRecord{kind:0,code:3,value:0}));
+        assert!(l.dropped[0]&&l.dropped[1]);
+        assert_eq!(l.drain_events().count(),0);
+        l.ingest(1,-1,RawRecord{kind:0,code:0,value:0});
+        assert!(!l.dropped[1]);
+        for _ in 0..PACKET_CAPACITY{assert!(!l.ingest(1,-1,RawRecord{kind:2,code:0,value:1}));}
+        assert!(l.ingest(1,-1,RawRecord{kind:1,code:30,value:1}));
+        assert!(l.dropped[1]);assert_eq!(l.stats.packet_overflows,1);
+        assert_eq!(l.drain_events().count(),0);
+    }
+    #[test]
+    fn urgent_budget_round_robins_ready_devices(){
+        let(mut ta,a)=pair();let(mut tb,b)=pair();let mut l=Live::new();l.capture_events();let f=[a,b];
+        let records:Vec<_>=(0..24).flat_map(|_|[(2,0,1),(0,0,0)]).collect();
+        write_records(&mut ta,&records);write_records(&mut tb,&records);
+        assert_eq!(evdev_batch::ready_mask(&f).unwrap(),3);
+        let mut n=0;
+        l.poll_inner(&f,3,true,&mut|l|{n+=l.drain_packets().count();Ok(true)}).unwrap();
+        assert_eq!(l.stats.urgent_records,64);assert_eq!(n,32);
+        l.poll(&f,|l|{n+=l.drain_packets().count();Ok(true)}).unwrap();
+        assert_eq!(n,48);assert_eq!(l.stats.normal_records,32);
+    }
+    #[test]
+    #[ignore="QEMU-only uinput device fixture and actual evdev clock"]
+    fn virtual_evdev_kernel_clock_and_records()->Res<()>{
+        use std::{os::unix::fs::OpenOptionsExt,time::Duration};
+        use ultra_compositor_core::input::InputEvent as I;
+        let vendor=std::fs::read_to_string("/sys/class/dmi/id/sys_vendor")?;
+        if !vendor.contains("QEMU"){return Err("virtual evdev fixture restricted to QEMU".into());}
+        let path=std::env::var("GRAFITO_TEST_EVDEV")?;
+        let name=std::path::Path::new(&path).file_name().and_then(|s|s.to_str()).ok_or("event name")?;
+        if !path.starts_with("/dev/input/event")||!name.strip_prefix("event").is_some_and(|n|!n.is_empty()&&n.bytes().all(|b|b.is_ascii_digit())){return Err("not fixture event node".into());}
+        if std::fs::read_to_string(format!("/sys/class/input/{name}/device/name"))?.trim()!="Grafito fixture virtual"{return Err("not authorized synthetic device".into());}
+        let file=std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK|libc::O_NOFOLLOW).open(path)?;
+        assert!(set_event_clock(file.as_raw_fd()),"real EVIOCSCLOCKID failed");
+        let files=[file];let mut l=Live::new();l.capture_events();l.set_monotonic_mask(1);
+        std::fs::write("/tmp/grafito-input-reader-ready",b"ok")?;
+        let mut out=Vec::new();let deadline=Instant::now()+Duration::from_secs(5);
+        while out.len()<5{
+            if Instant::now()>=deadline{return Err("synthetic evdev fixture timeout".into());}
+            let ready=evdev_batch::ready_mask(&files)?;
+            if ready!=0{l.poll_inner(&files,ready,true,&mut|l|{out.extend(l.drain_packets());Ok(true)})?;}
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(matches!(out.as_slice(),[
+            PhysicalEvent::Relative{raw:(3,-2),..},
+            PhysicalEvent::Logical(I::Button{code:272,pressed:true}),
+            PhysicalEvent::Logical(I::Button{code:272,pressed:false}),
+            PhysicalEvent::Logical(I::Key{code:30,pressed:true}),
+            PhysicalEvent::Logical(I::Key{code:30,pressed:false})]));
+        assert_eq!(l.stats.kernel_age.count,3);
+        assert_eq!(l.stats.urgent_packets,3);
+        std::fs::write("/tmp/grafito-input-reader-done",b"ok")?;
+        println!("GRAFITO_REAL_EVDEV_INPUT_PASS clock_monotonic=true reports=3 ordered=true scope=qemu_uinput_virtual_device");
+        l.report_input();Ok(())
+    }
     #[test]
     fn relative_packets_keep_unclamped_raw_motion_and_hide_shell_edges(){
         let mut l=Live::new();l.persistent();l.capture_events();l.set_sensitivity(150);

@@ -1148,16 +1148,53 @@ fn native_relative_pointer_roundtrip()->Res<()>{
         wait(&mut server,"capture.ok")?;
         assert!(server.pointer_constrained());
         if mode=="lock"{assert!(matches!(server.cursor_frame(),grafito_wayland_lab::native::CursorFrame::Hidden));}
-        assert!(server.route_relative((4096,-7),(6144,-10),150));
+        // The exact input path used by production pending fence/flip service.
+        use std::{io::Write,os::fd::OwnedFd,fs::File};
+        use ultra_compositor_core::frame_transaction::Output;
+        if server.pump()?{server.presented()?;}
+        let mut output=Output::new();let id=output.begin(1).map_err(|_|"input fixture begin")?;
+        server.admit_frame(id)?;
+        assert!(server.pending_input_allowed(),"fixture scene must be clean");
+        let(mut writer,reader)=std::os::unix::net::UnixStream::pair()?;
+        reader.set_nonblocking(true)?;
+        let files=[File::from(OwnedFd::from(reader))];
+        let mut live=crate::native_input::Live::new();live.persistent();live.capture_events();live.set_sensitivity(150);
+        let mut write_packet=|x:i32,y:i32|->Res<()>{
+            let mut raw:[libc::input_event;3]=unsafe{std::mem::zeroed()};
+            raw[0].type_=2;raw[0].code=0;raw[0].value=x;
+            raw[1].type_=2;raw[1].code=1;raw[1].value=y;
+            writer.write_all(unsafe{std::slice::from_raw_parts(raw.as_ptr().cast::<u8>(),std::mem::size_of_val(&raw))})?;
+            Ok(())
+        };
+        write_packet(4096,-7)?;
+        live.poll_pending(&files,&mut server)?;
         assert_eq!(server.pointer_position(),pos,"absolute cursor must be frozen");
-        wait(&mut server,"relative.ok")?;
+        // Relative client event MUST arrive before simulated confirmation. No
+        // pump/presented calls in this wait; only pending input flush did work.
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+        while !fixture.path.join("relative.ok").exists(){
+            assert!(std::time::Instant::now()<deadline,"pending relative: {}",std::fs::read_to_string(fixture.path.join("client.log")).unwrap_or_default());
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        server.request_frame();
+        assert!(!server.pending_input_allowed());
+        write_packet(12,0)?;
+        live.poll_pending(&files,&mut server)?;
+        assert_eq!(server.pointer_position(),pos);
+        output.gpu_ready(id).map_err(|_|"ready")?;output.queue(id).map_err(|_|"queue")?;
+        output.presented(id,1).map_err(|_|"flip")?;server.complete_frame(id)?;
         server.switch(1);
         wait(&mut server,"released.ok")?;
         assert!(!server.pointer_constrained(),"workspace focus loss must release");
         server.switch(0);
-        assert!(server.route_relative((12,0),(18,0),150));
+        if server.pump()?{server.presented()?;}
+        live.synchronize_wayland(&server);
+        live.poll(&files,|input|{input.route_to_wayland(&mut server);Ok(true)})?;
+        server.flush_input_events()?;
         assert_eq!(server.pointer_position(),(pos.0+18,pos.1));
         wait(&mut server,"absolute.ok")?;
+        live.report_input();
+        println!("GRAFITO_PENDING_INPUT_WIRE_PASS mode={mode} delivery_before_confirm=true dirty_scene_deferred=true relative_lock_preserved=true");
         println!("GRAFITO_RELATIVE_POINTER_PASS mode={mode} raw_before_clamp=true focus_release=true");
     }
     Ok(())
