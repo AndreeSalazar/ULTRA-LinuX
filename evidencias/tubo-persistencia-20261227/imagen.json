@@ -1,0 +1,21 @@
+{
+  "bytes": 2960867328,
+  "sha256": "3b2d90ea6e203f072ea26c2813814c91c278986f535329de26988cce48b0196d",
+  "base": "289bf54e267721e5e7c902b7ec4f87430869fb4516b5cd0fe4c2764c3ad97df9",
+  "efi": "11a498d929c181a1843125d1e4511052e59eba68b1852eb5d04021c1e2657a12",
+  "payload": {
+    "usr/local/bin/ultra-io-perfil": "469dbc5410534b99d0e72713b6c442de8324f8cd0cefc467405b2f37f8125dc7",
+    "usr/local/bin/ultra-personalizar": "9efdfcecc01f679758b8f5a8283ae87dd3803c94536198e53a549757fef376fd",
+    "usr/local/bin/ultra-sonido": "74f5bea4bab3da341a9bc7bc81fb8e4fab8ecd61a174593b6e283d16bb76e4d6",
+    "usr/local/bin/ultra-entrada": "54386c8b7eee92c628299cdadbd01b1f04214ffd06ef8d19ea837300ed1d9386",
+    "usr/local/bin/ultra-pantallas": "201c51c325145e8c92b41732b36ca15c3f08d43fa9f6021136b81c55a0b21daa",
+    "usr/local/libexec/ultra-bibliotecas.py": "e6ea3ec9861f537e04e4cb1a5aca1fdff5e140b428e2c36735eefc84c6722041",
+    "usr/local/libexec/ultra-iniciar-escritorio": "001b520afc6ea42db3b6dbb2ce0831945a6887936db95fd4be49718fdc6a2a6b",
+    "usr/local/libexec/ultra_persistencia.py": "fa8d41218f7db3483302ba81505d2ab9ccba5ccd50aa9e2b3bfe6b611fdfe926",
+    "etc/ultra/hyprland.lua": "6ae77f3033feb8bed9988f65bfd4998b5ec782914508f30aa3a8d3175eff74a0",
+    "etc/ultra/waybar.css": "0899e841021e74068ae44a41e1ee49220bd2f139480993a64fe4377cf87f284b",
+    "etc/ultra/waybar.jsonc": "5a37a217638c21667c991dbef64ee10dcc82ad344c512ac39fc4fca5c9ef6a17",
+    "etc/ultra/mako.conf": "fef5412856c7cb73dbf798e7692a8939c5ca8951dd38ae1994b011517ffa7dd0",
+    "etc/ultra/fuzzel.ini": "a003e3b4a457fc5b5c0ee01bb17e8eca619854cc00e64d9d190c7f7e9aee5076"
+  }
+}

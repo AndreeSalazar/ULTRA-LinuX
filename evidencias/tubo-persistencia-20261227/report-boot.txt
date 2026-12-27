@@ -1,0 +1,542 @@
+ stty -echo; printf '\nE_BOOT_1:%s\n' "$?"
+
+E_BOOT_1:0
+
+ultra:~# ULTRA  //  CENTRO DE ESCRITORIO
+Estable 0.50   |   Kernel 7.3.0-rc7-pc-g32c52ec87d62
+  E  /  Selecciona tu modo de trabajo
+  1 Grafito Estable | 9 Experimental | 2 Hyprland rescate
+
+ SESIONES
+ > 1. Grafito Estable [0.50]
+   2. Hyprland NVIDIA (rescate y juegos)
+   3. Cage software (recuperacion)
+
+ SISTEMA Y RECUPERACION
+   4. Ver ultimo diagnostico
+   5. Ver estado NVIDIA
+   6. Volver a la consola
+   7. Revisar y reparar /juegos (Steam y GOG)
+   8. Hyprland automatico (rescate)
+
+ CANAL DE PRUEBAS
+   9. Grafito Experimental [0.57]
+
+Escritorio principal: Vulkan nativo, apps Wayland/X11
+Flechas arriba/abajo y Enter. 1-9 selecciona; Q/Esc vuelve a consola.
+Al cerrar Grafito o Hyprland
+
+E_BOOT_2:0
+
+ultra:~# usr/local/bin/ultra-io-perfil: OK
+usr/local/bin/ultra-personalizar: OK
+usr/local/bin/ultra-sonido: OK
+usr/local/bin/ultra-entrada: OK
+usr/local/bin/ultra-pantallas: OK
+usr/local/libexec/ultra-bibliotecas.py: OK
+usr/local/libexec/ultra-iniciar-escritorio: OK
+usr/local/libexec/ultra_persistencia.py: OK
+etc/ultra/hyprland.lua: OK
+etc/ultra/waybar.css: OK
+etc/ultra/waybar.jsonc: OK
+etc/ultra/mako.conf: OK
+etc/ultra/fuzzel.ini: OK
+
+E_BOOT_3:0
+
+ultra:~# ULTRA IO: /juegos directo ext4 de escritura no identificado
+
+E_BOOT_4:0
+
+ultra:~# ULTRA IO: Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga|trozos|tubo 30|60|120]
+
+E_BOOT_5:0
+
+ULTRA_TUBO_BOOT_PASS
+ultra:~#
+E_BOOT_6:0
+
+ultra:~#
+E_BOOT_7:0
+
+ultra:~#
+E_BOOT_8:0
+
+ultra:~#
+E_BOOT_9:0
+
+ultra:~#
+E_BOOT_10:0
+
+ultra:~#
+E_BOOT_11:0
+
+ultra:~#
+E_BOOT_12:0
+
+ultra:~#
+E_BOOT_13:0
+
+ultra:~#
+E_BOOT_14:0
+
+ultra:~# 366
+
+E_BOOT_15:0
+
+ultra:~#
+E_BOOT_16:0
+
+ultra:~# {"schema": 1, "actual": {"sensitivity": 0.0, "accel_profile": "flat", "scroll_factor": 1.0, "left_handed": false, "natural_scroll": false, "kb_layout": "us", "kb_options": "", "repeat_rate": 25, "repeat_delay": 600, "follow_mouse": 1, "hide_on_key_press": false}, "guardado": null, "sin_perfil": true}
+
+E_BOOT_17:0
+
+ULTRA_ENTRADA_BOOT_PASS
+ultra:~#
+E_BOOT_18:0
+
+ULTRA_PERSISTENCIA_BOOT_PASS
+ultra:~# [{
+    "address": "0x558874e11880",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [12, 62],
+    "size": [1256, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "Alacritty",
+    "title": "ultra@ultra:~",
+    "initialClass": "Alacritty",
+    "initialTitle": "Alacritty",
+    "pid": 496,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000002"
+}]
+
+E_BOOT_19:0
+
+ultra:~# [{
+    "address": "0x558874e11880",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [12, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "Alacritty",
+    "title": "ultra@ultra:~",
+    "initialClass": "Alacritty",
+    "initialTitle": "Alacritty",
+    "pid": 496,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 1,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000002"
+},{
+    "address": "0x55887533a030",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [647, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "org.xfce.mousepad",
+    "title": "Untitled 1 - Mousepad",
+    "initialClass": "org.xfce.mousepad",
+    "initialTitle": "Untitled 1 - Mousepad",
+    "pid": 554,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000003"
+}]
+
+E_BOOT_20:0
+
+[523, 562]
+ultra:~# [{
+    "address": "0x558874e11880",
+    "mapped": true,
+    "hidden": false,
+    "visible": false,
+    "acceptsInput": false,
+    "at": [12, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "Alacritty",
+    "title": "ultra@ultra:~",
+    "initialClass": "Alacritty",
+    "initialTitle": "Alacritty",
+    "pid": 496,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": false,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 1,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000002"
+},{
+    "address": "0x55887533a030",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [12, 62],
+    "size": [1256, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "org.xfce.mousepad",
+    "title": "Untitled 1 - Mousepad",
+    "initialClass": "org.xfce.mousepad",
+    "initialTitle": "Untitled 1 - Mousepad",
+    "pid": 554,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 1,
+    "fullscreenClient": 1,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000003"
+}]
+
+E_BOOT_21:0
+
+ultra:~# [{
+    "address": "0x558874e11880",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [12, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "Alacritty",
+    "title": "ultra@ultra:~",
+    "initialClass": "Alacritty",
+    "initialTitle": "Alacritty",
+    "pid": 496,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 1,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000002"
+},{
+    "address": "0x55887533a030",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [647, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "org.xfce.mousepad",
+    "title": "Untitled 1 - Mousepad",
+    "initialClass": "org.xfce.mousepad",
+    "initialTitle": "Untitled 1 - Mousepad",
+    "pid": 554,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000003"
+}]
+
+E_BOOT_22:0
+
+ultra:~# [{
+    "address": "0x558874e11880",
+    "mapped": true,
+    "hidden": false,
+    "visible": false,
+    "acceptsInput": false,
+    "at": [12, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "Alacritty",
+    "title": "ultra@ultra:~",
+    "initialClass": "Alacritty",
+    "initialTitle": "Alacritty",
+    "pid": 496,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": false,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 1,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000002"
+},{
+    "address": "0x55887533a030",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [0, 0],
+    "size": [1280, 800],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "org.xfce.mousepad",
+    "title": "Untitled 1 - Mousepad",
+    "initialClass": "org.xfce.mousepad",
+    "initialTitle": "Untitled 1 - Mousepad",
+    "pid": 554,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 2,
+    "fullscreenClient": 2,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000003"
+}]
+
+E_BOOT_23:0
+
+ultra:~# [{
+    "address": "0x558874e11880",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [12, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "Alacritty",
+    "title": "ultra@ultra:~",
+    "initialClass": "Alacritty",
+    "initialTitle": "Alacritty",
+    "pid": 496,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 1,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000002"
+},{
+    "address": "0x55887533a030",
+    "mapped": true,
+    "hidden": false,
+    "visible": true,
+    "acceptsInput": true,
+    "at": [647, 62],
+    "size": [621, 660],
+    "workspace": {
+        "address": "1",
+        "id": 1,
+        "type": "normal",
+        "name": "1"
+    },
+    "floating": false,
+    "monitor": 0,
+    "class": "org.xfce.mousepad",
+    "title": "Untitled 1 - Mousepad",
+    "initialClass": "org.xfce.mousepad",
+    "initialTitle": "Untitled 1 - Mousepad",
+    "pid": 554,
+    "xwayland": false,
+    "pinned": false,
+    "pinFullscreened": false,
+    "fullscreen": 0,
+    "fullscreenClient": 0,
+    "fullscreenHandler": "default",
+    "allowedOverFullscreen": true,
+    "grouped": [],
+    "tags": [],
+    "swallowing": "0x0",
+    "focusHistoryID": 0,
+    "inhibitingIdle": false,
+    "xdgTag": "",
+    "xdgDescription": "",
+    "contentType": "none",
+    "tearingHint": false,
+    "stableId": "18000003"
+}]
+
+E_BOOT_24:0
+
+ULTRA_CLICK_MAX_RESTORE_FULLSCREEN_PASS
