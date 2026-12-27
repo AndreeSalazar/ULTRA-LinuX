@@ -175,7 +175,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-live"
                 | "--seat-vulkan-wayland" | "--seat-vulkan-session"
                 | "--seat-vm-present"
-                | "--seat-vm-flip"
+                | "--seat-vm-flip" | "--seat-vm-flip-event"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -193,13 +193,13 @@ fn run() -> Res<()> {
             | "--seat-vulkan-live"
             | "--seat-vulkan-wayland" | "--seat-vulkan-session"
             | "--seat-vm-present"
-            | "--seat-vm-flip"
+            | "--seat-vm-flip" | "--seat-vm-flip-event"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(
         a[1].as_str(),
-        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip"
+        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event"
     );
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
@@ -507,9 +507,9 @@ fn run_card(
             a[1]=="--seat-vulkan-session",
         );
     }
-    if a[1] == "--seat-vm-flip" {
+    if matches!(a[1].as_str(),"--seat-vm-flip"|"--seat-vm-flip-event") {
         direct_present::install_signals()?;
-        return vm_flip(&card, con.handle(), crtc, plane, mode, pump);
+        return vm_flip(&card, con.handle(), crtc, plane, mode, pump,a[1]=="--seat-vm-flip-event");
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
@@ -652,6 +652,7 @@ fn vm_flip(
     plane: control::plane::Handle,
     mode: control::Mode,
     pump: &dyn Fn(i32) -> Res<()>,
+    event:bool,
 ) -> Res<()> {
     struct Dumb<'a> {
         card: &'a Card,
@@ -684,6 +685,9 @@ fn vm_flip(
     }
     let blob: u64 = card.create_property_blob(&mode)?.into();
     let fbs = [buffers[0].fb.unwrap(), buffers[1].fb.unwrap()];
+    // Keep the original 8-frame blocking probe. Strict event mode exercises
+    // token matching and framebuffer retirement across a longer bounded run.
+    let wanted=if event{128}else{8};
     let mut count = 0u32;
     let result = direct_present::loop_frames(
         card,
@@ -694,10 +698,11 @@ fn vm_flip(
         &fbs,
         blob,
         0,
+        if event{direct_present::PresentMode::RequireEvent}else{direct_present::PresentMode::Blocking},
         pump,
         &mut |front,ownership| {
             count += 1;
-            if count > 8 {
+            if count > wanted {
                 Ok(direct_present::Step::Stop)
             } else {
                 // Dumb VM buffers were CPU-filled before entering the loop.
@@ -710,10 +715,11 @@ fn vm_flip(
     let clean = card.destroy_property_blob(blob);
     result?;
     clean?;
-    if count != 9 {
+    if count != wanted+1 {
         return Err("VM flip incomplete".into());
     }
-    println!("GRAFITO_VM_FLIP_PASS frames=8");
+    println!("GRAFITO_VM_FLIP_PASS frames={wanted}");
+    if event{println!("GRAFITO_VM_EVENT_FLIP_PASS frames={wanted} strict=true");}
     Ok(())
 }
 fn main() {

@@ -1,0 +1,19 @@
+
+running 1 test
+GRAFITO_PRISMA_NATIVE vertices=121719 vertex_bytes=3408132 logical=1280x720 target=1920x1080 pipelines=1 scope=LAB
+PRISMA_OFFSCREEN_PASS 1920x1080 unique=6340 nonblack=2070139 cyan=19308 opaque=2073600 scope=software_test_only
+GRAFITO_CURSOR_THEME theme=breeze_cursors shape=default pixels=32x32
+PRISMA_REUSE_PASS changed_pixels=990319 pipelines=1 scope=software_test_only
+GRAFITO_CURSOR_CACHE_PASS uploaded_bytes=29736 vertices=1062
+GRAFITO_CURSOR_STABLE_PASS uploaded_bytes=0 scope=per_framebuffer
+GRAFITO_HIDDEN_MESH_PASS rounds=100 hidden_upload_bytes=0 restored_rebuilds=1 scope=software_vulkan
+GRAFITO_WALLPAPER_UPLOAD_PASS uploads=1 staging_released=true cpu_pixels_released=true bytes=8294400
+GRAFITO_SHM_DAMAGE_PASS partial_bytes=884 full_bytes=3686400 exact_pixels=true scope=software_test_only
+GRAFITO_CAPTURE_WINDOW_PASS width=21 height=15 bytes=1260 exact=true scope=software_test_only
+GRAFITO_WALLPAPER_COMPOSITION_PASS background=true clients=true reuse=true
+GRAFITO_CLIENT_VIEWPORT_PASS scope=software_descriptor_fixture
+GRAFITO_OPAQUE_COVER_PASS pixels=2073600 scope=software_descriptor_fixture
+GRAFITO_OVERLAY_SOFTWARE_PASS fixture_pixels=70924 scope=synthetic_texture_only
+test vulkan_bridge::prisma_native_shader_offscreen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.61s

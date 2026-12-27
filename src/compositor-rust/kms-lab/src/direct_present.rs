@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! One blocking atomic scanout, bounded hold, exact rollback, seat dispatch.
+//! Guarded atomic presentation: blocking rescue or single-outstanding event retirement.
 use crate::{gbm_path, Card, Props, Res};
 use ultra_compositor_core::frame_transaction::{FrameId,Output};
 use drm::control::{self, atomic::AtomicModeReq, AtomicCommitFlags, Device as _, ResourceHandle};
 use std::{
+    os::fd::{AsFd,AsRawFd},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
@@ -45,6 +46,266 @@ impl Cadence {
     fn report(&self,label:&str){
         println!("GRAFITO_CADENCE scope={label} all={} all_p95_ms={:?} all_p99_ms={:?} all_max_us={} without_idle={} no_idle_p95_ms={:?} no_idle_p99_ms={:?} no_idle_max_us={} continuous={} dma_observed={} idle_observed={} mixed={} long_without_idle={}",
             self.all.count,self.all.percentile_ms(95),self.all.percentile_ms(99),self.all.max_us,self.without_idle.count,self.without_idle.percentile_ms(95),self.without_idle.percentile_ms(99),self.without_idle.max_us,self.continuous,self.dma_only,self.idle_only,self.mixed,self.long_without_idle);
+    }
+}
+/// Explicit opt-in pending QEMU and physical validation. RequireEvent is only
+/// reachable from the QEMU-only entry point; unsupported must fail that test.
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub enum PresentMode { Blocking, TryEvent, RequireEvent }
+impl PresentMode {
+    pub fn persistent_preference()->Self {
+        use std::io::Read;
+        use std::os::unix::fs::OpenOptionsExt;
+        let Some(home)=std::env::var_os("HOME").map(std::path::PathBuf::from)else{return Self::Blocking;};
+        if !home.is_absolute(){return Self::Blocking;}
+        let Ok(file)=std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC)
+            .open(home.join(".config/grafito-present-mode"))else{return Self::Blocking;};
+        if !file.metadata().is_ok_and(|m|m.is_file()&&m.len()<=32){return Self::Blocking;}
+        let mut value=String::new();
+        if file.take(33).read_to_string(&mut value).is_err()||value.len()>32{return Self::Blocking;}
+        Self::parse_preference(&value)
+    }
+    fn parse_preference(value:&str)->Self {
+        if value.trim()=="event"{Self::TryEvent}else{Self::Blocking}
+    }
+}
+mod event_route {
+    //! No KMS async tearing flag, no reuse on ambiguous timeout, one pending
+    //! transaction per owned CRTC. The drm crate discards atomic user_data;
+    //! use the fixed Linux UAPI for the one-property flip so each completion
+    //! can echo our unique token. CRTC + token + framebuffer identity retire
+    //! ownership; only valid monotonic vblank samples feed the clock.
+    use super::*;
+    use drm::{Device as _,DriverCapability};
+    use ultra_compositor_core::frame_pacing::{Feedback,FrameClock,Refresh,Target};
+    const EPOCH:u64=1;
+    const WAIT_MS:u64=500;
+    const SEAT_SLICE_MS:i32=4;
+    // Linux UAPI drm_mode_atomic, ioctl DRM_IOWR('d',0xbc,56). Verified
+    // against system libdrm headers; no unbounded objects or external pointers.
+    #[repr(C)]
+    struct AtomicFlip {flags:u32,count_objs:u32,objs_ptr:u64,count_props_ptr:u64,
+        props_ptr:u64,prop_values_ptr:u64,reserved:u64,user_data:u64}
+    const _:()=assert!(core::mem::size_of::<AtomicFlip>()==56);
+    const DRM_MODE_ATOMIC:libc::c_ulong=0xc03864bc;
+    const FLIP_COMPLETE:u32=0x02;
+    fn submit(card:&Card,plane:u32,property:u32,framebuffer:u32,token:u64)->std::io::Result<()>{
+        let objects=[plane];let counts=[1u32];let props=[property];let values=[u64::from(framebuffer)];
+        let mut request=AtomicFlip{
+            flags:(AtomicCommitFlags::NONBLOCK|AtomicCommitFlags::PAGE_FLIP_EVENT).bits(),count_objs:1,
+            objs_ptr:objects.as_ptr() as u64,count_props_ptr:counts.as_ptr() as u64,
+            props_ptr:props.as_ptr() as u64,prop_values_ptr:values.as_ptr() as u64,reserved:0,user_data:token};
+        // SAFETY: fixed ABI, four stack arrays live through the ioctl; one FB_ID only.
+        if unsafe{libc::ioctl(card.as_fd().as_raw_fd(),DRM_MODE_ATOMIC,&mut request)}<0{
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    #[derive(Clone,Copy,Debug,Eq,PartialEq)]
+    struct Flip {token:u64,crtc:u32,raw:u32,stamp:u64}
+    /// Parse fixed-length kernel events without unaligned reads or allocating.
+    fn parse_batch(mut bytes:&[u8],mut each:impl FnMut(Flip)->Res<()>)->Res<()>{
+        while !bytes.is_empty(){
+            if bytes.len()<8{return Err("truncated DRM event header".into());}
+            let kind=u32::from_ne_bytes(bytes[0..4].try_into()?);
+            let len=u32::from_ne_bytes(bytes[4..8].try_into()?) as usize;
+            if len<8||len>bytes.len(){return Err("invalid DRM event length".into());}
+            if kind==FLIP_COMPLETE{
+                if len<32{return Err("truncated DRM flip event".into());}
+                let token=u64::from_ne_bytes(bytes[8..16].try_into()?);
+                let seconds=u32::from_ne_bytes(bytes[16..20].try_into()?);
+                let micros=u32::from_ne_bytes(bytes[20..24].try_into()?);
+                let raw=u32::from_ne_bytes(bytes[24..28].try_into()?);
+                let crtc=u32::from_ne_bytes(bytes[28..32].try_into()?);
+                let stamp=if micros<1_000_000{u64::from(seconds)*1_000_000_000+u64::from(micros)*1000}else{0};
+                each(Flip{token,crtc,raw,stamp})?;
+            }
+            bytes=&bytes[len..];
+        }
+        Ok(())
+    }
+    fn read_batch(card:&Card,buf:&mut [u8;4096])->std::io::Result<usize>{
+        // SAFETY: sole reader of the owned DRM descriptor after poll readiness.
+        let n=unsafe{libc::read(card.as_fd().as_raw_fd(),buf.as_mut_ptr().cast(),buf.len())};
+        if n<=0{return Err(if n==0{std::io::Error::new(std::io::ErrorKind::UnexpectedEof,"DRM event fd closed")}else{std::io::Error::last_os_error()});}
+        Ok(n as usize)
+    }
+    pub(super) fn monotonic_ns()->Res<u64>{
+        let mut ts:libc::timespec=unsafe{std::mem::zeroed()};
+        if unsafe{libc::clock_gettime(libc::CLOCK_MONOTONIC,&mut ts)}!=0{return Err(std::io::Error::last_os_error().into());}
+        let secs=u64::try_from(ts.tv_sec)?;
+        let nanos=u64::try_from(ts.tv_nsec)?;
+        if nanos>=1_000_000_000{return Err("invalid monotonic time".into());}
+        Ok(secs.checked_mul(1_000_000_000).and_then(|s|s.checked_add(nanos)).ok_or("monotonic overflow")?)
+    }
+    fn ready(card:&Card,timeout:i32)->std::io::Result<bool>{
+        let mut p=libc::pollfd{fd:card.as_fd().as_raw_fd(),events:libc::POLLIN,revents:0};
+        let n=unsafe{libc::poll(&mut p,1,timeout)};
+        if n<0{return Err(std::io::Error::last_os_error());}
+        if p.revents&(libc::POLLERR|libc::POLLHUP|libc::POLLNVAL)!=0{
+            return Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe,"DRM event fd unavailable"));
+        }
+        Ok(n>0&&p.revents&libc::POLLIN!=0)
+    }
+    #[derive(Clone,Copy,Debug,Default)]
+    struct Sequence{raw:Option<u32>,expanded:u64,last_ns:u64}
+    impl Sequence{
+        /// Accept only newer events on this epoch. Unsigned wrap is allowed,
+        /// backwards or duplicate events are never used for buffer retirement.
+        fn accept(&mut self,raw:u32,stamp:u64,submitted:u64,now:u64,period:u64)->Option<Feedback>{
+            // Drivers may stamp the beginning of the active vblank before
+            // the ioctl returns; at most one physical period is tolerated.
+            if stamp==0||stamp>now||stamp<submitted.saturating_sub(period)||stamp<=self.last_ns{return None;}
+            let next=if let Some(previous)=self.raw{
+                let delta=raw.wrapping_sub(previous);
+                if delta==0||delta>i32::MAX as u32{return None;}
+                self.expanded.checked_add(u64::from(delta))?
+            }else{u64::from(raw)};
+            self.raw=Some(raw);self.expanded=next;self.last_ns=stamp;
+            Some(Feedback{epoch:EPOCH,sequence:next,timestamp_ns:stamp})
+        }
+    }
+    pub(super) struct Route{
+        crtc:control::crtc::Handle,period_ns:u64,mhz:u32,sequence:Sequence,
+        clock:Option<FrameClock>,last:Option<Feedback>,pub(super) confirmed:u64,
+        rejected_events:u64,predicted:Option<Target>,intervals:Timing,pub(super) skipped_slots:u64,
+        strict:bool,token:u64,feedback_valid:u64,feedback_unavailable:u64
+    }
+    /// Token-matched event separately carries optional valid VBlank feedback.
+    pub(super) enum Outcome{Confirmed(Option<Feedback>),Unsupported}
+    impl Route{
+        pub(super) fn open(card:&Card,crtc:control::crtc::Handle,mhz:u32,strict:bool)->Res<Option<Self>>{
+            let supported=card.get_driver_capability(DriverCapability::MonotonicTimestamp).unwrap_or(0)==1
+                && card.get_driver_capability(DriverCapability::CRTCInVBlankEvent).unwrap_or(0)==1;
+            if !supported||mhz==0 {
+                if strict{return Err("required CRTC/timestamp event capabilities unavailable".into());}
+                eprintln!("GRAFITO_KMS_EVENT_FALLBACK reason=capabilities mode=blocking");
+                return Ok(None)
+            }
+            // No queued events may survive into this epoch. A bounded drain
+            // avoids matching a prior modeset. There is no other reader of fd.
+            for _ in 0..8{
+                if !ready(card,0)?{return Ok(Some(Self{crtc,period_ns:1_000_000_000_000/u64::from(mhz),mhz,
+                    sequence:Sequence::default(),clock:None,last:None,confirmed:0,rejected_events:0,
+                    predicted:None,intervals:Timing::default(),skipped_slots:0,strict,token:0,feedback_valid:0,feedback_unavailable:0}));}
+                let mut buf=[0u8;4096];let n=read_batch(card,&mut buf)?;
+                parse_batch(&buf[..n],|_|Ok(()))?;
+            }
+            if strict{return Err("DRM queue not quiescent".into());}
+            eprintln!("GRAFITO_KMS_EVENT_FALLBACK reason=nonempty_queue mode=blocking");
+            Ok(None)
+        }
+        /// Submit exactly once; return Unsupported ONLY when ioctl explicitly
+        /// rejected the request. Never retry a successfully accepted commit.
+        pub(super) fn submit_wait(&mut self,card:&Card,plane:u32,property:u32,framebuffer:u32,pump:&dyn Fn(i32)->Res<()>)->Res<Outcome>{
+            let submitted=monotonic_ns()?;
+            self.token=self.token.checked_add(1).ok_or("atomic token exhausted")?;
+            let token=self.token;
+            match submit(card,plane,property,framebuffer,token){
+                Ok(())=>{},
+                Err(e) if !self.strict&&matches!(e.raw_os_error(),Some(libc::EINVAL)|Some(libc::EOPNOTSUPP)|Some(libc::ENOSYS))=>{
+                    eprintln!("GRAFITO_KMS_EVENT_FALLBACK reason=explicit_reject errno={:?}",e.raw_os_error());
+                    return Ok(Outcome::Unsupported);
+                }
+                Err(e)=>return Err(e.into())
+            }
+            let deadline=Instant::now()+Duration::from_millis(WAIT_MS);
+            loop {
+                // Do not break on STOP while commit ownership is unresolved.
+                // Seat revoke aborts to the existing restore/seat path.
+                pump(0)?;
+                let left=deadline.saturating_duration_since(Instant::now());
+                if left.is_zero(){eprintln!("GRAFITO_KMS_EVENT_TIMEOUT token={token} rejected={} confirmed={}",self.rejected_events,self.confirmed);return Err("KMS event timeout: accepted commit unresolved; abort without reusing either framebuffer".into());}
+                let ms=left.as_millis().clamp(1,SEAT_SLICE_MS as u128) as i32;
+                match ready(card,ms){
+                    Err(e) if e.kind()==std::io::ErrorKind::Interrupted=>continue,
+                    Err(e)=>return Err(e.into()),Ok(false)=>continue,Ok(true)=>{}
+                }
+                let mut buf=[0u8;4096];
+                let n=match read_batch(card,&mut buf){
+                    Ok(v)=>v,Err(e) if matches!(e.kind(),std::io::ErrorKind::Interrupted|std::io::ErrorKind::WouldBlock)=>continue,
+                    Err(e)=>return Err(e.into())
+                };
+                let mut matched=None;
+                parse_batch(&buf[..n],|f|{
+                    if f.crtc!=u32::from(self.crtc)||f.token!=token{self.rejected_events+=1;return Ok(());}
+                    if matched.replace(f).is_some(){return Err("multiple matching events for one pending commit".into());}
+                    Ok(())
+                })?;
+                if let Some(f)=matched{
+                    // Some virtual drivers provide fake vblank events (constant
+                    // sequence or zero stamp). Token still proves the commit;
+                    // do not claim or predict a physical refresh from bad data.
+                    let feedback=self.sequence.accept(f.raw,f.stamp,submitted,monotonic_ns()?,self.period_ns);
+                    if self.strict{println!("GRAFITO_KMS_EVENT_MATCH token={} crtc={} raw_sequence={} timestamp_ns={} feedback_valid={}",f.token,f.crtc,f.raw,f.stamp,feedback.is_some());}
+                    return Ok(Outcome::Confirmed(feedback));
+                }
+            }
+        }
+        /// Feedback is published ONLY after ioctl completion AND framebuffer
+        /// identity verification in the parent transaction. Predictions are
+        /// diagnostic for this first adapter, not an active limiter.
+        pub(super) fn retire(&mut self,f:Option<Feedback>,work_ns:u64)->Res<()>{
+            self.confirmed+=1;
+            let Some(f)=f else{
+                self.feedback_unavailable+=1;self.predicted=None;
+                // No extrapolation across invalid clock evidence. Keep the
+                // sequence guard but create a new clock on the next valid event.
+                self.last=None;self.clock=None;return Ok(());
+            };
+            self.feedback_valid+=1;
+            let has_interval=self.last.is_some();
+            if let Some(old)=self.last{
+                self.intervals.record_us((f.timestamp_ns-old.timestamp_ns)/1000);
+                self.skipped_slots=self.skipped_slots.saturating_add(f.sequence-old.sequence-1);
+            }
+            if let Some(clock)=self.clock.as_mut(){
+                clock.observe(f).map_err(|e|format!("frame clock observe {e:?}"))?;
+            }else{
+                self.clock=Some(FrameClock::new(Refresh::FixedMilliHz(self.mhz),f).map_err(|e|format!("frame clock init {e:?}"))?);
+            }
+            self.last=Some(f);
+            let now=monotonic_ns()?;
+            self.predicted=if has_interval{self.clock.as_ref().and_then(|c|c.target(now,work_ns.min(self.period_ns),None).ok())}else{None};
+            Ok(())
+        }
+        pub(super) fn report(&self){
+            println!("GRAFITO_KMS_EVENT_STATS confirmed={} rejected_events={} feedback_valid={} feedback_unavailable={} skipped_vblank_slots_including_idle={} event_interval_p95_ms={:?} event_interval_p99_ms={:?} predicted_sequence={:?} predicted_start_ns={:?} scope=kernel_monotonic_feedback predicted_only=true",
+                self.confirmed,self.rejected_events,self.feedback_valid,self.feedback_unavailable,self.skipped_slots,self.intervals.percentile_ms(95),self.intervals.percentile_ms(99),
+                self.predicted.map(|t|t.sequence),self.predicted.map(|t|t.start_ns));
+        }
+    }
+    #[cfg(test)]
+    mod tests{
+        use super::*;
+        #[test]fn rejects_stale_duplicate_future_and_accepts_wrap(){
+            let mut s=Sequence::default();
+            assert!(s.accept(1,0,100,200,20).is_none());
+            assert!(s.accept(1,70,100,200,20).is_none());
+            assert!(s.accept(1,201,100,200,20).is_none());
+            assert_eq!(s.accept(u32::MAX,100,100,200,20).unwrap().sequence,u64::from(u32::MAX));
+            assert!(s.accept(u32::MAX,110,110,200,20).is_none());
+            assert!(s.accept(u32::MAX-1,112,110,200,20).is_none());
+            assert_eq!(s.accept(0,120,120,200,20).unwrap().sequence,u64::from(u32::MAX)+1);
+            assert!(s.accept(1,119,120,200,20).is_none());
+            assert_eq!(s.accept(2,160,150,200,20).unwrap().sequence,u64::from(u32::MAX)+3);
+        }
+        #[test]fn token_and_crtc_survive_fake_vblank_and_malformed_input(){
+            let mut bytes=[0u8;32];bytes[0..4].copy_from_slice(&FLIP_COMPLETE.to_ne_bytes());
+            bytes[4..8].copy_from_slice(&32u32.to_ne_bytes());bytes[8..16].copy_from_slice(&9u64.to_ne_bytes());
+            bytes[28..32].copy_from_slice(&37u32.to_ne_bytes());
+            let mut parsed=None;
+            parse_batch(&bytes,|f|{parsed=Some(f);Ok(())}).unwrap();
+            let f=parsed.unwrap();assert_eq!((f.token,f.crtc,f.raw,f.stamp),(9,37,0,0));
+            assert_ne!(f.token,10);assert_ne!(f.crtc,38);
+            assert!(Sequence::default().accept(f.raw,f.stamp,100,200,20).is_none());
+            assert!(parse_batch(&bytes[..31],|_|Ok(())).is_err());
+            bytes[4..8].copy_from_slice(&0u32.to_ne_bytes());
+            assert!(parse_batch(&bytes,|_|Ok(())).is_err());
+        }
+        #[test]fn monotonic_clock_is_valid(){
+            let a=monotonic_ns().unwrap();let b=monotonic_ns().unwrap();assert!(a>0&&b>=a);
+        }
     }
 }
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -109,9 +370,14 @@ impl Drop for Saved<'_> {
         if self.committed {
             crate::guardian::mark(crate::guardian::Stage::Restore);
             if (self.pump)(0).is_ok() {
-                match self.card.atomic_commit(FLAGS, self.restore.clone()) {
-                    Ok(()) => eprintln!("GRAFITO_EMERGENCY_RESTORE_COMMIT"),
-                    Err(e) => eprintln!("GRAFITO_EMERGENCY_RESTORE_FAIL {e}"),
+                for attempt in 0..4 {
+                    match self.card.atomic_commit(FLAGS, self.restore.clone()) {
+                        Ok(())=>{eprintln!("GRAFITO_EMERGENCY_RESTORE_COMMIT");break;}
+                        Err(e) if e.raw_os_error()==Some(libc::EBUSY)&&attempt<3=>{
+                            if (self.pump)(10).is_err(){eprintln!("GRAFITO_SEAT_REVOKED_DRIVER_RESTORE_ONLY");break;}
+                        }
+                        Err(e)=>{eprintln!("GRAFITO_EMERGENCY_RESTORE_FAIL {e}");break;}
+                    }
                 }
             } else {
                 eprintln!("GRAFITO_SEAT_REVOKED_DRIVER_RESTORE_ONLY")
@@ -159,6 +425,7 @@ pub fn once(
         &[fb],
         new_blob,
         hold_ms,
+        PresentMode::Blocking,
         pump,
         &mut |_,_| Ok(Step::Idle),
     )
@@ -172,6 +439,7 @@ pub fn loop_frames(
     fbs: &[control::framebuffer::Handle],
     new_blob: u64,
     hold_ms: u64,
+    present_mode: PresentMode,
     pump: &dyn Fn(i32) -> Res<()>,
     step: &mut dyn FnMut(usize,&mut Output) -> Res<Step>,
 ) -> Res<()> {
@@ -252,6 +520,11 @@ pub fn loop_frames(
     let mut interval_window=Timing::default();let mut window_time=Instant::now();let mut window_flips=0u64;
     let mut window_late=0u64;let mut window_idle_or_slow=0u64;
     let exact_mhz=crate::mode_refresh_millihz(mode);
+    let mut event_route=if fbs.len()==2&&present_mode!=PresentMode::Blocking{
+        event_route::Route::open(card,crtc,exact_mhz,present_mode==PresentMode::RequireEvent)?
+    }else{None};
+    println!("GRAFITO_KMS_PRESENT_MODE mode={} requested={present_mode:?} single_pending=true",if event_route.is_some(){"event"}else{"blocking"});
+    let mut event_confirmed=0u64;let mut blocking_confirmed=0u64;
     let period_us=1_000_000_000/u64::from(exact_mhz.max(1));
     while matches && !STOP.load(Ordering::Relaxed) && deadline.is_none_or(|d|Instant::now()<d) {
         // No fixed 8ms sleep before a ready double-buffer frame; blocking
@@ -273,17 +546,28 @@ pub fn loop_frames(
             }
             Step::Stop => break,
             Step::Flip(tx) if fbs.len() == 2 => {
-                step_ready.record(begin_step.elapsed());
+                let ready_elapsed=begin_step.elapsed();
+                step_ready.record(ready_elapsed);
                 let back = 1 - front;
                 if ownership.visible()!=front{return Err("output ownership mismatch".into());}
                 pump(0)?;
                 ownership.queue(tx).map_err(|e|format!("frame admission: {e:?}"))?;
-                // Blocking atomic commit retires the previous scanout before its buffer is reused.
+                // Single outstanding commit. A successful nonblocking ioctl
+                // does not retire the old framebuffer; wait for matching event.
                 let mut flip = AtomicModeReq::new();
                 flip.add_raw_property(plane.into(), fbprop, u32::from(fbs[back]) as u64);
                 crate::guardian::mark(crate::guardian::Stage::Kms);
                 let begin_commit=Instant::now();
-                card.atomic_commit(AtomicCommitFlags::empty(), flip)?;
+                let feedback=if let Some(route)=event_route.as_mut(){
+                    match route.submit_wait(card,u32::from(plane),u32::from(fbprop),u32::from(fbs[back]),pump)?{
+                        event_route::Outcome::Confirmed(f)=>Some(f),
+                        event_route::Outcome::Unsupported=>{
+                            route.report();event_route=None;
+                            // Only explicit rejection can select blocking rescue.
+                            card.atomic_commit(AtomicCommitFlags::empty(),flip)?;None
+                        }
+                    }
+                }else{card.atomic_commit(AtomicCommitFlags::empty(),flip)?;None};
                 kms_wait.record(begin_commit.elapsed());
                 let begin_query=Instant::now();
                 if card.get_crtc(crtc)?.framebuffer() != Some(fbs[back])
@@ -296,6 +580,11 @@ pub fn loop_frames(
                 let retired=ownership.presented(tx,back).map_err(|e|format!("frame completion: {e:?}"))?;
                 if retired!=front{return Err("frame retirement mismatch".into());}
                 front = back;
+                if let Some(f)=feedback{
+                    event_route.as_mut().ok_or("feedback route missing")?.retire(f,
+                        ready_elapsed.as_nanos().min(u64::MAX as u128) as u64)?;
+                    event_confirmed+=1;
+                }else{blocking_confirmed+=1;}
                 flips += 1;
                 if flips==1{crate::telemetry::startup_mark("first_flip");}
                 let now=Instant::now();
@@ -312,6 +601,7 @@ pub fn loop_frames(
                     let wall=window_time.elapsed().as_secs_f64();
                     println!("GRAFITO_FRAME_WINDOW native_millihz={exact_mhz} flips={window_flips} wall_fps={:.2} active_p95_ms={:?} active_intervals={} active_late_intervals={window_late} idle_or_slow_gaps={window_idle_or_slow} interval_max_us={} scope=host_completed_flips",window_flips as f64/wall,interval_window.percentile_ms(95),interval_window.count,interval_window.max_us);
                     classified_window.report("window");classified_window=Cadence::default();
+                    if let Some(route)=event_route.as_ref(){route.report();}
                     window_time=now;window_flips=0;interval_window=Timing::default();window_late=0;window_idle_or_slow=0;
                 }
             }
@@ -319,9 +609,14 @@ pub fn loop_frames(
         }
     }
     if fbs.len() == 2 {
+        if let Some(route)=event_route.as_ref(){route.report();}
+        println!("GRAFITO_KMS_ROUTE_TOTAL event_confirmed={event_confirmed} blocking_confirmed={blocking_confirmed} active={}",if event_route.is_some(){"event"}else{"blocking"});
+        if present_mode==PresentMode::RequireEvent&&(event_confirmed!=flips as u64||event_confirmed==0||blocking_confirmed!=0){
+            return Err("strict event test did not confirm every flip".into());
+        }
         println!("GRAFITO_LIVE_FLIPS count={flips} buffers=2 readback=0");
         classified.report("session");
-        println!("GRAFITO_OUTPUT_TRANSACTIONS completed={flips} pending={} front={} scope=blocking_commit_verified",!ownership.is_idle(),ownership.visible());
+        println!("GRAFITO_OUTPUT_TRANSACTIONS completed={flips} pending={} front={} scope={}",!ownership.is_idle(),ownership.visible(),if event_confirmed==0{"blocking_commit_verified"}else{"event_and_framebuffer_verified"});
         let active_fps=if active.sum_us>0{1_000_000.0*active.count as f64/active.sum_us as f64}else{0.};
         let wall_fps=flips as f64/started.elapsed().as_secs_f64().max(0.001);
         println!("GRAFITO_FRAME_TIMING measured_hz={} native_millihz={exact_mhz} active_intervals={} active_fps={active_fps:.2} p50_ms={} p95_ms={} idle_or_slow_gaps={idle_gaps} duration_ms={} wall_fps={wall_fps:.2} active_late_intervals={late_active} kms_commit_mean_us={} kms_commit_p95_ms={:?} scope=host_completed_flips",mode.vrefresh(),active.count,active.percentile_ms(50).unwrap_or(0),active.percentile_ms(95).unwrap_or(0),started.elapsed().as_millis(),kms_wait.mean_us(),kms_wait.percentile_ms(95));
@@ -356,6 +651,12 @@ pub fn loop_frames(
 #[cfg(test)]
 mod timing_tests{
     use super::*;
+    #[test]fn presentation_preference_is_opt_in(){
+        assert_eq!(PresentMode::parse_preference("event\n"),PresentMode::TryEvent);
+        for bad in ["","auto","EVENT","require","blocking","event\nblocking"]{
+            assert_eq!(PresentMode::parse_preference(bad),PresentMode::Blocking);
+        }
+    }
     #[test]fn exactly_one_idle_wait(){
         assert_eq!(extra_idle_seat_wait(Step::AlreadyWaited,true),None);
         assert_eq!(extra_idle_seat_wait(Step::DmaWaited,true),None);

@@ -69,7 +69,8 @@ def main():
         specs.extend([("home-graphics-readback","settings","home","700,490;960,582","grafito-xwayland-mode=software"),
                       ("search-filter","settings","home","1035,95",""),
                       ("search-enter","settings","home","1035,95",""),
-                      ("launcher-search","launcher","home","815,92","")])
+                      ("launcher-search","launcher","home","815,92",""),
+                      ("present-event","settings","graphics","960,717","grafito-present-mode=event")])
     for name,mode,page,clicks,expect in specs:
         case=dict(env,GRAFITO_GALLERY_DIR=str(out/name),GRAFITO_GALLERY_MODE=mode,GRAFITO_GALLERY_PAGE=page)
         if clicks:case["GRAFITO_GALLERY_CLICKS"]=clicks
@@ -77,6 +78,7 @@ def main():
         if name in ("search-filter","search-enter"):
             case["GRAFITO_GALLERY_KEYS"]="47,22,38,37,30,49"+(",28" if name=="search-enter" else "")
         if name=="launcher-search":case["GRAFITO_GALLERY_KEYS"]="31,20,18,30,50"
+        if name=="present-event":case["GRAFITO_GALLERY_SCROLL"]="25"
         r=subprocess.run([binary,"--ignored","--exact","native::gallery_private::gallery_real_native_gtk","--nocapture"],env=case,capture_output=True,text=True,timeout=25)
         results.append(r.stdout+r.stderr)
         if r.returncode:raise RuntimeError(r.stdout+r.stderr)

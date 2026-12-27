@@ -1,0 +1,84 @@
+from pathlib import Path
+import os,shutil,subprocess,re,lzma,stat,gzip
+root=Path('qemu056i/root').resolve(); guest=Path('qemu056i/guest').resolve();guest.mkdir(exist_ok=True)
+def put(src,rel):
+ p=guest/rel;p.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,p)
+def text(rel,value,mode=0o644):
+ p=guest/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(value);p.chmod(mode)
+for d in ('bin','usr/bin','usr/sbin','dev','proc','sys','run','tmp','home/ultra','etc','lib/x86_64-linux-gnu','lib64','modules'): (guest/d).mkdir(parents=True,exist_ok=True)
+put(root/'usr/bin/busybox','bin/busybox')
+(guest/'bin/sh').is_symlink() or (guest/'bin/sh').symlink_to('busybox')
+env=dict(os.environ,LD_LIBRARY_PATH=str(root/'usr/lib/x86_64-linux-gnu'))
+sources=[(Path('target056i/release/grafito-kms-lab').resolve(),'usr/bin/grafito-kms-lab'),(Path('/usr/bin/setpriv'),'usr/bin/setpriv'),(root/'usr/sbin/seatd','usr/sbin/seatd'),(root/'usr/lib/x86_64-linux-gnu/libseat.so.1','lib/x86_64-linux-gnu/libseat.so.1')]
+for src,rel in sources:
+ put(src,rel)
+ for line in subprocess.check_output(['ldd',str(src)],text=True,env=env).splitlines():
+  if 'not found' in line:raise RuntimeError(line)
+  m=re.search(r'=> (/\S+)',line) or re.match(r'\s*(/\S+)',line)
+  if not m:continue
+  f=Path(m.group(1));dest='lib64/'+f.name if f.name.startswith('ld-linux') else 'lib/x86_64-linux-gnu/'+f.name
+  put(f,dest)
+version='6.12.117+deb13-amd64'
+deps=subprocess.check_output([str(root/'usr/sbin/modprobe'),'--show-depends','-d',str(root),'-S',version,'virtio_gpu'],text=True,env=env)
+module_names=[]
+for line in deps.splitlines():
+ if not line.startswith('insmod '):continue
+ src=Path(line.split()[1]);name=src.name.removesuffix('.xz');(guest/'modules'/name).write_bytes(lzma.decompress(src.read_bytes()));module_names.append(name)
+text('etc/passwd','root:x:0:0:root:/root:/bin/sh\nultra:x:1000:1000:ultra:/home/ultra:/bin/sh\n')
+text('etc/group','root:x:0:\nultra:x:1000:\n')
+text('etc/nsswitch.conf','passwd: files\ngroup: files\n')
+text('init','''#!/bin/sh
+/bin/busybox --install -s /bin
+export PATH=/bin:/usr/bin:/usr/sbin
+export HOME=/home/ultra
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /run
+mkdir -p /run/user/1000
+chown 1000:1000 /home/ultra /run/user/1000
+chmod 700 /run/user/1000
+echo 'GRAFITO_QEMU_TCG_GUEST_START no_disks=true no_network=true'
+''' + '\n'.join(f'insmod /modules/{m} || echo "module failed {m}"' for m in module_names)+'''
+sleep 1
+ls -l /dev/dri
+export SEATD_VTBOUND=0
+seatd -g ultra &
+pid=$!
+i=0
+while [ ! -S /run/seatd.sock ] && [ "$i" -lt 10 ]; do sleep 1; i=$((i+1)); done
+card=""
+for f in /dev/dri/card*; do [ -c "$f" ] && card="$f" && break; done
+if [ -z "$card" ]; then echo 'GRAFITO_QEMU_NO_CARD'; poweroff -f; fi
+run_test() {
+  /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all env -i PATH=/usr/bin:/bin HOME=/home/ultra XDG_RUNTIME_DIR=/run/user/1000 LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock /usr/bin/grafito-kms-lab "$1" "$card"
+}
+run_test --seat-vm-flip
+blocking=$?
+echo GRAFITO_QEMU_BLOCKING_STATUS=$blocking
+run_test --seat-vm-flip-event
+event=$?
+echo GRAFITO_QEMU_EVENT_STATUS=$event
+if [ "$blocking" = 0 ] && [ "$event" = 0 ]; then echo GRAFITO_QEMU_TEST_PASS; else echo GRAFITO_QEMU_TEST_FAIL; fi
+kill "$pid"
+sleep 1
+poweroff -f
+''',0o755)
+# newc initramfs; all contents are public packages + the candidate binary.
+def record(name,mode,data=b'',major=0,minor=0):
+ b=name.encode()+b'\0'
+ fields=[0,mode,0,0,1,0,len(data),0,0,major,minor,len(b),0]
+ header=b'070701'+b''.join(f'{x:08x}'.encode() for x in fields)
+ assert len(header)==110
+ result=header+b;result+=b'\0'*((-len(result))%4);result+=data;result+=b'\0'*((-len(result))%4)
+ return result
+with gzip.open('qemu056i/initrd.cpio.gz','wb',compresslevel=5) as f:
+ for p in sorted(guest.rglob('*')):
+  rel=str(p.relative_to(guest));st=p.lstat()
+  if p.is_symlink():f.write(record(rel,stat.S_IFLNK|0o777,os.readlink(p).encode()))
+  elif p.is_dir():f.write(record(rel,stat.S_IFDIR|0o755))
+  elif p.is_file():f.write(record(rel,stat.S_IFREG|(st.st_mode&0o777),p.read_bytes()))
+ f.write(record('dev/console',stat.S_IFCHR|0o600,b'',5,1))
+ f.write(record('dev/null',stat.S_IFCHR|0o666,b'',1,3))
+ f.write(record('TRAILER!!!',0))
+print('initrd ready',Path('qemu056i/initrd.cpio.gz').stat().st_size,'modules',module_names)

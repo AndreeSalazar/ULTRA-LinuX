@@ -1,0 +1,76 @@
+GRAFITO_QEMU_TCG_GUEST_START no_disks=true no_network=true
+total 0
+crw-------    1 root     root      226,   0 Dec 27 08:05 card0
+crw-------    1 root     root      226, 128 Dec 27 08:05 renderD128
+00:00:00.001  [seatd/seat.c:50] Created seat seat0
+00:00:00.005  [seatd/seatd.c:194] seatd started
+GRAFITO_GUARDIAN_READY scope=session report_only=true deadline_ms=3000 idle=park
+00:00:01.046  [seatd/server.c:145] New client connected (pid: 150, uid: 1000, gid: 1000)
+00:00:01.047  [seatd/seat.c:239] Added client 0 to seat0
+00:00:01.048  [seatd/seat.c:563] Opened client 0 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(37) Connected modes=26
+MODE connector::Handle(37) 1280x800 75Hz
+MODE connector::Handle(37) 5120x2160 50Hz
+MODE connector::Handle(37) 4096x2160 50Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 50Hz
+MODE connector::Handle(37) 1920x1440 60Hz
+MODE connector::Handle(37) 2560x1080 50Hz
+MODE connector::Handle(37) 1856x1392 60Hz
+MODE connector::Handle(37) 1792x1344 60Hz
+MODE connector::Handle(37) 2048x1152 60Hz
+MODE connector::Handle(37) 1920x1200 60Hz
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=0
+GRAFITO_SESSION_UNTIMED exit=super_shift_m
+GRAFITO_KMS_PRESENT_MODE mode=blocking requested=Blocking single_pending=true
+GRAFITO_KMS_ROUTE_TOTAL event_confirmed=0 blocking_confirmed=8 active=blocking
+GRAFITO_LIVE_FLIPS count=8 buffers=2 readback=0
+GRAFITO_CADENCE scope=session all=7 all_p95_ms=Some(2) all_p99_ms=Some(2) all_max_us=2223 without_idle=7 no_idle_p95_ms=Some(2) no_idle_p99_ms=Some(2) no_idle_max_us=2223 continuous=7 dma_observed=0 idle_observed=0 mixed=0 long_without_idle=0
+GRAFITO_OUTPUT_TRANSACTIONS completed=8 pending=false front=0 scope=blocking_commit_verified
+GRAFITO_FRAME_TIMING measured_hz=75 native_millihz=74994 active_intervals=7 active_fps=1941.75 p50_ms=0 p95_ms=2 idle_or_slow_gaps=0 duration_ms=5 wall_fps=1359.96 active_late_intervals=0 kms_commit_mean_us=431 kms_commit_p95_ms=Some(2) scope=host_completed_flips
+GRAFITO_PRESENT_PHASES ready_steps=8 step_mean_us=17 step_p95_ms=Some(0) kms_query_mean_us=19 kms_query_p95_ms=Some(0) event_waited_rounds=0 extra_seat_yields=0 scope=host_completed_flips
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_VM_FLIP_PASS frames=8
+GRAFITO_SEAT_RELEASE_PASS
+00:00:01.113  [seatd/seat.c:158] No clients on seat0 to activate
+00:00:01.113  [seatd/seat.c:290] Removed client 0 from seat0
+00:00:01.114  [seatd/client.c:496] Client disconnected
+GRAFITO_GUARDIAN_STOP alarms=0 action=report_only
+GRAFITO_QEMU_BLOCKING_STATUS=0
+GRAFITO_GUARDIAN_READY scope=session report_only=true deadline_ms=3000 idle=park
+00:00:01.147  [seatd/server.c:145] New client connected (pid: 152, uid: 1000, gid: 1000)
+00:00:01.150  [seatd/seat.c:239] Added client 1 to seat0
+00:00:01.150  [seatd/seat.c:563] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(37) Connected modes=26
+MODE connector::Handle(37) 1280x800 75Hz
+MODE connector::Handle(37) 5120x2160 50Hz
+MODE connector::Handle(37) 4096x2160 50Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 50Hz
+MODE connector::Handle(37) 1920x1440 60Hz
+MODE connector::Handle(37) 2560x1080 50Hz
+MODE connector::Handle(37) 1856x1392 60Hz
+MODE connector::Handle(37) 1792x1344 60Hz
+MODE connector::Handle(37) 2048x1152 60Hz
+MODE connector::Handle(37) 1920x1200 60Hz
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=0
+GRAFITO_SESSION_UNTIMED exit=super_shift_m
+GRAFITO_KMS_PRESENT_MODE mode=event requested=RequireEvent single_pending=true
+GRAFITO_EMERGENCY_RESTORE_COMMIT
+00:00:01.693  [seatd/seat.c:158] No clients on seat0 to activate
+00:00:01.693  [seatd/seat.c:290] Removed client 1 from seat0
+00:00:01.693  [seatd/client.c:496] Client disconnected
+GRAFITO_GUARDIAN_STOP alarms=0 action=report_only
+KMS FAIL: KMS event timeout: accepted commit unresolved; abort without reusing either framebuffer
+GRAFITO_QEMU_EVENT_STATUS=1
+GRAFITO_QEMU_TEST_FAIL
+00:00:01.702  [seatd/seatd.c:218] seatd stopped
+[    6.015724] reboot: Power down

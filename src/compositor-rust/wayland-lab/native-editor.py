@@ -703,6 +703,23 @@ def settings():
             diag_status.set_text("Solicitud enviada al compositor. Consulta el informe en la terminal.")
         except (OSError,KeyError):diag_status.set_text("El servicio de diagnóstico no está disponible en esta sesión.")
     add(diag,button("Abrir diagnóstico gráfico",open_graphics_report,"gs-primary"))
+    present=card(graphics,"Presentación KMS","Prueba experimental de eventos de pantalla. La opción clásica conserva la ruta bloqueante.")
+    pcfg=config/"grafito-present-mode"
+    pmode=read_small(pcfg,32).strip()
+    if pmode not in ("blocking","event"):pmode="blocking"
+    pstatus=add(present,text("Preferencia guardada: "+("Eventos (experimental)" if pmode=="event" else "Bloqueante (rescate)"),"gs-muted"))
+    pbuttons={}
+    def select_present(key):
+        if key not in ("blocking","event"):return
+        try:
+            atomic(pcfg,key+"\n",".grafito-present-")
+            if read_small(pcfg,32).strip()!=key:raise OSError("lectura de verificación distinta")
+            for k,b in pbuttons.items():mark(b,k==key)
+            pstatus.set_text("Preferencia guardada y verificada. Reinicia la sesión; consulta diagnóstico para confirmar la ruta.")
+        except OSError as exc:pstatus.set_text("No se pudo guardar: "+str(exc))
+    pbuttons.update(grid_buttons(present,[("Bloqueante (rescate)","blocking"),("Eventos (experimental)","event")],select_present,2))
+    for k,b in pbuttons.items():mark(b,k==pmode)
+    add(present,text("Sin bypass todavía. Vuelve a bloqueante si el driver no admite eventos; una transacción ambigua aborta la sesión de forma conservadora.","gs-warning"))
     cfg=config/"grafito-appearance";appearance={"glass":"1","accent":"0"}
     for line in read_small(cfg).splitlines():
         k,_,v=line.partition("=")

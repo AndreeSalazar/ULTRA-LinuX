@@ -51,6 +51,17 @@ mod gallery_private {
             if let Some(status)=app.0.try_wait()?{return Err(format!("GTK exited {status}").into());}
             std::thread::sleep(Duration::from_millis(15));
         }
+        if let Ok(scroll)=std::env::var("GRAFITO_GALLERY_SCROLL"){
+            let r=server.focused_rect().ok_or("scroll rect")?;
+            assert!(server.route(InputEvent::Move{x:r.x() as i32+820,y:r.y() as i32+610}));
+            let count=scroll.parse::<i32>()?;
+            assert!((1..=32).contains(&count));
+            for _ in 0..count {
+                server.scroll(0,1);
+                let until=Instant::now()+Duration::from_millis(60);
+                while Instant::now()<until{if server.pump()?{server.presented()?;}std::thread::sleep(Duration::from_millis(12));}
+            }
+        }
         if let Ok(clicks)=std::env::var("GRAFITO_GALLERY_CLICKS"){
             for step in clicks.split(';').filter(|x|!x.is_empty()){
                 let (x,y)=step.split_once(',').ok_or("click x,y")?;
@@ -79,7 +90,7 @@ mod gallery_private {
         }
         if let Ok(expect)=std::env::var("GRAFITO_GALLERY_EXPECT"){
             let (name,value)=expect.split_once('=').ok_or("expected file=value")?;
-            assert!(matches!(name,"grafito-xwayland-mode"|"grafito-sonidos-estilo"|"grafito-sonidos-modo"|"grafito-pointer-sensitivity"));
+            assert!(matches!(name,"grafito-xwayland-mode"|"grafito-sonidos-estilo"|"grafito-sonidos-modo"|"grafito-pointer-sensitivity"|"grafito-present-mode"));
             assert_eq!(std::fs::read_to_string(out.join(".config").join(name))?.trim(),value);
             println!("GRAFITO_GALLERY_READBACK_PASS {name}={value}");
         }

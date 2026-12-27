@@ -299,6 +299,7 @@ pub fn test(
             &[fb, fb2],
             blob,
             if persistent{0}else{60000},
+            if persistent{crate::direct_present::PresentMode::persistent_preference()}else{crate::direct_present::PresentMode::Blocking},
             pump,
             &mut |front,ownership| {
                 use crate::direct_present::Step;

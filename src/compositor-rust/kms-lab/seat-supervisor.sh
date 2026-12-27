@@ -126,6 +126,9 @@ if [[ $profile == qemu ]]; then
     mark_startup launch_qemu
     /usr/bin/timeout --preserve-status -k 3s 20s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock GRAFITO_BOOT_START_MS="$GRAFITO_BOOT_START_MS" WAYLAND_DISPLAY=grafito-live DISPLAY=:99 /usr/bin/dbus-run-session -- /usr/bin/env -u WAYLAND_DISPLAY -u DISPLAY "$bin" --seat-vm-flip "$card" 9>&-
     echo 'GRAFITO_DBUS_ENV_SPLIT_PASS'
+    # Strict asynchronous test cannot silently fall back. It runs only in QEMU.
+    /usr/bin/timeout --preserve-status -k 3s 20s /usr/bin/setpriv --reuid=ultra --regid=ultra --init-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all /usr/bin/env -i PATH=/usr/bin LIBSEAT_BACKEND=seatd SEATD_SOCK=/run/seatd.sock "$bin" --seat-vm-flip-event "$card" 9>&-
+    echo 'GRAFITO_VM_EVENT_RECOVERY_PASS'
     echo 'GRAFITO_VM_DIRECT_RECOVERY_PASS'
 else
     runtime=$(mktemp -d /tmp/grafito-live.XXXXXX)
