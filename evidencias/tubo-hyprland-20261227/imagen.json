@@ -1,0 +1,15 @@
+{
+  "bytes": 2960855040,
+  "sha256": "1664772bd38e6100b31b84b0e505913d482b36019227a1714be41401bb181bc9",
+  "base": "289bf54e267721e5e7c902b7ec4f87430869fb4516b5cd0fe4c2764c3ad97df9",
+  "efi": "11a498d929c181a1843125d1e4511052e59eba68b1852eb5d04021c1e2657a12",
+  "payload": {
+    "usr/local/bin/ultra-io-perfil": "469dbc5410534b99d0e72713b6c442de8324f8cd0cefc467405b2f37f8125dc7",
+    "usr/local/bin/ultra-personalizar": "9efdfcecc01f679758b8f5a8283ae87dd3803c94536198e53a549757fef376fd",
+    "etc/ultra/hyprland.lua": "6ae77f3033feb8bed9988f65bfd4998b5ec782914508f30aa3a8d3175eff74a0",
+    "etc/ultra/waybar.css": "0899e841021e74068ae44a41e1ee49220bd2f139480993a64fe4377cf87f284b",
+    "etc/ultra/waybar.jsonc": "5a37a217638c21667c991dbef64ee10dcc82ad344c512ac39fc4fca5c9ef6a17",
+    "etc/ultra/mako.conf": "fef5412856c7cb73dbf798e7692a8939c5ca8951dd38ae1994b011517ffa7dd0",
+    "etc/ultra/fuzzel.ini": "a003e3b4a457fc5b5c0ee01bb17e8eca619854cc00e64d9d190c7f7e9aee5076"
+  }
+}

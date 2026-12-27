@@ -1,0 +1,63 @@
+ stty -echo; printf '\nULTRA_TUBO_1:%s\n' "$?"
+
+ULTRA_TUBO_1:0
+
+ultra:~#
+ULTRA_TUBO_2:0
+
+ultra:~# 289bf54e267721e5e7c902b7ec4f87430869fb4516b5cd0fe4c2764c3ad97df9  /dev/vda1
+
+ULTRA_TUBO_3:0
+
+ultra:~# ....................
+----------------------------------------------------------------------
+Ran 20 tests in 0.012s
+
+OK
+
+ULTRA_TUBO_4:0
+
+ultra:~# Paquetes de archivo requeridos: erofs-utils
+Disponible: erofs-utils-1.9.4-1-x86_64.pkg.tar.zst
+/usr/bin/mkfs.erofs
+/usr/bin/fsck.erofs
+
+ULTRA_TUBO_5:0
+
+ultra:~# usr/local/bin/ultra-io-perfil: OK
+usr/local/bin/ultra-personalizar: OK
+etc/ultra/hyprland.lua: OK
+etc/ultra/waybar.css: OK
+etc/ultra/waybar.jsonc: OK
+etc/ultra/mako.conf: OK
+etc/ultra/fuzzel.ini: OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.055s
+
+OK
+
+ULTRA_TUBO_6:0
+
+ultra:~# > > > > > > > > > > > > > > > > > > > > usr/local/bin/ultra-io-perfil: OK
+usr/local/bin/ultra-personalizar: OK
+etc/ultra/hyprland.lua: OK
+etc/ultra/waybar.css: OK
+etc/ultra/waybar.jsonc: OK
+etc/ultra/mako.conf: OK
+etc/ultra/fuzzel.ini: OK
+ULTRA_E_FULL_COMPARE_PASS unchanged_entries=168908 regular_bytes=5509680298 allowed=7
+DEBUG ]: [main] User-specified config location: '/tmp/newsys/etc/ultra/hyprland.lua'
+DEBUG ]: [Config::initConfigManager] [cfg] Config is either explicit or special
+DEBUG ]: [unsigned int> Config::Supplementary::CExecutor::spawnRawProc] [executor] Executing /usr/local/bin/ultra-entrada restaurar
+DEBUG ]: [unsigned int> Config::Supplementary::CExecutor::spawnRawProc] [executor] Process created with pid 119
+ERR ]: [IPC::Socket2::CUnixImpl::CUnixImpl] [Socket2::UnixImpl] Couldn't bind the Hyprland Socket 2. (3) IPC will not work.
+
+
+======== Config parsing result:
+
+config ok
+HYPR_CONFIG_VERIFIED
+IMAGEN-PC 2960855040 1664772bd38e6100b31b84b0e505913d482b36019227a1714be41401bb181bc9
+
+ULTRA_TUBO_7:0
