@@ -46,6 +46,7 @@ pub struct Importer {
     pub imports:u64,
     pub draws:u64,
     cache:CacheStats,
+    gpu_pending:bool,
     pending:HashMap<WeakDmabuf,OwnedFd>,
     pending_generation:Option<u64>,
     blocked:Option<(u64,Instant)>,
@@ -161,7 +162,7 @@ impl Importer {
                 }
             }
         }
-        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default(),pending:HashMap::new(),pending_generation:None,blocked:None,fence_exports:0,fence_reuses:0,quarantines:0})
+        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default(),gpu_pending:false,pending:HashMap::new(),pending_generation:None,blocked:None,fence_exports:0,fence_reuses:0,quarantines:0})
     }
     pub fn formats(&self)->Vec<DmaFormat>{self.formats.iter().map(|f|DmaFormat{code:f.code,modifier:DmaModifier::from(f.modifier)}).collect()}
     pub fn cache_stats(&self)->CacheStats{
@@ -171,17 +172,18 @@ impl Importer {
     /// these images has completed. Direct client scanout is TEST_ONLY, so KMS
     /// owns our compositor framebuffer, never these sampled textures.
     pub fn prune_completed(&mut self,all_submissions_completed:bool){
-        let (removed,bytes)=prune_dead(&mut self.images,all_submissions_completed,|t|t.bytes);
+        let (removed,bytes)=prune_dead(&mut self.images,all_submissions_completed&&!self.gpu_pending,|t|t.bytes);
         if removed==0{return;}
         self.cache.pruned=self.cache.pruned.saturating_add(removed);
         self.cache.pruned_bytes=self.cache.pruned_bytes.saturating_add(bytes);
         let s=self.cache_stats();
         println!("GRAFITO_CLIENT_DMA_PRUNE removed={removed} referenced_bytes_released={bytes} live={} referenced_bytes={} total_pruned={} peak_live={} peak_referenced_bytes={}",s.live,s.referenced_bytes,s.pruned,s.peak_live,s.peak_referenced_bytes);
     }
+    pub fn set_gpu_pending(&mut self,pending:bool){self.gpu_pending=pending;}
     pub fn import(&mut self,d:&Dmabuf)->Res<()>{
-        // This callback runs synchronously within Wayland dispatch, outside GPU
-        // submission (the previous redraw waits its fence before returning).
-        // Preserve the pre-existing cache cleanup on import for capacity.
+        // Wayland can import while a composition submission is in flight.
+        // Never prune then; the frame also pins Dmabuf keys and protocol leases.
+        // Admission retains the existing hard count/byte budget.
         self.prune_completed(true);
         if self.images.contains_key(&d.weak()){return Ok(());}
         let size=d.size();let fmt=d.format();

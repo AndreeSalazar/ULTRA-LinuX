@@ -19,12 +19,12 @@ pub(super) struct WaitStats {
 }
 struct Retired {
     stats:WaitStats,
-    seat_error:Option<Box<dyn std::error::Error>>,
+    control_error:Option<Box<dyn std::error::Error>>,
 }
 
 /// One in-flight submission. Sleep inside the Vulkan driver, not a spin loop.
-/// A seat failure is remembered but cannot retire a GPU resource. No Wayland
-/// dispatch here: dispatch can replace/release DMA textures used by the submit.
+/// A control failure is remembered but cannot retire a GPU resource. Caller
+/// must pin client leases and keep the import cache protected during dispatch.
 fn wait_with_seat(
     budget:Duration,
     mut wait:impl FnMut(u64)->Result<(),vk::Result>,
@@ -32,7 +32,7 @@ fn wait_with_seat(
 )->Res<Retired>{
     let started=Instant::now();
     let mut stats=WaitStats::default();
-    let mut seat_error=None;
+    let mut control_error=None;
     loop {
         let left=budget.saturating_sub(started.elapsed());
         if left.is_zero(){return Err("Vulkan fence deadline exhausted; ownership unresolved".into());}
@@ -42,13 +42,13 @@ fn wait_with_seat(
         match wait(slice){
             Ok(())=>{
                 stats.elapsed=started.elapsed();
-                return Ok(Retired{stats,seat_error});
+                return Ok(Retired{stats,control_error});
             }
             Err(vk::Result::TIMEOUT)=>{
                 stats.timeouts=stats.timeouts.saturating_add(1);
-                if seat_error.is_none(){
+                if control_error.is_none(){
                     stats.seat_services=stats.seat_services.saturating_add(1);
-                    if let Err(e)=service(){seat_error=Some(e);}
+                    if let Err(e)=service(){control_error=Some(e);}
                 }
                 // A driver returning TIMEOUT before the quantum expires must
                 // not turn into a hot spin. Preserve the same absolute budget.
@@ -63,7 +63,7 @@ fn wait_with_seat(
     }
 }
 
-fn retire_gpu(gpu:&mut super::Gpu<'_>,pump:&dyn Fn(i32)->Res<()>)->Res<Retired>{
+fn retire_gpu(gpu:&mut super::Gpu<'_>,pump:&mut dyn FnMut(i32)->Res<()>)->Res<Retired>{
     if !gpu.submitted{return Err("no Vulkan submission to retire".into());}
     let result=wait_with_seat(FENCE_BUDGET,
         |ns|unsafe{gpu.dev.wait_for_fences(&[gpu.fence],true,ns)},
@@ -149,7 +149,7 @@ impl Drop for GpuTimer{
     fn drop(&mut self){unsafe{self.dev.destroy_query_pool(self.pool,None);}}
 }
 
-fn record_submit(
+pub(super) fn record_submit(
     frame: &mut Frame<'_, '_>,
     q: u32,
     w: u32,
@@ -243,28 +243,18 @@ fn record_submit(
     Ok(())
 }
 
-/// Exclusive call boundary holds all Vulkan-referenced resources while
-/// recording, waiting and retiring. Only the seat is serviced in this
-/// first adapter; a future mailbox must pin client buffers and callbacks.
-pub(super) fn redraw(
-    frame: &mut Frame<'_, '_>,
-    q: u32,
-    w: u32,
-    h: u32,
-    shell: &crate::shell_state::Shell,
+/// Caller retains frame resources and owns the only outstanding command
+/// submission until this returns. No atlas rebuild or texture pruning in pump.
+pub(super) fn finish_frame(
+    frame:&mut Frame<'_, '_>,
     mut wallpaper:Option<&mut crate::wallpaper::Wallpaper>,
-    texture: Option<(&mut crate::client_overlay::Overlay, &[u8], u64,bool,Option<(u64,ultra_compositor_core::Rect)>)>,
-    clients:&[crate::dma_client::DrawClient],
-    opaque_cover:bool,
-    top_texture:Option<(&mut crate::client_overlay::Overlay,&[u8],u64,ultra_compositor_core::Rect)>,
     mut capture:Option<&mut crate::capture::Capture>,
-    pump:&dyn Fn(i32)->Res<()>,
+    pump:&mut dyn FnMut(i32)->Res<()>,
     timer:Option<&GpuTimer>,
-) -> Res<WaitStats> {
-    record_submit(frame,q,w,h,shell,wallpaper.as_deref_mut(),texture,clients,opaque_cover,top_texture,capture.as_deref_mut(),timer)?;
+)->Res<WaitStats>{
     let gpu=&mut frame.gpu;
-    // GPU submission and retirement are distinct. The seat remains responsive
-    // during a slow fence; no client dispatch or atlas mutation until retired.
+    // GPU submission and retirement are distinct. The seat and the bounded
+    // readiness-based protocol dispatch can continue during a slow fence.
     let completion=retire_gpu(gpu,pump);
     if !gpu.submitted{
         if let Some(cap)=capture.as_deref_mut(){cap.in_flight=false;}
@@ -272,7 +262,7 @@ pub(super) fn redraw(
     let retired=completion?;
     unsafe {
         if let Some(wall)=wallpaper.as_deref_mut(){wall.finish_upload();}
-        if let Some(e)=retired.seat_error{return Err(e);}
+        if let Some(e)=retired.control_error{return Err(e);}
         if let Some(cap)=capture{
             match cap.save(){
                 Ok((path,file))=>{cap.saved=true;cap.clipboard_file=Some(file);let (cw,ch)=cap.dimensions();println!("GRAFITO_SCREENSHOT_SAVED {}x{} {}",cw,ch,path.display());},
@@ -303,7 +293,7 @@ mod tests{
             if attempts.get()<=3{Err(vk::Result::TIMEOUT)}else{Ok(())}
         },||{services.set(services.get()+1);Ok(())}).unwrap();
         assert_eq!(attempts.get(),4);assert_eq!(services.get(),3);
-        assert_eq!(r.stats.timeouts,3);assert!(r.stats.early_timeouts<=3);assert!(r.seat_error.is_none());
+        assert_eq!(r.stats.timeouts,3);assert!(r.stats.early_timeouts<=3);assert!(r.control_error.is_none());
     }
     #[test]
     fn revoked_seat_does_not_release_pending_gpu(){
@@ -313,7 +303,7 @@ mod tests{
             if attempts.get()<4{Err(vk::Result::TIMEOUT)}else{Ok(())}
         },||Err("seat revoked".into())).unwrap();
         assert_eq!(attempts.get(),4);assert_eq!(r.stats.timeouts,3);
-        assert_eq!(r.stats.seat_services,1);assert_eq!(r.seat_error.unwrap().to_string(),"seat revoked");
+        assert_eq!(r.stats.seat_services,1);assert_eq!(r.control_error.unwrap().to_string(),"seat revoked");
     }
     #[test]
     fn timeout_and_driver_error_never_retire(){
@@ -375,8 +365,8 @@ mod tests{
             gpu.dev.queue_submit(gpu.dev.get_device_queue(q,0),&[vk::SubmitInfo::default()],gpu.fence)?;
         }
         gpu.submitted=true;
-        let done=retire_gpu(&mut gpu,&|_|Ok(()))?;
-        assert!(!gpu.submitted&&done.seat_error.is_none());
+        let done=retire_gpu(&mut gpu,&mut |_|Ok(()))?;
+        assert!(!gpu.submitted&&done.control_error.is_none());
         println!("GRAFITO_VULKAN_FENCE_RETIRE_PASS delayed_timeouts={} seat_services={} actual_driver=software active_route_retired=true",r.stats.timeouts,r.stats.seat_services);
         let caps=unsafe{ctx.instance.get_physical_device_queue_family_properties(p)};
         let props=unsafe{ctx.instance.get_physical_device_properties(p)};
@@ -392,7 +382,7 @@ mod tests{
             gpu.dev.queue_submit(gpu.dev.get_device_queue(q,0),&[vk::SubmitInfo::default().command_buffers(&[cmd])],gpu.fence)?;
         }
         gpu.submitted=true;
-        retire_gpu(&mut gpu,&|_|Ok(()))?;
+        retire_gpu(&mut gpu,&mut |_|Ok(()))?;
         let elapsed=timer.read()?.ok_or("GPU timestamps unavailable after fence")?;
         println!("GRAFITO_VULKAN_GPU_TIMESTAMP_PASS duration_ns={} bits={} scope=software_queue_commands wait_flag=false",elapsed.as_nanos(),timer.bits);
         Ok(())

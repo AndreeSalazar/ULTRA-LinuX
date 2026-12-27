@@ -688,7 +688,7 @@ fn vm_flip(
     // Keep the original 8-frame blocking probe. Strict event mode exercises
     // token matching and framebuffer retirement across a longer bounded run.
     let wanted=if event{128}else{8};
-    let mut count = 0u32;
+    let mut count = 0u32;let mut confirmed=0u32;let mut pending_observations=0u32;
     let result = direct_present::loop_frames(
         card,
         con,
@@ -700,7 +700,15 @@ fn vm_flip(
         0,
         if event{direct_present::PresentMode::RequireEvent}else{direct_present::PresentMode::Blocking},
         pump,
-        &mut |front,ownership| {
+        &mut |phase,ownership| {
+            let front=match phase{
+                direct_present::FramePhase::Prepare{front}=>front,
+                direct_present::FramePhase::WaitingForFlip=>{pending_observations+=1;return Ok(direct_present::Step::Observed);},
+                direct_present::FramePhase::Confirmed{..}=>{
+                    assert!(ownership.is_idle());
+                    confirmed+=1;return Ok(direct_present::Step::Observed);
+                }
+            };
             count += 1;
             if count > wanted {
                 Ok(direct_present::Step::Stop)
@@ -715,9 +723,10 @@ fn vm_flip(
     let clean = card.destroy_property_blob(blob);
     result?;
     clean?;
-    if count != wanted+1 {
-        return Err("VM flip incomplete".into());
+    if count != wanted+1 || confirmed!=wanted {
+        return Err("VM flip/confirmed observer incomplete".into());
     }
+    println!("GRAFITO_VM_FRAME_OBSERVER_PASS confirmed={confirmed} pending_observations={pending_observations} final_confirmed=true");
     println!("GRAFITO_VM_FLIP_PASS frames={wanted}");
     if event{println!("GRAFITO_VM_EVENT_FLIP_PASS frames={wanted} strict=true");}
     Ok(())

@@ -197,7 +197,7 @@ mod event_route {
         }
         /// Submit exactly once; return Unsupported ONLY when ioctl explicitly
         /// rejected the request. Never retry a successfully accepted commit.
-        pub(super) fn submit_wait(&mut self,card:&Card,plane:u32,property:u32,framebuffer:u32,pump:&dyn Fn(i32)->Res<()>)->Res<Outcome>{
+        pub(super) fn submit_wait(&mut self,card:&Card,plane:u32,property:u32,framebuffer:u32,pump:&dyn Fn(i32)->Res<()>,on_timeout:&mut dyn FnMut()->Res<()>)->Res<Outcome>{
             let submitted=monotonic_ns()?;
             self.token=self.token.checked_add(1).ok_or("atomic token exhausted")?;
             let token=self.token;
@@ -219,7 +219,7 @@ mod event_route {
                 let ms=left.as_millis().clamp(1,SEAT_SLICE_MS as u128) as i32;
                 match ready(card,ms){
                     Err(e) if e.kind()==std::io::ErrorKind::Interrupted=>continue,
-                    Err(e)=>return Err(e.into()),Ok(false)=>continue,Ok(true)=>{}
+                    Err(e)=>return Err(e.into()),Ok(false)=>{on_timeout()?;continue},Ok(true)=>{}
                 }
                 let mut buf=[0u8;4096];
                 let n=match read_batch(card,&mut buf){
@@ -396,9 +396,14 @@ pub enum Step {
     AlreadyWaited,
     DmaWaited,
     DmaDeferred,
+    /// A pending/confirmed observer did not advance output state.
+    Observed,
     Flip(FrameId),
     Stop,
 }
+/// The output coordinator has the sole right to announce confirmed flips.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum FramePhase{Prepare{front:usize},WaitingForFlip,Confirmed{tx:FrameId}}
 /// Only unresolved work (e.g. an unsignalled DMA fence) or an unbound
 /// laboratory idle step needs a separate yield. Seat is still dispatched
 /// at the beginning of every iteration, and before any modeset/flip.
@@ -441,7 +446,7 @@ pub fn loop_frames(
     hold_ms: u64,
     present_mode: PresentMode,
     pump: &dyn Fn(i32) -> Res<()>,
-    step: &mut dyn FnMut(usize,&mut Output) -> Res<Step>,
+    step: &mut dyn FnMut(FramePhase,&mut Output) -> Res<Step>,
 ) -> Res<()> {
     if (!(1000..=60000).contains(&hold_ms) && !(hold_ms==0 && fbs.len()==2))
         || !(1..=2).contains(&fbs.len())
@@ -535,7 +540,7 @@ pub fn loop_frames(
         }
         crate::guardian::mark(crate::guardian::Stage::Dispatch);
         let begin_step=Instant::now();
-        let action=step(front,&mut ownership)?;
+        let action=step(FramePhase::Prepare{front},&mut ownership)?;
         if !matches!(action,Step::Flip(_))&&!ownership.is_idle(){return Err("unretired render transaction".into());}
         match action {
             Step::Idle | Step::AlreadyWaited | Step::DmaWaited | Step::DmaDeferred => {
@@ -545,6 +550,7 @@ pub fn loop_frames(
                 if let Some(ms)=extra_idle_seat_wait(action,fbs.len()==2){pump(ms)?;extra_yields=extra_yields.saturating_add(1);}
             }
             Step::Stop => break,
+            Step::Observed => return Err("observer result in prepare phase".into()),
             Step::Flip(tx) if fbs.len() == 2 => {
                 let ready_elapsed=begin_step.elapsed();
                 step_ready.record(ready_elapsed);
@@ -559,7 +565,11 @@ pub fn loop_frames(
                 crate::guardian::mark(crate::guardian::Stage::Kms);
                 let begin_commit=Instant::now();
                 let feedback=if let Some(route)=event_route.as_mut(){
-                    match route.submit_wait(card,u32::from(plane),u32::from(fbprop),u32::from(fbs[back]),pump)?{
+                    match route.submit_wait(card,u32::from(plane),u32::from(fbprop),u32::from(fbs[back]),pump,&mut ||{
+                        let previous=ownership;
+                        if step(FramePhase::WaitingForFlip,&mut ownership)?!=Step::Observed||ownership!=previous{return Err("flip pending observer modified output".into());}
+                        Ok(())
+                    })?{
                         event_route::Outcome::Confirmed(f)=>Some(f),
                         event_route::Outcome::Unsupported=>{
                             route.report();event_route=None;
@@ -604,6 +614,10 @@ pub fn loop_frames(
                     if let Some(route)=event_route.as_ref(){route.report();}
                     window_time=now;window_flips=0;interval_window=Timing::default();window_late=0;window_idle_or_slow=0;
                 }
+                // Notify even for the final flip before STOP/deadline. No
+                // callbacks until token/event AND framebuffer identities agree.
+                let previous=ownership;
+                if step(FramePhase::Confirmed{tx},&mut ownership)?!=Step::Observed||ownership!=previous{return Err("confirmed observer modified output".into());}
             }
             Step::Flip(_) => return Err("flip requires two framebuffers".into()),
         }

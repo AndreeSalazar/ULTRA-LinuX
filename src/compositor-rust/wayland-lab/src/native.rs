@@ -2,10 +2,14 @@
 //! Native Wayland protocol adapter. wl_shm buffers only; never captures a framebuffer.
 use super::*;
 use smithay::{
-    backend::renderer::utils::with_renderer_surface_state,
+    backend::renderer::utils::{with_renderer_surface_state,Buffer as RendererBuffer},
+    desktop::PopupManager,
+    reexports::wayland_server::protocol::wl_callback::WlCallback,
+    wayland::compositor::{with_surface_tree_downward,SurfaceAttributes,TraversalAction},
     reexports::wayland_server::protocol::wl_shm, wayland::shm::with_buffer_contents,
 };
 use std::{os::unix::fs::MetadataExt, path::Path};
+use ultra_compositor_core::frame_transaction::FrameId;
 pub use smithay::backend::allocator::{Buffer as AllocatorBuffer,Format as DmaFormat,Fourcc as DmaFourcc,Modifier as DmaModifier,dmabuf::{Dmabuf,WeakDmabuf,DmabufFlags as DmaFlags}};
 #[derive(Clone,Debug,Eq,PartialEq)]
 pub struct Decoration {
@@ -15,6 +19,8 @@ pub struct Decoration {
 pub struct DmaWindow {
     pub id:u64,
     pub buffer:Dmabuf,
+    // Smithay's renderer Buffer owns the wl_buffer.release lifetime.
+    lease:RendererBuffer,
     pub origin:(i32,i32),
     pub clip:Rect,
     pub visible:Vec<Rect>,
@@ -29,6 +35,51 @@ pub enum CursorFrame {
     Image{width:u32,height:u32,hotspot:(i32,i32),scale:u32,argb:Vec<u32>},
 }
 impl Default for CursorFrame{fn default()->Self{Self::Named(CursorIcon::Default)}}
+/// One accepted transaction, with a bounded snapshot of callback objects.
+/// Dmabuf keeps the cache key alive; RendererBuffer keeps the protocol release
+/// pending. Neither an fd clone nor a callback is a substitute for that lease.
+const MAX_FRAME_CALLBACKS:usize=4096;
+struct FrameBatch{
+    id:FrameId,
+    buffers:Vec<RendererBuffer>,
+    dma_keys:Vec<Dmabuf>,
+    callbacks:Vec<(WlSurface,Vec<WlCallback>)>,
+    callback_count:usize,
+    deferred:bool,
+}
+impl FrameBatch{
+    fn new(id:FrameId)->Self{Self{id,buffers:Vec::new(),dma_keys:Vec::new(),callbacks:Vec::new(),callback_count:0,deferred:false}}
+    fn capture_tree(&mut self,root:&WlSurface){
+        with_surface_tree_downward(root,(),|_,_,&()|TraversalAction::DoChildren(()),
+            |surface,states,&()|{
+                let mut guard=states.cached_state.get::<SurfaceAttributes>();
+                let callbacks=&mut guard.current().frame_callbacks;
+                if callbacks.is_empty(){return;}
+                let remaining=MAX_FRAME_CALLBACKS.saturating_sub(self.callback_count);
+                if remaining==0{self.deferred=true;return;}
+                // Move the existing vector whenever it fits; don't allocate
+                // callback objects or copy their wire IDs. A second traversal
+                // of the same surface finds its list empty.
+                let chosen=if callbacks.len()<=remaining{std::mem::take(callbacks)}
+                    else{self.deferred=true;callbacks.drain(..remaining).collect()};
+                self.callback_count+=chosen.len();
+                self.callbacks.push((surface.clone(),chosen));
+            },|_,_,&()|true);
+    }
+    fn done(&mut self,time:u32,display:&DisplayHandle)->u64{
+        let mut count=0u64;
+        for (surface,callbacks) in self.callbacks.drain(..){
+            if !surface.is_alive(){
+                for cb in callbacks{if cb.is_alive(){let _=display.backend_handle().destroy_object::<State>(&cb.id());}}
+                continue;
+            }
+            for cb in callbacks{if cb.is_alive(){cb.done(time);count+=1;}}
+        }
+        count
+    }
+}
+#[derive(Clone,Copy,Debug,Default)]
+pub struct FrameLeaseStats{pub admitted:u64,pub retired:u64,pub callbacks:u64,pub dma_leases:u64,pub dispatched_pending:u64}
 pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
 pub struct NativeSession {
@@ -64,6 +115,8 @@ pub struct NativeSession {
     dirty: bool,
     dma_windows:Vec<DmaWindow>,
     decorations:Vec<Decoration>,
+    pending_frame:Option<FrameBatch>,
+    lease_stats:FrameLeaseStats,
 }
 fn copy_shm_surface(atlas:&mut [u8],width:usize,height:usize,root:&WlSurface,clip:Rect,offset:(i32,i32))->usize {
     with_renderer_surface_state(root, |state| {
@@ -228,7 +281,7 @@ impl NativeSession {
             windows: 0,
             surfaces: 0,
             dirty: true,
-            dma_windows:Vec::new(),decorations:Vec::new(),
+            dma_windows:Vec::new(),decorations:Vec::new(),pending_frame:None,lease_stats:FrameLeaseStats::default(),
         })
     }
     /// Explicit demand only. Try hardware only in physical mode with the
@@ -584,7 +637,7 @@ impl NativeSession {
             Ok(_)=>Ok(()),Err(rustix::io::Errno::INTR)=>Ok(()),Err(e)=>Err(e.into()),
         }
     }
-    pub fn pump(&mut self) -> Result<bool> {
+    fn dispatch_clients(&mut self)->Result<()>{
         for _ in 0..8 {
             let Some(stream) = self.listener.accept()? else {
                 break;
@@ -593,12 +646,34 @@ impl NativeSession {
             self.display.handle().insert_client(stream, data)?;
         }
         self.display.dispatch_clients(&mut self.state)?;
+        Ok(())
+    }
+    /// Wait-free readiness probe while GPU/KMS owns a frame. Process client
+    /// protocol requests but never rebuild atlases or send frame callbacks.
+    /// XWM startup/teardown and expensive scene reconstruction remain in pump.
+    pub fn dispatch_pending_frame(&mut self)->Result<bool>{
+        if self.pending_frame.is_none(){return Err("pending dispatch without frame identity".into());}
+        use rustix::event::{poll,PollFd,PollFlags,Timespec};
+        let ready={
+            let mut fds=[PollFd::new(&self.listener,PollFlags::IN),PollFd::new(&self.display,PollFlags::IN)];
+            match poll(&mut fds,Some(&Timespec{tv_sec:0,tv_nsec:0})){
+                Ok(n)=>n>0,Err(rustix::io::Errno::INTR)=>false,Err(e)=>return Err(e.into())
+            }
+        };
+        if !ready{return Ok(false);}
+        self.dispatch_clients()?;
+        self.display.flush_clients()?;
+        if self.state.policy.take_frame().is_some(){self.dirty=true;}
+        self.lease_stats.dispatched_pending=self.lease_stats.dispatched_pending.saturating_add(1);
+        Ok(true)
+    }
+    pub fn pump(&mut self) -> Result<bool> {
+        if self.pending_frame.is_some(){return Err("scene reconstruction while frame pending".into());}
+        self.dispatch_clients()?;
         #[cfg(feature = "xwayland")]
         self.pump_xwayland();
         self.display.flush_clients()?;
-        if self.state.policy.take_frame().is_some() {
-            self.dirty = true;
-        }
+        if self.state.policy.take_frame().is_some(){self.dirty=true;}
         if !self.dirty {
             return Ok(false);
         }
@@ -635,7 +710,7 @@ impl NativeSession {
                 let d=smithay::wayland::dmabuf::get_dmabuf(b).ok()?;
                 let size=d.size();let scale=state.buffer_scale();
                 if scale<1||state.buffer_transform()!=Transform::Normal||size.w%scale!=0||size.h%scale!=0{return None}
-                Some(DmaWindow{id:placement.id,buffer:d.clone(),origin:offset,clip,visible:vec![clip],size:(size.w/scale,size.h/scale)})
+                Some(DmaWindow{id:placement.id,buffer:d.clone(),lease:b.clone(),origin:offset,clip,visible:vec![clip],size:(size.w/scale,size.h/scale)})
             }).flatten();
             if let Some(dma)=dma {
                 self.surfaces+=1;
@@ -692,26 +767,166 @@ impl NativeSession {
         self.shm_cache=shm;
         Ok(true)
     }
-    // Called only after the compositor's frame is presented (or explicitly in isolated tests).
-    pub fn presented(&mut self) -> Result<()> {
-        for w in self.state.space.elements() {
-            w.send_frame(
-                &self.output,
-                self.started.elapsed(),
-                Some(Duration::ZERO),
-                |_, _| Some(self.output.clone()),
-            );
+    fn snapshot_callbacks(&self,batch:&mut FrameBatch){
+        // Keep the same mapped-window/layer/subsurface pacing eligibility as
+        // the former send_frame traversal. These are frame callbacks, NOT
+        // wp_presentation feedback and not proof every subtree was drawn.
+        for w in self.state.space.elements(){
+            if let Some(root)=window_surface(w){
+                batch.capture_tree(&root);
+                for (popup,_) in PopupManager::popups_for_surface(&root){batch.capture_tree(popup.wl_surface());}
+            }
         }
-        for l in layer_map_for_output(&self.output).layers(){l.send_frame(&self.output,self.started.elapsed(),Some(Duration::ZERO),|_,_|Some(self.output.clone()));}
-        if let CursorImageStatus::Surface(cursor)=&self.state.cursor_image {
-            smithay::desktop::utils::send_frames_surface_tree(cursor,&self.output,self.started.elapsed(),Some(Duration::ZERO),|_,_|Some(self.output.clone()));
+        for l in layer_map_for_output(&self.output).layers(){
+            let root=l.wl_surface();batch.capture_tree(root);
+            for (popup,_) in PopupManager::popups_for_surface(root){batch.capture_tree(popup.wl_surface());}
         }
+        if let CursorImageStatus::Surface(cursor)=&self.state.cursor_image{batch.capture_tree(cursor);}
+    }
+    /// Called after DMA acquire readiness and before submitting Vulkan.
+    /// Keep only sampled DMA clients; SHM already lives in a private atlas.
+    pub fn admit_frame(&mut self,id:FrameId)->Result<()>{
+        if self.pending_frame.is_some(){return Err("Wayland frame already admitted".into());}
+        let mut batch=FrameBatch::new(id);
+        for w in &self.dma_windows{
+            if !w.visible.is_empty(){batch.buffers.push(w.lease.clone());batch.dma_keys.push(w.buffer.clone());}
+        }
+        self.snapshot_callbacks(&mut batch);
+        self.lease_stats.admitted=self.lease_stats.admitted.saturating_add(1);
+        self.lease_stats.dma_leases=self.lease_stats.dma_leases.saturating_add(batch.buffers.len() as u64);
+        self.pending_frame=Some(batch);Ok(())
+    }
+    /// Sole production callback publication: parent output coordinator has
+    /// already verified the exact framebuffer and marked its transaction visible.
+    pub fn complete_frame(&mut self,id:FrameId)->Result<()>{
+        if self.pending_frame.as_ref().is_none_or(|b|b.id!=id){return Err("Wayland frame completion identity mismatch".into());}
+        let mut batch=self.pending_frame.take().unwrap();
+        let count=batch.done(self.started.elapsed().as_millis() as u32,&self.display.handle());
+        self.dirty|=batch.deferred;
+        self.lease_stats.callbacks=self.lease_stats.callbacks.saturating_add(count);
+        self.lease_stats.retired=self.lease_stats.retired.saturating_add(1);
+        drop(batch); // protocol leases and cache keys retire BEFORE flush
         self.state.space.refresh();
         self.display.flush_clients()?;
-        self.presented += 1;
+        self.presented=self.presented.saturating_add(1);
         Ok(())
+    }
+    pub fn frame_lease_stats(&self)->FrameLeaseStats{self.lease_stats}
+    // Explicit isolated test entry point; production must use the identity
+    // bound admit/complete path. Never drain future callbacks for a pending frame.
+    pub fn presented(&mut self) -> Result<()> {
+        if self.pending_frame.is_some(){return Err("legacy callback refused while transaction pending".into());}
+        let mut output=ultra_compositor_core::frame_transaction::Output::new();
+        let id=output.begin(1).map_err(|_|"test frame begin")?;
+        self.admit_frame(id)?;
+        self.complete_frame(id)
     }
 }
 
 #[cfg(feature = "xwayland")]
 impl Drop for NativeSession { fn drop(&mut self){self.stop_xwayland();} }
+
+#[cfg(test)]
+mod frame_lease_tests{
+    use super::*;
+    use std::{os::unix::fs::DirBuilderExt,process::{Child,Command,Stdio}};
+    use ultra_compositor_core::frame_transaction::Output as TransactionOutput;
+    struct Fixture{path:std::path::PathBuf,child:Option<Child>}
+    impl Drop for Fixture{
+        fn drop(&mut self){
+            if let Some(c)=self.child.as_mut(){let _=c.kill();let _=c.wait();}
+            let _=std::fs::remove_dir_all(&self.path);
+        }
+    }
+    fn until(server:&mut NativeSession,fixture:&mut Fixture,marker:&str,pending:bool)->Result<()>{
+        let deadline=Instant::now()+Duration::from_secs(8);
+        while !fixture.path.join(marker).exists(){
+            if pending{server.dispatch_pending_frame()?;}else{server.pump()?;}
+            if fixture.child.as_mut().unwrap().try_wait()?.is_some(){
+                return Err(format!("client exited: {}",std::fs::read_to_string(fixture.path.join("client.log")).unwrap_or_default()).into());
+            }
+            if Instant::now()>=deadline{return Err(format!("timeout waiting for {marker}").into());}
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        Ok(())
+    }
+    #[test]
+    #[ignore="requires isolated real Python Wayland wire client"]
+    fn real_buffer_lease_and_callback_generation()->Result<()>{
+        let path=std::env::temp_dir().join(format!("grafito-frame-lease-{}-{}",std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));
+        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+        let mut fixture=Fixture{path:path.clone(),child:None};
+        let mut server=NativeSession::new(&path)?;
+        server.switch(0);
+        let log=std::fs::File::create(path.join("client.log"))?;
+        let client_dir=std::env::var_os("GRAFITO_TEST_CLIENT_DIR").map(std::path::PathBuf::from).unwrap_or_else(||Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf());
+        fixture.child=Some(Command::new("/usr/bin/python3").arg(client_dir.join("probe.py"))
+            .args(["cc2200","lease-done","lease"]).current_dir(&path)
+            .env("XDG_RUNTIME_DIR",&path).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
+            .stdout(Stdio::from(log.try_clone()?)).stderr(Stdio::from(log)).spawn()?);
+        until(&mut server,&mut fixture,"lease-first",false)?;
+        let deadline=Instant::now()+Duration::from_secs(4);
+        while server.surfaces!=1{server.pump()?;assert!(Instant::now()<deadline,"first surface: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
+        let root=server.state.space.elements().find_map(window_surface).ok_or("mapped root")?;
+        let old=with_renderer_surface_state(&root,|s|s.buffer().cloned()).flatten().ok_or("no first real buffer")?;
+        let mut tx=TransactionOutput::new();
+        let first=tx.begin(1).map_err(|_|"begin")?;
+        server.admit_frame(first)?;
+        // SHM is normally copied, so only DMA requires this lease in production.
+        // Pin this real protocol Buffer through the SAME batch ownership
+        // storage to exercise release semantics without physical DMA hardware.
+        server.pending_frame.as_mut().unwrap().buffers.push(old);
+        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
+        assert!(server.admit_frame(first).is_err());
+        assert!(server.presented().is_err());
+        assert!(server.pump().is_err());
+        let mut wrong=TransactionOutput::new();
+        // Different serial, same output model: must not retire first.
+        wrong.next_epoch().map_err(|_|"epoch")?;
+        assert!(server.complete_frame(wrong.begin(1).map_err(|_|"wrong")?).is_err());
+        let generation=server.generation;
+        std::fs::write(path.join("lease-replace"),b"")?;
+        until(&mut server,&mut fixture,"lease-committed",true)?;
+        assert_eq!(server.generation,generation,"protocol dispatcher must not rebuild scene");
+        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
+        let later=with_states(&root,|s|s.cached_state.get::<SurfaceAttributes>().current().frame_callbacks.len());
+        assert_eq!(later,1,"second commit callback stays outside first snapshot");
+        tx.gpu_ready(first).map_err(|_|"ready")?;tx.queue(first).map_err(|_|"queue")?;
+        tx.presented(first,1).map_err(|_|"flip")?;
+        server.complete_frame(first)?;
+        assert!(server.complete_frame(first).is_err());
+        // Read first callback and wl_buffer.release on the wire BEFORE allowing
+        // the second transaction. No server-side simulated callback result.
+        let deadline=Instant::now()+Duration::from_secs(8);
+        while !path.join("lease-first-done").exists(){
+            assert!(Instant::now()<deadline,"first callback/release: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert!(!path.join("lease-done").exists());
+        server.pump()?;
+        let second=tx.begin(0).map_err(|_|"second begin")?;server.admit_frame(second)?;
+        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
+        tx.gpu_ready(second).map_err(|_|"ready")?;tx.queue(second).map_err(|_|"queue")?;
+        tx.presented(second,0).map_err(|_|"flip")?;server.complete_frame(second)?;
+        let deadline=Instant::now()+Duration::from_secs(8);
+        while !path.join("lease-second-done").exists(){assert!(Instant::now()<deadline,"second callback: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
+        std::fs::write(path.join("lease-third"),b"")?;
+        until(&mut server,&mut fixture,"lease-third-committed",false)?;
+        server.pump()?;
+        let third=tx.begin(1).map_err(|_|"third begin")?;server.admit_frame(third)?;
+        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
+        std::fs::write(path.join("lease-destroy"),b"")?;
+        until(&mut server,&mut fixture,"lease-destroyed",true)?;
+        assert!(!root.is_alive(),"actual surface destruction not dispatched");
+        tx.gpu_ready(third).map_err(|_|"ready")?;tx.queue(third).map_err(|_|"queue")?;
+        tx.presented(third,1).map_err(|_|"flip")?;server.complete_frame(third)?;
+        let deadline=Instant::now()+Duration::from_secs(8);
+        while !path.join("lease-done").exists(){assert!(Instant::now()<deadline,"destroyed callback cleanup: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
+        let stats=server.frame_lease_stats();
+        assert_eq!((stats.admitted,stats.retired,stats.callbacks),(3,3,2));
+        assert!(stats.dispatched_pending>0);
+        println!("GRAFITO_REAL_FRAME_LEASE_PASS old_buffer_held_until_confirmation=true callbacks_generation_exact=true stale_rejected=true destroyed_callback_cancelled=true pending_dispatches={} actual_wire=true scope=shm_lease_fixture",stats.dispatched_pending);
+        Ok(())
+    }
+}

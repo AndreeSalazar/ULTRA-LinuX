@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Orquestador de sesion, salida y flujo de cuadros.
-use super::{candidates,make_frame,redraw,test_client_scanout,Instance,DeviceOwner,Import};
+use super::{candidates,make_frame,record_submit,finish_frame,test_client_scanout,Instance,DeviceOwner,Import};
 use crate::{Card,Props,Res,modifier_blob};
 use ash::vk;
 use drm::{control::{self,Device as _},Device as _,DriverCapability};
@@ -289,7 +289,9 @@ pub fn test(
         let mut dma_retry_wall=crate::direct_present::Timing::default();
         let mut last_report=std::time::Instant::now();
         crate::telemetry::startup_mark("apps_and_buffers_ready");
-        let mut waiting_for_flip = false;
+        let(mut gpu_pending_dispatches,mut kms_pending_dispatches)=(0u64,0u64);
+        let mut gpu_pending_service=crate::direct_present::Timing::default();
+        let mut kms_pending_service=crate::direct_present::Timing::default();
         let mut sound_started=false;
         let mut pending_surface = false;
         let mut pending_dma=0usize; let mut dma_presented=0u64;let mut dma_deferred=0u64;
@@ -310,30 +312,41 @@ pub fn test(
             if persistent{0}else{60000},
             if persistent{crate::direct_present::PresentMode::persistent_preference()}else{crate::direct_present::PresentMode::Blocking},
             pump,
-            &mut |front,ownership| {
-                use crate::direct_present::Step;
+            &mut |phase,ownership| {
+                use crate::direct_present::{Step,FramePhase};
+                let front=match phase{
+                    FramePhase::Prepare{front}=>front,
+                    FramePhase::WaitingForFlip=>{
+                        if let Some(s)=server.as_mut(){
+                            let started=std::time::Instant::now();
+                            if s.dispatch_pending_frame()?{kms_pending_dispatches=kms_pending_dispatches.saturating_add(1);kms_pending_service.record(started.elapsed());}
+                        }
+                        return Ok(Step::Observed);
+                    }
+                    FramePhase::Confirmed{tx}=>{
+                        if let Some(s)=server.as_mut(){
+                            s.complete_frame(tx)?;
+                            if persistent&&!sound_started{
+                                sound_started=true;
+                                if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Ready);}
+                            }
+                            saw_surface|=pending_surface;
+                            if pending_dma>0{
+                                if dma_presented==0{println!("GRAFITO_CLIENT_DMA_PRESENT_PASS surfaces={pending_dma} readback=0");}
+                                dma_presented+=pending_dma as u64;pending_dma=0;
+                            }
+                        }
+                        return Ok(Step::Observed);
+                    }
+                };
                 let dispatch_begin=std::time::Instant::now();
                 if let Some(s) = server.as_mut() {
-                    if waiting_for_flip {
-                        s.presented()?;
-                        if persistent&&!sound_started{
-                            sound_started=true;
-                            if let Some(a)=apps.as_mut(){a.sound(crate::native_app::DesktopSound::Ready);}
-                        }
-                        waiting_for_flip = false;
-                        saw_surface |= pending_surface;
-                        if pending_dma>0{
-                            if dma_presented==0{println!("GRAFITO_CLIENT_DMA_PRESENT_PASS surfaces={pending_dma} readback=0");}
-                            dma_presented+=pending_dma as u64;
-                            pending_dma=0;
-                        }
-                    }
                     if s.pump()? {
                         scene_dirty = true;
                         native_generations += 1;
                     }
                 }
-                // The previous redraw waits its fence before returning. Do not retire imported textures
+                // The previous frame completed its GPU fence; do not retire imported textures
                 // while either frame has unresolved GPU work; this also runs on the idle path.
                 if let Some(d)=importer.as_ref(){d.borrow_mut().prune_completed(!first.gpu.submitted && !second.gpu.submitted);}
                 let dispatch_elapsed=dispatch_begin.elapsed();
@@ -479,6 +492,8 @@ pub fn test(
                     }
                     return Ok(Step::DmaDeferred);
                 }
+                let tx=ownership.begin(1-front).map_err(|e|format!("frame begin: {e:?}"))?;
+                if let Some(s)=server.as_mut(){s.admit_frame(tx)?;}
                 let texture = overlay
                     .as_mut()
                     .zip(server.as_ref())
@@ -546,14 +561,29 @@ pub fn test(
                 }else{None};
                 let setup_elapsed=setup_begin.elapsed();
                 let draw_begin=std::time::Instant::now();
-                let tx=ownership.begin(1-front).map_err(|e|format!("frame begin: {e:?}"))?;
                 crate::guardian::mark(crate::guardian::Stage::Vulkan);
-                let fence=redraw(back, q, w, h, &input.shell, if input.shell.gaming||opaque_cover{None}else{wallpaper.as_mut()},texture,&clients,opaque_cover,top_texture,capture.as_mut(),pump,timer.as_ref())?;
+                let use_wallpaper=!input.shell.gaming&&!opaque_cover;
+                record_submit(back,q,w,h,&input.shell,if use_wallpaper{wallpaper.as_mut()}else{None},
+                    texture,&clients,opaque_cover,top_texture,capture.as_mut(),timer.as_ref())?;
+                // Import callbacks may allocate new textures now, but the cache
+                // must not release any texture until the submitted GPU fence.
+                if let Some(d)=importer.as_ref(){d.borrow_mut().set_gpu_pending(true);}
+                let result=finish_frame(back,if use_wallpaper{wallpaper.as_mut()}else{None},capture.as_mut(),
+                    &mut |timeout| {
+                        pump(timeout)?;
+                        if let Some(s)=server.as_mut(){
+                            let started=std::time::Instant::now();
+                            if s.dispatch_pending_frame()?{gpu_pending_dispatches=gpu_pending_dispatches.saturating_add(1);gpu_pending_service.record(started.elapsed());}
+                        }
+                        Ok(())
+                    },timer.as_ref());
+                if let Some(d)=importer.as_ref(){d.borrow_mut().set_gpu_pending(false);}
+                let fence=result?;
                 let fence_wait=fence.elapsed;
                 fence_timeouts=fence_timeouts.saturating_add(fence.timeouts);
                 fence_seat_services=fence_seat_services.saturating_add(fence.seat_services);
                 fence_early_timeouts=fence_early_timeouts.saturating_add(fence.early_timeouts);
-                // redraw returns only after this GPU fence succeeded.
+                // finish_frame returns only after this GPU fence succeeded.
                 ownership.gpu_ready(tx).map_err(|e|format!("frame GPU ready: {e:?}"))?;
                 if opaque_cover{hidden_base_skips+=1;}
                 if capture.is_none(){
@@ -590,7 +620,6 @@ pub fn test(
 
                 scene_dirty = false;
                 frames += 1;
-                waiting_for_flip = server.is_some();
                 pending_surface = server.as_ref().is_some_and(|s| s.surfaces>s.dma_windows().len())||!clients.is_empty();
                 pending_dma=ready_dma;
                 Ok(Step::Flip(tx))
@@ -604,9 +633,12 @@ pub fn test(
             scene_setup_wall.mean_us(),scene_setup_wall.percentile_ms(95),command_wall.mean_us(),command_wall.percentile_ms(95),
             event_wait_wall.count,event_wait_wall.mean_us(),dma_retry_wall.count,dma_retry_wall.mean_us());
         println!("GRAFITO_VULKAN_GPU_STATS enabled={} samples={} unavailable={gpu_unavailable} mean_us={} p95_ms={:?} scope=compositor_gpu_commands_excluding_capture",timer.is_some(),gpu_wall.count,gpu_wall.mean_us(),gpu_wall.percentile_ms(95));
-        println!("GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts={fence_timeouts} seat_services={fence_seat_services} early_timeouts={fence_early_timeouts} quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=false");
+        println!("GRAFITO_VULKAN_WAIT_STATS driver_wait_timeouts={fence_timeouts} seat_services={fence_seat_services} early_timeouts={fence_early_timeouts} quantum_ms=4 deadline_ms=2000 busy_spin=false independent_wayland_dispatch=readiness_only");
         println!("GRAFITO_SCREENSHOT_STATS copies={screenshot_copies} files={screenshot_files} bytes={} continuous_readback=0",screenshot_bytes);
+        println!("GRAFITO_PENDING_PROTOCOL_STATS gpu_dispatches={gpu_pending_dispatches} gpu_dispatch_mean_us={} gpu_dispatch_max_us={} kms_dispatches={kms_pending_dispatches} kms_dispatch_mean_us={} kms_dispatch_max_us={} scope=host_protocol_dispatch",gpu_pending_service.mean_us(),gpu_pending_service.max_us,kms_pending_service.mean_us(),kms_pending_service.max_us);
         if let Some(s) = server.as_ref() {
+            let lease=s.frame_lease_stats();
+            println!("GRAFITO_WAYLAND_FRAME_LEASE admitted={} retired={} callbacks={} dma_leases={} pending_dispatches={} gpu_dispatches={gpu_pending_dispatches} kms_dispatches={kms_pending_dispatches} scope=frame_callbacks_not_presentation_feedback",lease.admitted,lease.retired,lease.callbacks,lease.dma_leases,lease.dispatched_pending);
             if !persistent&&!saw_surface {
                 return Err("no real wl_shm application reached scanout".into());
             }

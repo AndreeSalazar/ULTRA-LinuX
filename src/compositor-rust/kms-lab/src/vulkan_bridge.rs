@@ -10,7 +10,7 @@ use capabilities::{candidates,checked_layout};
 #[cfg(test)]
 use capabilities::eligible;
 use frame_resources::make_frame;
-use frame_render::redraw;
+use frame_render::{record_submit,finish_frame};
 use scanout_preflight::test_client_scanout;
 pub use session::test;
 use crate::{Card,Res};

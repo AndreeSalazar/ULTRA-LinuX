@@ -4,6 +4,7 @@
 import array
 import mmap
 import os
+import select
 import socket
 import struct
 import sys
@@ -43,10 +44,70 @@ def req(sock, obj, op, args=b"", fd=None):
         n = sock.sendmsg([data], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
         sock.sendall(data[n:])
 
+def frame_lease_probe(sock, out, initial_color, check_release):
+    """Two real commits while the first transaction awaits confirmation."""
+    w,h=200,160
+    size=w*h*4
+    fd=os.memfd_create("grafito-frame-lease",os.MFD_CLOEXEC)
+    seen=set()
+    deleted=set()
+    def consume():
+        obj,op,b=event(sock)
+        if obj==1 and op==0:raise RuntimeError("Wayland protocol error: "+repr(b))
+        if obj==1 and op==1:deleted.add(struct.unpack("=I",b)[0])
+        if obj==6 and op==0:req(sock,6,3,b)
+        if obj==8 and op==0:req(sock,8,4,b)
+        if (obj,op) in [(11,0),(12,0),(14,0),(15,0),(16,0),(17,0),(18,0)]:
+            if (obj,op) in seen:raise AssertionError("callback/release duplicated")
+            seen.add((obj,op))
+        return obj,op
+    def wait_until(predicate, forbidden=()):
+        deadline=time.monotonic()+8
+        while not predicate():
+            assert time.monotonic()<deadline,"frame lease phase timeout"
+            if select.select([sock],[],[],0.01)[0]:consume()
+            assert not seen.intersection(forbidden),("premature event",seen)
+    def marker(name):
+        with open(name,"x") as f:f.write("OK\n")
+    forbidden=[(12,0),(14,0)]+([(11,0)] if check_release else [])
+    try:
+        os.ftruncate(fd,size*2)
+        with mmap.mmap(fd,size*2) as m:
+            m[:size]=u(0xff000000|initial_color)*(w*h)
+            m[size:]=u(0xff0033ee)*(w*h)
+        req(sock,5,0,u(10,size*2),fd=fd)
+        req(sock,10,0,u(11,0,w,h,w*4,1))
+        req(sock,7,1,u(11,0,0));req(sock,7,9,u(0,0,w,h));req(sock,7,3,u(12));req(sock,7,6)
+        marker("lease-first")
+        wait_until(lambda:os.path.exists("lease-replace"),forbidden)
+        req(sock,10,0,u(13,size,w,h,w*4,1))
+        req(sock,7,1,u(13,0,0));req(sock,7,9,u(0,0,w,h));req(sock,7,3,u(14));req(sock,7,6)
+        req(sock,1,0,u(15))
+        wait_until(lambda:(15,0) in seen,forbidden)
+        marker("lease-committed")
+        wait_until(lambda:(12,0) in seen and (not check_release or (11,0) in seen),[(14,0)])
+        marker("lease-first-done")
+        wait_until(lambda:(14,0) in seen)
+        marker("lease-second-done")
+        wait_until(lambda:os.path.exists("lease-third"))
+        req(sock,7,3,u(16));req(sock,7,6);req(sock,1,0,u(17))
+        wait_until(lambda:(17,0) in seen,[(16,0)])
+        marker("lease-third-committed")
+        wait_until(lambda:os.path.exists("lease-destroy"),[(16,0)])
+        req(sock,9,0);req(sock,8,0);req(sock,7,0);req(sock,1,0,u(18))
+        wait_until(lambda:(18,0) in seen,[(16,0)])
+        marker("lease-destroyed")
+        wait_until(lambda:16 in deleted,[(16,0)])
+        marker(out)
+        req(sock,11,0);req(sock,13,0);req(sock,10,1)
+    finally:os.close(fd)
+
+
 def main():
     color = int(sys.argv[1], 16)
     out = sys.argv[2]
     decorate=len(sys.argv)>3 and sys.argv[3]=="decorate"
+    lease_mode=len(sys.argv)>3 and sys.argv[3] in ("lease","callback-only")
     manager_id,deco_id=10,11
     pool_id,buffer_id,frame_id=(12,13,14) if decorate else (10,11,12)
     socket_path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("WAYLAND_DISPLAY","grafito-lab"))
@@ -94,6 +155,9 @@ def main():
                 break
         if decorate:
             assert decorated,"expected server-side decoration configure"
+        if lease_mode:
+            frame_lease_probe(sock,out,color,sys.argv[3]=="lease")
+            return
         w,h=200,160
         fd=os.memfd_create("grafito-probe",os.MFD_CLOEXEC)
         try:
