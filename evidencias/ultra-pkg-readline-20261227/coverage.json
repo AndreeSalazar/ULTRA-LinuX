@@ -1,0 +1,18 @@
+{
+  "original_owned": 47,
+  "new_entries": 54,
+  "covered": 46,
+  "missing": [
+    "etc/inputrc"
+  ],
+  "added": [
+    "usr/lib/libhistory.a",
+    "usr/lib/libreadline.a",
+    "usr/share/info/history.info",
+    "usr/share/info/readline.info",
+    "usr/share/info/rluserman.info",
+    "usr/share/licenses/readline/COPYING",
+    "usr/share/man/man3/history.3",
+    "usr/share/man/man3/readline.3"
+  ]
+}

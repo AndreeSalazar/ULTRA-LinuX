@@ -1,0 +1,88 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# readline-8.3.tar.gz: OK
+readline83-001: OK
+readline83-002: OK
+readline83-003: OK
+readline83-004: OK
+readline83-005: OK
+readline83-006: OK
+30584886ce68b2323fd63b9841e82b1a980de0db65383ca60159be2d0b8bb3b1  sources.sha256
+ULTRA_PKG_COMPOSE_PASS packages=2 entries=7 scope=new_directory_only
+# Do not edit -- exists only for use by patch
+
+6
+ 0x000000000000000e (SONAME)             Library soname: [libreadline.so.8]
+ULTRA_READLINE_SYMBOLS readline old=778 new=778 missing=0
+	linux-vdso.so.1 (0x00007fcfe091e000)
+	libncursesw.so.6 => /usr/lib/libncursesw.so.6 (0x00007fcfe082b000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007fcfe0608000)
+	/usr/lib64/ld-linux-x86-64.so.2 (0x00007fcfe0920000)
+ 0x000000000000000e (SONAME)             Library soname: [libhistory.so.8]
+ULTRA_READLINE_SYMBOLS history old=82 new=82 missing=0
+	linux-vdso.so.1 (0x00007fbf64719000)
+	libncursesw.so.6 => /usr/lib/libncursesw.so.6 (0x00007fbf64676000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007fbf64453000)
+	/usr/lib64/ld-linux-x86-64.so.2 (0x00007fbf6471b000)
+ 0x0000000000000001 (NEEDED)             Shared library: [libncursesw.so.6]
+ULTRA_PKG_STAGE_PASS name=bash version=5.3.20-u1 entries=168 scope=new_directory_only
+	linux-vdso.so.1 (0x00007f592fb8c000)
+	libreadline.so.8 => /tmp/ultra-readline/readline-stage/usr/lib/libreadline.so.8 (0x00007f592f9f1000)
+	libhistory.so.8 => /tmp/ultra-readline/readline-stage/usr/lib/libhistory.so.8 (0x00007f592f9e2000)
+	libncursesw.so.6 => /usr/lib/libncursesw.so.6 (0x00007f592f971000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f592f74e000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007f592fb8e000)
+	libreadline.so.8 => /tmp/ultra-readline/readline-stage/usr/lib/libreadline.so.8 (0x00007f592f9f1000)
+	libhistory.so.8 => /tmp/ultra-readline/readline-stage/usr/lib/libhistory.so.8 (0x00007f592f9e2000)
+GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu)
+ULTRA_READLINE_PTY_ECHO_EDIT_HISTORY_PASS
+ULTRA_OWNED_BEGIN readline
+etc/inputrc
+usr/include/readline/chardefs.h
+usr/include/readline/history.h
+usr/include/readline/keymaps.h
+usr/include/readline/readline.h
+usr/include/readline/rlconf.h
+usr/include/readline/rlstdc.h
+usr/include/readline/rltypedefs.h
+usr/include/readline/tilde.h
+usr/lib/libhistory.so
+usr/lib/libhistory.so.8
+usr/lib/libhistory.so.8.3
+usr/lib/libreadline.so
+usr/lib/libreadline.so.8
+usr/lib/libreadline.so.8.3
+usr/lib/pkgconfig/history.pc
+usr/lib/pkgconfig/readline.pc
+usr/share/doc/readline/CHANGES
+usr/share/doc/readline/INSTALL
+usr/share/doc/readline/README
+usr/share/doc/readline/history.html
+usr/share/doc/readline/readline.html
+usr/share/doc/readline/rluserman.html
+usr/share/info/history.info.gz
+usr/share/info/readline.info.gz
+usr/share/info/rluserman.info.gz
+usr/share/man/man3/history.3.gz
+usr/share/man/man3/readline.3.gz
+usr/share/readline/excallback.c
+usr/share/readline/fileman.c
+usr/share/readline/hist_erasedups.c
+usr/share/readline/hist_purgecmd.c
+usr/share/readline/histexamp.c
+usr/share/readline/manexamp.c
+usr/share/readline/rl-callbacktest.c
+usr/share/readline/rl-callbacktest2.c
+usr/share/readline/rl-callbacktest3.c
+usr/share/readline/rl-fgets.c
+usr/share/readline/rl-timeout.c
+usr/share/readline/rl.c
+usr/share/readline/rlbasic.c
+usr/share/readline/rlcat.c
+usr/share/readline/rlevent.c
+usr/share/readline/rlkeymaps.c
+usr/share/readline/rlptytest.c
+usr/share/readline/rltest.c
+usr/share/readline/rlversion.c
+ULTRA_OWNED_END readline
+73f83753f3a896dd153cfdaa09b5174a3cc67b3b9cac326cc4cc97fc601ae8d7  /tmp/ultra-readline/readline-payload.tar
+ULTRA_READLINE_BUILD_PASS

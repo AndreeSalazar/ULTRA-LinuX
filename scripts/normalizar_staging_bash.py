@@ -2,7 +2,7 @@
 """Canonicalize the disposable Bash stage, only regular files and sibling links."""
 import gzip,pathlib,sys
 root=pathlib.Path(sys.argv[1]).resolve(strict=True)
-if root not in (pathlib.Path("/tmp/ultra-bash/bash-stage"),pathlib.Path("/tmp/ultra-patch/patch-stage")):raise ValueError("invalid stage")
+if root not in (pathlib.Path("/tmp/ultra-bash/bash-stage"),pathlib.Path("/tmp/ultra-patch/patch-stage"),pathlib.Path("/tmp/ultra-readline/readline-stage")):raise ValueError("invalid stage")
 for p in sorted(root.rglob("*")):
     if p.is_symlink():
         target=p.resolve(strict=True)

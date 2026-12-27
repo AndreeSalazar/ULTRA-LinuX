@@ -1,0 +1,16 @@
+{
+  "version": "8.3.6-u1",
+  "entries": 54,
+  "bytes": 2999507,
+  "sha256": "e84864f7d87641c94f74bca51725d25891df16c767ba11aee03f48cbb7348d0a",
+  "source_signatures": 7,
+  "old_readline_symbols": 778,
+  "old_history_symbols": 82,
+  "missing_symbols": 0,
+  "first_build": "rejected: unresolved symbol UP; fixed by SHLIB_LIBS=-lncursesw",
+  "signed_generation": 6,
+  "composed_entries": 222,
+  "pty": "PASS editing, backspace, history; own Bash+Readline mapped",
+  "original_inputrc_bash_readline_history": "sha256 intact",
+  "scope": "laboratory only"
+}

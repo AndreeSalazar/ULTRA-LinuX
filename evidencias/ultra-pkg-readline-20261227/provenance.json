@@ -1,0 +1,63 @@
+{
+  "primary_fingerprint": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB",
+  "key_url": "https://tiswww.case.edu/php/chet/gpgkey.asc",
+  "source_set_sha256": "30584886ce68b2323fd63b9841e82b1a980de0db65383ca60159be2d0b8bb3b1",
+  "files": [
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz",
+      "name": "readline-8.3.tar.gz",
+      "sha256": "fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc",
+      "bytes": 3419642,
+      "signature_sha256": "9bdfb4c2582cbe401f7d50c1f380889bf4fc1150cdeaad9b5135bbf11e74017c",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    },
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3-patches/readline83-001",
+      "name": "readline83-001",
+      "sha256": "21f0a03106dbe697337cd25c70eb0edbaa2bdb6d595b45f83285cdd35bac84de",
+      "bytes": 1846,
+      "signature_sha256": "e98cc66bf571feba94213aca461dd374d92333ee7074117722eee8494d02f972",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    },
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3-patches/readline83-002",
+      "name": "readline83-002",
+      "sha256": "e27364396ba9f6debf7cbaaf1a669e2b2854241ae07f7eca74ca8a8ba0c97472",
+      "bytes": 1613,
+      "signature_sha256": "4c69c778e4d70aa6b4510188c60667c0008bb4bac59e5334c27bd4200867e62c",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    },
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3-patches/readline83-003",
+      "name": "readline83-003",
+      "sha256": "72dee13601ce38f6746eb15239999a7c56f8e1ff5eb1ec8153a1f213e4acdb29",
+      "bytes": 2284,
+      "signature_sha256": "d5bc294e10d6adae09df3c37315ca52f5e68ea7b62e900b3bb96e55141557349",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    },
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3-patches/readline83-004",
+      "name": "readline83-004",
+      "sha256": "1f189c4566aa35950964647b9ec3be1a821e42b86048129c63eb7f9d4d2f5a74",
+      "bytes": 2112,
+      "signature_sha256": "194741b7fa924304afe0111dffb85545fe0921897d598470d2dee88bf0bf604d",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    },
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3-patches/readline83-005",
+      "name": "readline83-005",
+      "sha256": "5481adbe161c9f6ba972c74db9e18c7aa351d3df3035cc4a673a1aa06247d1c6",
+      "bytes": 2511,
+      "signature_sha256": "e59dfd4f2713f8f476bc836ee0a7267a5a5f1c2dc2ee3c1aece8711ae3b4354c",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    },
+    {
+      "url": "https://ftp.gnu.org/gnu/readline/readline-8.3-patches/readline83-006",
+      "name": "readline83-006",
+      "sha256": "4ebd261a608287796e171af0ea9af5a1e3122e46672accda2484b6698c47c1a4",
+      "bytes": 1422,
+      "signature_sha256": "0382f30668f1d1d6024f395aee374ef54220453c8688eaf3ab03b244aec450ea",
+      "signer": "7C0135FB088AAF6C66C650B9BB5869F064EA74AB"
+    }
+  ]
+}
