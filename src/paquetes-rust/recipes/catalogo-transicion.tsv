@@ -9,3 +9,6 @@ xz	5.8.5-u2	upstream	https://github.com/tukaani-project/xz/releases/download/v5.
 zstd	1.5.7-u3	upstream	https://github.com/meta/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz	eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3	BSD-3-Clause OR GPL-2.0-or-later	glibc=2.44+r50+g1848099f063e-1,libgcc=16.2.1+r23+gd564253eb6c8-1,libstdc++=16.2.1+r23+gd564253eb6c8-1,zlib=1.4-u1,xz=5.8.5-u2,lz4=1.10.0-u1	-
 libgcc	16.2.1+r23+gd564253eb6c8-1	arch	-	-	-	-	-
 libstdc++	16.2.1+r23+gd564253eb6c8-1	arch	-	-	-	-	-
+
+attr	2.6.0-1	arch	-	-	-	-	-
+patch	2.8.1-u1	upstream	https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz	3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17	GPL-3.0-or-later	glibc=2.44+r50+g1848099f063e-1,attr=2.6.0-1	-

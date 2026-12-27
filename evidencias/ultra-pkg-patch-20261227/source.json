@@ -1,0 +1,10 @@
+{
+  "url": "https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz",
+  "sha256": "3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17",
+  "signature_sha256": "79a50400369ed5df1bd2624035b00be9da78386edea241b27491d224cb1b9ce4",
+  "signer": "259B3792B3D6D319212CC4DCD5BF9FEB0313653A",
+  "release_announcement": "https://lists.gnu.org/archive/html/bug-patch/2026-10/msg00014.html",
+  "release_sha256_matches": true,
+  "signature_status": "valid; pinned maintainer fingerprint",
+  "scope": "laboratory"
+}

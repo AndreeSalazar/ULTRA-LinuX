@@ -1,0 +1,45 @@
+ stty -echo; printf '\nULTRA_CMD_1:%s\n' "$?"
+ultra:~# ultra:~# patch-2.8.1.tar.xz: OK
+bash-5.3.tar.gz: OK
+bash53-001: OK
+bash53-002: OK
+bash53-003: OK
+bash53-004: OK
+bash53-005: OK
+bash53-006: OK
+bash53-007: OK
+bash53-008: OK
+bash53-009: OK
+bash53-010: OK
+bash53-011: OK
+bash53-012: OK
+bash53-013: OK
+bash53-014: OK
+bash53-015: OK
+bash53-016: OK
+bash53-017: OK
+bash53-018: OK
+bash53-019: OK
+bash53-020: OK
+ULTRA_PKG_STAGE_PASS name=make version=4.4.1-u1 entries=3 scope=new_directory_only
+PASS: remove-directories
+PASS: merge
+PASS: unmodified-files
+PASS: unusual-blanks
+PASS: symlinks
+# TOTAL: 49
+# PASS:  46
+# SKIP:  1
+# XFAIL: 2
+# FAIL:  0
+# XPASS: 0
+# ERROR: 0
+GNU patch 2.8.1
+	linux-vdso.so.1 (0x00007f3b7640e000)
+	libattr.so.1 => /usr/lib/libattr.so.1 (0x00007f3b76376000)
+	libc.so.6 => /usr/lib/libc.so.6 (0x00007f3b76153000)
+	/lib64/ld-linux-x86-64.so.2 => /usr/lib64/ld-linux-x86-64.so.2 (0x00007f3b76410000)
+#define PATCHLEVEL 20
+ULTRA_PATCH_20_REAL_PATCHES_PASS
+c60f109b03d79adc00da2e7f7ad2dc50c40d07cf338a74fc593c8248b102df62  /tmp/ultra-patch/patch-payload.tar
+ULTRA_PATCH_BUILD_PASS

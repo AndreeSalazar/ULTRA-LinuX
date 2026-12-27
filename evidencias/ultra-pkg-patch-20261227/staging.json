@@ -1,0 +1,20 @@
+{
+  "package": "patch-2.8.1-u1-x86_64.upkg",
+  "sha256": "b89a313705613b3dc03e3076ce118ff57d58e67293331e8e679465e250d8c08a",
+  "bytes": 279147,
+  "files": 4,
+  "official_tests": {
+    "total": 49,
+    "pass": 46,
+    "skip": 1,
+    "xfail": 2,
+    "fail": 0,
+    "xpass": 0,
+    "error": 0
+  },
+  "bash_patches_applied": 20,
+  "fuzz": 0,
+  "signed_generation": 4,
+  "linux_stage": "PASS new directory nonroot; no /usr/bin/patch in base",
+  "scope": "laboratory; no active installation"
+}
