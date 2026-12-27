@@ -1,0 +1,16 @@
+ultra:~# ULTRA_INDEX_SIGNATURE_PASS generation=7 packages=14 key_sha256=d4690944a6cfd34c0f19bdb56c59fa4aec655cbf248036fe931c219c0d59a140
+ULTRA_PKG_COMPOSE_PASS packages=5 entries=18 scope=new_directory_only
+FONT_PARSE_PASS NotoColorEmoji.ttf 1501
+FONT_PARSE_PASS Arimo-Italic-Variable.ttf 3010
+FONT_PARSE_PASS Arimo-Variable.ttf 3010
+FONT_PARSE_PASS NotoSansSymbols2-Regular.ttf 2955
+FONT_PARSE_PASS JetBrainsMono-Italic-Variable.ttf 976
+FONT_PARSE_PASS JetBrainsMono-Variable.ttf 976
+FONT_PARSE_PASS NotoSerif-Italic-Variable.ttf 2964
+FONT_PARSE_PASS NotoSerif-Variable.ttf 2965
+FONTCONFIG_MATCH_PASS Noto Color Emoji 1f600 NotoColorEmoji.ttf
+FONTCONFIG_MATCH_PASS Noto Sans Symbols 2 2801 NotoSansSymbols2-Regular.ttf
+FONTCONFIG_MATCH_PASS JetBrains Mono f1 JetBrainsMono-Variable.ttf
+FONTCONFIG_MATCH_PASS Arimo 20ac Arimo-Variable.ttf
+FONTCONFIG_MATCH_PASS Noto Serif f1 NotoSerif-Variable.ttf
+ULTRA_FONT_STAGE_PASS
