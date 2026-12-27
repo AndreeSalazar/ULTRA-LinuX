@@ -93,12 +93,12 @@ def main():
         assert 'border-top: 2px solid' in hud and 'border-bottom' not in hud
         assert '"JetBrains Mono", "DejaVu Sans Mono"' in (tema / 'waybar.css').read_text()
         mako = (tema / 'mako.conf').read_text()
-        assert 'anchor=bottom-right' in mako and 'outer-margin=12,0,52' in mako and 'font=JetBrains Mono 10' in mako
+        assert 'anchor=bottom-right' in mako and 'outer-margin=12,0,56' in mako and 'font=JetBrains Mono 10' in mako
         # Dock visible con barra abajo: el dock sube y los avisos lo esquivan.
         correr('poner', 'dock', 'visible'); correr('poner', 'avisos', 'arriba-derecha')
         barras = json.loads((tema / 'waybar.jsonc').read_text())
         assert barras[1]['name'] == 'dock' and barras[1]['position'] == 'top' and 'margin-bottom' not in barras[1]
-        assert 'outer-margin=90,0,52' in (tema / 'mako.conf').read_text()
+        assert 'outer-margin=96,0,56' in (tema / 'mako.conf').read_text()
         # Esquinas, animacion, velocidad, desenfoque y efectos.
         for clave, valor in (('esquinas', 'redondas'), ('animacion', 'deslizar'), ('velocidad', 'lenta'), ('desenfoque', 'no')):
             _, cmds = correr('poner', clave, valor)

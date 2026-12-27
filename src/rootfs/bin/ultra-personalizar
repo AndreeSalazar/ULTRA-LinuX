@@ -227,7 +227,7 @@ def generar(estado):
         if estado['efectos'] == 'reducidos': linea = re.sub(r' animation: (latido|aura|linea|dock-[a-z]+) [^;]*;', '', linea)
         lineas.append(linea)
     escribir(TEMA / 'waybar.css', '\n'.join(lineas) + '\n')
-    barras = json.loads((ETC / 'waybar.jsonc').read_text())
+    barras = json.loads(recolorear((ETC / 'waybar.jsonc').read_text(), acento))
     hud = next(b for b in barras if b.get('name') == 'hud')
     hud['clock']['format'] = RELOJ[estado['reloj']]
     if estado['reloj'] == 'segundos': hud['clock']['interval'] = 1
@@ -242,8 +242,8 @@ def generar(estado):
     escribir(TEMA / 'waybar.jsonc', json.dumps(final, ensure_ascii=False, indent=2) + '\n')
     mako = recolorear((ETC / 'mako.conf').read_text(), acento).replace('font=DejaVu Sans 10', f'font={aviso_familia} 10')
     ancla = {'arriba-derecha': 'top-right', 'arriba-centro': 'top-center', 'abajo-derecha': 'bottom-right'}[estado['avisos']]
-    arriba = 90 if (abajo and con_dock) else (12 if abajo else 48)
-    debajo = 52 if abajo else (90 if con_dock else 12)
+    arriba = 96 if (abajo and con_dock) else (12 if abajo else 56)
+    debajo = 56 if abajo else (96 if con_dock else 12)
     mako = re.sub(r'^anchor=.*$', f'anchor={ancla}', mako, flags=re.M)
     mako = re.sub(r'^outer-margin=.*$', f'outer-margin={arriba},0,{debajo}', mako, flags=re.M)
     escribir(TEMA / 'mako.conf', mako)
@@ -748,6 +748,32 @@ def menu():
             avisar(str(error)); sonar('error')
 
 
+def config_lanzador(existe):
+    """Prefer the generated theme; otherwise keep user's Fuzzel config.
+    The old shipped default is not a custom preference: recognize it by hash
+    and select Onix without writing or migrating anything in HOME.
+    """
+    config = TEMA / 'fuzzel.ini'
+    if existe and config.is_file() and not config.is_symlink():
+        return config
+    personal = Path(os.environ.get('XDG_CONFIG_HOME', str(HOME / '.config'))) / 'fuzzel/fuzzel.ini'
+    if personal.is_symlink() or (personal.exists() and not personal.is_file()):
+        return None
+    try:
+        with personal.open('rb') as f:
+            anterior = f.read(65537)
+    except FileNotFoundError:
+        return ETC / 'fuzzel.ini'
+    except OSError:
+        return None
+    if hashlib.sha256(anterior).hexdigest() in (
+            'b7afc3b965cc741dafeb01fac9d34affb23c0d21c0dec11ef03b02656e8bc713',
+            'c2194235d510286a1aac082e4a8d52b6721af5f7c424e5d935c9e6463dd0d19c'):
+        return ETC / 'fuzzel.ini'
+    return None
+
+
+
 def main():
     if os.geteuid() != 1000: raise ValueError('abrir como usuario del escritorio')
     os.umask(0o077)
@@ -763,10 +789,10 @@ def main():
         estado, existe = leer_estado()
         if existe: print(color_acento(estado)[1:] + 'ff')
     elif accion == 'lanzador':
-        config = TEMA / 'fuzzel.ini'
         _, existe = leer_estado()
+        config = config_lanzador(existe)
         cmd = ['fuzzel', '--launch-prefix=/usr/local/bin/ultra-super registrar']
-        if existe and config.is_file() and not config.is_symlink():
+        if config is not None:
             cmd.append(f'--config={config}')
         os.execvp(cmd[0], cmd)
     elif accion == 'poner' and len(sys.argv) == 4:
