@@ -13,6 +13,20 @@ use frame_resources::make_frame;
 use frame_render::{record_submit,finish_frame};
 use scanout_preflight::test_client_scanout;
 pub use session::test;
+/// QEMU-only caller provides the lifecycle; CPU Vulkan and fixed tile
+/// resources here never select a physical GPU or a DMA scanout path.
+pub fn with_mailbox_lab<T>(pump:&dyn Fn(i32)->Res<()>,f:impl FnOnce(&mut dyn FnMut(usize,[u8;4])->Res<[u8;4]>,u64)->Res<T>)->Res<T>{
+    frame_render::with_lab_slots(|slots,q,bytes|{
+        let mut draw=|slot:usize,color:[u8;4]|->Res<[u8;4]>{
+            let s=slots.get_mut(slot).ok_or("invalid Vulkan mailbox slot")?;
+            s.submit(q,color.map(|v|f32::from(v)/255.0))?;
+            s.retire_with(pump)?;
+            s.verify(color)
+        };
+        f(&mut draw,bytes)
+    })
+}
+
 use crate::{Card,Res};
 #[cfg(test)]
 use crate::modifier_blob;

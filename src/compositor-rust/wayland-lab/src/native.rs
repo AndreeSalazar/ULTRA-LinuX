@@ -913,13 +913,22 @@ impl NativeSession {
         if b.phase!=BatchPhase::Rendering{return Err("mailbox GPU phase mismatch".into())}
         b.phase=BatchPhase::Ready;Ok(())
     }
-    /// Called only after accepted kernel commit; not after attempted ioctl.
-    pub fn mailbox_submitted(&mut self,id:Ticket)->Result<()>{
+    /// Side-effect-free preflight before any kernel ioctl. The core Mailbox
+    /// additionally selects the newest ready ticket. No phase changes here.
+    pub fn mailbox_preflight_submit(&self,id:Ticket)->Result<()>{
         let i=self.mailbox_index(id)?;
         if self.mailbox_frames.iter().flatten().any(|b|b.phase==BatchPhase::Pending){return Err("mailbox KMS busy".into())}
-        let b=self.mailbox_frames[i].as_mut().unwrap();
-        if b.phase!=BatchPhase::Ready{return Err("mailbox submit phase mismatch".into())}
-        b.phase=BatchPhase::Pending;Ok(())
+        if self.mailbox_frames[i].as_ref().unwrap().phase!=BatchPhase::Ready{return Err("mailbox submit phase mismatch".into())}
+        if self.mailbox_frames.iter().flatten().any(|b|b.phase==BatchPhase::Ready&&matches!(b.id,FrameKey::Mailbox(t) if t.serial()>id.serial())){
+            return Err("mailbox older ready ticket".into());
+        }
+        Ok(())
+    }
+    /// Called only after accepted kernel commit; not after attempted ioctl.
+    pub fn mailbox_submitted(&mut self,id:Ticket)->Result<()>{
+        self.mailbox_preflight_submit(id)?;
+        let i=self.mailbox_index(id)?;
+        self.mailbox_frames[i].as_mut().unwrap().phase=BatchPhase::Pending;Ok(())
     }
     /// The kernel owner already proved exact event + framebuffer identity.
     pub fn complete_mailbox_frame(&mut self,id:Ticket)->Result<()>{
@@ -1097,6 +1106,7 @@ mod frame_lease_tests{
         let i=server.mailbox_index(a)?;server.mailbox_frames[i].as_mut().unwrap().buffers.push(old);
         assert_eq!(server.mailbox_frames[i].as_ref().unwrap().callback_count,1);
         assert!(server.discard_mailbox_frame(a).is_err());
+        assert!(server.mailbox_preflight_submit(a).is_err());
         assert!(server.complete_mailbox_frame(a).is_err());
         assert!(server.pump_mailbox().is_err());
         m.producer_ready(a).unwrap();server.mailbox_gpu_ready(a)?;
@@ -1114,6 +1124,8 @@ mod frame_lease_tests{
         assert!(server.discard_mailbox_frame(b).is_err());
         m.producer_ready(b).unwrap();server.mailbox_gpu_ready(b)?;
         if supersede{
+            assert!(server.mailbox_preflight_submit(a).is_err());
+            server.mailbox_preflight_submit(b)?;
             assert_eq!(m.discard_obsolete(),Some(a));server.discard_mailbox_frame(a)?;
             assert_eq!(server.mailbox_frames[j].as_ref().unwrap().callback_count,2);
             assert_eq!(server.frame_lease_stats().callbacks,0);

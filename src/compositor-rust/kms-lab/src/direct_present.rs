@@ -743,11 +743,21 @@ pub fn loop_frames(
 /// commit before matched event + CRTC/plane framebuffer verification.
 /// QEMU-only public entry point; never enable the experimental path by default
 /// on a physical output or claim GPU/KMS overlap from the virtual driver.
+#[derive(Clone,Copy,Debug)]
+pub enum MailboxLabPhase{
+    Produce(ultra_compositor_core::frame_mailbox::Ticket),
+    Discard(ultra_compositor_core::frame_mailbox::Ticket),
+    Preflight(ultra_compositor_core::frame_mailbox::Ticket),
+    Submitted(ultra_compositor_core::frame_mailbox::Ticket),
+    Confirmed(ultra_compositor_core::frame_mailbox::Ticket),
+    Wait,
+}
 pub fn mailbox_probe(
     card:&Card,con:control::connector::Handle,crtc:control::crtc::Handle,plane:control::plane::Handle,
     mode:control::Mode,fbs:[control::framebuffer::Handle;3],new_blob:u64,pump:&dyn Fn(i32)->Res<()>,
-    producer:&mut dyn FnMut(usize,u64)->Res<()>,
+    wanted:u64,phase:&mut dyn FnMut(MailboxLabPhase)->Res<()>,
 )->Res<()>{
+    if !(8..=128).contains(&wanted){return Err("mailbox laboratory frame budget".into());}
     use ultra_compositor_core::frame_mailbox::{Mailbox,Stage,Error as MailError};
     let mut active=ActiveOutput::open(card,con,crtc,plane,mode,&fbs,new_blob,pump)?;
     let exact=crate::mode_refresh_millihz(mode);
@@ -756,10 +766,9 @@ pub fn mailbox_probe(
     let(mut produced,mut discarded,mut confirmed,mut prepared_while_pending,mut busy_rejections,mut route_busy_rejections)=(0u64,0u64,0u64,0u64,0u64,0u64);
     let(mut premature_retire,mut wrong_fb,mut duplicate_collect)=(0u64,0u64,0u64);
     let mut writes=[0u64;3];
-    const WANTED:u64=128;
-    // A successful return from producer is proof of the bounded CPU fixture's
-    // completed writes. Future GPU adapter must prove its actual fence first.
-    let mut produce=|mb:&mut Mailbox,counts:&mut [u64;3]|->Res<()>{
+    // A successful producer phase proves completed writes. An integrated
+    // Vulkan fixture must observe the actual fence before returning.
+    let produce=|mb:&mut Mailbox,counts:&mut [u64;3],phase:&mut dyn FnMut(MailboxLabPhase)->Res<()>|->Res<()>{
         let old_visible=mb.visible();let old_pending=mb.pending();
         let ticket=mb.begin().map_err(|e|format!("mailbox begin {e:?}"))?;
         if ticket.slot()==old_visible||old_pending.is_some_and(|p|p.slot()==ticket.slot())
@@ -767,41 +776,43 @@ pub fn mailbox_probe(
             return Err("mailbox offered a non-free slot".into());
         }
         crate::guardian::mark(crate::guardian::Stage::Dispatch);
-        producer(ticket.slot(),ticket.serial())?;
+        phase(MailboxLabPhase::Produce(ticket))?;
         counts[ticket.slot()]+=1;
         mb.producer_ready(ticket).map_err(|e|format!("producer ready {e:?}"))?;
         Ok(())
     };
-    while confirmed<WANTED{
+    while confirmed<wanted{
         pump(0)?;
         if STOP.load(Ordering::Relaxed){break;}
         // At most one pending and one next-ready. Before submitting, synthesize
         // a newer damaged frame in the free slot on alternating iterations to
         // exercise obsolete READY cancellation, not endless frame production.
         if mailbox.next().is_none(){
-            produce(&mut mailbox,&mut writes)?;produced+=1;
+            produce(&mut mailbox,&mut writes,phase)?;produced+=1;
         }
         if confirmed%2==0&&mailbox.states().contains(&Stage::Free){
-            produce(&mut mailbox,&mut writes)?;produced+=1;
+            produce(&mut mailbox,&mut writes,phase)?;produced+=1;
             let old=mailbox.discard_obsolete().ok_or("newest-ready did not discard older completed image")?;
             if old.slot()==mailbox.visible()||mailbox.states()[old.slot()]!=Stage::Free{return Err("obsolete retirement violated visible ownership".into());}
+            phase(MailboxLabPhase::Discard(old))?;
             discarded+=1;
         }
         let ticket=mailbox.next().ok_or("missing ready ticket")?;
         let prior_visible=mailbox.visible();
+        phase(MailboxLabPhase::Preflight(ticket))?;
         mailbox.submit(ticket).map_err(|e|format!("mailbox submit {e:?}"))?;
         crate::guardian::mark(crate::guardian::Stage::Kms);
         let started=Instant::now();
         match route.begin(card,u32::from(plane),u32::from(active.fbprop),u32::from(fbs[ticket.slot()]))?{
-            event_route::Submission::Accepted=>{},
+            event_route::Submission::Accepted=>phase(MailboxLabPhase::Submitted(ticket))?,
             event_route::Submission::Unsupported=>return Err("strict mailbox cannot fallback".into()),
         }
         if route.retire(u32::from(fbs[ticket.slot()]),None,0,false).is_ok(){return Err("route retired without event".into());}
         premature_retire+=1;
         // Even if virtual KMS has already signalled, userspace has not read
         // or verified its event: both prior visible and pending remain owned.
-        if confirmed+1<WANTED&&!STOP.load(Ordering::Relaxed){
-            produce(&mut mailbox,&mut writes)?;produced+=1;prepared_while_pending+=1;
+        if confirmed+1<wanted&&!STOP.load(Ordering::Relaxed){
+            produce(&mut mailbox,&mut writes,phase)?;produced+=1;prepared_while_pending+=1;
             if mailbox.begin()!=Err(MailError::Capacity){return Err("pending mailbox offered a fourth slot".into());}
             if mailbox.next().is_some(){return Err("second ioctl eligible while first pending".into());}
             let next=mailbox.states().iter().find_map(|s|if let Stage::Ready(t)=*s{Some(t)}else{None}).ok_or("newest buffer not retained")?;
@@ -816,7 +827,7 @@ pub fn mailbox_probe(
         }
         if mailbox.visible()!=prior_visible||mailbox.states()[ticket.slot()]!=Stage::Pending(ticket){return Err("premature retirement".into());}
         crate::guardian::mark(crate::guardian::Stage::Kms);
-        let feedback=route.collect(card,pump,&mut||Ok(()))?;
+        let feedback=route.collect(card,pump,&mut||phase(MailboxLabPhase::Wait))?;
         if route.collect(card,pump,&mut||Ok(())).is_ok(){return Err("event collected twice".into());}
         duplicate_collect+=1;
         active.verify_fb(fbs[ticket.slot()])?;
@@ -827,24 +838,25 @@ pub fn mailbox_probe(
             return Err("mailbox retired wrong framebuffer".into());
         }
         route.retire(u32::from(fbs[ticket.slot()]),feedback,started.elapsed().as_nanos().min(u64::MAX as u128) as u64,false)?;
+        phase(MailboxLabPhase::Confirmed(ticket))?;
         confirmed+=1;
     }
     // No GPU work exists here after each complete producer call. A stopped
     // run may retain a completed, never-submitted image: cancel it explicitly.
     let ready:Vec<_>=mailbox.states().iter().filter_map(|s|if let Stage::Ready(t)=*s{Some(t)}else{None}).collect();
-    for t in ready{mailbox.cancel_ready(t).map_err(|e|format!("cancel ready {e:?}"))?;discarded+=1;}
+    for t in ready{mailbox.cancel_ready(t).map_err(|e|format!("cancel ready {e:?}"))?;phase(MailboxLabPhase::Discard(t))?;discarded+=1;}
     if mailbox.pending().is_some()||mailbox.states().iter().filter(|s|matches!(s,Stage::Visible(_))).count()!=1
         ||mailbox.states().iter().filter(|s|matches!(s,Stage::Free)).count()!=2{
         return Err("mailbox not drained at restore".into());
     }
     route.report();
     active.restore()?;
-    if confirmed!=WANTED||route.confirmed!=WANTED||prepared_while_pending!=WANTED-1||busy_rejections!=prepared_while_pending||route_busy_rejections!=prepared_while_pending
+    if confirmed!=wanted||route.confirmed!=wanted||prepared_while_pending!=wanted-1||busy_rejections!=prepared_while_pending||route_busy_rejections!=prepared_while_pending
         ||premature_retire!=confirmed||wrong_fb!=confirmed||duplicate_collect!=confirmed
         ||discarded==0||produced!=confirmed+discarded||writes.iter().any(|n|*n==0){
         return Err("strict mailbox coverage incomplete".into());
     }
-    println!("GRAFITO_VM_MAILBOX_PASS allocated=3 produced={produced} confirmed={confirmed} discarded_ready={discarded} prepared_with_unretired_event={prepared_while_pending} busy_model_rejections={busy_rejections} busy_route_rejections={route_busy_rejections} premature_retire_rejections={premature_retire} wrong_fb_rejections={wrong_fb} duplicate_collect_rejections={duplicate_collect} writes={writes:?} pending=false restore=true scope=qemu_cpu_producer_actual_kms");
+    println!("GRAFITO_VM_MAILBOX_PASS allocated=3 produced={produced} confirmed={confirmed} discarded_ready={discarded} prepared_with_unretired_event={prepared_while_pending} busy_model_rejections={busy_rejections} busy_route_rejections={route_busy_rejections} premature_retire_rejections={premature_retire} wrong_fb_rejections={wrong_fb} duplicate_collect_rejections={duplicate_collect} writes={writes:?} pending=false restore=true scope=qemu_mailbox_actual_kms");
     Ok(())
 }
 

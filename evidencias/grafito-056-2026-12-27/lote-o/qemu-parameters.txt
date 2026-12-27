@@ -1,0 +1,1 @@
+Debian 6.12.117, QEMU TCG q35 virtio-vga, 2 vCPU 2048 MiB, isolated initramfs, no NIC, no disks, seatd UID1000 capabilities zero. CPU Vulkan lavapipe, LP_NUM_THREADS=2, explicit lvp ICD only. Integrated probe uses a 64x64 Vulkan tile from actual Wayland client sample, read back and copied to dumb FB, not native whole scene or DMA.

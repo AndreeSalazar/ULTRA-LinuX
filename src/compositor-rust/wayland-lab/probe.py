@@ -195,6 +195,12 @@ def main():
                     break
             with open(out,"x") as f:
                 f.write("FRAME_CALLBACK_OK\n")
+            if len(sys.argv)>3 and sys.argv[3]=="integrated":
+                deadline=time.monotonic()+15
+                while not os.path.exists("integrated-stop"):
+                    assert time.monotonic()<deadline,"integrated lab did not stop"
+                    time.sleep(0.02)
+                return
             if decorate:
                 # Honor compositor close, acknowledge configure messages while
                 # exercising maximize/minimize and restoration.

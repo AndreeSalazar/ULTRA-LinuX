@@ -49,7 +49,7 @@ use std::{
         unix::fs::FileTypeExt,
     },
     path::Path,
-    time::Duration,
+    time::{Duration,Instant},
 };
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 struct Card(File);
@@ -175,7 +175,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-live"
                 | "--seat-vulkan-wayland" | "--seat-vulkan-session"
                 | "--seat-vm-present"
-                | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox"
+                | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -193,13 +193,13 @@ fn run() -> Res<()> {
             | "--seat-vulkan-live"
             | "--seat-vulkan-wayland" | "--seat-vulkan-session"
             | "--seat-vm-present"
-            | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox"
+            | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(
         a[1].as_str(),
-        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox"
+        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated"
     );
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
@@ -507,9 +507,9 @@ fn run_card(
             a[1]=="--seat-vulkan-session",
         );
     }
-    if matches!(a[1].as_str(),"--seat-vm-flip"|"--seat-vm-flip-event"|"--seat-vm-mailbox") {
+    if matches!(a[1].as_str(),"--seat-vm-flip"|"--seat-vm-flip-event"|"--seat-vm-mailbox" | "--seat-vm-mailbox-integrated") {
         direct_present::install_signals()?;
-        return vm_flip(&card, con.handle(), crtc, plane, mode, pump,a[1]=="--seat-vm-flip-event",a[1]=="--seat-vm-mailbox");
+        return vm_flip(&card, con.handle(), crtc, plane, mode, pump,a[1]=="--seat-vm-flip-event",matches!(a[1].as_str(),"--seat-vm-mailbox"|"--seat-vm-mailbox-integrated"),a[1]=="--seat-vm-mailbox-integrated");
     }
     if matches!(a[1].as_str(), "--vm-gbm" | "--gbm-test-only") {
         let result = gbm_path::run(&card, con.handle(), crtc, plane, mode, vm);
@@ -654,6 +654,7 @@ fn vm_flip(
     pump: &dyn Fn(i32) -> Res<()>,
     event:bool,
     mailbox:bool,
+    integrated:bool,
 ) -> Res<()> {
     struct Dumb<'a> {
         card: &'a Card,
@@ -688,14 +689,77 @@ fn vm_flip(
     let blob: u64 = card.create_property_blob(&mode)?.into();
     if mailbox{
         let fbs=[buffers[0].fb.unwrap(),buffers[1].fb.unwrap(),buffers[2].fb.unwrap()];
-        let result=direct_present::mailbox_probe(card,con,crtc,plane,mode,fbs,blob,pump,&mut|slot,serial|{
-            // This CPU producer runs only in disposable QEMU. New content is
-            // written only after the real output mailbox granted a free slot.
-            let buf=buffers.get_mut(slot).and_then(|b|b.buf.as_mut()).ok_or("mailbox producer slot missing")?;
-            let mut map=card.map_dumb_buffer(buf)?;
-            let shade=(serial%211+16) as u8;map.as_mut().fill(shade);
-            Ok(())
-        });
+        use direct_present::MailboxLabPhase as Phase;
+        let result=if integrated{
+            // Only reachable behind QEMU/isolated-seat checks in run().
+            // CPU Vulkan fixture transfers a real client-derived sample,
+            // not production compositing or zero-copy DMA.
+            (||->Res<()>{
+                let runtime=std::env::var_os("XDG_RUNTIME_DIR").ok_or("private lab runtime missing")?;
+                let mut server=grafito_wayland_lab::native::NativeSession::new(Path::new(&runtime))?;
+                server.switch(0);
+                let deadline=Instant::now()+Duration::from_secs(8);
+                while server.surfaces==0{
+                    pump(2)?;server.pump()?;
+                    if Instant::now()>=deadline{return Err("Wayland fixture did not map".into());}
+                }
+                let initial:[u8;4]=server.atlas().chunks_exact(4).find(|p|p[3]==255).ok_or("no opaque fixture pixel")?.try_into()?;
+                if initial!=[0xcc,0x22,0,255]{return Err("unexpected client fixture color".into());}
+                let mut gpu_done=0u64;
+                let mut present_done=0u64;
+                vulkan_bridge::with_mailbox_lab(pump,|draw,bytes|{
+                    if bytes==0||bytes>4*1024*1024{return Err("Vulkan allocation budget exceeded".into());}
+                    direct_present::mailbox_probe(card,con,crtc,plane,mode,fbs,blob,pump,8,&mut|phase|{
+                        match phase{
+                            Phase::Produce(t)=>{
+                                server.pump_mailbox()?;
+                                server.admit_mailbox_frame(t)?;
+                                let mut color:[u8;4]=server.atlas().chunks_exact(4).find(|p|p[3]==255)
+                                    .ok_or("client color missing")?.try_into()?;
+                                // Unique per-ticket stamp; validate actual Vulkan
+                                // readback THEN write XRGB8888 to the granted FB.
+                                color[2]=color[2].wrapping_add(t.serial() as u8);
+                                let actual=draw(t.slot(),color)?;
+                                let xrgb=[actual[2],actual[1],actual[0],255];
+                                let buf=buffers[t.slot()].buf.as_mut().ok_or("mailbox slot missing")?;
+                                let pitch=buf.pitch() as usize;
+                                let row=w as usize*4;
+                                let mut map=card.map_dumb_buffer(buf)?;
+                                if row>pitch||map.as_mut().len()<pitch*h as usize{return Err("mailbox pitch invalid".into());}
+                                for line in map.as_mut().chunks_exact_mut(pitch).take(h as usize){
+                                    for pixel in line[..row].chunks_exact_mut(4){pixel.copy_from_slice(&xrgb);}
+                                }
+                                if map.as_mut()[..4]!=xrgb{return Err("mailbox transfer mismatch".into());}
+                                server.mailbox_gpu_ready(t)?;gpu_done+=1;
+                            }
+                            Phase::Discard(t)=>server.discard_mailbox_frame(t)?,
+                            Phase::Preflight(t)=>server.mailbox_preflight_submit(t)?,
+                            Phase::Submitted(t)=>server.mailbox_submitted(t)?,
+                            Phase::Confirmed(t)=>{server.complete_mailbox_frame(t)?;present_done+=1;}
+                            Phase::Wait=>{server.dispatch_pending_frame()?;}
+                        }
+                        Ok(())
+                    })?;
+                    let stats=server.frame_lease_stats();
+                    if gpu_done!=stats.admitted||present_done!=8||stats.retired!=8||
+                        stats.admitted!=stats.retired+stats.discarded||stats.callbacks==0||stats.requeued==0{
+                        return Err(format!("integrated cohort coverage incomplete {stats:?}").into());
+                    }
+                    println!("GRAFITO_VM_INTEGRATED_MAILBOX_PASS gpu_fences={gpu_done} kms_confirmed={present_done} wayland_callbacks={} discarded={} requeued={} allocation_bytes={bytes} exact_tile_pixels=true cpu_readback=true scope=client_sample_lavapipe_dumb_kms_not_production",
+                        stats.callbacks,stats.discarded,stats.requeued);
+                    Ok(())
+                })
+            })()
+        }else{
+            direct_present::mailbox_probe(card,con,crtc,plane,mode,fbs,blob,pump,128,&mut|phase|{
+                if let Phase::Produce(t)=phase{
+                    let buf=buffers.get_mut(t.slot()).and_then(|b|b.buf.as_mut()).ok_or("mailbox producer slot missing")?;
+                    let mut map=card.map_dumb_buffer(buf)?;
+                    let shade=(t.serial()%211+16) as u8;map.as_mut().fill(shade);
+                }
+                Ok(())
+            })
+        };
         let clean=card.destroy_property_blob(blob);
         result?;clean?;return Ok(());
     }

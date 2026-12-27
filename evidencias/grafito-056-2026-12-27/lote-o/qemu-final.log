@@ -1,0 +1,479 @@
+GRAFITO_QEMU_TCG_GUEST_START no_disks=true no_network=true
+total 0
+crw-------    1 root     root      226,   0 Dec 27 09:33 card0
+crw-------    1 root     root      226, 128 Dec 27 09:33 renderD128
+00:00:00.001  [seatd/seat.c:50] Created seat seat0
+00:00:00.004  [seatd/seatd.c:194] seatd started
+GRAFITO_GUARDIAN_READY scope=session report_only=true deadline_ms=3000 idle=park
+00:00:01.036  [seatd/server.c:145] New client connected (pid: 156, uid: 1000, gid: 1000)
+00:00:01.038  [seatd/seat.c:239] Added client 0 to seat0
+00:00:01.038  [seatd/seat.c:563] Opened client 0 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(37) Connected modes=26
+MODE connector::Handle(37) 1280x800 75Hz
+MODE connector::Handle(37) 5120x2160 50Hz
+MODE connector::Handle(37) 4096x2160 50Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 50Hz
+MODE connector::Handle(37) 1920x1440 60Hz
+MODE connector::Handle(37) 2560x1080 50Hz
+MODE connector::Handle(37) 1856x1392 60Hz
+MODE connector::Handle(37) 1792x1344 60Hz
+MODE connector::Handle(37) 2048x1152 60Hz
+MODE connector::Handle(37) 1920x1200 60Hz
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true framebuffer_count=2
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=0
+GRAFITO_SESSION_UNTIMED exit=super_shift_m
+GRAFITO_KMS_PRESENT_MODE mode=blocking requested=Blocking single_pending=true
+GRAFITO_KMS_ROUTE_TOTAL event_confirmed=0 blocking_confirmed=8 active=blocking
+GRAFITO_LIVE_FLIPS count=8 buffers=2 readback=0
+GRAFITO_CADENCE scope=session all=7 all_p95_ms=Some(3) all_p99_ms=Some(3) all_max_us=3317 without_idle=7 no_idle_p95_ms=Some(3) no_idle_p99_ms=Some(3) no_idle_max_us=3317 continuous=7 dma_observed=0 idle_observed=0 mixed=0 long_without_idle=0
+GRAFITO_OUTPUT_TRANSACTIONS completed=8 pending=false front=0 scope=blocking_commit_verified
+GRAFITO_FRAME_TIMING measured_hz=75 native_millihz=74994 active_intervals=7 active_fps=1651.72 p50_ms=0 p95_ms=3 idle_or_slow_gaps=0 duration_ms=6 wall_fps=1286.02 active_late_intervals=0 kms_commit_mean_us=496 kms_commit_p95_ms=Some(3) scope=host_completed_flips
+GRAFITO_PRESENT_PHASES ready_steps=8 step_mean_us=15 step_p95_ms=Some(0) kms_query_mean_us=23 kms_query_p95_ms=Some(0) event_waited_rounds=0 extra_seat_yields=0 scope=host_completed_flips
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_VM_FRAME_OBSERVER_PASS confirmed=8 pending_observations=0 final_confirmed=true
+GRAFITO_VM_FLIP_PASS frames=8
+GRAFITO_SEAT_RELEASE_PASS
+00:00:01.108  [seatd/seat.c:158] No clients on seat0 to activate
+00:00:01.109  [seatd/seat.c:290] Removed client 0 from seat0
+00:00:01.111  [seatd/client.c:496] Client disconnected
+GRAFITO_GUARDIAN_STOP alarms=0 action=report_only
+GRAFITO_QEMU_BLOCKING_STATUS=0
+GRAFITO_GUARDIAN_READY scope=session report_only=true deadline_ms=3000 idle=park
+00:00:01.141  [seatd/server.c:145] New client connected (pid: 158, uid: 1000, gid: 1000)
+00:00:01.142  [seatd/seat.c:239] Added client 1 to seat0
+00:00:01.142  [seatd/seat.c:563] Opened client 1 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(37) Connected modes=26
+MODE connector::Handle(37) 1280x800 75Hz
+MODE connector::Handle(37) 5120x2160 50Hz
+MODE connector::Handle(37) 4096x2160 50Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 50Hz
+MODE connector::Handle(37) 1920x1440 60Hz
+MODE connector::Handle(37) 2560x1080 50Hz
+MODE connector::Handle(37) 1856x1392 60Hz
+MODE connector::Handle(37) 1792x1344 60Hz
+MODE connector::Handle(37) 2048x1152 60Hz
+MODE connector::Handle(37) 1920x1200 60Hz
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true framebuffer_count=2
+GRAFITO_DIRECT_SCANOUT fb_match=true mode=1280x800 hold_ms=0
+GRAFITO_SESSION_UNTIMED exit=super_shift_m
+GRAFITO_KMS_PRESENT_MODE mode=event requested=RequireEvent single_pending=true
+GRAFITO_KMS_EVENT_MATCH token=1 crtc=36 raw_sequence=0 timestamp_ns=9707312000 feedback_valid=true
+GRAFITO_KMS_EVENT_MATCH token=2 crtc=36 raw_sequence=0 timestamp_ns=9709399000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=3 crtc=36 raw_sequence=0 timestamp_ns=9709924000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=4 crtc=36 raw_sequence=0 timestamp_ns=9710376000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=5 crtc=36 raw_sequence=0 timestamp_ns=9710785000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=6 crtc=36 raw_sequence=0 timestamp_ns=9711147000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=7 crtc=36 raw_sequence=0 timestamp_ns=9711492000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=8 crtc=36 raw_sequence=0 timestamp_ns=9711751000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=9 crtc=36 raw_sequence=0 timestamp_ns=9712011000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=10 crtc=36 raw_sequence=0 timestamp_ns=9712509000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=11 crtc=36 raw_sequence=0 timestamp_ns=9712816000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=12 crtc=36 raw_sequence=0 timestamp_ns=9713101000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=13 crtc=36 raw_sequence=0 timestamp_ns=9713388000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=14 crtc=36 raw_sequence=0 timestamp_ns=9713627000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=15 crtc=36 raw_sequence=0 timestamp_ns=9713866000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=16 crtc=36 raw_sequence=0 timestamp_ns=9714090000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=17 crtc=36 raw_sequence=0 timestamp_ns=9714322000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=18 crtc=36 raw_sequence=0 timestamp_ns=9714573000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=19 crtc=36 raw_sequence=0 timestamp_ns=9714867000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=20 crtc=36 raw_sequence=0 timestamp_ns=9715111000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=21 crtc=36 raw_sequence=0 timestamp_ns=9715386000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=22 crtc=36 raw_sequence=0 timestamp_ns=9715682000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=23 crtc=36 raw_sequence=0 timestamp_ns=9715941000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=24 crtc=36 raw_sequence=0 timestamp_ns=9716273000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=25 crtc=36 raw_sequence=0 timestamp_ns=9716628000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=26 crtc=36 raw_sequence=0 timestamp_ns=9716905000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=27 crtc=36 raw_sequence=0 timestamp_ns=9717136000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=28 crtc=36 raw_sequence=0 timestamp_ns=9717392000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=29 crtc=36 raw_sequence=0 timestamp_ns=9717634000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=30 crtc=36 raw_sequence=0 timestamp_ns=9717906000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=31 crtc=36 raw_sequence=0 timestamp_ns=9718108000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=32 crtc=36 raw_sequence=0 timestamp_ns=9718419000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=33 crtc=36 raw_sequence=0 timestamp_ns=9718698000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=34 crtc=36 raw_sequence=0 timestamp_ns=9718974000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=35 crtc=36 raw_sequence=0 timestamp_ns=9719265000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=36 crtc=36 raw_sequence=0 timestamp_ns=9719508000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=37 crtc=36 raw_sequence=0 timestamp_ns=9719761000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=38 crtc=36 raw_sequence=0 timestamp_ns=9719988000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=39 crtc=36 raw_sequence=0 timestamp_ns=9720369000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=40 crtc=36 raw_sequence=0 timestamp_ns=9720679000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=41 crtc=36 raw_sequence=0 timestamp_ns=9720945000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=42 crtc=36 raw_sequence=0 timestamp_ns=9721167000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=43 crtc=36 raw_sequence=0 timestamp_ns=9721368000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=44 crtc=36 raw_sequence=0 timestamp_ns=9721590000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=45 crtc=36 raw_sequence=0 timestamp_ns=9721787000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=46 crtc=36 raw_sequence=0 timestamp_ns=9721987000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=47 crtc=36 raw_sequence=0 timestamp_ns=9722281000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=48 crtc=36 raw_sequence=0 timestamp_ns=9722500000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=49 crtc=36 raw_sequence=0 timestamp_ns=9722726000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=50 crtc=36 raw_sequence=0 timestamp_ns=9722955000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=51 crtc=36 raw_sequence=0 timestamp_ns=9723181000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=52 crtc=36 raw_sequence=0 timestamp_ns=9723424000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=53 crtc=36 raw_sequence=0 timestamp_ns=9723648000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=54 crtc=36 raw_sequence=0 timestamp_ns=9723843000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=55 crtc=36 raw_sequence=0 timestamp_ns=9724107000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=56 crtc=36 raw_sequence=0 timestamp_ns=9724393000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=57 crtc=36 raw_sequence=0 timestamp_ns=9724628000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=58 crtc=36 raw_sequence=0 timestamp_ns=9724911000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=59 crtc=36 raw_sequence=0 timestamp_ns=9725129000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=60 crtc=36 raw_sequence=0 timestamp_ns=9725322000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=61 crtc=36 raw_sequence=0 timestamp_ns=9725526000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=62 crtc=36 raw_sequence=0 timestamp_ns=9725718000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=63 crtc=36 raw_sequence=0 timestamp_ns=9726014000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=64 crtc=36 raw_sequence=0 timestamp_ns=9726202000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=65 crtc=36 raw_sequence=0 timestamp_ns=9726565000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=66 crtc=36 raw_sequence=0 timestamp_ns=9726832000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=67 crtc=36 raw_sequence=0 timestamp_ns=9727227000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=68 crtc=36 raw_sequence=0 timestamp_ns=9727432000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=69 crtc=36 raw_sequence=0 timestamp_ns=9727613000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=70 crtc=36 raw_sequence=0 timestamp_ns=9728112000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=71 crtc=36 raw_sequence=0 timestamp_ns=9728402000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=72 crtc=36 raw_sequence=0 timestamp_ns=9728725000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=73 crtc=36 raw_sequence=0 timestamp_ns=9728953000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=74 crtc=36 raw_sequence=0 timestamp_ns=9729223000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=75 crtc=36 raw_sequence=0 timestamp_ns=9729446000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=76 crtc=36 raw_sequence=0 timestamp_ns=9729684000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=77 crtc=36 raw_sequence=0 timestamp_ns=9729893000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=78 crtc=36 raw_sequence=0 timestamp_ns=9730094000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=79 crtc=36 raw_sequence=0 timestamp_ns=9730327000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=80 crtc=36 raw_sequence=0 timestamp_ns=9730646000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=81 crtc=36 raw_sequence=0 timestamp_ns=9730860000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=82 crtc=36 raw_sequence=0 timestamp_ns=9731193000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=83 crtc=36 raw_sequence=0 timestamp_ns=9731569000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=84 crtc=36 raw_sequence=0 timestamp_ns=9731824000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=85 crtc=36 raw_sequence=0 timestamp_ns=9732141000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=86 crtc=36 raw_sequence=0 timestamp_ns=9732404000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=87 crtc=36 raw_sequence=0 timestamp_ns=9732681000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=88 crtc=36 raw_sequence=0 timestamp_ns=9732930000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=89 crtc=36 raw_sequence=0 timestamp_ns=9733187000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=90 crtc=36 raw_sequence=0 timestamp_ns=9733392000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=91 crtc=36 raw_sequence=0 timestamp_ns=9733603000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=92 crtc=36 raw_sequence=0 timestamp_ns=9733809000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=93 crtc=36 raw_sequence=0 timestamp_ns=9734003000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=94 crtc=36 raw_sequence=0 timestamp_ns=9734205000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=95 crtc=36 raw_sequence=0 timestamp_ns=9734405000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=96 crtc=36 raw_sequence=0 timestamp_ns=9734668000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=97 crtc=36 raw_sequence=0 timestamp_ns=9734913000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=98 crtc=36 raw_sequence=0 timestamp_ns=9735118000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=99 crtc=36 raw_sequence=0 timestamp_ns=9735339000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=100 crtc=36 raw_sequence=0 timestamp_ns=9735556000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=101 crtc=36 raw_sequence=0 timestamp_ns=9735786000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=102 crtc=36 raw_sequence=0 timestamp_ns=9736113000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=103 crtc=36 raw_sequence=0 timestamp_ns=9736430000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=104 crtc=36 raw_sequence=0 timestamp_ns=9736732000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=105 crtc=36 raw_sequence=0 timestamp_ns=9736971000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=106 crtc=36 raw_sequence=0 timestamp_ns=9737229000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=107 crtc=36 raw_sequence=0 timestamp_ns=9737492000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=108 crtc=36 raw_sequence=0 timestamp_ns=9737698000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=109 crtc=36 raw_sequence=0 timestamp_ns=9737894000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=110 crtc=36 raw_sequence=0 timestamp_ns=9738096000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=111 crtc=36 raw_sequence=0 timestamp_ns=9738301000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=112 crtc=36 raw_sequence=0 timestamp_ns=9738518000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=113 crtc=36 raw_sequence=0 timestamp_ns=9738741000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=114 crtc=36 raw_sequence=0 timestamp_ns=9738958000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=115 crtc=36 raw_sequence=0 timestamp_ns=9739221000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=116 crtc=36 raw_sequence=0 timestamp_ns=9739457000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=117 crtc=36 raw_sequence=0 timestamp_ns=9739704000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=118 crtc=36 raw_sequence=0 timestamp_ns=9739908000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=119 crtc=36 raw_sequence=0 timestamp_ns=9740229000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=120 crtc=36 raw_sequence=0 timestamp_ns=9740505000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=121 crtc=36 raw_sequence=0 timestamp_ns=9740729000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=122 crtc=36 raw_sequence=0 timestamp_ns=9740932000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=123 crtc=36 raw_sequence=0 timestamp_ns=9741127000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=124 crtc=36 raw_sequence=0 timestamp_ns=9741343000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=125 crtc=36 raw_sequence=0 timestamp_ns=9741550000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=126 crtc=36 raw_sequence=0 timestamp_ns=9741754000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=127 crtc=36 raw_sequence=0 timestamp_ns=9741946000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=128 crtc=36 raw_sequence=0 timestamp_ns=9742196000 feedback_valid=false
+GRAFITO_MAILBOX_ADVICE mode=Double slow_streak=0 fast_streak=0 fixed_clock=true scope=diagnostic_only active=false
+GRAFITO_KMS_EVENT_STATS confirmed=128 rejected_events=0 feedback_valid=1 feedback_unavailable=127 skipped_vblank_slots_including_idle=0 event_interval_p95_ms=None event_interval_p99_ms=None predicted_sequence=None predicted_start_ns=None scope=kernel_monotonic_feedback predicted_only=true
+GRAFITO_KMS_ROUTE_TOTAL event_confirmed=128 blocking_confirmed=0 active=event
+GRAFITO_LIVE_FLIPS count=128 buffers=2 readback=0
+GRAFITO_CADENCE scope=session all=127 all_p95_ms=Some(0) all_p99_ms=Some(0) all_max_us=594 without_idle=127 no_idle_p95_ms=Some(0) no_idle_p99_ms=Some(0) no_idle_max_us=594 continuous=127 dma_observed=0 idle_observed=0 mixed=0 long_without_idle=0
+GRAFITO_OUTPUT_TRANSACTIONS completed=128 pending=false front=0 scope=event_and_framebuffer_verified
+GRAFITO_FRAME_TIMING measured_hz=75 native_millihz=74994 active_intervals=127 active_fps=3845.57 p50_ms=0 p95_ms=0 idle_or_slow_gaps=0 duration_ms=37 wall_fps=3384.46 active_late_intervals=0 kms_commit_mean_us=253 kms_commit_p95_ms=Some(0) scope=host_completed_flips
+GRAFITO_PRESENT_PHASES ready_steps=128 step_mean_us=0 step_p95_ms=Some(0) kms_query_mean_us=10 kms_query_p95_ms=Some(0) event_waited_rounds=0 extra_seat_yields=0 scope=host_completed_flips
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_VM_FRAME_OBSERVER_PASS confirmed=128 pending_observations=0 final_confirmed=true
+GRAFITO_VM_FLIP_PASS frames=128
+GRAFITO_VM_EVENT_FLIP_PASS frames=128 strict=true
+GRAFITO_SEAT_RELEASE_PASS
+00:00:01.223  [seatd/seat.c:158] No clients on seat0 to activate
+00:00:01.223  [seatd/seat.c:290] Removed client 1 from seat0
+00:00:01.224  [seatd/client.c:496] Client disconnected
+GRAFITO_GUARDIAN_STOP alarms=0 action=report_only
+GRAFITO_QEMU_EVENT_STATUS=0
+GRAFITO_GUARDIAN_READY scope=session report_only=true deadline_ms=3000 idle=park
+00:00:01.249  [seatd/server.c:145] New client connected (pid: 160, uid: 1000, gid: 1000)
+00:00:01.249  [seatd/seat.c:239] Added client 2 to seat0
+00:00:01.250  [seatd/seat.c:563] Opened client 2 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(37) Connected modes=26
+MODE connector::Handle(37) 1280x800 75Hz
+MODE connector::Handle(37) 5120x2160 50Hz
+MODE connector::Handle(37) 4096x2160 50Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 50Hz
+MODE connector::Handle(37) 1920x1440 60Hz
+MODE connector::Handle(37) 2560x1080 50Hz
+MODE connector::Handle(37) 1856x1392 60Hz
+MODE connector::Handle(37) 1792x1344 60Hz
+MODE connector::Handle(37) 2048x1152 60Hz
+MODE connector::Handle(37) 1920x1200 60Hz
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true framebuffer_count=3
+GRAFITO_KMS_EVENT_MATCH token=1 crtc=36 raw_sequence=0 timestamp_ns=9857977000 feedback_valid=true
+GRAFITO_KMS_EVENT_MATCH token=2 crtc=36 raw_sequence=0 timestamp_ns=9867664000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=3 crtc=36 raw_sequence=0 timestamp_ns=9891251000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=4 crtc=36 raw_sequence=0 timestamp_ns=9896794000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=5 crtc=36 raw_sequence=0 timestamp_ns=9907339000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=6 crtc=36 raw_sequence=0 timestamp_ns=9912707000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=7 crtc=36 raw_sequence=0 timestamp_ns=9922672000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=8 crtc=36 raw_sequence=0 timestamp_ns=9927866000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=9 crtc=36 raw_sequence=0 timestamp_ns=9937987000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=10 crtc=36 raw_sequence=0 timestamp_ns=9943268000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=11 crtc=36 raw_sequence=0 timestamp_ns=9953414000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=12 crtc=36 raw_sequence=0 timestamp_ns=9958545000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=13 crtc=36 raw_sequence=0 timestamp_ns=9968771000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=14 crtc=36 raw_sequence=0 timestamp_ns=9973941000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=15 crtc=36 raw_sequence=0 timestamp_ns=9984458000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=16 crtc=36 raw_sequence=0 timestamp_ns=9989551000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=17 crtc=36 raw_sequence=0 timestamp_ns=9999579000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=18 crtc=36 raw_sequence=0 timestamp_ns=10004940000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=19 crtc=36 raw_sequence=0 timestamp_ns=10015528000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=20 crtc=36 raw_sequence=0 timestamp_ns=10021177000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=21 crtc=36 raw_sequence=0 timestamp_ns=10031508000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=22 crtc=36 raw_sequence=0 timestamp_ns=10036960000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=23 crtc=36 raw_sequence=0 timestamp_ns=10047165000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=24 crtc=36 raw_sequence=0 timestamp_ns=10052621000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=25 crtc=36 raw_sequence=0 timestamp_ns=10063209000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=26 crtc=36 raw_sequence=0 timestamp_ns=10068585000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=27 crtc=36 raw_sequence=0 timestamp_ns=10078936000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=28 crtc=36 raw_sequence=0 timestamp_ns=10084506000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=29 crtc=36 raw_sequence=0 timestamp_ns=10094822000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=30 crtc=36 raw_sequence=0 timestamp_ns=10100293000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=31 crtc=36 raw_sequence=0 timestamp_ns=10110772000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=32 crtc=36 raw_sequence=0 timestamp_ns=10116256000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=33 crtc=36 raw_sequence=0 timestamp_ns=10126667000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=34 crtc=36 raw_sequence=0 timestamp_ns=10132193000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=35 crtc=36 raw_sequence=0 timestamp_ns=10142552000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=36 crtc=36 raw_sequence=0 timestamp_ns=10147952000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=37 crtc=36 raw_sequence=0 timestamp_ns=10158175000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=38 crtc=36 raw_sequence=0 timestamp_ns=10163665000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=39 crtc=36 raw_sequence=0 timestamp_ns=10174109000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=40 crtc=36 raw_sequence=0 timestamp_ns=10184583000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=41 crtc=36 raw_sequence=0 timestamp_ns=10197431000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=42 crtc=36 raw_sequence=0 timestamp_ns=10203640000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=43 crtc=36 raw_sequence=0 timestamp_ns=10214169000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=44 crtc=36 raw_sequence=0 timestamp_ns=10219494000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=45 crtc=36 raw_sequence=0 timestamp_ns=10229900000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=46 crtc=36 raw_sequence=0 timestamp_ns=10235162000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=47 crtc=36 raw_sequence=0 timestamp_ns=10245559000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=48 crtc=36 raw_sequence=0 timestamp_ns=10250916000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=49 crtc=36 raw_sequence=0 timestamp_ns=10261292000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=50 crtc=36 raw_sequence=0 timestamp_ns=10267965000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=51 crtc=36 raw_sequence=0 timestamp_ns=10280609000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=52 crtc=36 raw_sequence=0 timestamp_ns=10286507000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=53 crtc=36 raw_sequence=0 timestamp_ns=10297225000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=54 crtc=36 raw_sequence=0 timestamp_ns=10302623000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=55 crtc=36 raw_sequence=0 timestamp_ns=10313321000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=56 crtc=36 raw_sequence=0 timestamp_ns=10318696000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=57 crtc=36 raw_sequence=0 timestamp_ns=10329153000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=58 crtc=36 raw_sequence=0 timestamp_ns=10334420000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=59 crtc=36 raw_sequence=0 timestamp_ns=10344870000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=60 crtc=36 raw_sequence=0 timestamp_ns=10350354000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=61 crtc=36 raw_sequence=0 timestamp_ns=10360927000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=62 crtc=36 raw_sequence=0 timestamp_ns=10366500000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=63 crtc=36 raw_sequence=0 timestamp_ns=10376997000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=64 crtc=36 raw_sequence=0 timestamp_ns=10382429000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=65 crtc=36 raw_sequence=0 timestamp_ns=10392952000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=66 crtc=36 raw_sequence=0 timestamp_ns=10398650000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=67 crtc=36 raw_sequence=0 timestamp_ns=10408966000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=68 crtc=36 raw_sequence=0 timestamp_ns=10414501000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=69 crtc=36 raw_sequence=0 timestamp_ns=10424900000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=70 crtc=36 raw_sequence=0 timestamp_ns=10430258000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=71 crtc=36 raw_sequence=0 timestamp_ns=10441019000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=72 crtc=36 raw_sequence=0 timestamp_ns=10446572000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=73 crtc=36 raw_sequence=0 timestamp_ns=10457172000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=74 crtc=36 raw_sequence=0 timestamp_ns=10462500000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=75 crtc=36 raw_sequence=0 timestamp_ns=10473710000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=76 crtc=36 raw_sequence=0 timestamp_ns=10478969000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=77 crtc=36 raw_sequence=0 timestamp_ns=10489587000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=78 crtc=36 raw_sequence=0 timestamp_ns=10495049000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=79 crtc=36 raw_sequence=0 timestamp_ns=10505654000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=80 crtc=36 raw_sequence=0 timestamp_ns=10510890000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=81 crtc=36 raw_sequence=0 timestamp_ns=10521973000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=82 crtc=36 raw_sequence=0 timestamp_ns=10527357000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=83 crtc=36 raw_sequence=0 timestamp_ns=10538053000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=84 crtc=36 raw_sequence=0 timestamp_ns=10543635000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=85 crtc=36 raw_sequence=0 timestamp_ns=10554486000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=86 crtc=36 raw_sequence=0 timestamp_ns=10559996000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=87 crtc=36 raw_sequence=0 timestamp_ns=10571046000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=88 crtc=36 raw_sequence=0 timestamp_ns=10576575000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=89 crtc=36 raw_sequence=0 timestamp_ns=10587099000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=90 crtc=36 raw_sequence=0 timestamp_ns=10592603000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=91 crtc=36 raw_sequence=0 timestamp_ns=10603241000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=92 crtc=36 raw_sequence=0 timestamp_ns=10608673000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=93 crtc=36 raw_sequence=0 timestamp_ns=10619008000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=94 crtc=36 raw_sequence=0 timestamp_ns=10624734000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=95 crtc=36 raw_sequence=0 timestamp_ns=10635111000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=96 crtc=36 raw_sequence=0 timestamp_ns=10640463000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=97 crtc=36 raw_sequence=0 timestamp_ns=10650979000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=98 crtc=36 raw_sequence=0 timestamp_ns=10656583000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=99 crtc=36 raw_sequence=0 timestamp_ns=10666990000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=100 crtc=36 raw_sequence=0 timestamp_ns=10672861000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=101 crtc=36 raw_sequence=0 timestamp_ns=10684286000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=102 crtc=36 raw_sequence=0 timestamp_ns=10689825000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=103 crtc=36 raw_sequence=0 timestamp_ns=10700879000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=104 crtc=36 raw_sequence=0 timestamp_ns=10706441000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=105 crtc=36 raw_sequence=0 timestamp_ns=10719073000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=106 crtc=36 raw_sequence=0 timestamp_ns=10724787000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=107 crtc=36 raw_sequence=0 timestamp_ns=10735545000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=108 crtc=36 raw_sequence=0 timestamp_ns=10740991000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=109 crtc=36 raw_sequence=0 timestamp_ns=10751486000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=110 crtc=36 raw_sequence=0 timestamp_ns=10757056000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=111 crtc=36 raw_sequence=0 timestamp_ns=10767135000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=112 crtc=36 raw_sequence=0 timestamp_ns=10772505000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=113 crtc=36 raw_sequence=0 timestamp_ns=10783031000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=114 crtc=36 raw_sequence=0 timestamp_ns=10788539000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=115 crtc=36 raw_sequence=0 timestamp_ns=10799095000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=116 crtc=36 raw_sequence=0 timestamp_ns=10804540000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=117 crtc=36 raw_sequence=0 timestamp_ns=10814697000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=118 crtc=36 raw_sequence=0 timestamp_ns=10819899000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=119 crtc=36 raw_sequence=0 timestamp_ns=10830435000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=120 crtc=36 raw_sequence=0 timestamp_ns=10836009000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=121 crtc=36 raw_sequence=0 timestamp_ns=10846508000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=122 crtc=36 raw_sequence=0 timestamp_ns=10851661000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=123 crtc=36 raw_sequence=0 timestamp_ns=10862050000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=124 crtc=36 raw_sequence=0 timestamp_ns=10867330000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=125 crtc=36 raw_sequence=0 timestamp_ns=10878364000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=126 crtc=36 raw_sequence=0 timestamp_ns=10884342000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=127 crtc=36 raw_sequence=0 timestamp_ns=10894967000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=128 crtc=36 raw_sequence=0 timestamp_ns=10900379000 feedback_valid=false
+GRAFITO_MAILBOX_ADVICE mode=Double slow_streak=0 fast_streak=0 fixed_clock=true scope=diagnostic_only active=false
+GRAFITO_KMS_EVENT_STATS confirmed=128 rejected_events=0 feedback_valid=1 feedback_unavailable=127 skipped_vblank_slots_including_idle=0 event_interval_p95_ms=None event_interval_p99_ms=None predicted_sequence=None predicted_start_ns=None scope=kernel_monotonic_feedback predicted_only=true
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_VM_MAILBOX_PASS allocated=3 produced=192 confirmed=128 discarded_ready=64 prepared_with_unretired_event=127 busy_model_rejections=127 busy_route_rejections=127 premature_retire_rejections=128 wrong_fb_rejections=128 duplicate_collect_rejections=128 writes=[64, 64, 64] pending=false restore=true scope=qemu_mailbox_actual_kms
+GRAFITO_SEAT_RELEASE_PASS
+00:00:02.380  [seatd/seat.c:158] No clients on seat0 to activate
+00:00:02.380  [seatd/seat.c:290] Removed client 2 from seat0
+00:00:02.381  [seatd/client.c:496] Client disconnected
+GRAFITO_GUARDIAN_STOP alarms=0 action=report_only
+GRAFITO_QEMU_MAILBOX_STATUS=0
+
+running 1 test
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_UNMAP id=1
+GRAFITO_REAL_FRAME_LEASE_PASS old_buffer_held_until_confirmation=true callbacks_generation_exact=true stale_rejected=true destroyed_callback_cancelled=true pending_dispatches=2 actual_wire=true scope=shm_lease_fixture
+test native::frame_lease_tests::real_buffer_lease_and_callback_generation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.97s
+
+GRAFITO_QEMU_LEASE_STATUS=0
+
+running 1 test
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_REAL_MAILBOX_COHORTS_PASS admitted=3 presented=2 discarded=1 requeued=1 callbacks=3 lease_held=true stale_rejected=true unresolved_rejected=true actual_wire=true scope=shm_fixture_not_live_kms
+test native::frame_lease_tests::real_mailbox_cohorts_discard_and_retry ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.56s
+
+GRAFITO_QEMU_COHORT_STATUS=0
+
+running 1 test
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_REAL_MAILBOX_SUPERSEDE_PASS admitted=2 presented=1 discarded=1 transferred=1 ordered_callbacks=2 actual_wire=true scope=shm_fixture
+test native::frame_lease_tests::real_mailbox_supersede_keeps_callback_order ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.54s
+
+GRAFITO_QEMU_SUPERSEDE_STATUS=0
+GRAFITO_GUARDIAN_READY scope=session report_only=true deadline_ms=3000 idle=park
+00:00:04.541  [seatd/server.c:145] New client connected (pid: 173, uid: 1000, gid: 1000)
+00:00:04.541  [seatd/seat.c:239] Added client 3 to seat0
+00:00:04.541  [seatd/seat.c:563] Opened client 3 on seat0
+GRAFITO_SEAT_ACQUIRED uid=1000 scope=bounded_session
+KMS_CARD /dev/dri/card0 DRIVER "virtio_gpu" DUMB=Ok(1)
+CONNECTOR connector::Handle(37) Connected modes=26
+MODE connector::Handle(37) 1280x800 75Hz
+MODE connector::Handle(37) 5120x2160 50Hz
+MODE connector::Handle(37) 4096x2160 50Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 60Hz
+MODE connector::Handle(37) 3840x2160 50Hz
+MODE connector::Handle(37) 1920x1440 60Hz
+MODE connector::Handle(37) 2560x1080 50Hz
+MODE connector::Handle(37) 1856x1392 60Hz
+MODE connector::Handle(37) 1792x1344 60Hz
+MODE connector::Handle(37) 2048x1152 60Hz
+MODE connector::Handle(37) 1920x1200 60Hz
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_DIRECT_PREFLIGHT_PASS both_requests=true framebuffer_count=3
+GRAFITO_KMS_EVENT_MATCH token=1 crtc=36 raw_sequence=0 timestamp_ns=14761947000 feedback_valid=true
+GRAFITO_KMS_EVENT_MATCH token=2 crtc=36 raw_sequence=0 timestamp_ns=14776009000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=3 crtc=36 raw_sequence=0 timestamp_ns=14798867000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=4 crtc=36 raw_sequence=0 timestamp_ns=14807582000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=5 crtc=36 raw_sequence=0 timestamp_ns=14824593000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=6 crtc=36 raw_sequence=0 timestamp_ns=14833121000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=7 crtc=36 raw_sequence=0 timestamp_ns=14850016000 feedback_valid=false
+GRAFITO_KMS_EVENT_MATCH token=8 crtc=36 raw_sequence=0 timestamp_ns=14858040000 feedback_valid=false
+GRAFITO_MAILBOX_ADVICE mode=Double slow_streak=0 fast_streak=0 fixed_clock=true scope=diagnostic_only active=false
+GRAFITO_KMS_EVENT_STATS confirmed=8 rejected_events=0 feedback_valid=1 feedback_unavailable=7 skipped_vblank_slots_including_idle=0 event_interval_p95_ms=None event_interval_p99_ms=None predicted_sequence=None predicted_start_ns=None scope=kernel_monotonic_feedback predicted_only=true
+GRAFITO_DIRECT_RESTORE_PASS interrupted=false
+GRAFITO_VM_MAILBOX_PASS allocated=3 produced=12 confirmed=8 discarded_ready=4 prepared_with_unretired_event=7 busy_model_rejections=7 busy_route_rejections=7 premature_retire_rejections=8 wrong_fb_rejections=8 duplicate_collect_rejections=8 writes=[4, 4, 4] pending=false restore=true scope=qemu_mailbox_actual_kms
+GRAFITO_VM_INTEGRATED_MAILBOX_PASS gpu_fences=12 kms_confirmed=8 wayland_callbacks=1 discarded=4 requeued=1 allocation_bytes=98304 exact_tile_pixels=true cpu_readback=true scope=client_sample_lavapipe_dumb_kms_not_production
+GRAFITO_SEAT_RELEASE_PASS
+00:00:06.359  [seatd/seat.c:158] No clients on seat0 to activate
+00:00:06.359  [seatd/seat.c:290] Removed client 3 from seat0
+00:00:06.360  [seatd/client.c:496] Client disconnected
+GRAFITO_GUARDIAN_STOP alarms=0 action=report_only
+GRAFITO_QEMU_INTEGRATED_STATUS=0 client=0
+
+running 1 test
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_POINTER_CONSTRAINT_ACTIVE
+GRAFITO_POINTER_SENSITIVITY percent=150
+GRAFITO_POINTER_CONSTRAINT_RELEASED
+GRAFITO_INPUT_PHASES normal_records=3 urgent_records=3 urgent_packets=1 urgent_rounds=1 scene_gate_deferrals=1 deferred_records=0 packet_overflows=0 kernel_age_samples=0 kernel_age_unavailable=2 kernel_age_mean_us=0 kernel_age_p95_ms=None kernel_age_max_us=0 scope=evdev_packet_read_age_not_end_to_end
+GRAFITO_PENDING_INPUT_WIRE_PASS mode=lock delivery_before_confirm=true dirty_scene_deferred=true relative_lock_preserved=true
+GRAFITO_RELATIVE_POINTER_PASS mode=lock raw_before_clamp=true focus_release=true
+GRAFITO_NATIVE_WAYLAND_READY socket=grafito-live scope=wl_shm
+GRAFITO_MAP id=1
+GRAFITO_POINTER_CONSTRAINT_ACTIVE
+GRAFITO_POINTER_SENSITIVITY percent=150
+GRAFITO_POINTER_CONSTRAINT_RELEASED
+GRAFITO_INPUT_PHASES normal_records=3 urgent_records=3 urgent_packets=1 urgent_rounds=1 scene_gate_deferrals=1 deferred_records=0 packet_overflows=0 kernel_age_samples=0 kernel_age_unavailable=2 kernel_age_mean_us=0 kernel_age_p95_ms=None kernel_age_max_us=0 scope=evdev_packet_read_age_not_end_to_end
+GRAFITO_PENDING_INPUT_WIRE_PASS mode=confine delivery_before_confirm=true dirty_scene_deferred=true relative_lock_preserved=true
+GRAFITO_RELATIVE_POINTER_PASS mode=confine raw_before_clamp=true focus_release=true
+test vulkan_bridge::native_relative_pointer_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 1.91s
+
+GRAFITO_QEMU_RELATIVE_STATUS=0
+
+running 1 test
+GRAFITO_REAL_EVDEV_INPUT_PASS clock_monotonic=true reports=3 ordered=true scope=qemu_uinput_virtual_device
+GRAFITO_INPUT_PHASES normal_records=0 urgent_records=9 urgent_packets=3 urgent_rounds=0 scene_gate_deferrals=0 deferred_records=0 packet_overflows=0 kernel_age_samples=3 kernel_age_unavailable=0 kernel_age_mean_us=386 kernel_age_p95_ms=Some(0) kernel_age_max_us=466 scope=evdev_packet_read_age_not_end_to_end
+test native_input::tests::virtual_evdev_kernel_clock_and_records ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.05s
+
+GRAFITO_QEMU_UINPUT_WRITER_PASS
+GRAFITO_QEMU_EVDEV_STATUS=0 writer=0
+GRAFITO_QEMU_TEST_PASS
+00:00:09.522  [seatd/seatd.c:218] seatd stopped
+[   19.101526] reboot: Power down

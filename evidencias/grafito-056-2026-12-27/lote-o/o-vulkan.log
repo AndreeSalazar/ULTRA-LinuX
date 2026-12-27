@@ -1,0 +1,8 @@
+
+running 1 test
+Failed to create /home/agent/.cache/mesa_shader_cache for shader cache (Read-only file system)---disabling.
+Failed to create /home/agent/.cache/mesa_shader_cache_db for shader cache (Read-only file system)---disabling.
+GRAFITO_VULKAN_MAILBOX_SLOTS_PASS images=3 command_pools=3 fences=3 query_pools=3 staging=3 submissions=4 exact_pixels=true producer_retire=true scope=software_gpu_model_output_no_kms
+test vulkan_bridge::frame_render::tests::actual_vulkan_mailbox_slots ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.06s
