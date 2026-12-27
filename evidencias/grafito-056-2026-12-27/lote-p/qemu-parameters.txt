@@ -1,0 +1,1 @@
+Debian 6.12.117, QEMU TCG q35 virtio-vga, 2 vCPU 2048 MiB, isolated initramfs, no NIC/no disks, seatd UID1000 caps zero. CPU Vulkan lavapipe. New real PRIME fd fixture exports actual DMA-BUF read sync_file twice; zero simulated GPU work.

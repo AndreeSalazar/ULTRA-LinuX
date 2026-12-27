@@ -1,0 +1,37 @@
+{
+  "grafito054-buffers": {
+    "estados": {
+      "pendiente": 3
+    },
+    "grupos_total": 3,
+    "archivos_total": 11
+  },
+  "grafito054-entrada": {
+    "estados": {
+      "pendiente": 6
+    },
+    "grupos_total": 6,
+    "archivos_total": 22
+  },
+  "grafito054-escritorio": {
+    "estados": {
+      "pendiente": 6
+    },
+    "grupos_total": 6,
+    "archivos_total": 10
+  },
+  "grafito054-recuperacion": {
+    "estados": {
+      "pendiente": 6
+    },
+    "grupos_total": 6,
+    "archivos_total": 7
+  },
+  "grafito054-presentacion": {
+    "estados": {
+      "pendiente": 5
+    },
+    "grupos_total": 5,
+    "archivos_total": 12
+  }
+}

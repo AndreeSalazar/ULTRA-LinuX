@@ -38,7 +38,7 @@ struct Format { code:DmaFourcc, modifier:u64, vk:vk::Format, opaque:bool }
 pub struct Importer {
     dev:ash::Device,
     instance:ash::Instance,
-    physical:vk::PhysicalDevice,
+    memory_props:vk::PhysicalDeviceMemoryProperties,
     formats:Vec<Format>,
     layout:vk::DescriptorSetLayout,
     sampler:vk::Sampler,
@@ -48,9 +48,10 @@ pub struct Importer {
     cache:CacheStats,
     gpu_pending:bool,
     pending:HashMap<WeakDmabuf,OwnedFd>,
+    attempt:HashMap<WeakDmabuf,FenceState>,
     pending_generation:Option<u64>,
     blocked:Option<(u64,Instant)>,
-    pub fence_exports:u64, pub fence_reuses:u64, pub quarantines:u64,
+    pub fence_exports:u64, pub fence_reuses:u64, pub fence_queries:u64, pub attempt_reuses:u64, pub quarantines:u64,
 }
 impl Drop for Importer{fn drop(&mut self){crate::guardian::mark(crate::guardian::Stage::Cleanup);unsafe{let _=self.dev.device_wait_idle();} self.images.clear();}}
 struct Texture {
@@ -85,6 +86,18 @@ fn dma_fence(d:&Dmabuf)->Res<OwnedFd>{
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum FenceState { Ready, Pending, Invalid }
+/// Within ONE preparation attempt only: one export/query per distinct buffer.
+/// Ready is never retained across attempts, even for the same generation.
+fn attempt_state<K:Eq+std::hash::Hash>(cache:&mut HashMap<K,FenceState>,key:K,
+    inspect:impl FnOnce()->FenceState)->(FenceState,bool){
+    match cache.entry(key){
+        std::collections::hash_map::Entry::Occupied(e)=>(*e.get(),true),
+        std::collections::hash_map::Entry::Vacant(e)=>{let state=inspect();e.insert(state);(state,false)}
+    }
+}
+fn memory_index(req:u32,fd:u32,count:u32)->Option<u32>{
+    (0..count.min(32)).find(|i|(req&fd)&(1u32<<i)!=0)
+}
 /// Linux sync_file UAPI: a signaled fence can also represent producer failure.
 /// Poll is a wake notification only; query aggregate status without allocating
 /// the optional per-fence array. See include/uapi/linux/sync_file.h.
@@ -101,6 +114,31 @@ fn query_fence(f:&OwnedFd)->FenceState{
     let result=unsafe{libc::ioctl(f.as_raw_fd(),SYNC_IOC_FILE_INFO,&mut info)};
     let transient=result!=0&&matches!(std::io::Error::last_os_error().kind(),std::io::ErrorKind::Interrupted|std::io::ErrorKind::WouldBlock);
     sync_state(result,info.status,transient)
+}
+/// Kernel-backed PRIME/sync_file fixture, reachable only via QEMU-only
+/// command. No sampled client image or actual GPU work is claimed.
+pub fn probe_kernel_dma_fence(fd:OwnedFd,pitch:u32)->Res<()>{
+    use grafito_wayland_lab::native::DmaFlags;
+    let mut b=Dmabuf::builder((64,64),DmaFourcc::Xrgb8888,DmaModifier::Linear,DmaFlags::empty());
+    if !b.add_plane(fd,0,0,pitch){return Err("kernel dma fixture plane".into());}
+    let d=b.build().ok_or("kernel dma fixture incomplete")?;
+    if !valid_size(64,64,pitch,0){return Err("kernel dma fixture pitch".into());}
+    let mut states=HashMap::with_capacity(1);
+    let mut exports=0u32;let mut queries=0u32;let mut reuses=0u32;
+    for _ in 0..2{
+        states.clear();
+        for _ in 0..512{
+            let (value,reused)=attempt_state(&mut states,d.weak(),||{
+                let f=match dma_fence(&d){Ok(f)=>f,Err(_)=>return FenceState::Invalid};
+                exports+=1;queries+=1;query_fence(&f)
+            });
+            if value!=FenceState::Ready{return Err("kernel exported fence not ready".into());}
+            reuses+=u32::from(reused);
+        }
+    }
+    if (exports,queries,reuses)!=(2,2,1022){return Err("kernel dma dedup counts".into());}
+    println!("GRAFITO_REAL_DMA_FENCE_PASS exports={exports} queries={queries} repeated_refs=1024 same_attempt_reuses={reuses} fresh_attempt=true scope=virtio_gpu_prime_no_gpu_work");
+    Ok(())
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Blocked { Pending(u64), Invalid(u64), TimedOut(u64) }
@@ -162,7 +200,10 @@ impl Importer {
                 }
             }
         }
-        Ok(Self{dev:dev.clone(),instance:inst.clone(),physical:p,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default(),gpu_pending:false,pending:HashMap::new(),pending_generation:None,blocked:None,fence_exports:0,fence_reuses:0,quarantines:0})
+        // Immutable for this physical-device lifetime. Do not query Vulkan
+        // again for every imported client's texture.
+        let memory_props=unsafe{inst.get_physical_device_memory_properties(p)};
+        Ok(Self{dev:dev.clone(),instance:inst.clone(),memory_props,formats,layout,sampler,images:HashMap::new(),imports:0,draws:0,cache:CacheStats::default(),gpu_pending:false,pending:HashMap::with_capacity(MAX_IMAGES),attempt:HashMap::with_capacity(MAX_IMAGES),pending_generation:None,blocked:None,fence_exports:0,fence_reuses:0,fence_queries:0,attempt_reuses:0,quarantines:0})
     }
     pub fn formats(&self)->Vec<DmaFormat>{self.formats.iter().map(|f|DmaFormat{code:f.code,modifier:DmaModifier::from(f.modifier)}).collect()}
     pub fn cache_stats(&self)->CacheStats{
@@ -207,8 +248,9 @@ impl Importer {
             let loader=ash::khr::external_memory_fd::Device::new(&self.instance,&self.dev);
             let mut props=vk::MemoryFdPropertiesKHR::default();
             loader.get_memory_fd_properties(DMA,fd.as_raw_fd(),&mut props)?;
-            let mem=self.instance.get_physical_device_memory_properties(self.physical);
-            let index=(0..mem.memory_type_count).find(|i|(r.memory_type_bits&props.memory_type_bits)&(1<<i)!=0).ok_or("client DMA memory type mismatch")?;
+            // The fd-specific bits remain mandatory; device-wide memory
+            // properties were cached at negotiation, not guessed.
+            let index=memory_index(r.memory_type_bits,props.memory_type_bits,self.memory_props.memory_type_count).ok_or("client DMA memory type mismatch")?;
             let mut dma=vk::ImportMemoryFdInfoKHR::default().handle_type(DMA).fd(fd.as_raw_fd());
             let mut dedicated=vk::MemoryDedicatedAllocateInfo::default().image(tex.image);
             tex.memory=self.dev.allocate_memory(&vk::MemoryAllocateInfo::default().allocation_size(r.size).memory_type_index(index).push_next(&mut dma).push_next(&mut dedicated),None)?;
@@ -240,27 +282,33 @@ impl Importer {
     }
     pub fn prepare(&mut self,windows:&[DmaWindow],generation:u64)->(Vec<DrawClient>,usize,Option<Blocked>){
         if self.pending_generation!=Some(generation){self.pending.clear();self.pending_generation=Some(generation);}
+        self.attempt.clear(); // no Ready state survives a call
         let mut draws=Vec::new();let mut ready_surfaces=0;let mut pending_id=None;
         for w in windows {
             if w.visible.is_empty(){continue;}
             let key=w.buffer.weak();
             let Some(t)=self.images.get(&key) else{self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));};
-            if !self.pending.contains_key(&key){
-                match dma_fence(&w.buffer){
-                    Ok(fd)=>{self.fence_exports=self.fence_exports.saturating_add(1);self.pending.insert(w.buffer.weak(),fd);}
-                    Err(e)=>{
-                        if e.downcast_ref::<std::io::Error>().is_some_and(|e|matches!(e.kind(),std::io::ErrorKind::Interrupted|std::io::ErrorKind::WouldBlock)){
-                            pending_id.get_or_insert(w.id);continue;
+            let (state,reused)=attempt_state(&mut self.attempt,key.clone(),||{
+                if !self.pending.contains_key(&key){
+                    match dma_fence(&w.buffer){
+                        Ok(fd)=>{self.fence_exports=self.fence_exports.saturating_add(1);self.pending.insert(key.clone(),fd);}
+                        Err(e)=>{
+                            return if e.downcast_ref::<std::io::Error>().is_some_and(|e|matches!(e.kind(),std::io::ErrorKind::Interrupted|std::io::ErrorKind::WouldBlock)){
+                                FenceState::Pending
+                            }else{FenceState::Invalid};
                         }
-                        self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));
                     }
-                }
-            }else{self.fence_reuses=self.fence_reuses.saturating_add(1);}
-            let state=query_fence(&self.pending[&key]);
+                }else{self.fence_reuses=self.fence_reuses.saturating_add(1);}
+                self.fence_queries=self.fence_queries.saturating_add(1);
+                let result=query_fence(&self.pending[&key]);
+                if result==FenceState::Ready{self.pending.remove(&key);}
+                result
+            });
+            if reused{self.attempt_reuses=self.attempt_reuses.saturating_add(1);}
             match state{
                 FenceState::Pending=>{pending_id.get_or_insert(w.id);continue;}
                 FenceState::Invalid=>{self.pending.clear();self.blocked=None;return (Vec::new(),0,Some(Blocked::Invalid(w.id)));}
-                FenceState::Ready=>{self.pending.remove(&key);}
+                FenceState::Ready=>{}
             }
             ready_surfaces+=1;
             for r in &w.visible{
@@ -356,6 +404,26 @@ mod tests{use super::*;#[test]fn input_bounds(){assert!(valid_size(1920,1080,768
 #[cfg(test)]
 mod fault_tests{
     use super::*;
+    #[test]fn one_query_per_buffer_per_attempt_and_never_cache_ready_across_attempts(){
+        use std::cell::Cell;
+        let n=Cell::new(0);let mut cache=HashMap::with_capacity(MAX_IMAGES);
+        let ready=||{n.set(n.get()+1);FenceState::Ready};
+        assert_eq!(attempt_state(&mut cache,1,ready),(FenceState::Ready,false));
+        for _ in 0..512{assert_eq!(attempt_state(&mut cache,1,ready),(FenceState::Ready,true));}
+        assert_eq!(n.get(),1);
+        assert_eq!(attempt_state(&mut cache,2,||FenceState::Pending),(FenceState::Pending,false));
+        assert_eq!(attempt_state(&mut cache,2,||panic!("duplicate query")),(FenceState::Pending,true));
+        cache.clear();
+        assert_eq!(attempt_state(&mut cache,1,||{n.set(n.get()+1);FenceState::Invalid}),(FenceState::Invalid,false));
+        assert_eq!(n.get(),2);
+        assert_eq!(attempt_state(&mut cache,1,ready),(FenceState::Invalid,true));
+    }
+    #[test]fn memory_type_requires_fd_and_image_intersection(){
+        assert_eq!(memory_index(0b1010,0b1100,4),Some(3));
+        assert_eq!(memory_index(0b1010,0b0101,32),None);
+        assert_eq!(memory_index(u32::MAX,1<<31,31),None);
+        assert_eq!(memory_index(u32::MAX,1<<31,255),Some(31));
+    }
     #[test]fn fences_distinguish_pending_ready_and_permanent_error(){
         assert_eq!(sync_state(0,0,false),FenceState::Pending);
         assert_eq!(sync_state(-1,0,true),FenceState::Pending);

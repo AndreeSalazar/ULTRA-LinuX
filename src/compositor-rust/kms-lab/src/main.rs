@@ -175,7 +175,7 @@ fn run() -> Res<()> {
                 | "--seat-vulkan-live"
                 | "--seat-vulkan-wayland" | "--seat-vulkan-session"
                 | "--seat-vm-present"
-                | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated"
+                | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated" | "--seat-vm-dma-fence"
         ))
         || (a.len() == 4 && a[1] == "--vm-frame"))
     {
@@ -193,13 +193,13 @@ fn run() -> Res<()> {
             | "--seat-vulkan-live"
             | "--seat-vulkan-wayland" | "--seat-vulkan-session"
             | "--seat-vm-present"
-            | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated"
+            | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated" | "--seat-vm-dma-fence"
     );
     let modifiers = matches!(a[1].as_str(), "--format-modifiers" | "--seat-modifiers");
     let inspect = a[1] == "--inspect" || modifiers;
     let vm = matches!(
         a[1].as_str(),
-        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated"
+        "--vm-present" | "--vm-frame" | "--vm-gbm" | "--seat-vm-present" | "--seat-vm-flip" | "--seat-vm-flip-event" | "--seat-vm-mailbox" | "--seat-vm-mailbox-integrated" | "--seat-vm-dma-fence"
     );
     if vm {
         let product = fs::read_to_string("/sys/class/dmi/id/product_name").unwrap_or_default();
@@ -506,6 +506,22 @@ fn run_card(
             matches!(a[1].as_str(),"--seat-vulkan-wayland"|"--seat-vulkan-session"),
             a[1]=="--seat-vulkan-session",
         );
+    }
+    if a[1]=="--seat-vm-dma-fence"{
+        // DMI, seat and isolated-console checks above apply. Never modeset.
+        let buf=card.create_dumb_buffer((64,64),DrmFourcc::Xrgb8888,32)?;
+        let result=(||->Res<()>{
+            let fd=card.buffer_to_prime_fd(buf.handle(),(libc::O_CLOEXEC|libc::O_RDWR) as u32)?;
+            let same=card.prime_fd_to_buffer(fd.as_fd())?;
+            if same!=buf.handle(){card.close_buffer(same)?;return Err("PRIME identity changed".into());}
+            // PRIME duplicate returns the same handle in this DRM namespace;
+            // do not close it independently, destroy the dumb buffer once.
+            dma_client::probe_kernel_dma_fence(fd,buf.pitch())
+        })();
+        let clean=card.destroy_dumb_buffer(buf);
+        result?;clean?;
+        println!("GRAFITO_REAL_DMA_PRIME_CLEANUP_PASS same_gem=true no_modeset=true");
+        return Ok(());
     }
     if matches!(a[1].as_str(),"--seat-vm-flip"|"--seat-vm-flip-event"|"--seat-vm-mailbox" | "--seat-vm-mailbox-integrated") {
         direct_present::install_signals()?;

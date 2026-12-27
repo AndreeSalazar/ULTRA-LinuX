@@ -3,13 +3,9 @@
 use super::*;
 use smithay::{
     backend::renderer::utils::{with_renderer_surface_state,Buffer as RendererBuffer},
-    desktop::PopupManager,
-    reexports::wayland_server::protocol::wl_callback::WlCallback,
-    wayland::compositor::{with_surface_tree_downward,SurfaceAttributes,TraversalAction},
     reexports::wayland_server::protocol::wl_shm, wayland::shm::with_buffer_contents,
 };
 use std::{os::unix::fs::MetadataExt, path::Path};
-use ultra_compositor_core::{frame_transaction::FrameId,frame_mailbox::Ticket};
 pub use smithay::backend::allocator::{Buffer as AllocatorBuffer,Format as DmaFormat,Fourcc as DmaFourcc,Modifier as DmaModifier,dmabuf::{Dmabuf,WeakDmabuf,DmabufFlags as DmaFlags}};
 #[derive(Clone,Debug,Eq,PartialEq)]
 pub struct Decoration {
@@ -35,86 +31,10 @@ pub enum CursorFrame {
     Image{width:u32,height:u32,hotspot:(i32,i32),scale:u32,argb:Vec<u32>},
 }
 impl Default for CursorFrame{fn default()->Self{Self::Named(CursorIcon::Default)}}
-/// One accepted transaction, with a bounded snapshot of callback objects.
-/// Dmabuf keeps the cache key alive; RendererBuffer keeps the protocol release
-/// pending. Neither an fd clone nor a callback is a substitute for that lease.
-const MAX_FRAME_CALLBACKS:usize=4096;
-#[derive(Clone,Copy,Debug,Eq,PartialEq)]
-enum FrameKey{Double(FrameId),Mailbox(Ticket)}
-#[derive(Clone,Copy,Debug,Eq,PartialEq)]
-enum BatchPhase{Rendering,Ready,Pending}
-struct FrameBatch{
-    id:FrameKey,
-    phase:BatchPhase,
-    limit:usize,
-    buffers:Vec<RendererBuffer>,
-    dma_keys:Vec<Dmabuf>,
-    callbacks:Vec<(WlSurface,Vec<WlCallback>)>,
-    callback_count:usize,
-    deferred:bool,
-}
-impl FrameBatch{
-    fn new(id:FrameKey,limit:usize)->Self{Self{id,phase:BatchPhase::Rendering,limit,buffers:Vec::new(),dma_keys:Vec::new(),callbacks:Vec::new(),callback_count:0,deferred:false}}
-    fn capture_tree(&mut self,root:&WlSurface){
-        with_surface_tree_downward(root,(),|_,_,&()|TraversalAction::DoChildren(()),
-            |surface,states,&()|{
-                let mut guard=states.cached_state.get::<SurfaceAttributes>();
-                let callbacks=&mut guard.current().frame_callbacks;
-                if callbacks.is_empty(){return;}
-                let remaining=self.limit.saturating_sub(self.callback_count);
-                if remaining==0{self.deferred=true;return;}
-                // Move the existing vector whenever it fits; don't allocate
-                // callback objects or copy their wire IDs. A second traversal
-                // of the same surface finds its list empty.
-                let chosen=if callbacks.len()<=remaining{std::mem::take(callbacks)}
-                    else{self.deferred=true;callbacks.drain(..remaining).collect()};
-                self.callback_count+=chosen.len();
-                self.callbacks.push((surface.clone(),chosen));
-            },|_,_,&()|true);
-    }
-    // A dropped frame is not a presentation. Return pacing requests to
-    // still-live surfaces, in front of callbacks not yet snapshotted.
-    fn requeue(&mut self,display:&DisplayHandle,mut younger:Option<&mut FrameBatch>)->u64{
-        let mut count=0;
-        for (surface,mut callbacks) in self.callbacks.drain(..){
-            if surface.is_alive(){
-                callbacks.retain(|cb|cb.is_alive());
-                count+=callbacks.len() as u64;
-                // If a younger cohort already captured this same surface,
-                // preserve callback order without pretending the old frame
-                // was presented. The shared snapshot budget remains unchanged.
-                if let Some(next)=younger.as_deref_mut(){
-                    if let Some((_,later))=next.callbacks.iter_mut().find(|(s,_)|*s==surface){
-                        next.callback_count+=callbacks.len();
-                        callbacks.append(later);*later=callbacks;
-                        continue;
-                    }
-                }
-                with_states(&surface,|states|{
-                    let mut guard=states.cached_state.get::<SurfaceAttributes>();
-                    callbacks.append(&mut guard.current().frame_callbacks);
-                    guard.current().frame_callbacks=callbacks;
-                });
-            }else{
-                for cb in callbacks{if cb.is_alive(){let _=display.backend_handle().destroy_object::<State>(&cb.id());}}
-            }
-        }
-        count
-    }
-    fn done(&mut self,time:u32,display:&DisplayHandle)->u64{
-        let mut count=0u64;
-        for (surface,callbacks) in self.callbacks.drain(..){
-            if !surface.is_alive(){
-                for cb in callbacks{if cb.is_alive(){let _=display.backend_handle().destroy_object::<State>(&cb.id());}}
-                continue;
-            }
-            for cb in callbacks{if cb.is_alive(){cb.done(time);count+=1;}}
-        }
-        count
-    }
-}
-#[derive(Clone,Copy,Debug,Default)]
-pub struct FrameLeaseStats{pub admitted:u64,pub retired:u64,pub callbacks:u64,pub dma_leases:u64,pub dispatched_pending:u64,pub discarded:u64,pub requeued:u64}
+#[path="native/cohorts.rs"]
+mod cohorts;
+use cohorts::FrameCohorts;
+pub use cohorts::FrameLeaseStats;
 pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
 pub struct NativeSession {
@@ -150,10 +70,7 @@ pub struct NativeSession {
     dirty: bool,
     dma_windows:Vec<DmaWindow>,
     decorations:Vec<Decoration>,
-    pending_frame:Option<FrameBatch>,
-    mailbox_frames:[Option<FrameBatch>;2],
-    mailbox_last:Option<Ticket>,
-    lease_stats:FrameLeaseStats,
+    cohorts:FrameCohorts,
 }
 fn copy_shm_surface(atlas:&mut [u8],width:usize,height:usize,root:&WlSurface,clip:Rect,offset:(i32,i32))->usize {
     with_renderer_surface_state(root, |state| {
@@ -318,7 +235,7 @@ impl NativeSession {
             windows: 0,
             surfaces: 0,
             dirty: true,
-            dma_windows:Vec::new(),decorations:Vec::new(),pending_frame:None,mailbox_frames:[None,None],mailbox_last:None,lease_stats:FrameLeaseStats::default(),
+            dma_windows:Vec::new(),decorations:Vec::new(),cohorts:FrameCohorts::default(),
         })
     }
     /// Explicit demand only. Try hardware only in physical mode with the
@@ -717,20 +634,11 @@ impl NativeSession {
         self.dispatch_clients()?;
         self.display.flush_clients()?;
         if self.state.policy.take_frame().is_some(){self.dirty=true;}
-        self.lease_stats.dispatched_pending=self.lease_stats.dispatched_pending.saturating_add(1);
+        self.cohorts.note_dispatch();
         Ok(true)
     }
-    fn any_frame(&self)->bool{self.pending_frame.is_some()||self.mailbox_frames.iter().any(Option::is_some)}
     pub fn pump(&mut self) -> Result<bool> {
         if self.any_frame(){return Err("scene reconstruction while frame pending".into());}
-        self.pump_scene()
-    }
-    /// Experimental mailbox: only after all active producer fences have
-    /// completed. The display may still own the earlier composed output.
-    pub fn pump_mailbox(&mut self)->Result<bool>{
-        if self.pending_frame.is_some()||self.mailbox_frames.iter().flatten().any(|b|b.phase==BatchPhase::Rendering){
-            return Err("mailbox reconstruction while producer unresolved".into());
-        }
         self.pump_scene()
     }
     fn pump_scene(&mut self)->Result<bool>{
@@ -832,340 +740,12 @@ impl NativeSession {
         self.shm_cache=shm;
         Ok(true)
     }
-    fn snapshot_callbacks(&self,batch:&mut FrameBatch){
-        // Keep the same mapped-window/layer/subsurface pacing eligibility as
-        // the former send_frame traversal. These are frame callbacks, NOT
-        // wp_presentation feedback and not proof every subtree was drawn.
-        for w in self.state.space.elements(){
-            if let Some(root)=window_surface(w){
-                batch.capture_tree(&root);
-                for (popup,_) in PopupManager::popups_for_surface(&root){batch.capture_tree(popup.wl_surface());}
-            }
-        }
-        for l in layer_map_for_output(&self.output).layers(){
-            let root=l.wl_surface();batch.capture_tree(root);
-            for (popup,_) in PopupManager::popups_for_surface(root){batch.capture_tree(popup.wl_surface());}
-        }
-        if let CursorImageStatus::Surface(cursor)=&self.state.cursor_image{batch.capture_tree(cursor);}
-    }
-    /// Called after DMA acquire readiness and before submitting Vulkan.
-    /// Keep only sampled DMA clients; SHM already lives in a private atlas.
-    pub fn admit_frame(&mut self,id:FrameId)->Result<()>{
-        if self.any_frame(){return Err("Wayland frame already admitted".into());}
-        let mut batch=FrameBatch::new(FrameKey::Double(id),MAX_FRAME_CALLBACKS);
-        for w in &self.dma_windows{
-            if !w.visible.is_empty(){batch.buffers.push(w.lease.clone());batch.dma_keys.push(w.buffer.clone());}
-        }
-        self.snapshot_callbacks(&mut batch);
-        self.lease_stats.admitted=self.lease_stats.admitted.saturating_add(1);
-        self.lease_stats.dma_leases=self.lease_stats.dma_leases.saturating_add(batch.buffers.len() as u64);
-        self.pending_frame=Some(batch);Ok(())
-    }
-    /// Sole production callback publication: parent output coordinator has
-    /// already verified the exact framebuffer and marked its transaction visible.
-    pub fn complete_frame(&mut self,id:FrameId)->Result<()>{
-        if self.pending_frame.as_ref().is_none_or(|b|b.id!=FrameKey::Double(id)){return Err("Wayland frame completion identity mismatch".into());}
-        let mut batch=self.pending_frame.take().unwrap();
-        let count=batch.done(self.started.elapsed().as_millis() as u32,&self.display.handle());
-        self.dirty|=batch.deferred;
-        self.lease_stats.callbacks=self.lease_stats.callbacks.saturating_add(count);
-        self.lease_stats.retired=self.lease_stats.retired.saturating_add(1);
-        drop(batch); // protocol leases and cache keys retire BEFORE flush
-        self.state.space.refresh();
-        self.display.flush_clients()?;
-        self.presented=self.presented.saturating_add(1);
-        Ok(())
-    }
-    fn mailbox_index(&self,id:Ticket)->Result<usize>{
-        self.mailbox_frames.iter().position(|b|b.as_ref().is_some_and(|b|b.id==FrameKey::Mailbox(id)))
-            .ok_or_else(||"mailbox frame identity mismatch".into())
-    }
-    /// Only two in-flight cohorts, at most one producer and one accepted
-    /// KMS commit; total callback snapshot budget shared across both.
-    /// Caller owns the corresponding core Mailbox and verifies its tickets.
-    pub fn admit_mailbox_frame(&mut self,id:Ticket)->Result<()>{
-        if self.pending_frame.is_some()||self.mailbox_frames.iter().flatten().any(|b|b.phase==BatchPhase::Rendering){
-            return Err("mailbox producer busy".into());
-        }
-        if self.mailbox_last.is_some_and(|old|id.epoch()!=old.epoch()||id.serial()<=old.serial()){
-            return Err("mailbox stale ticket or epoch".into());
-        }
-        if self.mailbox_frames.iter().flatten().any(|b|matches!(b.id,FrameKey::Mailbox(t) if t.slot()==id.slot())){
-            return Err("mailbox slot owned".into());
-        }
-        let index=self.mailbox_frames.iter().position(Option::is_none).ok_or("mailbox cohorts full")?;
-        let used=self.mailbox_frames.iter().flatten().map(|b|b.callback_count).sum::<usize>();
-        let mut batch=FrameBatch::new(FrameKey::Mailbox(id),MAX_FRAME_CALLBACKS.saturating_sub(used));
-        for w in &self.dma_windows{
-            if !w.visible.is_empty(){batch.buffers.push(w.lease.clone());batch.dma_keys.push(w.buffer.clone());}
-        }
-        self.snapshot_callbacks(&mut batch);
-        self.lease_stats.admitted=self.lease_stats.admitted.saturating_add(1);
-        self.lease_stats.dma_leases=self.lease_stats.dma_leases.saturating_add(batch.buffers.len() as u64);
-        self.mailbox_frames[index]=Some(batch);
-        self.mailbox_last=Some(id);
-        Ok(())
-    }
-    /// Fence proof supplied by Vulkan owner for the exact ticket.
-    pub fn mailbox_gpu_ready(&mut self,id:Ticket)->Result<()>{
-        let i=self.mailbox_index(id)?;
-        let b=self.mailbox_frames[i].as_mut().unwrap();
-        if b.phase!=BatchPhase::Rendering{return Err("mailbox GPU phase mismatch".into())}
-        b.phase=BatchPhase::Ready;Ok(())
-    }
-    /// Side-effect-free preflight before any kernel ioctl. The core Mailbox
-    /// additionally selects the newest ready ticket. No phase changes here.
-    pub fn mailbox_preflight_submit(&self,id:Ticket)->Result<()>{
-        let i=self.mailbox_index(id)?;
-        if self.mailbox_frames.iter().flatten().any(|b|b.phase==BatchPhase::Pending){return Err("mailbox KMS busy".into())}
-        if self.mailbox_frames[i].as_ref().unwrap().phase!=BatchPhase::Ready{return Err("mailbox submit phase mismatch".into())}
-        if self.mailbox_frames.iter().flatten().any(|b|b.phase==BatchPhase::Ready&&matches!(b.id,FrameKey::Mailbox(t) if t.serial()>id.serial())){
-            return Err("mailbox older ready ticket".into());
-        }
-        Ok(())
-    }
-    /// Called only after accepted kernel commit; not after attempted ioctl.
-    pub fn mailbox_submitted(&mut self,id:Ticket)->Result<()>{
-        self.mailbox_preflight_submit(id)?;
-        let i=self.mailbox_index(id)?;
-        self.mailbox_frames[i].as_mut().unwrap().phase=BatchPhase::Pending;Ok(())
-    }
-    /// The kernel owner already proved exact event + framebuffer identity.
-    pub fn complete_mailbox_frame(&mut self,id:Ticket)->Result<()>{
-        let i=self.mailbox_index(id)?;
-        if self.mailbox_frames[i].as_ref().unwrap().phase!=BatchPhase::Pending{return Err("mailbox completion phase mismatch".into())}
-        let mut b=self.mailbox_frames[i].take().unwrap();
-        let count=b.done(self.started.elapsed().as_millis() as u32,&self.display.handle());
-        self.dirty|=b.deferred;
-        self.lease_stats.callbacks=self.lease_stats.callbacks.saturating_add(count);
-        self.lease_stats.retired=self.lease_stats.retired.saturating_add(1);
-        drop(b);
-        self.state.space.refresh();
-        self.display.flush_clients()?;
-        self.presented=self.presented.saturating_add(1);Ok(())
-    }
-    /// Only a producer-complete, never accepted KMS frame can be discarded.
-    /// Keep pacing callback requests alive for a later eligible frame.
-    pub fn discard_mailbox_frame(&mut self,id:Ticket)->Result<()>{
-        let i=self.mailbox_index(id)?;
-        if self.mailbox_frames[i].as_ref().unwrap().phase!=BatchPhase::Ready{return Err("mailbox discard phase mismatch".into())}
-        let mut b=self.mailbox_frames[i].take().unwrap();
-        let younger=self.mailbox_frames.iter_mut().flatten().find(|next|
-            matches!(next.id,FrameKey::Mailbox(t) if t.epoch()==id.epoch()&&t.serial()>id.serial()));
-        let n=b.requeue(&self.display.handle(),younger);
-        self.lease_stats.discarded=self.lease_stats.discarded.saturating_add(1);
-        self.lease_stats.requeued=self.lease_stats.requeued.saturating_add(n);
-        self.dirty=true;
-        drop(b);self.display.flush_clients()?;Ok(())
-    }
-    pub fn frame_lease_stats(&self)->FrameLeaseStats{self.lease_stats}
-    // Explicit isolated test entry point; production must use the identity
-    // bound admit/complete path. Never drain future callbacks for a pending frame.
-    pub fn presented(&mut self) -> Result<()> {
-        if self.any_frame(){return Err("legacy callback refused while transaction pending".into());}
-        let mut output=ultra_compositor_core::frame_transaction::Output::new();
-        let id=output.begin(1).map_err(|_|"test frame begin")?;
-        self.admit_frame(id)?;
-        self.complete_frame(id)
-    }
+
 }
 
 #[cfg(feature = "xwayland")]
 impl Drop for NativeSession { fn drop(&mut self){self.stop_xwayland();} }
 
 #[cfg(test)]
-mod frame_lease_tests{
-    use super::*;
-    use std::{os::unix::fs::DirBuilderExt,process::{Child,Command,Stdio}};
-    use ultra_compositor_core::frame_transaction::Output as TransactionOutput;
-    struct Fixture{path:std::path::PathBuf,child:Option<Child>}
-    impl Drop for Fixture{
-        fn drop(&mut self){
-            if let Some(c)=self.child.as_mut(){let _=c.kill();let _=c.wait();}
-            let _=std::fs::remove_dir_all(&self.path);
-        }
-    }
-    fn until(server:&mut NativeSession,fixture:&mut Fixture,marker:&str,pending:bool)->Result<()>{
-        let deadline=Instant::now()+Duration::from_secs(8);
-        while !fixture.path.join(marker).exists(){
-            if pending{server.dispatch_pending_frame()?;}else{server.pump()?;}
-            if fixture.child.as_mut().unwrap().try_wait()?.is_some(){
-                return Err(format!("client exited: {}",std::fs::read_to_string(fixture.path.join("client.log")).unwrap_or_default()).into());
-            }
-            if Instant::now()>=deadline{return Err(format!("timeout waiting for {marker}").into());}
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        Ok(())
-    }
-    #[test]
-    #[ignore="requires isolated real Python Wayland wire client"]
-    fn real_buffer_lease_and_callback_generation()->Result<()>{
-        let path=std::env::temp_dir().join(format!("grafito-frame-lease-{}-{}",std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));
-        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
-        let mut fixture=Fixture{path:path.clone(),child:None};
-        let mut server=NativeSession::new(&path)?;
-        server.switch(0);
-        let log=std::fs::File::create(path.join("client.log"))?;
-        let client_dir=std::env::var_os("GRAFITO_TEST_CLIENT_DIR").map(std::path::PathBuf::from).unwrap_or_else(||Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf());
-        fixture.child=Some(Command::new("/usr/bin/python3").arg(client_dir.join("probe.py"))
-            .args(["cc2200","lease-done","lease"]).current_dir(&path)
-            .env("XDG_RUNTIME_DIR",&path).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
-            .stdout(Stdio::from(log.try_clone()?)).stderr(Stdio::from(log)).spawn()?);
-        until(&mut server,&mut fixture,"lease-first",false)?;
-        let deadline=Instant::now()+Duration::from_secs(4);
-        while server.surfaces!=1{server.pump()?;assert!(Instant::now()<deadline,"first surface: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
-        let root=server.state.space.elements().find_map(window_surface).ok_or("mapped root")?;
-        let old=with_renderer_surface_state(&root,|s|s.buffer().cloned()).flatten().ok_or("no first real buffer")?;
-        let mut tx=TransactionOutput::new();
-        let first=tx.begin(1).map_err(|_|"begin")?;
-        server.admit_frame(first)?;
-        // SHM is normally copied, so only DMA requires this lease in production.
-        // Pin this real protocol Buffer through the SAME batch ownership
-        // storage to exercise release semantics without physical DMA hardware.
-        server.pending_frame.as_mut().unwrap().buffers.push(old);
-        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
-        assert!(server.admit_frame(first).is_err());
-        assert!(server.presented().is_err());
-        assert!(server.pump().is_err());
-        let mut wrong=TransactionOutput::new();
-        // Different serial, same output model: must not retire first.
-        wrong.next_epoch().map_err(|_|"epoch")?;
-        assert!(server.complete_frame(wrong.begin(1).map_err(|_|"wrong")?).is_err());
-        let generation=server.generation;
-        std::fs::write(path.join("lease-replace"),b"")?;
-        until(&mut server,&mut fixture,"lease-committed",true)?;
-        assert_eq!(server.generation,generation,"protocol dispatcher must not rebuild scene");
-        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
-        let later=with_states(&root,|s|s.cached_state.get::<SurfaceAttributes>().current().frame_callbacks.len());
-        assert_eq!(later,1,"second commit callback stays outside first snapshot");
-        tx.gpu_ready(first).map_err(|_|"ready")?;tx.queue(first).map_err(|_|"queue")?;
-        tx.presented(first,1).map_err(|_|"flip")?;
-        server.complete_frame(first)?;
-        assert!(server.complete_frame(first).is_err());
-        // Read first callback and wl_buffer.release on the wire BEFORE allowing
-        // the second transaction. No server-side simulated callback result.
-        let deadline=Instant::now()+Duration::from_secs(8);
-        while !path.join("lease-first-done").exists(){
-            assert!(Instant::now()<deadline,"first callback/release: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        assert!(!path.join("lease-done").exists());
-        server.pump()?;
-        let second=tx.begin(0).map_err(|_|"second begin")?;server.admit_frame(second)?;
-        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
-        tx.gpu_ready(second).map_err(|_|"ready")?;tx.queue(second).map_err(|_|"queue")?;
-        tx.presented(second,0).map_err(|_|"flip")?;server.complete_frame(second)?;
-        let deadline=Instant::now()+Duration::from_secs(8);
-        while !path.join("lease-second-done").exists(){assert!(Instant::now()<deadline,"second callback: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
-        std::fs::write(path.join("lease-third"),b"")?;
-        until(&mut server,&mut fixture,"lease-third-committed",false)?;
-        server.pump()?;
-        let third=tx.begin(1).map_err(|_|"third begin")?;server.admit_frame(third)?;
-        assert_eq!(server.pending_frame.as_ref().unwrap().callback_count,1);
-        std::fs::write(path.join("lease-destroy"),b"")?;
-        until(&mut server,&mut fixture,"lease-destroyed",true)?;
-        assert!(!root.is_alive(),"actual surface destruction not dispatched");
-        tx.gpu_ready(third).map_err(|_|"ready")?;tx.queue(third).map_err(|_|"queue")?;
-        tx.presented(third,1).map_err(|_|"flip")?;server.complete_frame(third)?;
-        let deadline=Instant::now()+Duration::from_secs(8);
-        while !path.join("lease-done").exists(){assert!(Instant::now()<deadline,"destroyed callback cleanup: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
-        let stats=server.frame_lease_stats();
-        assert_eq!((stats.admitted,stats.retired,stats.callbacks),(3,3,2));
-        assert!(stats.dispatched_pending>0);
-        println!("GRAFITO_REAL_FRAME_LEASE_PASS old_buffer_held_until_confirmation=true callbacks_generation_exact=true stale_rejected=true destroyed_callback_cancelled=true pending_dispatches={} actual_wire=true scope=shm_lease_fixture",stats.dispatched_pending);
-        Ok(())
-    }
-    #[test]
-    #[ignore="requires isolated real Python Wayland wire client"]
-    fn real_mailbox_cohorts_discard_and_retry()->Result<()>{mailbox_fixture(false)}
-    #[test]
-    #[ignore="requires isolated real Python Wayland wire client"]
-    fn real_mailbox_supersede_keeps_callback_order()->Result<()>{mailbox_fixture(true)}
-    fn mailbox_fixture(supersede:bool)->Result<()>{
-        use ultra_compositor_core::frame_mailbox::Mailbox;
-        let path=std::env::temp_dir().join(format!("grafito-mailbox-lease-{}-{}",std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()));
-        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
-        let mut fixture=Fixture{path:path.clone(),child:None};
-        let mut server=NativeSession::new(&path)?;
-        server.switch(0);
-        let log=std::fs::File::create(path.join("client.log"))?;
-        let client_dir=std::env::var_os("GRAFITO_TEST_CLIENT_DIR").map(std::path::PathBuf::from).unwrap_or_else(||Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf());
-        fixture.child=Some(Command::new("/usr/bin/python3").arg(client_dir.join("probe.py"))
-            .args(["cc2200","lease-done",if supersede{"supersede"}else{"mailbox"}]).current_dir(&path)
-            .env("XDG_RUNTIME_DIR",&path).env("WAYLAND_DISPLAY","grafito-live").env_remove("DISPLAY")
-            .stdout(Stdio::from(log.try_clone()?)).stderr(Stdio::from(log)).spawn()?);
-        until(&mut server,&mut fixture,"lease-first",false)?;
-        let deadline=Instant::now()+Duration::from_secs(4);
-        while server.surfaces!=1{server.pump()?;assert!(Instant::now()<deadline);std::thread::sleep(Duration::from_millis(2));}
-        let root=server.state.space.elements().find_map(window_surface).ok_or("mapped root")?;
-        let old=with_renderer_surface_state(&root,|s|s.buffer().cloned()).flatten().ok_or("no first buffer")?;
-        let mut m=Mailbox::new(7).unwrap();
-        let a=m.begin().unwrap();server.admit_mailbox_frame(a)?;
-        let i=server.mailbox_index(a)?;server.mailbox_frames[i].as_mut().unwrap().buffers.push(old);
-        assert_eq!(server.mailbox_frames[i].as_ref().unwrap().callback_count,1);
-        assert!(server.discard_mailbox_frame(a).is_err());
-        assert!(server.mailbox_preflight_submit(a).is_err());
-        assert!(server.complete_mailbox_frame(a).is_err());
-        assert!(server.pump_mailbox().is_err());
-        m.producer_ready(a).unwrap();server.mailbox_gpu_ready(a)?;
-        if !supersede{m.submit(a).unwrap();server.mailbox_submitted(a)?;}
-        std::fs::write(path.join("lease-replace"),b"")?;
-        until(&mut server,&mut fixture,"lease-committed",true)?;
-        assert_eq!(server.mailbox_frames[i].as_ref().unwrap().callback_count,1);
-        assert!(server.pump().is_err());
-        server.pump_mailbox()?;
-        let b=m.begin().unwrap();server.admit_mailbox_frame(b)?;
-        let j=server.mailbox_index(b)?;
-        assert_eq!(server.mailbox_frames[j].as_ref().unwrap().callback_count,1);
-        assert!(server.admit_mailbox_frame(b).is_err());
-        assert!(server.pump_mailbox().is_err());
-        assert!(server.discard_mailbox_frame(b).is_err());
-        m.producer_ready(b).unwrap();server.mailbox_gpu_ready(b)?;
-        if supersede{
-            assert!(server.mailbox_preflight_submit(a).is_err());
-            server.mailbox_preflight_submit(b)?;
-            assert_eq!(m.discard_obsolete(),Some(a));server.discard_mailbox_frame(a)?;
-            assert_eq!(server.mailbox_frames[j].as_ref().unwrap().callback_count,2);
-            assert_eq!(server.frame_lease_stats().callbacks,0);
-            assert!(server.complete_mailbox_frame(a).is_err());
-            m.submit(b).unwrap();server.mailbox_submitted(b)?;
-            m.presented(b,b.slot()).unwrap();server.complete_mailbox_frame(b)?;
-            let deadline=Instant::now()+Duration::from_secs(8);
-            while !path.join("lease-done").exists(){assert!(Instant::now()<deadline,"supersede: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
-            let st=server.frame_lease_stats();
-            assert_eq!((st.admitted,st.retired,st.discarded,st.requeued,st.callbacks),(2,1,1,1,2));
-            assert!(!server.any_frame());
-            println!("GRAFITO_REAL_MAILBOX_SUPERSEDE_PASS admitted=2 presented=1 discarded=1 transferred=1 ordered_callbacks=2 actual_wire=true scope=shm_fixture");
-            return Ok(());
-        }
-        assert!(server.mailbox_submitted(b).is_err());
-        assert!(server.discard_mailbox_frame(a).is_err());
-        m.cancel_ready(b).unwrap();server.discard_mailbox_frame(b)?;
-        assert!(server.complete_mailbox_frame(b).is_err());
-        assert!(server.admit_mailbox_frame(b).is_err());
-        let n=with_states(&root,|s|s.cached_state.get::<SurfaceAttributes>().current().frame_callbacks.len());
-        assert_eq!(n,1);
-        assert_eq!(server.frame_lease_stats().callbacks,0);
-        m.presented(a,a.slot()).unwrap();server.complete_mailbox_frame(a)?;
-        let deadline=Instant::now()+Duration::from_secs(8);
-        while !path.join("lease-first-done").exists(){assert!(Instant::now()<deadline,"first: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
-        std::fs::write(path.join("lease-third"),b"")?;
-        until(&mut server,&mut fixture,"lease-third-committed",false)?;
-        server.pump_mailbox()?;
-        let c=m.begin().unwrap();server.admit_mailbox_frame(c)?;
-        assert_eq!(server.mailbox_frames[server.mailbox_index(c)?].as_ref().unwrap().callback_count,2);
-        m.producer_ready(c).unwrap();server.mailbox_gpu_ready(c)?;
-        m.submit(c).unwrap();server.mailbox_submitted(c)?;
-        m.presented(c,c.slot()).unwrap();server.complete_mailbox_frame(c)?;
-        let deadline=Instant::now()+Duration::from_secs(8);
-        while !path.join("lease-done").exists(){assert!(Instant::now()<deadline,"retry: {}",std::fs::read_to_string(path.join("client.log")).unwrap_or_default());std::thread::sleep(Duration::from_millis(2));}
-        let st=server.frame_lease_stats();
-        assert_eq!((st.admitted,st.retired,st.discarded,st.requeued,st.callbacks),(3,2,1,1,3));
-        assert!(!server.any_frame());
-        println!("GRAFITO_REAL_MAILBOX_COHORTS_PASS admitted=3 presented=2 discarded=1 requeued=1 callbacks=3 lease_held=true stale_rejected=true unresolved_rejected=true actual_wire=true scope=shm_fixture_not_live_kms");
-        Ok(())
-    }
-
-}
+#[path="native/frame_lease_tests.rs"]
+mod frame_lease_tests;

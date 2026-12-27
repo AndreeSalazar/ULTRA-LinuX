@@ -650,7 +650,7 @@ pub fn test(
         println!("GRAFITO_MESH_STATS rebuilds={} cursor_updates={} upload_bytes={}",a.0+b.0,a.1+b.1,a.2+b.2);
         let hidden_rounds=first.gpu.ui.as_ref().map_or(0,|x|x.hidden_mesh_rounds())+second.gpu.ui.as_ref().map_or(0,|x|x.hidden_mesh_rounds());
         println!("GRAFITO_HIDDEN_MESH_STATS rounds={hidden_rounds} candidate_without_transaction={candidate_without_transaction} bypass_active=false");
-        if let Some(d)=importer.as_ref(){let d=d.borrow();let c=d.cache_stats();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0 live={} referenced_bytes={} peak_live={} peak_referenced_bytes={} pruned={} pruned_bytes={} fence_exports={} fence_reuses={} quarantines={}",d.imports,d.draws,c.live,c.referenced_bytes,c.peak_live,c.peak_referenced_bytes,c.pruned,c.pruned_bytes,d.fence_exports,d.fence_reuses,d.quarantines);}
+        if let Some(d)=importer.as_ref(){let d=d.borrow();let c=d.cache_stats();println!("GRAFITO_CLIENT_DMA_STATS imports={} draws={} readback=0 live={} referenced_bytes={} peak_live={} peak_referenced_bytes={} pruned={} pruned_bytes={} fence_exports={} fence_reuses={} fence_queries={} same_attempt_reuses={} quarantines={}",d.imports,d.draws,c.live,c.referenced_bytes,c.peak_live,c.peak_referenced_bytes,c.pruned,c.pruned_bytes,d.fence_exports,d.fence_reuses,d.fence_queries,d.attempt_reuses,d.quarantines);}
         drop(apps);drop(server);drop(importer);drop(overlay);
         second.cleanup()?;
     } else if present {

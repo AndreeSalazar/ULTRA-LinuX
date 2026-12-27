@@ -150,7 +150,15 @@
       "files": [
         [
           "wayland-lab/src/native.rs",
-          "Sesión Wayland, composición lógica, estado de superficies; mixto, separar por contrato"
+          "Sesión Wayland, composición lógica, estado de superficies; delega cohortes"
+        ],
+        [
+          "wayland-lab/src/native/cohorts.rs",
+          "Propiedad de leases, tickets y callbacks de presentación; cohortes acotadas"
+        ],
+        [
+          "wayland-lab/src/native/frame_lease_tests.rs",
+          "Fixtures wire Wayland: leases, reprogramación y orden de callbacks"
         ],
         [
           "wayland-lab/src/x11.rs",
