@@ -26,6 +26,16 @@ for controller in cpu memory pids; do
     grep -qw "$controller" "$root/cgroup.controllers" || exit 1
 done
 printf '+cpu +memory +pids\n' > "$root/cgroup.subtree_control"
+# IO is observational here: enable accounting when offered, never set
+# io.max, io.weight, latency or a permanent scheduler policy.
+io_observe=no
+if grep -qw io "$root/cgroup.controllers"; then
+    if (printf '+io\n' > "$root/cgroup.subtree_control") && grep -qw io "$root/cgroup.subtree_control"; then
+        io_observe=yes
+    else
+        printf 'AMARILLO [IO]: controlador no activado; resto de limites intacto\n'
+    fi
+fi
 base=$root/ultra-usuario
 mkdir -p "$base"
 total=$(awk '/^MemTotal:/ {printf "%.0f\n", $2*1024}' /proc/meminfo)
@@ -52,6 +62,20 @@ for key in panic_on_oom oom_kill_allocating_task; do
 done
 printf '8192\n' > "$base/pids.max"
 printf '+cpu +memory +pids\n' > "$base/cgroup.subtree_control"
+if [[ $io_observe == yes ]]; then
+    if [[ -r $base/io.stat ]]; then
+        printf 'VERDE [IO]: contabilidad de sesion activa; sin limites de E/S\n'
+    else
+        printf 'AMARILLO [IO]: io.stat no expuesto; sin inferir cero\n'
+    fi
+    # Per-child accounting is optional. Never fail the normal desktop if
+    # a live subtree rejects adding a controller.
+    if grep -qw io "$base/cgroup.controllers"; then
+        if ! (printf '+io\n' > "$base/cgroup.subtree_control"); then
+            printf 'AMARILLO [IO]: contabilidad por hijo no habilitada\n'
+        fi
+    fi
+fi
 # Delegate migration and children only. Ancestor ceilings remain root-owned.
 chown 1000:1000 "$base" "$base/cgroup.procs" "$base/cgroup.subtree_control" "$base/cgroup.threads"
 mkdir -p "$base/escritorio"

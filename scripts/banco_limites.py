@@ -25,6 +25,16 @@ assert (base/'memory.oom.group').read_text().strip()=='0'
 assert Path('/proc/sys/vm/panic_on_oom').read_text().strip()=='0'
 assert Path('/proc/sys/vm/oom_kill_allocating_task').read_text().strip()=='0'
 print('LIMITES-ANCESTRO-OK',flush=True)
+if 'io' in (base.parent/'cgroup.controllers').read_text().split():
+ assert 'io' in (base.parent/'cgroup.subtree_control').read_text().split()
+ assert (base/'io.stat').is_file()
+ if (base/'io.max').exists():
+  for line in (base/'io.max').read_text().splitlines():
+   assert all(value.endswith('=max') for value in line.split()[1:])
+ if 'io' in (base/'cgroup.subtree_control').read_text().split():
+  assert (base/'escritorio/io.stat').is_file()
+ print('LIMITES-IO-OBSERVACION-OK',flush=True)
+else:print('LIMITES-IO-NA',flush=True)
 worker=subprocess.Popen(['/usr/bin/python','-c','while True: pass'])
 try:
  time.sleep(.2);row=next(p for p in app.processes() if p['pid']==worker.pid)

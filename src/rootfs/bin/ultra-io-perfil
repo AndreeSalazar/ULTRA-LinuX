@@ -7,6 +7,7 @@ import os
 import re
 import runpy
 import signal
+import stat
 import sys
 import time
 from pathlib import Path
@@ -369,7 +370,137 @@ def memtotal(proc=PROC):
     raise ValueError('MemTotal no disponible')
 
 
+CACHE_BUDGET=1024*1024**2
+CACHE_BATCH=8*1024**2
+CACHE_MIN_HEADROOM=1024*1024**2
+CACHE_MIN_AVAILABLE=2*1024**3
+
+
+def cache_path_parts(relative):
+    if not isinstance(relative,str) or len(relative.encode('utf8'))>4096:
+        raise ValueError('ruta demasiado larga')
+    parts=relative.split('/')
+    if not parts or len(parts)>32 or any(x in ('','.','..') or '\x00' in x for x in parts):
+        raise ValueError('ruta relativa directa bajo /juegos requerida')
+    return parts
+
+
+def open_cache_file(root, relative, expected_dev=None):
+    """Directory FDs prevent symlink traversal; no recursive walk or raw reads."""
+    parts=cache_path_parts(relative)
+    flags=os.O_RDONLY|os.O_DIRECTORY|os.O_CLOEXEC|os.O_NOFOLLOW
+    directory=os.open(root,flags)
+    try:
+        dev=os.fstat(directory).st_dev
+        if expected_dev is not None and dev!=expected_dev:
+            raise ValueError('montaje de juego cambiado')
+        for part in parts[:-1]:
+            child=os.open(part,flags,dir_fd=directory)
+            if os.fstat(child).st_dev!=dev:
+                os.close(child);raise ValueError('cruce de montaje')
+            os.close(directory);directory=child
+        fd=os.open(parts[-1],os.O_RDONLY|os.O_CLOEXEC|os.O_NONBLOCK|os.O_NOFOLLOW,dir_fd=directory)
+        try:
+            info=os.fstat(fd)
+            if info.st_dev!=dev or not stat.S_ISREG(info.st_mode):
+                raise ValueError('solo archivo regular del disco de juegos')
+            return fd,info
+        except Exception:
+            os.close(fd);raise
+    finally:
+        os.close(directory)
+
+
+def psi_avg10(path):
+    content=optional(path)
+    if content is None:return None
+    matches=re.findall(r'^some avg10=([0-9]{1,3}\.[0-9]{2}) ',content,re.M)
+    if len(matches)!=1:return None
+    value=float(matches[0])
+    return value if 0<=value<=100 else None
+
+
+def cache_state(proc=PROC,cg=CGROUP):
+    mem=optional(proc/'meminfo')
+    matches=re.findall(r'^MemAvailable:\s+([0-9]+) kB$',mem or '',re.M)
+    available=bounded_number(matches[0]) if len(matches)==1 else None
+    events=optional(cg/'memory.events')
+    maxima=re.findall(r'^max ([0-9]+)$',events or '',re.M)
+    return dict(available=None if available is None else available*1024,
+                current=bounded_number(optional(cg/'memory.current')),
+                limit=bounded_number(optional(cg/'memory.max')),
+                max_events=bounded_number(maxima[0]) if len(maxima)==1 else None,
+                cpu=psi_avg10(proc/'pressure/cpu'),io=psi_avg10(proc/'pressure/io'),
+                memory=psi_avg10(cg/'memory.pressure'))
+
+
+def cache_gate(state,initial,batch):
+    fields=('available','current','limit','max_events','cpu','io','memory')
+    if any(state.get(k) is None for k in fields):return 'contadores-no-disponibles'
+    if state['max_events']!=initial.get('max_events'):return 'limite-memoria-activo'
+    if state['available']<CACHE_MIN_AVAILABLE+batch:return 'ram-global'
+    if state['limit']-state['current']<CACHE_MIN_HEADROOM+batch:return 'ram-sesion'
+    if state['cpu']>=20 or state['io']>=10 or state['memory']>=2:return 'presion'
+    return None
+
+
+def prefetch_range(fd, info, offset, budget, state, advise, clock=time.monotonic, sleep=time.sleep):
+    if type(offset) is not int or type(budget) is not int or not 0<=offset<info.st_size or not 0<budget<=CACHE_BUDGET:
+        raise ValueError('rango o presupuesto no valido')
+    total=min(budget,info.st_size-offset)
+    advised=0;initial=state();start=clock();reason='completo'
+    identity=lambda x:(x.st_dev,x.st_ino,x.st_size,x.st_mtime_ns,x.st_ctime_ns)
+    while advised<total:
+        batch=min(CACHE_BATCH,total-advised)
+        if clock()-start>=60:reason='plazo';break
+        reason=cache_gate(state(),initial,batch)
+        if reason:break
+        if identity(os.fstat(fd))!=identity(info):reason='archivo-cambiado';break
+        advise(fd,offset+advised,batch)
+        advised+=batch
+        reason='completo'
+        if advised<total:sleep(.1)
+    return dict(requested_bytes=total,advised_bytes=advised,reason=reason,
+                resident_bytes=None,elapsed_s=round(clock()-start,3))
+
+
+def memory_session(proc=PROC):
+    membership=optional(proc/'self/cgroup')
+    if membership is None:return False
+    path=[line[3:] for line in membership.splitlines() if line.startswith('0::')]
+    return len(path)==1 and (path[0]=='/ultra-usuario' or path[0].startswith('/ultra-usuario/'))
+
+
+def cache_command(args):
+    if len(args)!=4 or not re.fullmatch(r'[1-9][0-9]{0,3}',args[1]) or not re.fullmatch(r'0|[1-9][0-9]{0,15}',args[2]):
+        raise ValueError('Uso: ultra io cache MiB offset_bytes ruta_relativa (max 1024 MiB)')
+    mib=int(args[1]);offset=int(args[2])
+    if not 1<=mib<=1024:raise ValueError('presupuesto maximo 1024 MiB')
+    if os.geteuid()==0 or not memory_session():
+        raise PermissionError('precarga solo usuario dentro de ultra-usuario; sin root')
+    device=locate_games()
+    mount_dev=Path('/juegos').stat().st_dev
+    # Bind open to the partition identified by locate_games via sysfs.
+    part=(SYS/'dev/block'/f'{os.major(mount_dev)}:{os.minor(mount_dev)}').resolve(strict=True)
+    if part.parent!=device:raise ValueError('montaje de juego cambiado')
+    # Cooperative lock on the directory inode: no file is created on the SSD.
+    lock=os.open('/juegos',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        if os.fstat(lock).st_dev!=mount_dev:raise ValueError('montaje de juego cambiado')
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        fd,info=open_cache_file('/juegos',args[3],mount_dev)
+        try:
+            if offset>=info.st_size:raise ValueError('offset fuera de archivo')
+            report=prefetch_range(fd,info,offset,mib*1024**2,cache_state,
+                                  lambda f,o,n:os.posix_fadvise(f,o,n,os.POSIX_FADV_WILLNEED))
+        finally:os.close(fd)
+    finally:os.close(lock)
+    print(json.dumps(report,indent=2))
+    return 0
+
+
 def main(args):
+    if args and args[0]=='cache':return cache_command(args)
     if len(args)==2 and args[0]=='radar' and args[1] in ('30','60','120'):
         device=locate_games()
         devid=read(device/'dev')
@@ -380,7 +511,7 @@ def main(args):
         return 0
     if args not in ([], ['estado']) and (len(args)!=3 or args[0]!='probar' or
          args[1] not in PROFILES or args[2] not in ('30','60','120')):
-        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga|trozos|tubo|tubo-fuerte|tubo-wbt 30|60|120; radar 30|60|120]')
+        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga|trozos|tubo|tubo-fuerte|tubo-wbt 30|60|120; radar 30|60|120; cache MiB offset ruta]')
     if args in ([], ['estado']):
         print(json.dumps(snapshot(locate_games()),indent=2))
         return 0

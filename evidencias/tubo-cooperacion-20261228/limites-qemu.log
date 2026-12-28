@@ -1,0 +1,615 @@
+VERDE [MONTAJE]: devtmpfs en /dev
+VERDE [MONTAJE]: proc en /proc
+VERDE [MONTAJE]: sysfs en /sys
+VERDE [MONTAJE]: tmpfs en /tmp
+VERDE [MONTAJE]: tmpfs en /run
+VERDE [MONTAJE]: devpts en /dev/pts
+VERDE [MONTAJE]: tmpfs en /dev/shm
+
+ULTRA LinuX: INIT C READY
+ULTRA LinuX - Influencia BMO-X
+Eddi Salazar: creador de un sistema propio, sin ser un OS
+
+VERDE [KERNEL]: Linux 7.3.0-rc7-pc-g32c52ec87d62 x86_64
+VERDE [PARTICION]: ULTRA-SISTEMA-A (/dev/vda1, erofs, solo lectura) en /sistema
+[    0.606842] EXT4-fs (vda2): VFS: Can't find ext4 filesystem
+ROJO [PARTICION]: ULTRA-DATOS (/dev/vda2, ext4) en /datos: Invalid argument
+VERDE [HARDWARE]: primer arranque en este PC (no hay /datos: la deteccion se repetira en cada arranque): deteccion completa
+VERDE [HARDWARE]: 6 componentes, 0 modulos necesarios (0 cargados, 0 de otros kernels, 0 fallos); deteccion 624 us + carga 677 us
+VERDE [SISTEMA]: base Arch en /arch (582 paquetes, glibc 2.44; EROFS + capa en memoria); entra con: ultra-entrar
+VERDE [INTRO]: 419x421, 23 cuadros en la pantalla de 1280x800
+VERDE [TARJETA]: AMD Ryzen 5 5600X 6-Core | sin sensor | 2976 MiB | 7.3.0-rc7-pc-g32c52ec87d62 | -1 ms (antes -1) | CET Landlock seccomp FORTIFY
+VERDE [LOGO]: 248x300 en la pantalla de 1280x800
+VERDE [CONSOLA]: shell en /dev/tty1
+VERDE [CONSOLA]: shell en /dev/ttyS0
+ULTRA LinuX 0.1 - shell BusyBox supervisada por init C (PID 1).
+Prueba: uname -a, cat /etc/os-release, ps, free, ls /proc. Apagar: poweroff
+Recomendacion: ultra-entrar  (entra en el sistema Arch: bash, coreutils, grep, sed, less; exit para volver)
+Escritorio: e  (menu con flechas y Enter; GPU, recuperacion y diagnostico)
+ultra:~# stty -echo; printf '\nULTRABANCO-1:%s\n' "$?"
+
+ULTRABANCO-1:0
+ultra:~# 
+ULTRABANCO-2:0
+ultra:~# 
+ULTRABANCO-3:0
+ultra:~# 
+ULTRABANCO-4:0
+ultra:~# 
+ULTRABANCO-5:0
+ultra:~# 
+ULTRABANCO-6:0
+ultra:~# 
+ULTRABANCO-7:0
+ultra:~# 
+ULTRABANCO-8:0
+ultra:~# 
+ULTRABANCO-9:0
+ultra:~# 
+ULTRABANCO-10:0
+ultra:~# 
+ULTRABANCO-11:0
+ultra:~# 
+ULTRABANCO-12:0
+ultra:~# 
+ULTRABANCO-13:0
+ultra:~# 
+ULTRABANCO-14:0
+ultra:~# 
+ULTRABANCO-15:0
+ultra:~# 
+ULTRABANCO-16:0
+ultra:~# 
+ULTRABANCO-17:0
+ultra:~# 
+ULTRABANCO-18:0
+ultra:~# 
+ULTRABANCO-19:0
+ultra:~# 
+ULTRABANCO-20:0
+ultra:~# 
+ULTRABANCO-21:0
+ultra:~# 
+ULTRABANCO-22:0
+ultra:~# 
+ULTRABANCO-23:0
+ultra:~# 
+ULTRABANCO-24:0
+ultra:~# 
+ULTRABANCO-25:0
+ultra:~# 
+ULTRABANCO-26:0
+ultra:~# 
+ULTRABANCO-27:0
+ultra:~# 
+ULTRABANCO-28:0
+ultra:~# 
+ULTRABANCO-29:0
+ultra:~# 
+ULTRABANCO-30:0
+ultra:~# 
+ULTRABANCO-31:0
+ultra:~# 
+ULTRABANCO-32:0
+ultra:~# 
+ULTRABANCO-33:0
+ultra:~# 
+ULTRABANCO-34:0
+ultra:~# 
+ULTRABANCO-35:0
+ultra:~# 
+ULTRABANCO-36:0
+ultra:~# 
+ULTRABANCO-37:0
+ultra:~# 
+ULTRABANCO-38:0
+ultra:~# 
+ULTRABANCO-39:0
+ultra:~# 
+ULTRABANCO-40:0
+ultra:~# 
+ULTRABANCO-41:0
+ultra:~# 
+ULTRABANCO-42:0
+ultra:~# 
+ULTRABANCO-43:0
+ultra:~# 
+ULTRABANCO-44:0
+ultra:~# 
+ULTRABANCO-45:0
+ultra:~# 
+ULTRABANCO-46:0
+ultra:~# 
+ULTRABANCO-47:0
+ultra:~# 
+ULTRABANCO-48:0
+ultra:~# 
+ULTRABANCO-49:0
+ultra:~# 
+ULTRABANCO-50:0
+ultra:~# 
+ULTRABANCO-51:0
+ultra:~# 
+ULTRABANCO-52:0
+ultra:~# 
+ULTRABANCO-53:0
+ultra:~# 
+ULTRABANCO-54:0
+ultra:~# 
+ULTRABANCO-55:0
+ultra:~# 
+ULTRABANCO-56:0
+ultra:~# 
+ULTRABANCO-57:0
+ultra:~# 
+ULTRABANCO-58:0
+ultra:~# 
+ULTRABANCO-59:0
+ultra:~# 
+ULTRABANCO-60:0
+ultra:~# 
+ULTRABANCO-61:0
+ultra:~# 
+ULTRABANCO-62:0
+ultra:~# 
+ULTRABANCO-63:0
+ultra:~# 
+ULTRABANCO-64:0
+ultra:~# 
+ULTRABANCO-65:0
+ultra:~# 
+ULTRABANCO-66:0
+ultra:~# 
+ULTRABANCO-67:0
+ultra:~# 
+ULTRABANCO-68:0
+ultra:~# 
+ULTRABANCO-69:0
+ultra:~# 
+ULTRABANCO-70:0
+ultra:~# 
+ULTRABANCO-71:0
+ultra:~# 
+ULTRABANCO-72:0
+ultra:~# 
+ULTRABANCO-73:0
+ultra:~# 
+ULTRABANCO-74:0
+ultra:~# 
+ULTRABANCO-75:0
+ultra:~# 
+ULTRABANCO-76:0
+ultra:~# 
+ULTRABANCO-77:0
+ultra:~# 
+ULTRABANCO-78:0
+ultra:~# 
+ULTRABANCO-79:0
+ultra:~# 
+ULTRABANCO-80:0
+ultra:~# 
+ULTRABANCO-81:0
+ultra:~# 
+ULTRABANCO-82:0
+ultra:~# 
+ULTRABANCO-83:0
+ultra:~# 
+ULTRABANCO-84:0
+ultra:~# 
+ULTRABANCO-85:0
+ultra:~# 
+ULTRABANCO-86:0
+ultra:~# 
+ULTRABANCO-87:0
+ultra:~# 
+ULTRABANCO-88:0
+ultra:~# 
+ULTRABANCO-89:0
+ultra:~# 
+ULTRABANCO-90:0
+ultra:~# 
+ULTRABANCO-91:0
+ultra:~# 
+ULTRABANCO-92:0
+ultra:~# 
+ULTRABANCO-93:0
+ultra:~# 
+ULTRABANCO-94:0
+ultra:~# 
+ULTRABANCO-95:0
+ultra:~# 
+ULTRABANCO-96:0
+ultra:~# 
+ULTRABANCO-97:0
+ultra:~# 
+ULTRABANCO-98:0
+ultra:~# 
+ULTRABANCO-99:0
+ultra:~# 
+ULTRABANCO-100:0
+ultra:~# 
+ULTRABANCO-101:0
+ultra:~# 
+ULTRABANCO-102:0
+ultra:~# 
+ULTRABANCO-103:0
+ultra:~# 
+ULTRABANCO-104:0
+ultra:~# 
+ULTRABANCO-105:0
+ultra:~# 
+ULTRABANCO-106:0
+ultra:~# 
+ULTRABANCO-107:0
+ultra:~# 
+ULTRABANCO-108:0
+ultra:~# 
+ULTRABANCO-109:0
+ultra:~# 
+ULTRABANCO-110:0
+ultra:~# 
+ULTRABANCO-111:0
+ultra:~# 
+ULTRABANCO-112:0
+ultra:~# 
+ULTRABANCO-113:0
+ultra:~# 
+ULTRABANCO-114:0
+ultra:~# 
+ULTRABANCO-115:0
+ultra:~# 
+ULTRABANCO-116:0
+ultra:~# 
+ULTRABANCO-117:0
+ultra:~# 
+ULTRABANCO-118:0
+ultra:~# 
+ULTRABANCO-119:0
+ultra:~# 
+ULTRABANCO-120:0
+ultra:~# 
+ULTRABANCO-121:0
+ultra:~# 
+ULTRABANCO-122:0
+ultra:~# 
+ULTRABANCO-123:0
+ultra:~# 
+ULTRABANCO-124:0
+ultra:~# 
+ULTRABANCO-125:0
+ultra:~# 
+ULTRABANCO-126:0
+ultra:~# 
+ULTRABANCO-127:0
+ultra:~# 
+ULTRABANCO-128:0
+ultra:~# 
+ULTRABANCO-129:0
+ultra:~# 
+ULTRABANCO-130:0
+ultra:~# 
+ULTRABANCO-131:0
+ultra:~# 
+ULTRABANCO-132:0
+ultra:~# 
+ULTRABANCO-133:0
+ultra:~# 
+ULTRABANCO-134:0
+ultra:~# 
+ULTRABANCO-135:0
+ultra:~# 
+ULTRABANCO-136:0
+ultra:~# 
+ULTRABANCO-137:0
+ultra:~# 
+ULTRABANCO-138:0
+ultra:~# 
+ULTRABANCO-139:0
+ultra:~# 
+ULTRABANCO-140:0
+ultra:~# 
+ULTRABANCO-141:0
+ultra:~# 
+ULTRABANCO-142:0
+ultra:~# 
+ULTRABANCO-143:0
+ultra:~# 
+ULTRABANCO-144:0
+ultra:~# 
+ULTRABANCO-145:0
+ultra:~# 
+ULTRABANCO-146:0
+ultra:~# 
+ULTRABANCO-147:0
+ultra:~# 
+ULTRABANCO-148:0
+ultra:~# 
+ULTRABANCO-149:0
+ultra:~# 
+ULTRABANCO-150:0
+ultra:~# 
+ULTRABANCO-151:0
+ultra:~# 
+ULTRABANCO-152:0
+ultra:~# 
+ULTRABANCO-153:0
+ultra:~# 
+ULTRABANCO-154:0
+ultra:~# 
+ULTRABANCO-155:0
+ultra:~# 
+ULTRABANCO-156:0
+ultra:~# 
+ULTRABANCO-157:0
+ultra:~# 
+ULTRABANCO-158:0
+ultra:~# 
+ULTRABANCO-159:0
+ultra:~# 
+ULTRABANCO-160:0
+ultra:~# 
+ULTRABANCO-161:0
+ultra:~# 
+ULTRABANCO-162:0
+ultra:~# 
+ULTRABANCO-163:0
+ultra:~# 
+ULTRABANCO-164:0
+ultra:~# 
+ULTRABANCO-165:0
+ultra:~# 
+ULTRABANCO-166:0
+ultra:~# 
+ULTRABANCO-167:0
+ultra:~# 
+ULTRABANCO-168:0
+ultra:~# 
+ULTRABANCO-169:0
+ultra:~# 
+ULTRABANCO-170:0
+ultra:~# 
+ULTRABANCO-171:0
+ultra:~# 
+ULTRABANCO-172:0
+ultra:~# 
+ULTRABANCO-173:0
+ultra:~# 
+ULTRABANCO-174:0
+ultra:~# 
+ULTRABANCO-175:0
+ultra:~# 
+ULTRABANCO-176:0
+ultra:~# 
+ULTRABANCO-177:0
+ultra:~# 
+ULTRABANCO-178:0
+ultra:~# 
+ULTRABANCO-179:0
+ultra:~# 
+ULTRABANCO-180:0
+ultra:~# 
+ULTRABANCO-181:0
+ultra:~# 
+ULTRABANCO-182:0
+ultra:~# 
+ULTRABANCO-183:0
+ultra:~# 
+ULTRABANCO-184:0
+ultra:~# 
+ULTRABANCO-185:0
+ultra:~# 
+ULTRABANCO-186:0
+ultra:~# 
+ULTRABANCO-187:0
+ultra:~# 
+ULTRABANCO-188:0
+ultra:~# 
+ULTRABANCO-189:0
+ultra:~# 
+ULTRABANCO-190:0
+ultra:~# 
+ULTRABANCO-191:0
+ultra:~# 
+ULTRABANCO-192:0
+ultra:~# 
+ULTRABANCO-193:0
+ultra:~# 
+ULTRABANCO-194:0
+ultra:~# 
+ULTRABANCO-195:0
+ultra:~# 
+ULTRABANCO-196:0
+ultra:~# 
+ULTRABANCO-197:0
+ultra:~# 
+ULTRABANCO-198:0
+ultra:~# 
+ULTRABANCO-199:0
+ultra:~# 
+ULTRABANCO-200:0
+ultra:~# 
+ULTRABANCO-201:0
+ultra:~# 
+ULTRABANCO-202:0
+ultra:~# 
+ULTRABANCO-203:0
+ultra:~# 
+ULTRABANCO-204:0
+ultra:~# 
+ULTRABANCO-205:0
+ultra:~# 
+ULTRABANCO-206:0
+ultra:~# 
+ULTRABANCO-207:0
+ultra:~# 
+ULTRABANCO-208:0
+ultra:~# 
+ULTRABANCO-209:0
+ultra:~# 
+ULTRABANCO-210:0
+ultra:~# 
+ULTRABANCO-211:0
+ultra:~# 
+ULTRABANCO-212:0
+ultra:~# 
+ULTRABANCO-213:0
+ultra:~# 
+ULTRABANCO-214:0
+ultra:~# 
+ULTRABANCO-215:0
+ultra:~# 
+ULTRABANCO-216:0
+ultra:~# 
+ULTRABANCO-217:0
+ultra:~# 
+ULTRABANCO-218:0
+ultra:~# 
+ULTRABANCO-219:0
+ultra:~# 
+ULTRABANCO-220:0
+ultra:~# 
+ULTRABANCO-221:0
+ultra:~# 
+ULTRABANCO-222:0
+ultra:~# 
+ULTRABANCO-223:0
+ultra:~# 
+ULTRABANCO-224:0
+ultra:~# 
+ULTRABANCO-225:0
+ultra:~# 
+ULTRABANCO-226:0
+ultra:~# 
+ULTRABANCO-227:0
+ultra:~# 
+ULTRABANCO-228:0
+ultra:~# 
+ULTRABANCO-229:0
+ultra:~# 
+ULTRABANCO-230:0
+ultra:~# 
+ULTRABANCO-231:0
+ultra:~# 
+ULTRABANCO-232:0
+ultra:~# 
+ULTRABANCO-233:0
+ultra:~# 
+ULTRABANCO-234:0
+ultra:~# 
+ULTRABANCO-235:0
+ultra:~# 
+ULTRABANCO-236:0
+ultra:~# 
+ULTRABANCO-237:0
+ultra:~# 
+ULTRABANCO-238:0
+ultra:~# 
+ULTRABANCO-239:0
+ultra:~# 
+ULTRABANCO-240:0
+ultra:~# 
+ULTRABANCO-241:0
+ultra:~# 
+ULTRABANCO-242:0
+ultra:~# 
+ULTRABANCO-243:0
+ultra:~# 
+ULTRABANCO-244:0
+ultra:~# 
+ULTRABANCO-245:0
+ultra:~# 
+ULTRABANCO-246:0
+ultra:~# 
+ULTRABANCO-247:0
+ultra:~# 
+ULTRABANCO-248:0
+ultra:~# 
+ULTRABANCO-249:0
+ultra:~# 
+ULTRABANCO-250:0
+ultra:~# 
+ULTRABANCO-251:0
+ultra:~# 
+ULTRABANCO-252:0
+ultra:~# 
+ULTRABANCO-253:0
+ultra:~# 
+ULTRABANCO-254:0
+ultra:~# 
+ULTRABANCO-255:0
+ultra:~# 
+ULTRABANCO-256:0
+ultra:~# 
+ULTRABANCO-257:0
+ultra:~# 
+ULTRABANCO-258:0
+ultra:~# 
+ULTRABANCO-259:0
+ultra:~# 
+ULTRABANCO-260:0
+ultra:~# 
+ULTRABANCO-261:0
+ultra:~# 
+ULTRABANCO-262:0
+ultra:~# 
+ULTRABANCO-263:0
+ultra:~# 
+ULTRABANCO-264:0
+ultra:~# 
+ULTRABANCO-265:0
+ultra:~# VERDE [IO]: contabilidad de sesion activa; sin limites de E/S
+VERDE [LIMITES]: memoria de sesion max=2584055808 reserva=536870912; high=max; OOM nativo; CPU libre; pids=8192
+
+ULTRABANCO-266:0
+ultra:~# RESERVA-PLAN-OK
+LIMITES-ANCESTRO-OK
+LIMITES-IO-OBSERVACION-OK
+LIMITES-CPU-PIDFD-OK
+[    8.773961] Memory cgroup out of memory: Killed process 128 (python) total-vm:157144kB, anon-rss:68516kB, file-rss:6208kB, shmem-rss:0kB, UID:1000 pgtables:212kB oom_score_adj:0
+LIMITES-RAM-OOM-OK
+LIMITES-FIN-OK
+
+ULTRABANCO-267:0
+ultra:~# OOM: nativo del kernel; no se envian senales desde ULTRA
+panic_on_oom=0
+oom_kill_allocating_task=0
+global_vm oom_kill=1 pgmajfault=36 compact_stall=0 pswpin=0 pswpout=0
+memoria_sesion memory.current=10739712 memory.peak=88952832 memory.high=max memory.max=2584055808 memory.oom.group=0 memory.swap.current=0 memory.swap.max=max
+memoria_desglose anon=0 file=9486336 kernel=413696 sock=0 shmem=0 pagetables=4096 workingset_refault_anon=0 workingset_refault_file=0 pgscan=0 pgsteal=0
+memoria_global_kib MemTotal=3047780 MemAvailable=2893260 SwapTotal=0 SwapFree=0
+eventos_jerarquicos high=0 max=35 oom=1 oom_kill=1 oom_group_kill=0 sock_throttled=0
+eventos_locales high=0 max=0 oom=0 oom_kill=0 oom_group_kill=0 sock_throttled=0
+PSI global cpu: some avg10=12.93 avg60=2.56 avg300=0.54 total=1747603; full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+PSI sesion cpu: some avg10=8.33 avg60=1.50 avg300=0.31 total=1110506; full avg10=8.33 avg60=1.50 avg300=0.31 total=1109342
+PSI global memory: some avg10=0.00 avg60=0.00 avg300=0.00 total=153; full avg10=0.00 avg60=0.00 avg300=0.00 total=153
+PSI sesion memory: some avg10=0.00 avg60=0.00 avg300=0.00 total=123; full avg10=0.00 avg60=0.00 avg300=0.00 total=123
+PSI global io: some avg10=0.00 avg60=0.00 avg300=0.00 total=33305; full avg10=0.00 avg60=0.00 avg300=0.00 total=31453
+PSI sesion io: some avg10=0.00 avg60=0.00 avg300=0.00 total=3113; full avg10=0.00 avg60=0.00 avg300=0.00 total=3113
+Contadores acumulados; comparar deltas durante el tiron. NA no equivale a cero.
+
+ULTRABANCO-268:0
+ultra:~# LATENCIA-REAL 98
+
+ULTRABANCO-269:0
+ultra:~# OOM: nativo del kernel; no se envian senales desde ULTRA
+panic_on_oom=0
+oom_kill_allocating_task=0
+global_vm oom_kill=1 pgmajfault=37 compact_stall=0 pswpin=0 pswpout=0
+memoria_sesion memory.current=10731520 memory.peak=88952832 memory.high=max memory.max=2584055808 memory.oom.group=0 memory.swap.current=0 memory.swap.max=max
+memoria_desglose anon=0 file=9486336 kernel=401408 sock=0 shmem=0 pagetables=0 workingset_refault_anon=0 workingset_refault_file=0 pgscan=0 pgsteal=0
+memoria_global_kib MemTotal=3047780 MemAvailable=2952440 SwapTotal=0 SwapFree=0
+eventos_jerarquicos high=0 max=35 oom=1 oom_kill=1 oom_group_kill=0 sock_throttled=0
+eventos_locales high=0 max=0 oom=0 oom_kill=0 oom_group_kill=0 sock_throttled=0
+PSI global cpu: some avg10=5.16 avg60=2.31 avg300=0.55 total=1772284; full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+PSI sesion cpu: some avg10=3.71 avg60=1.50 avg300=0.35 total=1110506; full avg10=3.71 avg60=1.50 avg300=0.35 total=1109342
+PSI global memory: some avg10=0.00 avg60=0.00 avg300=0.00 total=153; full avg10=0.00 avg60=0.00 avg300=0.00 total=153
+PSI sesion memory: some avg10=0.00 avg60=0.00 avg300=0.00 total=123; full avg10=0.00 avg60=0.00 avg300=0.00 total=123
+PSI global io: some avg10=0.00 avg60=0.00 avg300=0.00 total=34024; full avg10=0.00 avg60=0.00 avg300=0.00 total=32160
+PSI sesion io: some avg10=0.00 avg60=0.00 avg300=0.00 total=3113; full avg10=0.00 avg60=0.00 avg300=0.00 total=3113
+Contadores acumulados; comparar deltas durante el tiron. NA no equivale a cero.
+Almacenamiento: informe todavia no disponible
+
+ULTRABANCO-270:0
+ultra:~# {"schema": 1, "game": "GTA V Enhanced Epic", "status": "no_log", "categories": {}, "scope": "Categorias y edad; sin argumentos, rutas de usuario ni texto del registro. No identifica causa por si solo."}
+
+ULTRABANCO-271:0

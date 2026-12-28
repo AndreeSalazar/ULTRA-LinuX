@@ -322,6 +322,56 @@ class Profiles(unittest.TestCase):
         self.assertEqual(cg['io_intervals'],1)
         self.assertEqual(cg['memory_current_peak_bytes'],300)
 
+    def test_cache_budget_gate(self):
+        state=dict(available=4*1024**3,current=8*1024**3,limit=14*1024**3,max_events=3,cpu=0,io=0,memory=0)
+        self.assertIsNone(io['cache_gate'](state,state,8*1024**2))
+        for field,val,reason in [('available',1024,'ram-global'),('current',14*1024**3,'ram-sesion'),
+                ('max_events',4,'limite-memoria-activo'),('io',11,'presion'),('memory',2,'presion'),
+                ('cpu',20,'presion'),('io',None,'contadores-no-disponibles')]:
+            self.assertEqual(io['cache_gate']({**state,field:val},state,8*1024**2),reason)
+
+    def test_cache_path_never_escapes(self):
+        for path in ('/etc/passwd','../file','a/../b','a//b','a/./b','a/',''):
+            with self.assertRaises(ValueError):io['cache_path_parts'](path)
+        self.assertEqual(io['cache_path_parts']('steamapps/common/Game/file.pak'),
+                         ['steamapps','common','Game','file.pak'])
+
+    @unittest.skipUnless(os.name=='posix','Linux file-descriptor guard')
+    def test_cache_open_no_symlink_or_nonregular(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/'sub').mkdir();(root/'sub/f').write_bytes(b'x')
+            (root/'link').symlink_to(root/'sub',target_is_directory=True)
+            (root/'sym').symlink_to(root/'sub/f')
+            fd,st=io['open_cache_file'](root,'sub/f')
+            os.close(fd);self.assertEqual(st.st_size,1)
+            for path in ('link/f','sym','sub'):
+                with self.assertRaises((OSError,ValueError)):io['open_cache_file'](root,path)
+
+    def test_cache_batches_clip_and_stop(self):
+        state=dict(available=4*1024**3,current=1,limit=5*1024**3,max_events=0,cpu=0,io=0,memory=0)
+        with tempfile.TemporaryFile() as f:
+            f.truncate(24*1024**2+7);st=os.fstat(f.fileno());calls=[]
+            res=io['prefetch_range'](f.fileno(),st,0,1024**3,lambda:state,
+                                     lambda fd,o,n:calls.append((o,n)),sleep=lambda n:None)
+            self.assertEqual(res['advised_bytes'],24*1024**2+7)
+            self.assertEqual(calls[-1],(24*1024**2,7));self.assertIsNone(res['resident_bytes'])
+            calls.clear()
+            def advise(fd,o,n):calls.append((o,n));state['io']=10
+            res=io['prefetch_range'](f.fileno(),st,0,1024**3,lambda:state,advise,sleep=lambda n:None)
+            self.assertEqual((res['reason'],len(calls)),('presion',1))
+            with self.assertRaises(ValueError):
+                io['prefetch_range'](f.fileno(),st,0,1024**3+1,lambda:state,advise)
+
+    @unittest.skipUnless(os.name=='posix' and hasattr(os,'posix_fadvise'),'Linux fadvise')
+    def test_real_fadvise_guest(self):
+        state=dict(available=4*1024**3,current=1,limit=5*1024**3,max_events=0,cpu=0,io=0,memory=0)
+        with tempfile.TemporaryFile() as f:
+            f.write(b'ULTRA'*1024);f.flush();st=os.fstat(f.fileno())
+            res=io['prefetch_range'](f.fileno(),st,0,1024**2,lambda:state,
+                    lambda fd,o,n:os.posix_fadvise(fd,o,n,os.POSIX_FADV_WILLNEED))
+            self.assertEqual(res['advised_bytes'],5120)
+            self.assertIsNone(res['resident_bytes'])
+
     def test_scheduler_policy_validation(self):
         for bad in ('none kyber','[none] [kyber]','[none] bogus;',''):
             with self.assertRaises(ValueError):io['scheduler'](bad)

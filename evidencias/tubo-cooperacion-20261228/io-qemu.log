@@ -1,0 +1,188 @@
+VERDE [MONTAJE]: devtmpfs en /dev
+VERDE [MONTAJE]: proc en /proc
+VERDE [MONTAJE]: sysfs en /sys
+VERDE [MONTAJE]: tmpfs en /tmp
+VERDE [MONTAJE]: tmpfs en /run
+VERDE [MONTAJE]: devpts en /dev/pts
+VERDE [MONTAJE]: tmpfs en /dev/shm
+
+ULTRA LinuX: INIT C READY
+ULTRA LinuX - Influencia BMO-X
+Eddi Salazar: creador de un sistema propio, sin ser un OS
+
+VERDE [KERNEL]: Linux 7.3.0-rc7-pc-g32c52ec87d62 x86_64
+VERDE [PARTICION]: ULTRA-SISTEMA-A (/dev/vda1, erofs, solo lectura) en /sistema
+[    0.716990] EXT4-fs (vda2): VFS: Can't find ext4 filesystem
+ROJO [PARTICION]: ULTRA-DATOS (/dev/vda2, ext4) en /datos: Invalid argument
+VERDE [HARDWARE]: primer arranque en este PC (no hay /datos: la deteccion se repetira en cada arranque): deteccion completa
+VERDE [HARDWARE]: 8 componentes, 0 modulos necesarios (0 cargados, 0 de otros kernels, 0 fallos); deteccion 626 us + carga 896 us
+VERDE [SISTEMA]: base Arch en /arch (582 paquetes, glibc 2.44; EROFS + capa en memoria); entra con: ultra-entrar
+AMARILLO [INTRO]: intro omitida (/dev/fb0: No such file or directory)
+VERDE [TARJETA]: AMD Ryzen 5 5600X 6-Core | sin sensor | 1971 MiB | 7.3.0-rc7-pc-g32c52ec87d62 | -1 ms (antes -1) | CET Landlock seccomp FORTIFY
+AMARILLO [LOGO]: sin pantalla de 32 bits para el logo (/dev/fb0: No such file or directory)
+VERDE [CONSOLA]: shell en /dev/tty1
+VERDE [CONSOLA]: shell en /dev/ttyS0
+ULTRA LinuX 0.1 - shell BusyBox supervisada por init C (PID 1).
+Prueba: uname -a, cat /etc/os-release, ps, free, ls /proc. Apagar: poweroff
+Recomendacion: ultra-entrar  (entra en el sistema Arch: bash, coreutils, grep, sed, less; exit para volver)
+Escritorio: e  (menu con flechas y Enter; GPU, recuperacion y diagnostico)
+ultra:~# stty -echo; printf '\nIOBANCO-1:%s\n' "$?"
+
+IOBANCO-1:0
+ultra:~# 
+IOBANCO-2:0
+ultra:~# [32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m
+----------------------------------------------------------------------
+Ran 38 tests in 0.028s
+
+[32mOK[0m
+
+IOBANCO-3:0
+ultra:~# [32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m
+----------------------------------------------------------------------
+Ran 10 tests in 0.003s
+
+[32mOK[0m
+
+IOBANCO-4:0
+ultra:~# > > > > > > > ULTRA IO: /juegos directo ext4 de escritura no identificado
+ULTRA IO: La prueba requiere consola privilegiada de ULTRA; no se obtiene root automaticamente
+ULTRA IO: /juegos directo ext4 de escritura no identificado
+
+IOBANCO-5:0
+ultra:~# {
+  "schema": 1,
+  "intervals": 98,
+  "invalid_rows": 0,
+  "elapsed_ms": 9939.47,
+  "metrics": {
+    "cpu.cpu0.busy_pct": {
+      "samples": 98,
+      "p95": 9.09,
+      "maximum": 9.09
+    },
+    "cpu.cpu0.iowait_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "cpu.cpu0.irq_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "cpu.cpu1.busy_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "cpu.cpu1.iowait_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "cpu.cpu1.irq_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "dirty_kib": {
+      "samples": 98,
+      "p95": 0,
+      "maximum": 0
+    },
+    "disks.vda.avg_queue": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "disks.vda.in_flight": {
+      "samples": 98,
+      "p95": 0,
+      "maximum": 0
+    },
+    "disks.vda.io_ticks_ms": {
+      "samples": 98,
+      "p95": 0,
+      "maximum": 0
+    },
+    "disks.vdb.avg_queue": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "disks.vdb.in_flight": {
+      "samples": 98,
+      "p95": 0,
+      "maximum": 0
+    },
+    "disks.vdb.io_ticks_ms": {
+      "samples": 98,
+      "p95": 0,
+      "maximum": 0
+    },
+    "mem_available_kib": {
+      "samples": 98,
+      "p95": 1952780,
+      "maximum": 1952780
+    },
+    "psi_global_cpu_some_pct": {
+      "samples": 98,
+      "p95": 0.1,
+      "maximum": 0.869
+    },
+    "psi_global_io_full_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "psi_global_io_some_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "psi_global_memory_full_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "psi_global_memory_some_pct": {
+      "samples": 98,
+      "p95": 0.0,
+      "maximum": 0.0
+    },
+    "writeback_kib": {
+      "samples": 98,
+      "p95": 0,
+      "maximum": 0
+    }
+  },
+  "events": {
+    "vm_pgmajfault": 0,
+    "vm_pswpin": 0,
+    "vm_compact_fail": 0,
+    "vm_pswpout": 0,
+    "vm_oom_kill": 0,
+    "vm_compact_stall": 0,
+    "disks.vdb.read_ops": 0,
+    "disks.vdb.write_ops": 0,
+    "disks.vdb.flush_ops": 0,
+    "disks.vdb.discard_ops": 0,
+    "disks.vda.read_ops": 0,
+    "disks.vda.write_ops": 0,
+    "disks.vda.flush_ops": 0,
+    "disks.vda.discard_ops": 0
+  },
+  "scope": "P95 de muestras, no de frames ni solicitudes individuales. PSI y espera agregada no demuestran causalidad. Ausencia de claves = no disponible."
+}
+
+IOBANCO-6:0
+ultra:~# {"schema": 1, "intervals": 3, "invalid_rows": 0, "elapsed_ms": 3001.538, "metrics": {"dirty_kib": {"samples": 3, "p95": 0, "maximum": 0}, "disks.vda.avg_queue": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "disks.vda.in_flight": {"samples": 3, "p95": 0, "maximum": 0}, "disks.vda.io_ticks_ms": {"samples": 3, "p95": 0, "maximum": 0}, "mem_available_kib": {"samples": 3, "p95": 1953644, "maximum": 1953644}, "psi_global_cpu_some_pct": {"samples": 3, "p95": 0.028, "maximum": 0.028}, "psi_global_io_full_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "psi_global_io_some_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "psi_global_memory_full_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "psi_global_memory_some_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "writeback_kib": {"samples": 3, "p95": 0, "maximum": 0}}, "events": {"vm_pswpin": 0, "vm_pswpout": 0, "vm_compact_stall": 0, "vm_oom_kill": 0, "vm_pgmajfault": 0, "vm_compact_fail": 0, "disks.vda.read_ops": 0, "disks.vda.write_ops": 0, "disks.vda.flush_ops": 0, "disks.vda.discard_ops": 0}, "scope": "P95 de muestras, no de frames ni solicitudes individuales. PSI y espera agregada no demuestran causalidad. Ausencia de claves = no disponible.", "disk": "vda", "read_bytes": 0, "write_bytes": 0, "disk_intervals": 3, "read_weighted_mean_ms": null, "write_weighted_mean_ms": null, "session_cgroup": {"intervals": 3, "cache_peak_bytes": {}, "cache_counter_delta": {}, "io_delta": null, "io_intervals": 0, "memory_current_peak_bytes": null, "memory_max_last_bytes": null}}
+IO-RADAR-REAL-OK
+
+IOBANCO-7:0
+ultra:~# > > > > > > cpuset cpu io memory hugetlb pids rdma misc
+{"schema": 1, "intervals": 3, "invalid_rows": 0, "elapsed_ms": 3001.865, "metrics": {"dirty_kib": {"samples": 3, "p95": 0, "maximum": 0}, "disks.vda.avg_queue": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "disks.vda.in_flight": {"samples": 3, "p95": 0, "maximum": 0}, "disks.vda.io_ticks_ms": {"samples": 3, "p95": 0, "maximum": 0}, "mem_available_kib": {"samples": 3, "p95": 1947748, "maximum": 1947748}, "psi_global_cpu_some_pct": {"samples": 3, "p95": 0.042, "maximum": 0.042}, "psi_global_io_full_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "psi_global_io_some_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "psi_global_memory_full_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "psi_global_memory_some_pct": {"samples": 3, "p95": 0.0, "maximum": 0.0}, "writeback_kib": {"samples": 3, "p95": 0, "maximum": 0}}, "events": {"vm_pswpout": 0, "vm_oom_kill": 0, "vm_compact_fail": 0, "vm_pgmajfault": 0, "vm_pswpin": 0, "vm_compact_stall": 0, "disks.vda.read_ops": 0, "disks.vda.write_ops": 0, "disks.vda.flush_ops": 0, "disks.vda.discard_ops": 0}, "scope": "P95 de muestras, no de frames ni solicitudes individuales. PSI y espera agregada no demuestran causalidad. Ausencia de claves = no disponible.", "disk": "vda", "read_bytes": 0, "write_bytes": 0, "disk_intervals": 3, "read_weighted_mean_ms": null, "write_weighted_mean_ms": null, "session_cgroup": {"intervals": 3, "cache_peak_bytes": {"shmem": 6647808, "anon": 9043968, "file_writeback": 0, "file": 44146688, "active_file": 20631552, "inactive_file": 16871424, "file_dirty": 0}, "cache_counter_delta": {"pgscan": 0, "workingset_refault_file": 0, "pgsteal_direct": 0, "pgmajfault": 0, "pgsteal": 0, "workingset_refault_anon": 0, "pgscan_direct": 0}, "io_delta": {"rios": 0, "dios": 0, "wbytes": 0, "dbytes": 0, "wios": 0, "rbytes": 0}, "io_intervals": 3, "memory_current_peak_bytes": null, "memory_max_last_bytes": null}}
+IO-CGROUP-REAL-OK
+
+IOBANCO-8:0
