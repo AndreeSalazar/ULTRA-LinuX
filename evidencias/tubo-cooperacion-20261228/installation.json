@@ -1,0 +1,18 @@
+{
+  "stable": "0.50",
+  "experimental": "0.57",
+  "sha256": "aa0363263001c7370c1fbab8e51880da7bebfd6632f358e85e1bdd2c14cf1612",
+  "backup_c": "C:\\Users\\Salazar\\Documents\\ULTRA-Linux\\ULTRA-LinuX\\build\\ultra-tubo-persistencia-20261227-121652\\sistema-pc.erofs",
+  "backup_sha256": "3b2d90ea6e203f072ea26c2813814c91c278986f535329de26988cce48b0196d",
+  "health": "Healthy/OK",
+  "protected_sha256": {
+    "ULTRA-PC.EFI": "11a498d929c181a1843125d1e4511052e59eba68b1852eb5d04021c1e2657a12",
+    "ULTRA.EFI": "a3c966ba95eecf1156918940caa68c0abeb386ced0af587fd3bf9e32ac8483e4",
+    "daily.sh": "8e337c183e2550a6f6f304e8120dc74b9935e774d9ab581bfb29682921972d80",
+    "sistema-7.3.0-rc7-pc-g32c52ec87d62.erofs.respaldo-E-050-20261226-101711": "8af2e4d78596213b386be79b322b3d4e4a11bed3fa4b5570778a8a81abb5bde4",
+    "datos.ext4": "be698872c468d2e8565c075cf0ee6aa2c664c0bc35f0a18f3569b72736d2ca73",
+    "sistema-7.3.0-rc7-g32c52ec87d62.erofs": "e5ca6cc97d3d1caaf6dab5498c8b8aafe30cd8bb6be729b74e611f6e58ebae54"
+  },
+  "tubo_default_unchanged": true,
+  "installed_at": "2026-12-28T04:05:13"
+}
