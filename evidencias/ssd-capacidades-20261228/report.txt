@@ -1,0 +1,14 @@
+ultra:~# > > > > > > > > > > > > > > > > KERNEL 7.3.0-rc7-pc-g32c52ec87d62
+CONFIG_PROC_UNAVAILABLE
+/sys/kernel/mm/lru_gen/enabled NA
+/sys/module/zswap/parameters/enabled NA
+/sys/class/zram-control/hot_add NA
+/proc/sys/kernel/io_uring_disabled 0
+/proc/swaps Filename				Type		Size		Used		Priority
+/sys/block/vda/queue/scheduler [none] mq-deadline kyber 
+/sys/block/vda/queue/wbt_lat_usec NA
+/sys/block/vda/queue/nr_requests 256
+/sys/block/vda/queue/read_ahead_kb 8192
+CGROUP cpuset cpu io memory hugetlb pids rdma misc
+SSD_KERNEL_CAPABILITIES_PASS
+

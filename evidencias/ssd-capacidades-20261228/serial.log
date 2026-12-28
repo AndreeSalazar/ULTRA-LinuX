@@ -1,0 +1,46 @@
+VERDE [MONTAJE]: devtmpfs en /dev
+VERDE [MONTAJE]: proc en /proc
+VERDE [MONTAJE]: sysfs en /sys
+VERDE [MONTAJE]: tmpfs en /tmp
+VERDE [MONTAJE]: tmpfs en /run
+VERDE [MONTAJE]: devpts en /dev/pts
+VERDE [MONTAJE]: tmpfs en /dev/shm
+
+ULTRA LinuX: INIT C READY
+ULTRA LinuX - Influencia BMO-X
+Eddi Salazar: creador de un sistema propio, sin ser un OS
+
+VERDE [KERNEL]: Linux 7.3.0-rc7-pc-g32c52ec87d62 x86_64
+VERDE [PARTICION]: ULTRA-SISTEMA-A (/dev/vda1, erofs, solo lectura) en /sistema
+[    0.535677] EXT4-fs (vda2): VFS: Can't find ext4 filesystem
+ROJO [PARTICION]: ULTRA-DATOS (/dev/vda2, ext4) en /datos: Invalid argument
+VERDE [HARDWARE]: primer arranque en este PC (no hay /datos: la deteccion se repetira en cada arranque): deteccion completa
+VERDE [HARDWARE]: 6 componentes, 0 modulos necesarios (0 cargados, 0 de otros kernels, 0 fallos); deteccion 574 us + carga 762 us
+VERDE [SISTEMA]: base Arch en /arch (582 paquetes, glibc 2.44; EROFS + capa en memoria); entra con: ultra-entrar
+AMARILLO [INTRO]: intro omitida (/dev/fb0: No such file or directory)
+VERDE [TARJETA]: AMD Ryzen 5 5600X 6-Core | sin sensor | 1971 MiB | 7.3.0-rc7-pc-g32c52ec87d62 | -1 ms (antes -1) | CET Landlock seccomp FORTIFY
+AMARILLO [LOGO]: sin pantalla de 32 bits para el logo (/dev/fb0: No such file or directory)
+VERDE [CONSOLA]: shell en /dev/tty1
+VERDE [CONSOLA]: shell en /dev/ttyS0
+ULTRA LinuX 0.1 - shell BusyBox supervisada por init C (PID 1).
+Prueba: uname -a, cat /etc/os-release, ps, free, ls /proc. Apagar: poweroff
+Recomendacion: ultra-entrar  (entra en el sistema Arch: bash, coreutils, grep, sed, less; exit para volver)
+Escritorio: e  (menu con flechas y Enter; GPU, recuperacion y diagnostico)
+ultra:~# stty -echo; printf '\nPERSIST-1:%s\n' "$?"
+
+PERSIST-1:0
+ultra:~# > > > > > > > > > > > > > > > > KERNEL 7.3.0-rc7-pc-g32c52ec87d62
+CONFIG_PROC_UNAVAILABLE
+/sys/kernel/mm/lru_gen/enabled NA
+/sys/module/zswap/parameters/enabled NA
+/sys/class/zram-control/hot_add NA
+/proc/sys/kernel/io_uring_disabled 0
+/proc/swaps Filename				Type		Size		Used		Priority
+/sys/block/vda/queue/scheduler [none] mq-deadline kyber 
+/sys/block/vda/queue/wbt_lat_usec NA
+/sys/block/vda/queue/nr_requests 256
+/sys/block/vda/queue/read_ahead_kb 8192
+CGROUP cpuset cpu io memory hugetlb pids rdma misc
+SSD_KERNEL_CAPABILITIES_PASS
+
+PERSIST-2:0
