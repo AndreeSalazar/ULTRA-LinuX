@@ -1,0 +1,8 @@
+{
+  "bytes": 2960871424,
+  "sha256": "6ce8ee5caaed9e80a3ab3fcd85f812efa1a3b756b8cd51f61d6e934c308f9c30",
+  "base": "3b2d90ea6e203f072ea26c2813814c91c278986f535329de26988cce48b0196d",
+  "payload": {
+    "usr/local/bin/ultra-io-perfil": "0a72383293c60586b2c016ee10d697545cfaa4cd3dc91ba1c948d038236c5dcf"
+  }
+}

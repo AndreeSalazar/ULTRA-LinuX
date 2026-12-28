@@ -79,3 +79,12 @@ refaults, PSI de memoria o cola de disco indican presion. No usar mlock ni
 RAM disk para partidas; no relajar durabilidad. Medir arranque frio/caliente
 y bytes servidos; si precargar empeora carga inicial o expulsa paginas utiles,
 descartar. Esto queda como siguiente ensayo, no implementado ni desplegado.
+
+## Candidata de arranque 0.3
+
+2960871424 bytes, +4096 respecto a la instalada; SHA256
+6ce8ee5caaed9e80a3ab3fcd85f812efa1a3b756b8cd51f61d6e934c308f9c30.
+Comparacion completa: 168915 entradas sin cambios, solo ultra-io-perfil.
+Arranque QEMU independiente aprobado, medidas reales 3/3, identidad de disco
+virtual rechazada. Preflight de instalacion con respaldo C exacto aprobado,
+A: sin modificar. Conserva candidata 0.2 y no se promociona sin metal.
