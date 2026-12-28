@@ -45,3 +45,14 @@ Siguiente evidencia al metal: ejecutar radar durante misma carga, identificar
 archivos/rangos frecuentes (no enumerar archivos indiscriminadamente),
 comparar tiempo de carga que incluye precarga, contadores disk/cgroup,
 refaults y frametime. Si empeora, desactivar candidato de cache.
+
+## Candidata de arranque
+
+2960871424 bytes (+4096 respecto a la imagen instalada). SHA256
+aa0363263001c7370c1fbab8e51880da7bebfd6632f358e85e1bdd2c14cf1612.
+168914 entradas intactas; solo dos archivos de politica cambiaron.
+Arranque QEMU independiente: contabilidad IO activa, 3 muestras de radar,
+precarga como root rechazada, disco virtual rechazado. Preflight con respaldo
+C y protegidos aprobado; no se instala en A:.
+Prueba adicional Windows: 39 tests (3 omitidos por plataforma) incluye
+mutacion de archivo y cancelacion por plazo. QEMU 38+10 y axiomas OOM previos.

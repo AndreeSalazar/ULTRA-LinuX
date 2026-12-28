@@ -1,0 +1,9 @@
+{
+  "bytes": 2960871424,
+  "sha256": "aa0363263001c7370c1fbab8e51880da7bebfd6632f358e85e1bdd2c14cf1612",
+  "base": "3b2d90ea6e203f072ea26c2813814c91c278986f535329de26988cce48b0196d",
+  "payload": {
+    "usr/local/bin/ultra-io-perfil": "8f6141041ac5b30d702b4d820f03c0584e1d1314a91c706b18a0acbdbc79edb8",
+    "usr/local/libexec/ultra-preparar-limites": "aa79f38902bc2081b4bba00c9106b7e50859885fb5a472fe191a4adf40e13211"
+  }
+}
