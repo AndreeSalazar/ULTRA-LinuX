@@ -25,7 +25,8 @@ class FakeKernel:
         self.orig=original or dict(dirty_background_bytes=0,dirty_background_ratio=10,
                                    dirty_bytes=0,dirty_ratio=20)
         self.values={self.disk/'queue/scheduler':choices,self.disk/'queue/read_ahead_kb':'128',
-                     self.disk/'queue/max_sectors_kb':'512',self.disk/'queue/max_hw_sectors_kb':'1024'}
+                     self.disk/'queue/max_sectors_kb':'512',self.disk/'queue/max_hw_sectors_kb':'1024',
+                     self.disk/'queue/wbt_lat_usec':'8000'}
         self.values.update({self.proc/'sys/vm'/k:str(v) for k,v in self.orig.items()})
         self.writes=[]
         self.fail=None
@@ -41,7 +42,7 @@ class FakeKernel:
         if path.name=='scheduler':
             _,choices=io['scheduler'](self.values[path])
             self.values[path]=' '.join('['+k+']' if k==str(value) else k for k in choices)
-        elif path.name in ('read_ahead_kb','max_sectors_kb'):
+        elif path.name in ('read_ahead_kb','max_sectors_kb','wbt_lat_usec'):
             self.values[path]=str(value)
         else:
             self.values[path]=str(value)
@@ -52,6 +53,7 @@ class FakeKernel:
     def original(self):
         sel,choices=io['scheduler'](self.values[self.disk/'queue/scheduler'])
         return dict(scheduler=sel,available=choices,vm=self.orig.copy(),
+                    wbt_lat_usec=self.values[self.disk/'queue/wbt_lat_usec'],
                     read_ahead_kb=int(self.values[self.disk/'queue/read_ahead_kb']),
                     max_sectors_kb=int(self.values[self.disk/'queue/max_sectors_kb']),
                     max_hw_sectors_kb=int(self.values[self.disk/'queue/max_hw_sectors_kb']))
@@ -259,6 +261,66 @@ class Profiles(unittest.TestCase):
         out=io['measured_wait'](30,lambda:elapsed[0]>=2_000_000_000,'sda',latency,lambda:elapsed[0],sleep)
         self.assertLessEqual(elapsed[0],2_000_000_000)
         self.assertLess(out['intervals'],30)
+
+    def test_wbt_isolated_and_restores(self):
+        k=FakeKernel()
+        k.test('tubo-wbt',lambda:self.assertEqual(k.values[k.disk/'queue/wbt_lat_usec'],'2000'))
+        self.assertEqual(k.writes,[('wbt_lat_usec',2000),('wbt_lat_usec','8000')])
+
+    def test_wbt_disabled_and_stricter(self):
+        for old,new in [('0','2000'),('1000','1000')]:
+            k=FakeKernel()
+            k.values[k.disk/'queue/wbt_lat_usec']=old
+            k.test('tubo-wbt',lambda:self.assertEqual(k.values[k.disk/'queue/wbt_lat_usec'],new))
+            if old==new:self.assertEqual(k.writes,[])
+
+    def test_wbt_rejects_unknown_or_kyber(self):
+        for old,sched in [(None,'none [mq-deadline] kyber'),('8000','none mq-deadline [kyber]'),('-1','none [mq-deadline] kyber')]:
+            k=FakeKernel(choices=sched)
+            k.values[k.disk/'queue/wbt_lat_usec']=old
+            with self.assertRaises(ValueError):k.test('tubo-wbt',lambda:None)
+            self.assertEqual(k.writes,[])
+
+    def test_wbt_rollback_on_failure(self):
+        k=FakeKernel();k.fail='wbt_lat_usec'
+        with self.assertRaises(OSError):k.test('tubo-wbt',lambda:None)
+        k=FakeKernel()
+        def fail():raise RuntimeError('action failed')
+        with self.assertRaisesRegex(RuntimeError,'action failed'):k.test('tubo-wbt',fail)
+
+    def test_cgroup_parser_filters_device_and_counter(self):
+        self.assertEqual(io['io_fields']('8:0 rbytes=7 wbytes=9 rios=1\n8:16 rbytes=99','8:0'),
+                         dict(rbytes=7,wbytes=9,rios=1))
+        self.assertIsNone(io['io_fields']('8:16 rbytes=5','8:0'))
+        self.assertIsNone(io['io_fields']('8:0 wbytes=5 wbytes=6','8:0'))
+        self.assertIsNone(io['io_fields']('8:0 wbytes=-1','8:0'))
+        self.assertEqual(io['memory_fields']('file 128\npgmajfault 3\nunknown 1'),{'file':128,'pgmajfault':3})
+        self.assertEqual(io['memory_fields']('file 128\nfile 5'),{})
+
+    def test_cgroup_delta_never_invents_or_subtracts_reset(self):
+        a=dict(identity=(1,2),memory={'file':200,'workingset_refault_file':3,'pgscan':50},io={'rbytes':1,'wbytes':5})
+        b=dict(identity=(1,2),memory={'file':300,'workingset_refault_file':8,'pgscan':1},io={'rbytes':9,'wbytes':0},current=1000,maximum=2000)
+        v=io['cgroup_interval'](a,b)
+        self.assertEqual(v['cache'],{'file':300})
+        self.assertEqual(v['counters'],{'workingset_refault_file':5})
+        self.assertEqual(v['io'],{'rbytes':8})
+        self.assertEqual(io['cgroup_interval'](a,{**b,'identity':(1,3)}),{})
+        self.assertIsNone(io['cgroup_interval'](a,{**b,'io':None})['io'])
+
+    def test_cgroup_report_and_weighted_latency(self):
+        latency=runpy.run_path(str(target.with_name('ultra-latencia')))
+        rows=[dict(interval_ms=1000,delta={},disks={'sda':{'read_ops':1,'read_bytes':512,'write_bytes':0,'read_mean_ms':10}},
+                   cgroup=dict(cache={'file':100},counters={'pgscan':2},current=200,maximum=500,io={'rbytes':3})),
+              dict(interval_ms=1000,delta={},disks={'sda':{'read_ops':3,'read_bytes':1536,'write_bytes':0,'read_mean_ms':2}},
+                   cgroup=dict(cache={'file':200},counters={'pgscan':4},current=300,maximum=500,io=None))]
+        report=io['window_report'](rows,'sda',latency)
+        self.assertEqual(report['read_weighted_mean_ms'],4)
+        self.assertIsNone(report['write_weighted_mean_ms'])
+        cg=report['session_cgroup']
+        self.assertEqual(cg['cache_peak_bytes'],{'file':200})
+        self.assertEqual(cg['cache_counter_delta'],{'pgscan':6})
+        self.assertEqual(cg['io_intervals'],1)
+        self.assertEqual(cg['memory_current_peak_bytes'],300)
 
     def test_scheduler_policy_validation(self):
         for bad in ('none kyber','[none] [kyber]','[none] bogus;',''):

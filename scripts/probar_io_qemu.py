@@ -160,6 +160,20 @@ test $? -eq 1 || exit 1
     out=command('ultra-entrar /usr/bin/bash -c '+shlex.quote(run),40)
     assert 'dirty_kib' in out and 'writeback_kib' in out and 'avg_queue' in out,out[-1200:]
     print('IO-TELEMETRIA-REAL-OK',flush=True)
+    # Read-only on the synthetic guest disk; never enable a host controller.
+    code="import runpy,json,pathlib; p=runpy.run_path('/usr/local/bin/ultra-io-perfil'); l=runpy.run_path('/usr/local/bin/ultra-latencia'); dev=pathlib.Path('/sys/block/vda/dev').read_text().strip(); m=p['measured_wait'](3,lambda:False,'vda',l,collect=lambda:p['cgroup_sample'](dev,pathlib.Path('/sys/fs/cgroup'))); assert m['disk_intervals']>=2; assert 'session_cgroup' in m; print(json.dumps(m)); print('IO-RADAR-REAL-OK')"
+    radar=command('ultra-entrar /usr/bin/python -B -I -c '+shlex.quote(code),30)
+    assert 'IO-RADAR-REAL-OK' in radar
+    print(radar,flush=True)
+    # Mount cgroup2 only inside QEMU. Read actual kernel controller data.
+    cg_probe="""set -e
+mkdir -p /tmp/ultra-radar-cg
+mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 /tmp/ultra-radar-cg
+trap 'umount /tmp/ultra-radar-cg' EXIT
+cat /tmp/ultra-radar-cg/cgroup.controllers
+python -B -I -c 'import runpy,json,pathlib; p=runpy.run_path("/usr/local/bin/ultra-io-perfil"); l=runpy.run_path("/usr/local/bin/ultra-latencia"); dev=pathlib.Path("/sys/block/vda/dev").read_text().strip(); cg=pathlib.Path("/tmp/ultra-radar-cg"); m=p["measured_wait"](3,lambda:False,"vda",l,collect=lambda:p["cgroup_sample"](dev,cg)); assert m["session_cgroup"]["cache_peak_bytes"].get("file") is not None; print(json.dumps(m)); print("IO-CGROUP-REAL-OK")'
+"""
+    print(command('ultra-entrar /usr/bin/bash -c '+shlex.quote(cg_probe),30),flush=True)
     print('IO-GUARDIA-QEMU-OK',directory,flush=True)
     if candidate:
         network='for p in /sys/class/net/*; do iface=${p##*/}; [ "$iface" = lo ] && continue; ip link set "$iface" up; ip addr add 10.0.2.15/24 dev "$iface"; ip route replace default via 10.0.2.2; break; done; echo nameserver 10.0.2.3 > /etc/resolv.conf'

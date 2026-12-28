@@ -14,7 +14,7 @@ from pathlib import Path
 SYS = Path('/sys')
 PROC = Path('/proc')
 LOCK = Path('/run/ultra-io-perfil.lock')
-PROFILES = ('base', 'kyber', 'escritura', 'combinado', 'lectura', 'carga', 'trozos', 'tubo', 'tubo-fuerte')
+PROFILES = ('base', 'kyber', 'escritura', 'combinado', 'lectura', 'carga', 'trozos', 'tubo', 'tubo-fuerte', 'tubo-wbt')
 VM_KEYS = ('dirty_background_bytes', 'dirty_background_ratio', 'dirty_bytes', 'dirty_ratio')
 EXPECTED_SECTORS = 937703088
 EXPECTED_MODEL = 'KINGSTON SA400S3'
@@ -24,6 +24,8 @@ READ_AHEAD_KIB = 512  # bounded sequential-read hypothesis, not universal
 CHUNK_KIB = 128  # request-size cap; never increases existing limit
 STRONG_BG = 32 * 1024**2
 STRONG_DIRTY = 128 * 1024**2
+WBT_US = 2000  # hypothesis, not guaranteed device latency
+CGROUP = Path('/sys/fs/cgroup/ultra-usuario')
 STRONG_AHEAD = 256  # less speculative than the 512 KiB bulk-load profile
 VM_PROFILES = ('escritura','combinado','carga','tubo','tubo-fuerte')
 KYBER_PROFILES = ('kyber','combinado','tubo','tubo-fuerte')
@@ -110,7 +112,9 @@ def snapshot(disk, proc=PROC):
         max_sectors = max_hw = None
     return {'disk':disk.name,'scheduler':selected,'available':choices,'vm':vm,
             'wbt_lat_usec':wbt,'read_ahead_kb':ahead,
-            'max_sectors_kb':max_sectors,'max_hw_sectors_kb':max_hw}
+            'max_sectors_kb':max_sectors,'max_hw_sectors_kb':max_hw,
+            'nr_requests':bounded_number(optional(queue/'nr_requests')),
+            'device_queue_depth':bounded_number(optional(disk/'device/queue_depth'))}
 
 
 def set_checked(path, value, writer=write, reader=read):
@@ -148,6 +152,18 @@ def experiment(disk, original, profile, action, proc=PROC, writer=write, reader=
     change_chunks=wants_chunks and old_chunks > CHUNK_KIB
     if profile in KYBER_PROFILES and 'kyber' not in original['available']:
         raise ValueError('Kyber no disponible; no se modifica nada')
+    wbt_path=disk/'queue/wbt_lat_usec'
+    old_wbt=original.get('wbt_lat_usec')
+    new_wbt=None
+    if profile=='tubo-wbt':
+        # WBT is an independent lane, not stacked with Kyber or global VM changes.
+        if original['scheduler']!='mq-deadline':
+            raise ValueError('tubo-wbt exige mq-deadline activo; no se modifica nada')
+        if not isinstance(old_wbt,str) or not re.fullmatch(r'0|[1-9][0-9]{0,6}',old_wbt):
+            raise ValueError('WBT no verificable; no se modifica nada')
+        value=int(old_wbt)
+        new_wbt=min(value,WBT_US) if value else WBT_US
+    wbt_changed = False
     queue_changed = False
     vm_changed = False
     ahead_changed = False
@@ -169,9 +185,17 @@ def experiment(disk, original, profile, action, proc=PROC, writer=write, reader=
         if change_chunks:
             chunks_changed = True
             set_checked(disk/'queue/max_sectors_kb',CHUNK_KIB,writer,reader)
+        if new_wbt is not None and str(new_wbt)!=old_wbt:
+            wbt_changed = True
+            set_checked(wbt_path,new_wbt,writer,reader)
         action()
     finally:
         failures=[]
+        if wbt_changed:
+            try:
+                set_checked(wbt_path,old_wbt,writer,reader)
+            except (OSError,ValueError,RuntimeError) as e:
+                failures.append(str(e))
         if chunks_changed:
             try:
                 set_checked(disk/'queue/max_sectors_kb',old_chunks,writer,reader)
@@ -204,6 +228,79 @@ def experiment(disk, original, profile, action, proc=PROC, writer=write, reader=
             raise RuntimeError('RESTAURACION INCOMPLETA: '+'; '.join(failures))
 
 
+CACHE_GAUGES={'anon','file','shmem','file_dirty','file_writeback','inactive_file','active_file'}
+CACHE_COUNTERS={'workingset_refault_file','workingset_refault_anon','pgscan','pgsteal',
+                'pgscan_direct','pgsteal_direct','pgmajfault'}
+CG_IO_KEYS={'rbytes','wbytes','rios','wios','dbytes','dios'}
+def optional(path):
+    try: return read(path)
+    except (OSError,ValueError,UnicodeError):return None
+
+
+def bounded_number(text):
+    if not isinstance(text,str) or not re.fullmatch(r'[0-9]{1,20}',text):return None
+    value=int(text)
+    return value if value<2**64 else None
+
+
+def memory_fields(text):
+    fields={}
+    if text is None:return fields
+    for line in text.splitlines():
+        parts=line.split()
+        if len(parts)==2 and parts[0] in CACHE_GAUGES|CACHE_COUNTERS:
+            number=bounded_number(parts[1])
+            if number is None or parts[0] in fields:return {}
+            fields[parts[0]]=number
+    return fields
+
+
+def io_fields(text,device):
+    if text is None or not re.fullmatch(r'[0-9]{1,7}:[0-9]{1,7}',device):return None
+    result=None
+    for line in text.splitlines():
+        fields=line.split()
+        if not fields or fields[0]!=device:continue
+        if result is not None:return None
+        result={}
+        for field in fields[1:]:
+            key,sep,val=field.partition('=')
+            if key not in CG_IO_KEYS:continue
+            number=bounded_number(val)
+            if not sep or number is None or key in result:return None
+            result[key]=number
+    return result
+
+
+def cgroup_sample(device,cg=CGROUP):
+    try:
+        st=cg.stat()
+        identity=(st.st_dev,st.st_ino)
+    except OSError:return {}
+    result=dict(identity=identity, memory=memory_fields(optional(cg/'memory.stat')),
+                current=bounded_number(optional(cg/'memory.current')),
+                maximum=bounded_number(optional(cg/'memory.max')),
+                io=io_fields(optional(cg/'io.stat'),device))
+    try:
+        st=cg.stat()
+        if (st.st_dev,st.st_ino)!=identity:return {}
+    except OSError:return {}
+    return result
+
+
+def cgroup_interval(before,after):
+    if not before.get('identity') or before.get('identity')!=after.get('identity'):
+        return {}
+    a,b=before.get('memory',{}),after.get('memory',{})
+    counters={k:b[k]-a[k] for k in CACHE_COUNTERS & a.keys() & b.keys() if b[k]>=a[k]}
+    old,new=before.get('io'),after.get('io')
+    io=None
+    if old is not None and new is not None:
+        io={k:new[k]-old[k] for k in old.keys() & new.keys() if new[k]>=old[k]}
+    return dict(cache={k:b[k] for k in CACHE_GAUGES & b.keys()},counters=counters,
+                current=after.get('current'),maximum=after.get('maximum'),io=io)
+
+
 def window_report(rows, disk_name, latency):
     """Aggregate only the selected disk; no per-request percentile or FPS claim."""
     filtered=[]
@@ -217,13 +314,31 @@ def window_report(rows, disk_name, latency):
     report['read_bytes']=sum(e['read_bytes'] for e in entries) if entries else None
     report['write_bytes']=sum(e['write_bytes'] for e in entries) if entries else None
     report['disk_intervals']=len(entries)
+    for kind in ('read','write'):
+        active=[e for e in entries if e.get(kind+'_ops',0)>0 and e.get(kind+'_mean_ms') is not None]
+        ops=sum(e[kind+'_ops'] for e in active)
+        report[kind+'_weighted_mean_ms']=round(sum(e[kind+'_ops']*e[kind+'_mean_ms'] for e in active)/ops,3) if ops else None
+    group=[row['cgroup'] for row in rows if row.get('cgroup')]
+    if group:
+        events={}; io={}; gauges={}
+        for entry in group:
+            for k,v in entry.get('counters',{}).items():events[k]=events.get(k,0)+v
+            for k,v in (entry.get('io') or {}).items():io[k]=io.get(k,0)+v
+            for k,v in entry.get('cache',{}).items():gauges[k]=max(gauges.get(k,0),v)
+        report['session_cgroup']=dict(intervals=len(group),cache_peak_bytes=gauges,
+            cache_counter_delta=events,io_delta=io or None,
+            io_intervals=sum(e.get('io') is not None for e in group),
+            memory_current_peak_bytes=max((e['current'] for e in group if e.get('current') is not None),default=None),
+            memory_max_last_bytes=group[-1].get('maximum'))
+    else:report['session_cgroup']=None
     return report
 
 
-def measured_wait(seconds, stopped, disk_name, latency, clock=time.monotonic_ns, sleep=time.sleep):
+def measured_wait(seconds, stopped, disk_name, latency, clock=time.monotonic_ns, sleep=time.sleep, collect=None):
     # Once per second: no daemon, no process scan, no writes, no catch-up.
     rows=[]
     before=latency['snap']()
+    cg_before=collect() if collect else {}
     prior=clock()
     deadline=prior+seconds*1_000_000_000
     next_tick=min(deadline,prior+1_000_000_000)
@@ -233,9 +348,13 @@ def measured_wait(seconds, stopped, disk_name, latency, clock=time.monotonic_ns,
             sleep(min(0.25,(next_tick-now)/1e9))
             continue
         after=latency['snap']()
+        cg_after=collect() if collect else {}
         now=clock()
         if now>prior:
-            rows.append(latency['interval'](before,after,now-prior))
+            row=latency['interval'](before,after,now-prior)
+            row['cgroup']=cgroup_interval(cg_before,cg_after)
+            rows.append(row)
+        cg_before=cg_after
         before,prior=after,now
         next_tick=min(deadline,now+1_000_000_000)
     return window_report(rows,disk_name,latency)
@@ -251,9 +370,17 @@ def memtotal(proc=PROC):
 
 
 def main(args):
+    if len(args)==2 and args[0]=='radar' and args[1] in ('30','60','120'):
+        device=locate_games()
+        devid=read(device/'dev')
+        latency=runpy.run_path(str(Path(__file__).with_name('ultra-latencia')))
+        report=measured_wait(int(args[1]),lambda:False,device.name,latency,
+                             collect=lambda:cgroup_sample(devid))
+        print(json.dumps({'profile':'radar','policy':snapshot(device),'measurement':report},indent=2))
+        return 0
     if args not in ([], ['estado']) and (len(args)!=3 or args[0]!='probar' or
          args[1] not in PROFILES or args[2] not in ('30','60','120')):
-        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga|trozos|tubo|tubo-fuerte 30|60|120]')
+        raise ValueError('Uso: ultra io [estado|probar base|kyber|escritura|combinado|lectura|carga|trozos|tubo|tubo-fuerte|tubo-wbt 30|60|120; radar 30|60|120]')
     if args in ([], ['estado']):
         print(json.dumps(snapshot(locate_games()),indent=2))
         return 0
@@ -264,6 +391,7 @@ def main(args):
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         device=locate_games()
         original=snapshot(device)
+        devid=read(device/'dev')
         if args[1] in VM_PROFILES and memtotal() < 8*1024**2:
             raise ValueError('se requiere al menos 8 GiB para el ensayo de escritura')
         signals=(signal.SIGINT,signal.SIGTERM,signal.SIGHUP)
@@ -276,7 +404,8 @@ def main(args):
         def action():
             print(json.dumps(snapshot(device),indent=2),flush=True)
             print(f'PRUEBA {args[1]} activa {args[2]} s; repite una escena; restauracion automatica al finalizar',flush=True)
-            summary=measured_wait(int(args[2]),lambda:stopped,device.name,latency)
+            summary=measured_wait(int(args[2]),lambda:stopped,device.name,latency,
+                                  collect=lambda:cgroup_sample(devid))
             print(json.dumps({'profile':args[1],'interrupted':stopped,'measurement':summary},indent=2),flush=True)
         try:
             experiment(device,original,args[1],action)
