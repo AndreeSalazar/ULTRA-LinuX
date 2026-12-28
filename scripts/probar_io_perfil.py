@@ -204,6 +204,62 @@ class Profiles(unittest.TestCase):
         with self.assertRaises(ValueError):k.test('tubo',lambda:None)
         self.assertEqual(k.writes,[])
 
+    def test_tubo_fuerte(self):
+        k=FakeKernel()
+        def during():
+            self.assertIn('[kyber]',k.values[k.disk/'queue/scheduler'])
+            self.assertEqual(k.values[k.disk/'queue/max_sectors_kb'],'128')
+            self.assertEqual(k.values[k.disk/'queue/read_ahead_kb'],'256')
+            self.assertEqual(k.values[k.proc/'sys/vm/dirty_background_bytes'],str(32*1024**2))
+            self.assertEqual(k.values[k.proc/'sys/vm/dirty_bytes'],str(128*1024**2))
+        k.test('tubo-fuerte',during)
+
+    def test_tubo_fuerte_restores_everything_after_partial_failure(self):
+        for field in ('scheduler','dirty_background_bytes','dirty_bytes','read_ahead_kb','max_sectors_kb'):
+            with self.subTest(field=field):
+                k=FakeKernel()
+                k.fail=field
+                with self.assertRaises(OSError):k.test('tubo-fuerte',lambda:None)
+
+    def test_tubo_fuerte_rejects_unknown_queue_before_write(self):
+        k=FakeKernel()
+        original=k.original()
+        original['read_ahead_kb']=None
+        with self.assertRaises(ValueError):
+            io['experiment'](k.disk,original,'tubo-fuerte',lambda:None,k.proc,k.write,k.read)
+        self.assertEqual(k.writes,[])
+
+    def test_tubo_fuerte_preserves_smaller_request_cap(self):
+        k=FakeKernel()
+        k.values[k.disk/'queue/max_sectors_kb']='64'
+        k.test('tubo-fuerte',lambda:self.assertEqual(k.values[k.disk/'queue/max_sectors_kb'],'64'))
+        self.assertNotIn('max_sectors_kb',[x[0] for x in k.writes])
+
+    def test_measurement_target_only_and_absence_not_zero(self):
+        latency=runpy.run_path(str(target.with_name('ultra-latencia')))
+        rows=[dict(interval_ms=1000,delta={'psi_global_io_some_us':100000},
+                   disks={'sda':{'read_bytes':512,'write_bytes':1024,'read_ops':1},
+                          'sdb':{'read_bytes':9000,'write_bytes':9000}})]
+        out=io['window_report'](rows,'sda',latency)
+        self.assertEqual((out['read_bytes'],out['write_bytes'],out['disk_intervals']),(512,1024,1))
+        self.assertEqual(out['metrics']['psi_global_io_some_pct']['maximum'],10)
+        self.assertFalse(any('sdb' in k for k in out['metrics']|out['events']))
+        absent=io['window_report'](rows,'sdc',latency)
+        self.assertIsNone(absent['read_bytes'])
+        self.assertEqual(absent['disk_intervals'],0)
+
+    def test_measured_wait_is_bounded_and_interruptible(self):
+        elapsed=[0]
+        latency=dict(snap=lambda:{},interval=lambda a,b,dt:dict(interval_ms=dt/1e6,disks={}),
+                     summarize=lambda rows:{'intervals':len(rows)})
+        def sleep(t):elapsed[0]+=round(t*1e9)
+        out=io['measured_wait'](3,lambda:False,'sda',latency,lambda:elapsed[0],sleep)
+        self.assertEqual((out['intervals'],elapsed[0]),(3,3_000_000_000))
+        elapsed[0]=0
+        out=io['measured_wait'](30,lambda:elapsed[0]>=2_000_000_000,'sda',latency,lambda:elapsed[0],sleep)
+        self.assertLessEqual(elapsed[0],2_000_000_000)
+        self.assertLess(out['intervals'],30)
+
     def test_scheduler_policy_validation(self):
         for bad in ('none kyber','[none] [kyber]','[none] bogus;',''):
             with self.assertRaises(ValueError):io['scheduler'](bad)
