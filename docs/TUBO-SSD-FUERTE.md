@@ -52,3 +52,11 @@ No se modifica A:.
 
 Referencias: https://docs.kernel.org/admin-guide/sysctl/vm.html
 y https://docs.kernel.org/6.16/admin-guide/abi-stable.html .
+
+## Imagen verificada
+
+Candidata 2960867328 bytes (igual tamano), SHA256 ef670e91c2fb5c6c8022a12bf18055649c2f75f0c2dfbf93cc9f045f2e8d7a5b.
+168915 entradas intactas por comparacion de contenido, metadatos, xattrs, enlaces;
+solo ultra-io-perfil cambia. Arranque independiente en QEMU y tres mediciones reales
+/proc de vda; guarda de /juegos rechaza el dispositivo virtual.
+No es un benchmark fisico. Evidencias en evidencias/tubo-fuerte-20261228.

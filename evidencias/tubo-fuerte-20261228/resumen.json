@@ -1,0 +1,22 @@
+{
+  "source_report": "gpu-7.3.0-rc7-pc-g32c52ec87d62-nvidia-hyprland.txt",
+  "source_date_local": "2026-12-27 23:27:50",
+  "samples": 121,
+  "global_io_some_avg10_max_pct": 84.4,
+  "global_io_full_avg10_max_pct": 69.69,
+  "sda_write_mean_ms": 1382.81,
+  "sda_read_mean_ms": 9.84,
+  "scheduler": "mq-deadline",
+  "read_ahead_kib": 128,
+  "dirty_background_ratio": 10,
+  "dirty_ratio": 20,
+  "memory_max_events": 1955170,
+  "oom_kill": 0,
+  "qemu_policy_tests": 26,
+  "qemu_latency_tests": 10,
+  "unchanged_entries": 168915,
+  "changed_entries": 1,
+  "candidate_boot": "PASS",
+  "physical_performance_tested": false,
+  "installed": false
+}
