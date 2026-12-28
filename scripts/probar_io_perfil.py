@@ -362,6 +362,20 @@ class Profiles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 io['prefetch_range'](f.fileno(),st,0,1024**3+1,lambda:state,advise)
 
+    def test_cache_file_mutation_and_deadline(self):
+        state=dict(available=4*1024**3,current=1,limit=5*1024**3,max_events=0,cpu=0,io=0,memory=0)
+        with tempfile.TemporaryFile() as f:
+            f.truncate(32*1024**2);st=os.fstat(f.fileno())
+            def mutate(fd,o,n):os.ftruncate(fd,16*1024**2)
+            res=io['prefetch_range'](f.fileno(),st,0,32*1024**2,lambda:state,mutate,sleep=lambda n:None)
+            self.assertEqual((res['reason'],res['advised_bytes']),('archivo-cambiado',8*1024**2))
+            st=os.fstat(f.fileno());elapsed=[0]
+            def clock():return elapsed[0]
+            def sleep(_):elapsed[0]=60
+            res=io['prefetch_range'](f.fileno(),st,0,16*1024**2,lambda:state,
+                    lambda fd,o,n:None,clock=clock,sleep=sleep)
+            self.assertEqual((res['reason'],res['advised_bytes']),('plazo',8*1024**2))
+
     @unittest.skipUnless(os.name=='posix' and hasattr(os,'posix_fadvise'),'Linux fadvise')
     def test_real_fadvise_guest(self):
         state=dict(available=4*1024**3,current=1,limit=5*1024**3,max_events=0,cpu=0,io=0,memory=0)
