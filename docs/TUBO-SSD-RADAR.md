@@ -67,3 +67,15 @@ y sin operaciones en esa ventana. La raiz del cgroup no informa memory.max
 ni memory.current en ese ensayo, se mantienen nulos. No prueba rendimiento
 ni disponibilidad del controlador en la sesion fisica.
 Registro: evidencias/tubo-radar-20261228/serial.log.
+
+## Propuesta posterior de Eddi: RAM y SSD cooperativos
+
+No hacer una reserva fisica fija de 1 GiB de RAM ni duplicar cache de Linux.
+El techo de sesion ya deja hasta 1 GiB fuera para el sistema; no implica
+reserva real ni una cache dedicada. Probar una precarga acotada hasta 1 GiB
+de archivos realmente usados durante la carga (no todo el juego). Usar page
+cache recuperable nativa y cancelar si MemAvailable, memory.current/max,
+refaults, PSI de memoria o cola de disco indican presion. No usar mlock ni
+RAM disk para partidas; no relajar durabilidad. Medir arranque frio/caliente
+y bytes servidos; si precargar empeora carga inicial o expulsa paginas utiles,
+descartar. Esto queda como siguiente ensayo, no implementado ni desplegado.
